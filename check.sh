@@ -28,7 +28,7 @@ if ! command -v mise >/dev/null; then
   secret_scan=no
   echo 'check.sh: mise is not on the PATH, so the gitleaks secret scan is left out'
 fi
-gitleaks() { mise exec gitleaks@8.30.1 -- gitleaks "$@" --redact --no-banner --log-level warn; }
+gitleaks() { mise exec -- gitleaks "$@" --redact --no-banner --log-level warn; }
 
 # Each step is called directly, or a package script through `npm --ignore-scripts run`, never through `bun run`, so
 # that no package lifecycle hook (a `pretest`) runs with it.

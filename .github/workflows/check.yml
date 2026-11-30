@@ -15,34 +15,44 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    # ./check.sh on the oldest Node of engines.node and on the newest Node 26; its package smoke test runs the packed
-    # package on the job's Node.
+    # The minimum job uses mise.toml. The other job overrides Node only.
     strategy:
       fail-fast: false
       matrix:
-        node: [24.18.0, 26.13.1]
+        node: [minimum, '26.13.1']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # The whole history, so that gitleaks scans every commit of a push, not only the last one.
           fetch-depth: 0
+      - name: Select Node for the newest release job
+        if: matrix.node != 'minimum'
+        env:
+          NODE_VERSION: ${{ matrix.node }}
+        run: echo "MISE_NODE_VERSION=$NODE_VERSION" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         timeout-minutes: 10
         with:
           version: 2026.8.5
-          mise_toml: |
-            [tools]
-            bun = "1.4.0"
-            node = "${{ matrix.node }}"
+        env:
+          # mise fetches gitleaks through GitHub's API.
+          MISE_GITHUB_TOKEN: ${{ github.token }}
       - name: Check that the gate runs on the job's Node
         env:
           NODE_VERSION: ${{ matrix.node }}
-        run: test "$(node --version)" = "v$NODE_VERSION"
+        run: |
+          expected=$NODE_VERSION
+          if [[ $expected == minimum ]]; then
+            expected=$(node -p 'require("./package.json").engines.node')
+            expected=${expected#>=}
+          fi
+          actual=$(node --version)
+          if [[ $actual != "v$expected" ]]; then
+            echo "Expected Node v$expected, got $actual" >&2
+            exit 1
+          fi
       - run: bun install --frozen-lockfile
         timeout-minutes: 5
       - run: ./check.sh
         timeout-minutes: 10
-        env:
-          # mise fetches gitleaks through GitHub's API.
-          MISE_GITHUB_TOKEN: ${{ github.token }}

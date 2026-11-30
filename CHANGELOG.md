@@ -4,8 +4,8 @@
 
 ### Breaking
 
-- **Node 24 or newer is required** (`engines.node` `>=24`, was `>=18.20.0`): the tests now run on Node from the
-  TypeScript source through its type stripping, which Node 18 and 20 lack, and CI tests the oldest supported Node.
+- **Node.js 24.18.0 or later is required** (`engines.node` `>=24.18.0`, was `>=18.20.0`). The tests now run from
+  TypeScript source using Node's type stripping, which Node 18 and 20 lack. CI checks the exact minimum.
 - The type declarations keep `.ts` in their relative imports (`export * from './ast.ts'`); a project that
   type-checks against the packed package passed with TypeScript 5.8.3, the version tested, under NodeNext and
   Bundler resolution. The JavaScript in `dist/` imports `.js` as before.
@@ -14,8 +14,9 @@
 
 - Bun and Node run the same test files from source, 49 files and 2,346 tests, where Node ran 382 compiled ones:
   Bun by its own discovery, Node by the globs of the naming convention, which the gate checks. The three compiled
-  test trees and their `tsconfig.node.json` are gone. CI runs `./check.sh` on Node 24.18.0 and on 26.13.1, and its
-  package smoke test runs the packed package, `@markantolang/parser/commonmark` too, on the job's Node and on Bun.
+  test trees and their `tsconfig.node.json` are gone. The package smoke test runs the packed package,
+  `@markantolang/parser/commonmark` too, on the job's Node and on Bun.
+- CI and local development install Bun, Node and gitleaks from `mise.toml`. The newest Node job overrides only Node.
 
 ## 0.3.0 — 2026-11-16
 

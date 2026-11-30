@@ -21,8 +21,8 @@ from language invalidity.
   nothing else.
 - **Deterministic.** Forward-only scanning, bounded lookahead, no backtracking
   over competing interpretations, RE2-compatible expressions only.
-- **Runtime-neutral.** Node ≥ 24 and Bun. The semantic core uses no
-  runtime-specific APIs.
+- **Runtime-neutral.** Supports Node.js 24.18.0 or later and Bun. The semantic
+  core uses no runtime-specific APIs.
 
 Specification: <https://markanto.org/spec/>
 ([`markantolang/spec`](https://github.com/markantolang/spec)) · Homepage:
@@ -145,6 +145,17 @@ npx markanto adopt  <file> --stdout   # attach durable identity (see docs/PARSER
 
 ## Development
 
+Local development and CI use the tool versions in [`mise.toml`](mise.toml) by default.
+The newest Node job overrides only Node. Its version is set in the CI matrix.
+
+```sh
+mise install
+mise exec -- bun install --frozen-lockfile
+mise exec -- ./check.sh
+```
+
+With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix.
+
 `./check.sh` is the gate before every commit; `bun run verify`, `prepublishOnly`
 and CI run it. It runs the corpus, `audit:corpus`, the type and boundary checks,
 the Bun tests with coverage, the same test files and the corpus under Node, the
@@ -171,8 +182,8 @@ discovery, and Node runs them by the naming convention's globs,
 `node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'`. The package smoke test
 (`test/package-smoke.ts`, a plain script with no test to skip) builds `dist/`
 and runs the packed package in a consumer project on the Node on the PATH and
-on Bun; CI runs the gate on the oldest supported Node and on the newest. The conformance corpus is JSON and is
-validated by the same `.mjs` script under both.
+on Bun. The conformance corpus is JSON and is validated by the same `.mjs`
+script under both.
 
 ## Non-goals
 

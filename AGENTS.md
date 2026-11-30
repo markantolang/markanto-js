@@ -46,7 +46,7 @@ read `docs/PARSER_CONTRACT.md` (operational contract; `src/parser-contract.ts`).
 - **Readable code before line count.** A budget cuts scope, never clarity.
 - **The gate guards against mistakes, not against circumvention.** `./check.sh` runs every check, the same in CI, for
   developers and for isolated runners; it changes no tracked file, and generated files are compared in a check mode
-  that does not write.
+  that does not write. CI and local development use the tool pins in `mise.toml`.
 - **A comparison with the previous release accepts a change;** it is not kept as a permanent gate.
 - **This repository is public and holds nothing private:** no names, paths or texts from outside it, from the material
   a task brings along, or from the sites that use it.
