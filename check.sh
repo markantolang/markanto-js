@@ -10,6 +10,7 @@
 # update-index flags, symlinked index entries or .gitattributes tricks that hide or redirect changes are outside it.
 # It needs Bun, Node, git, and npm, tar and gzip for the package smoke test, and mise, which fetches gitleaks; only
 # without mise (an isolated runner without network) is the secret scan left out, and the gate says so.
+# On Windows, run `./check.sh` in Git Bash.
 # check:spec-sync is left out: it needs a checkout of the specification beside this repository.
 set -euo pipefail
 # Run from the repository root, the directory of this script, with no tool to find it.

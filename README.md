@@ -145,8 +145,11 @@ npx markanto adopt  <file> --stdout   # attach durable identity (see docs/PARSER
 
 ## Development
 
-Local development and CI use the tool versions in [`mise.toml`](mise.toml) by default.
-The newest Node job overrides only Node. Its version is set in the CI matrix.
+Local development and CI use the tool versions in [`mise.toml`](mise.toml) by
+default. CI runs the gate at the minimum Node version on Ubuntu 24.04, macOS 15
+and Windows Server 2025. On Windows, run `./check.sh` in Git Bash. An extra
+Ubuntu job overrides only Node with the newest version in the CI matrix. Git
+checks out text as LF and preserves the committed bytes of raw parser fixtures.
 
 ```sh
 mise install

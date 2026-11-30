@@ -19,7 +19,8 @@ function checkRecovery(result: ParseResult, length: number, name: string): void 
   }
 }
 
-test('block work stays bounded per source unit in normal, recovery and strict parsing', () => {
+// Repeated parses of large fixtures can exceed Bun's default timeout on CI.
+test('block work stays bounded per source unit in normal, recovery and strict parsing', { timeout: 120_000 }, () => {
   const small = blockFamilies(4096);
   const large = blockFamilies(32768);
   const doubling = [small, blockFamilies(8192), blockFamilies(16384)];

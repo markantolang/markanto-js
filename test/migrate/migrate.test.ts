@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
@@ -8,8 +8,8 @@ import { migrateV053 } from '../../tools/migrate/index.ts';
 
 // Paths resolve from the repo root: `bun test` and `node --test` in ./check.sh
 // both run with cwd at the repo root.
-const legacyDir = resolve('test/migrate/legacy-corpus') + '/';
-const portedDir = resolve('test/corpus-realistic') + '/';
+const legacyDir = resolve('test', 'migrate', 'legacy-corpus');
+const portedDir = resolve('test', 'corpus-realistic');
 
 /**
  * Documented oracle divergences: the migration tool's output is semantically
@@ -39,7 +39,7 @@ function assertStable(text: string, label: string): void {
 
 for (const name of legacyFiles) {
   test(`v0.5.3 corpus migrates: ${name}`, () => {
-    const result = migrateV053(readFileSync(`${legacyDir}${name}`, 'utf8'));
+    const result = migrateV053(readFileSync(join(legacyDir, name), 'utf8'));
     assert.ok(result.text.length > 0, `${name}: produced output`);
     assert.ok(
       result.diagnostics.every((d) => d.category !== 'unrepresentable'),
@@ -49,7 +49,7 @@ for (const name of legacyFiles) {
 
     const migrated = parse(result.text);
     // the hand-ported 0.1.0 equivalents carry the spec's recommended .md extension
-    const ported = parse(readFileSync(`${portedDir}${name.replace(/\.mrk$/, '.md')}`, 'utf8'));
+    const ported = parse(readFileSync(join(portedDir, name.replace(/\.mrk$/, '.md')), 'utf8'));
     assert.equal(migrated.status, 'ok');
     assert.equal(ported.status, 'ok');
     if (migrated.status !== 'ok' || ported.status !== 'ok') return;

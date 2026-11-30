@@ -17,7 +17,7 @@ const factsFile = join(repo, 'docs', 'facts.lima');
 
 /** The output of a command, which must succeed: bun prints a test run's summary on stderr. */
 function run(args: string[]): string {
-  const result = spawnSync('bun', args, { cwd: repo, encoding: 'utf8', timeout: 5 * 60 * 1000 });
+  const result = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', timeout: 5 * 60 * 1000 });
   if (result.status !== 0) throw new Error(`bun ${args.join(' ')}: ${result.error?.message ?? result.stderr}`);
   return `${result.stdout}${result.stderr}`;
 }

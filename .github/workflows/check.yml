@@ -11,15 +11,21 @@ permissions: {}
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:
       contents: read
-    # The minimum job uses mise.toml. The other job overrides Node only.
+    # The minimum jobs use mise.toml. The extra Linux job overrides Node only.
     strategy:
       fail-fast: false
       matrix:
-        node: [minimum, '26.13.1']
+        os: [ubuntu-24.04, macos-15, windows-2025]
+        node: [minimum]
+        include:
+          - { os: ubuntu-24.04, node: '26.13.1' }
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
