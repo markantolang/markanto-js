@@ -51,3 +51,11 @@ export function codePointBefore(text: string, offset: number, start: number): nu
   }
   return low;
 }
+
+export function isAsciiBlankCode(code: number): boolean {
+  return code === 0x20 || code === 0x09;
+}
+
+export function asciiAlnum(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}

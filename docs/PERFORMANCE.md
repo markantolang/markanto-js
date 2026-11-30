@@ -12,6 +12,30 @@ Performance is a design constraint, not a license to obscure the code.
 - no recursive regex behavior
 - no speculative full-branch parsing
 
+Inline runs build tables on first use. A shared bitmap records the positions
+of punctuation and controls in groups of 32 UTF-16 units. A closer table
+writes cells for its possible markers and keeps the suffix answer at each
+group boundary. Masking out the positions before a query finds its next cell
+in constant time. Bare destinations and blank runs use dense tables.
+The label sweep jumps from a nested label to the end of its complete
+destination. A wrapper sweep jumps over a matched same-kind wrapper. Neither
+jump visits the intervening cells again. Backtick runs use the position of the
+next full run of each length, following the backtick-table pattern used by
+cmark and pulldown-cmark. Scope depth adds stack storage and constant work per
+entry and exit.
+
+The operational inline limit is `128 × input units + 4096`. Parsing uses
+UTF-16 source length. Strict parsing and canonical checking share the parse
+counter with the writer. For an AST operation, the shape walk allows 64 units of carrier and wrapper syntax per
+node and eight units per payload unit for escaping and fences. Each data attribute
+contributes its key, its value and a unit for its punctuation. Exhaustion produces a `resource` diagnostic.
+The family tests measure the normal parse at three doubling sizes against
+`32 × input units + 256` and a marginal ceiling of 32 steps per added unit.
+They also count the table sets covering each logical line, including the
+projected paragraph behind list or quote prefixes. Strict measurements include
+canonical writing. The block-family measurements and the limits observed in
+recovery and strict mode are in [the lookahead audit](audits/inline-lookahead.md).
+
 ## Memory
 
 - AST/output storage may naturally be O(n)

@@ -1,7 +1,48 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { runAdopt, runCheck, runFormat } from '../../src/cli.ts';
+
+const cli = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
+
+function runOnFile(t: TestContext, bytes: Buffer, command: string, ...flags: string[]) {
+  const directory = mkdtempSync(join(tmpdir(), 'markanto-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, 'input.md');
+  writeFileSync(file, bytes);
+  const result = spawnSync(process.execPath, [cli, command, file, ...flags], { encoding: 'utf8', timeout: 30_000 });
+  assert.ifError(result.error);
+  assert.deepEqual(readFileSync(file), bytes);
+  return { file, ...result };
+}
+
+for (const [command, flags, bytes, offset] of [
+  ['check', [], [0x61, 0xff, 0x62, 0x0a], 1],
+  ['check', ['--strict'], [...Buffer.from('😀\ufffd'), 0xed, 0xa0, 0x80], 7],
+  ['format', [], [0x61, 0xff, 0x62, 0x0a], 1],
+  ['format', ['--stdout'], [0xc3, 0xa9, 0xe2, 0x82], 2],
+  ['adopt', [], [0xef, 0xbb, 0xbf, 0xf0, 0x9f, 0x28], 3],
+] as const) {
+  test(`${[command, ...flags].join(' ')} reports the first malformed UTF-8 sequence and preserves the file`, t => {
+    const result = runOnFile(t, Buffer.from(bytes), command, ...flags);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.ok(result.stderr.endsWith(`${result.file}: invalid UTF-8 at byte offset ${offset}\n`), result.stderr);
+  });
+}
+
+test('the CLI leaves a valid BOM for the parser to check in strict mode', t => {
+  const bytes = Buffer.from('\ufeffText\ufffd.\n');
+  assert.equal(runOnFile(t, bytes, 'check').status, 0);
+  const strict = runOnFile(t, bytes, 'check', '--strict');
+  assert.equal(strict.status, 1);
+  assert.match(strict.stderr, /error\[noncanonical\]: input has a UTF-8 BOM/u);
+});
 
 test('check accepts a clean document', () => {
   assert.deepEqual(runCheck('# Title\n'), { output: '', exitCode: 0 });

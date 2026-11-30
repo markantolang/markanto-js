@@ -7,13 +7,16 @@
  * tree exists to validate the reference relation and produce the canonical
  * order (spec §11.7).
  */
+import { asciiOrder } from '../shared/ascii-order.ts';
 import type { DocumentBlock, FootnoteDefinition } from '../ast.ts';
 import type { DiagnosticSink } from '../diagnostics.ts';
 import type { SourceAnnotationBuilder } from '../parser-contract.ts';
 import type { PhysicalLine } from '../source/index.ts';
 import type { Span } from '../source/position.ts';
-import { parseInline } from './inline/scanner.ts';
-import type { Advisory } from './blocks.ts';
+import type { BlockState } from './blocks.ts';
+import type { InlineWork } from './inline/work.ts';
+import type { InlineTables } from './inline/boundaries.ts';
+import { parseInline, readRun } from './inline/scanner.ts';
 
 export interface FootnoteDefinitionResult {
   readonly node: FootnoteDefinition;
@@ -22,15 +25,15 @@ export interface FootnoteDefinitionResult {
 }
 export type FootnoteScanResult =
   | FootnoteDefinitionResult
-  | { readonly error: string; readonly category: 'syntax' | 'semantic'; readonly start: number; readonly end: number }
-  | null;
+  | { readonly error: string; readonly category: 'syntax' | 'semantic'; readonly start: number; readonly end: number };
 
 /** `[^<id>]: ` at the very start of the line, with non-empty content. */
-export function footnoteDefinitionContentStart(text: string, line: PhysicalLine): { identifier: string; contentStart: number } | null {
+export function footnoteDefinitionContentStart(text: string, line: PhysicalLine, work?: InlineWork): { identifier: string; contentStart: number } | null {
   if (!text.startsWith('[^', line.start)) return null;
   let cursor = line.start + 2;
   const identifierStart = cursor;
   while (cursor < line.contentEnd && isIdentifierCode(text.charCodeAt(cursor))) cursor += 1;
+  work?.step(cursor - identifierStart);
   if (cursor === identifierStart || text.charCodeAt(cursor) !== 0x5d) return null;
   const identifier = text.slice(identifierStart, cursor);
   cursor += 1;
@@ -40,22 +43,17 @@ export function footnoteDefinitionContentStart(text: string, line: PhysicalLine)
   return { identifier, contentStart };
 }
 
-export function recognizeFootnoteDefinition(
-  line: PhysicalLine, text: string, annotations: SourceAnnotationBuilder, onAdvisory?: Advisory,
-): FootnoteScanResult {
-  const scan = footnoteDefinitionContentStart(text, line);
-  if (scan === null) return null;
-  const parsed = parseInline(text, scan.contentStart, line.contentEnd, annotations, onAdvisory === undefined ? {} : { onAdvisory });
+export function readFootnoteDefinition(line: PhysicalLine, state: BlockState, scan: { identifier: string; contentStart: number }, tables?: InlineTables): FootnoteScanResult {
+  const { text, annotations, onAdvisory, inlineWork } = state;
+  const parsed = tables ? readRun(tables, scan.contentStart, line.contentEnd, annotations, { onAdvisory })
+    : parseInline(text, scan.contentStart, line.contentEnd, annotations, { onAdvisory }, inlineWork);
   if (parsed.status === 'error') {
     return { error: parsed.message, category: parsed.category ?? 'syntax', start: line.start, end: line.contentEnd };
   }
   if (parsed.nodes.length === 0) {
     return { error: 'empty footnote definition', category: 'syntax', start: line.start, end: line.contentEnd };
   }
-  if (parsed.nodes.some((node) => node.type === 'softBreak' || node.type === 'hardBreak')) {
-    return { error: 'footnote definition content is single-line', category: 'semantic', start: line.start, end: line.contentEnd };
-  }
-  if (containsFootnoteReference(parsed.nodes)) {
+  if (collectFootnoteReferences(parsed.nodes, inlineWork).length) {
     return { error: 'footnote definition contains a nested footnote reference', category: 'semantic', start: line.start, end: line.contentEnd };
   }
   const node: FootnoteDefinition = {
@@ -76,7 +74,7 @@ export function recognizeFootnoteDefinition(
  */
 export function resolveFootnotes(
   children: readonly DocumentBlock[], definitions: readonly FootnoteDefinition[], diagnostics: DiagnosticSink,
-  annotations: SourceAnnotationBuilder,
+  annotations: SourceAnnotationBuilder, work: InlineWork,
 ): { footnotes: FootnoteDefinition[]; duplicates: FootnoteDefinition[]; ok: boolean } {
   // `exactOptionalPropertyTypes` rejects `range: undefined`; omit the key instead.
   const rangeInit = (node: object): { range?: Span } => {
@@ -95,7 +93,7 @@ export function resolveFootnotes(
   const duplicates: FootnoteDefinition[] = [];
   for (const [identifier, group] of byIdentifier) {
     if (group.length > 1) {
-      duplicates.push(...group.slice(1));
+      for (let i = 1; i < group.length; i += 1) duplicates.push(group[i]!);
       diagnostics.semanticError({
         message: `duplicate footnote definition [^${identifier}]`,
         ...rangeInit(group[1]!),
@@ -107,7 +105,7 @@ export function resolveFootnotes(
   const referenceOrder: string[] = [];
   const referenced = new Set<string>();
   const firstReferenceNode = new Map<string, object>();
-  for (const entry of collectFootnoteReferenceEntries(children)) {
+  for (const entry of collectFootnoteReferenceEntries(children, work)) {
     if (!referenced.has(entry.identifier)) {
       referenced.add(entry.identifier);
       referenceOrder.push(entry.identifier);
@@ -125,7 +123,7 @@ export function resolveFootnotes(
     }
   }
 
-  const unusedIdentifiers = [...byIdentifier.keys()].filter((identifier) => !referenced.has(identifier)).sort(compareAscii);
+  const unusedIdentifiers = unusedInOrder(byIdentifier.keys(), referenced);
   for (const identifier of unusedIdentifiers) {
     diagnostics.advisory({
       message: `unused footnote definition [^${identifier}]`,
@@ -142,25 +140,15 @@ export function resolveFootnotes(
 
 /** Canonical footnote identifier order for a valid document, or null when the relation is broken. */
 export function canonicalFootnoteOrder(
-  children: readonly unknown[], footnotes: readonly FootnoteDefinition[],
+  referenced: ReadonlySet<string>, footnotes: readonly FootnoteDefinition[],
 ): string[] | null {
   const identifiers = new Set<string>();
   for (const definition of footnotes) {
     if (identifiers.has(definition.identifier)) return null;
     identifiers.add(definition.identifier);
   }
-  const referenceOrder: string[] = [];
-  const referenced = new Set<string>();
-  for (const identifier of collectFootnoteReferences(children)) {
-    if (!referenced.has(identifier)) {
-      referenced.add(identifier);
-      referenceOrder.push(identifier);
-    }
-  }
-  for (const identifier of referenceOrder) if (!identifiers.has(identifier)) return null;
-  const orderedReferenced = referenceOrder.filter((identifier) => identifiers.has(identifier));
-  const orderedUnused = [...identifiers].filter((identifier) => !referenced.has(identifier)).sort(compareAscii);
-  return [...orderedReferenced, ...orderedUnused];
+  for (const identifier of referenced) if (!identifiers.has(identifier)) return null;
+  return [...referenced, ...unusedInOrder(identifiers, referenced)];
 }
 
 /**
@@ -170,8 +158,8 @@ export function canonicalFootnoteOrder(
  * identical in JS and a Rust port. It uses an explicit work stack, so a deep
  * AST cannot overflow the host call stack.
  */
-export function collectFootnoteReferences(root: unknown): string[] {
-  return collectFootnoteReferenceEntries(root).map((entry) => entry.identifier);
+export function collectFootnoteReferences(root: unknown, work: InlineWork): string[] {
+  return collectFootnoteReferenceEntries(root, work).map((entry) => entry.identifier);
 }
 
 interface FootnoteReferenceEntry {
@@ -180,11 +168,12 @@ interface FootnoteReferenceEntry {
 }
 
 /** Like {@link collectFootnoteReferences}, but keeps each reference's node for range lookups. */
-function collectFootnoteReferenceEntries(root: unknown): FootnoteReferenceEntry[] {
+function collectFootnoteReferenceEntries(root: unknown, work: InlineWork): FootnoteReferenceEntry[] {
   const out: FootnoteReferenceEntry[] = [];
   const stack: unknown[] = [];
   pushReversed(stack, Array.isArray(root) ? root : [root]);
   while (stack.length > 0) {
+    work.step();
     const node = stack.pop();
     if (node === null || typeof node !== 'object') continue;
     const record = node as Record<string, unknown>;
@@ -209,6 +198,7 @@ function asArray(value: unknown): readonly unknown[] {
 function orderedChildren(node: Record<string, unknown>): readonly unknown[] {
   switch (node['type']) {
     case 'document':
+    case 'tableCell': case 'gridCell': case 'listItem':
     case 'paragraph':
     case 'heading':
     case 'em': case 'strong': case 'deletion': case 'obsolete': case 'insert': case 'mark':
@@ -227,33 +217,13 @@ function orderedChildren(node: Record<string, unknown>): readonly unknown[] {
       const blocks = asArray(node['children']).map((entry) => (entry as Record<string, unknown> | null)?.['block']);
       return [...blocks, ...asArray(node['attribution'])];
     }
-    case 'list': {
-      const out: unknown[] = [];
-      for (const item of asArray(node['items'])) out.push(...asArray((item as Record<string, unknown>)['children']));
-      return out;
-    }
-    case 'table':
-      return cellChildren([node['head'], ...asArray(node['body'])]);
-    case 'grid':
-      return cellChildren([...asArray(node['header']), ...asArray(node['rows'])]);
+    case 'list': return asArray(node['items']);
+    case 'table': return [node['head'], ...asArray(node['body'])];
+    case 'grid': return [...asArray(node['header']), ...asArray(node['rows'])];
+    case 'tableRow': case 'gridRow': return asArray(node['cells']);
     default:
       return [];
   }
-}
-
-/** Flatten every cell's inline/block children across the given rows, in order. */
-function cellChildren(rows: readonly unknown[]): unknown[] {
-  const out: unknown[] = [];
-  for (const row of rows) {
-    for (const cell of asArray((row as Record<string, unknown> | null)?.['cells'])) {
-      out.push(...asArray((cell as Record<string, unknown>)['children']));
-    }
-  }
-  return out;
-}
-
-function containsFootnoteReference(nodes: readonly unknown[]): boolean {
-  return collectFootnoteReferences(nodes).length > 0;
 }
 
 function isIdentifierCode(code: number): boolean {
@@ -261,6 +231,6 @@ function isIdentifierCode(code: number): boolean {
     (code >= 0x61 && code <= 0x7a) || code === 0x5f || code === 0x2d;
 }
 
-function compareAscii(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+function unusedInOrder(identifiers: Iterable<string>, referenced: ReadonlySet<string>): string[] {
+  return asciiOrder(Array.from(identifiers).filter(id => !referenced.has(id)));
 }

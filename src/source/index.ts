@@ -6,7 +6,7 @@
 export { normalizeTransport, isCanonicalTransport, rawOffsetProjector } from './transport.ts';
 export type { TransportReport } from './transport.ts';
 
-export { LineReader } from './lines.ts';
+export { LineReader, LineCursor } from './lines.ts';
 export type { PhysicalLine } from './lines.ts';
 
 export { LineMap, codePointCount } from './position.ts';
@@ -53,6 +53,6 @@ export function openSource(raw: string): Source {
     transport: report,
     lines: new LineReader(text),
     sourceMap: new LineMap(publicSource),
-    toSourceOffset: rawOffsetProjector(report),
+    toSourceOffset: rawOffsetProjector(report, text),
   };
 }

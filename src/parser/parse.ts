@@ -1,16 +1,50 @@
+import { InlineWork, InlineWorkExceeded, inlineWorkLimit } from './inline/work.ts';
 import type { Container, Document, DocumentBlock, ErrorBlock, FootnoteDefinition, RecoveryDocument } from '../ast.ts';
 import { DiagnosticSink } from '../diagnostics.ts';
 import { createSourceAnnotationBuilder, type ParserOptions, type ParseResult, type SourceAnnotationBuilder } from '../parser-contract.ts';
 import { openSource } from '../source/index.ts';
-import { recognizeBlock } from './blocks.ts';
-import { isIdentifier, parseStandaloneSuffix } from './block-id.ts';
-import { recognizeFootnoteDefinition, resolveFootnotes } from './footnotes.ts';
+import { frameLimitExceeded, recognizeBlock, sequenceScope, type BlockState, type BlockWork, type NextLine } from './blocks.ts';
+import { lineStart } from './line-start.ts';
+import { attachStandaloneId, isIdentifier } from './block-id.ts';
+import { readFootnoteDefinition, resolveFootnotes } from './footnotes.ts';
 import { checkParsedCanonical } from './canonical.ts';
-import { exceedsGridMatrixBudget } from './grid.ts';
+import { matrixSlotLimit } from './grid.ts';
+
+interface RecoveryRange {
+  start: number;
+  end: number;
+  error?: ErrorBlock;
+}
 
 const OFFSET_UNIT = 'utf16-code-unit' as const;
 
 export function parse(raw: string, options: ParserOptions = {}): ParseResult {
+  return parseBlocks(raw, options);
+}
+
+export function parseBlocks(raw: string, options: ParserOptions, work?: BlockWork): ParseResult {
+  return parseWithWork(raw, options, new InlineWork(inlineWorkLimit(raw.length)), work);
+}
+
+export function parseWithWork(raw: string, options: ParserOptions, inlineWork: InlineWork, work?: BlockWork): ParseResult {
+  try {
+    return readDocument(raw, options, inlineWork, work);
+  } catch (error) {
+    if (error instanceof InlineWorkExceeded) return resource(error.message);
+    throw error;
+  }
+}
+
+function resource(message: string): ParseResult {
+  return {
+    status: 'resource', offsetUnit: OFFSET_UNIT,
+    diagnostics: [{ category: 'resource', severity: 'error', message }],
+  };
+}
+
+function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWork, work?: BlockWork): ParseResult {
+  // Normalize and index the physical source before classifying its blocks.
+  inlineWork.step(1 + raw.length);
   const source = openSource(raw);
   const { text, lines, transport } = source;
   const annotations = createSourceAnnotationBuilder(source);
@@ -24,21 +58,30 @@ export function parse(raw: string, options: ParserOptions = {}): ParseResult {
   const children: DocumentBlock[] = [];
   const recoveryChildren: Array<DocumentBlock | ErrorBlock> = [];
   const footnoteDefinitions: FootnoteDefinition[] = [];
-  // where each definition stands in the normalized text, for the recovery of a duplicate
-  const footnoteSpans = new Map<FootnoteDefinition, readonly [number, number]>();
+  // Keep source order here. Duplicate definitions become error blocks later, in diagnostic order.
+  const recoveryRanges: RecoveryRange[] = [];
+  const footnoteRanges = new Map<FootnoteDefinition, RecoveryRange>();
   let failed = false;
   let nodeCount = 0;
   let separatedByBlank = true;
 
-  const resource = (message: string): ParseResult => ({
-    status: 'resource', offsetUnit: OFFSET_UNIT,
-    diagnostics: [{ category: 'resource', severity: 'error', message }],
-  });
+  function addError(reason: string, range: RecoveryRange): void {
+    range.error = { type: 'errorBlock', reason, rawContent: '' };
+    recoveryChildren.push(range.error);
+  }
+  function recover(reason: string, start: number, end: number): void {
+    const range = { start, end };
+    recoveryRanges.push(range);
+    addError(reason, range);
+    failed = true;
+    nodeCount += 1;
+  }
+
   if (options.resourceBudget?.maxSourceBytes !== undefined && utf8ByteLength(raw) > options.resourceBudget.maxSourceBytes) {
     return resource('source byte budget exceeded');
   }
-  const maxStructuralFrames = options.resourceBudget?.maxFrames ?? 1000;
-  if (maximumStructuralFrames(text) > maxStructuralFrames) return resource('structural frame budget exceeded');
+  const frameLimit = options.resourceBudget?.maxFrames ?? 1000;
+  if (frameLimit < 0) return resource(frameLimitExceeded.message);
   const transportFault = transport.loneCrOffsets.length > 0
     ? 'lone CR is not valid Markanto transport'
     : transport.firstLoneSurrogateOffset >= 0
@@ -55,103 +98,99 @@ export function parse(raw: string, options: ParserOptions = {}): ParseResult {
     return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain(), recovery, annotations: annotations.seal() };
   }
 
+  const state: BlockState = { text, annotations, onAdvisory, inlineWork, frameLimit, matrixLimit: matrixSlotLimit(options.resourceBudget) };
+  if (options.errorRecovery === true) state.recovery = {};
+  if (work) state.work = work;
+  const scope = sequenceScope(state, 'document');
+  let next: NextLine | undefined;
   while (!lines.atEnd) {
+    const first = next;
+    next = undefined;
     const current = lines.current!;
-    if (lines.isWhitespaceOnly(current)) {
-      lines.advance();
+    const start = lineStart(text, current, lines.peek(1), scope, 'first');
+    if (start.kind === 'blank') {
+      lines.takeBlankLines();
       separatedByBlank = true;
       continue;
     }
-    const standalone = parseStandaloneSuffix(text.slice(current.start, current.contentEnd));
-    if (standalone.kind !== 'not-suffix') {
+    if (start.kind === 'suffix') {
       lines.advance();
-      const message = standalone.kind === 'valid' && separatedByBlank
+      const message = start.id !== undefined && separatedByBlank
         ? 'block id after blank line'
         : 'invalid block id suffix';
       diagnostics.syntaxError({ message, range: spanFor(current.start, current.contentEnd) });
       if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-      const error: ErrorBlock = { type: 'errorBlock', reason: message, rawContent: text.slice(current.start, current.contentEnd) };
-      annotations.set(error, current.start, current.contentEnd);
-      recoveryChildren.push(error);
-      nodeCount += 1;
-      failed = true;
+      recover(message, current.start, current.contentEnd);
       separatedByBlank = false;
       if (options.resourceBudget?.maxNodes !== undefined && nodeCount > options.resourceBudget.maxNodes) return resource('node budget exceeded');
       continue;
     }
-    const footnote = recognizeFootnoteDefinition(current, text, annotations, onAdvisory);
-    if (footnote !== null) {
+    if (start.kind === 'footnote') {
+      const footnote = readFootnoteDefinition(current, state, start, first?.facts.tables);
       lines.advance();
       if ('error' in footnote) {
         const range = spanFor(footnote.start, footnote.end);
         if (footnote.category === 'semantic') diagnostics.semanticError({ message: footnote.error, range });
         else diagnostics.syntaxError({ message: footnote.error, range });
         if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-        const error: ErrorBlock = { type: 'errorBlock', reason: footnote.error, rawContent: text.slice(footnote.start, footnote.end) };
-        annotations.set(error, footnote.start, footnote.end);
-        recoveryChildren.push(error);
-        nodeCount += 1;
-        failed = true;
+        recover(footnote.error, footnote.start, footnote.end);
       } else {
+        if (options.errorRecovery === true) {
+          const range = { start: current.start, end: footnote.end };
+          recoveryRanges.push(range);
+          footnoteRanges.set(footnote.node, range);
+        }
         const suffixLine = lines.current;
         if (suffixLine !== null) {
-          const suffix = parseStandaloneSuffix(text.slice(suffixLine.start, suffixLine.contentEnd));
-          if (suffix.kind === 'valid') {
+          const suffix = lineStart(text, suffixLine, lines.peek(1), scope, 'first');
+          if (suffix.kind === 'suffix' && suffix.id !== undefined) {
             lines.advance();
             footnote.node.id = suffix.id;
             // The `{#id}` suffix is a postfix of the carrier block (parser
             // contract boundary rule), so extend the definition's range over it.
             annotations.set(footnote.node, current.start, suffixLine.contentEnd);
-          } else if (suffix.kind === 'invalid') {
+          } else if (suffix.kind === 'suffix') {
             lines.advance();
             const message = 'invalid block id suffix';
             diagnostics.syntaxError({ message, range: spanFor(suffixLine.start, suffixLine.contentEnd) });
             if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-            const error: ErrorBlock = { type: 'errorBlock', reason: message, rawContent: text.slice(suffixLine.start, suffixLine.contentEnd) };
-            annotations.set(error, suffixLine.start, suffixLine.contentEnd);
-            recoveryChildren.push(error);
-            nodeCount += 1;
-            failed = true;
+            recover(message, suffixLine.start, suffixLine.contentEnd);
           }
         }
         footnoteDefinitions.push(footnote.node);
-        footnoteSpans.set(footnote.node, [current.start, footnote.end]);
         nodeCount += footnote.nodeCount;
       }
       separatedByBlank = false;
       if (options.resourceBudget?.maxNodes !== undefined && nodeCount > options.resourceBudget.maxNodes) return resource('node budget exceeded');
       continue;
     }
-    const result = recognizeBlock(lines, text, annotations, 'document', undefined, onAdvisory);
+    const result = recognizeBlock(lines, state, scope, start, first);
+    next = result.next;
+    if (result.status === 'resource') return resource(result.message);
     if (result.status === 'error') {
       // a recogniser that failed without reading on would be asked about the same line forever (review 2026-11-09):
       // the scanner goes forward
       if (lines.current !== null && lines.current.number === current.number) lines.advance();
-      const range = spanFor(result.start, result.safeEnd);
-      if (result.category === 'semantic') diagnostics.semanticError({ message: result.message, range });
-      else diagnostics.syntaxError({ message: result.message, range });
-      if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-      // from where the failed block began consuming: nothing it read is lost (spec 7.5)
-      const from = result.from ?? result.start;
-      const error: ErrorBlock = { type: 'errorBlock', reason: result.message, rawContent: text.slice(from, result.safeEnd) };
-      annotations.set(error, from, result.safeEnd);
-      recoveryChildren.push(error);
-      nodeCount += 1;
-      failed = true;
+      for (const part of [result, ...(result.following ?? [])]) {
+        if (part.status === 'ok') {
+          recoveryChildren.push(part.node);
+          nodeCount += part.nodeCount;
+          continue;
+        }
+        diagnostics.report(part.category ?? 'syntax', 'error', { message: part.message, range: spanFor(part.start, part.safeEnd) });
+        if (!state.recovery) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
+        recover(part.message, part.from ?? part.start, part.recoveryEnd ?? part.safeEnd);
+      }
       separatedByBlank = false;
     } else {
       let blockEnd = result.end;
-      const suffixLine = lines.current;
+      const suffixLine = result.trailingBlank ? null : lines.current;
       if (suffixLine !== null) {
-        const suffix = parseStandaloneSuffix(text.slice(suffixLine.start, suffixLine.contentEnd));
-        if (suffix.kind !== 'not-suffix') {
+        const suffix = lineStart(text, suffixLine, lines.peek(1), scope, 'first');
+        if (suffix.kind === 'suffix') {
+          next = undefined;
           lines.advance();
-          const eligible = result.node.type === 'paragraph' || result.node.type === 'codeBlock' || result.node.type === 'mathBlock' ||
-            result.node.type === 'imageBlock' || result.node.type === 'videoBlock' || result.node.type === 'audioBlock' ||
-            result.node.type === 'embedBlock' || result.node.type === 'downloadBlock' || result.node.type === 'quoteRegion' || result.node.type === 'list' || result.node.type === 'table' ||
-            result.node.type === 'container';
-          if (eligible && suffix.kind === 'valid') {
-            result.node.id = suffix.id;
+          if (attachStandaloneId(result.node, suffix.id)) {
             blockEnd = suffixLine.contentEnd;
           } else {
             annotations.set(result.node, result.start, result.end);
@@ -161,11 +200,7 @@ export function parse(raw: string, options: ParserOptions = {}): ParseResult {
             const message = 'invalid block id suffix';
             diagnostics.syntaxError({ message, range: spanFor(suffixLine.start, suffixLine.contentEnd) });
             if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-            const error: ErrorBlock = { type: 'errorBlock', reason: message, rawContent: text.slice(suffixLine.start, suffixLine.contentEnd) };
-            annotations.set(error, suffixLine.start, suffixLine.contentEnd);
-            recoveryChildren.push(error);
-            nodeCount += 1;
-            failed = true;
+            recover(message, suffixLine.start, suffixLine.contentEnd);
             separatedByBlank = false;
             if (options.resourceBudget?.maxNodes !== undefined && nodeCount > options.resourceBudget.maxNodes) return resource('node budget exceeded');
             continue;
@@ -176,43 +211,43 @@ export function parse(raw: string, options: ParserOptions = {}): ParseResult {
       children.push(result.node);
       recoveryChildren.push(result.node);
       nodeCount += result.nodeCount;
-      separatedByBlank = false;
-      if (result.node.type === 'container' &&
-          exceedsGridMatrixBudget({ children: [result.node], footnotes: [] }, options.resourceBudget)) {
-        return resource('grid matrix slot budget exceeded');
-      }
+      separatedByBlank = result.trailingBlank === true;
     }
     if (options.resourceBudget?.maxNodes !== undefined && nodeCount > options.resourceBudget.maxNodes) {
       return resource('node budget exceeded');
     }
   }
 
-  const footnoteResolution = resolveFootnotes(children, footnoteDefinitions, diagnostics, annotations);
+  const footnoteResolution = resolveFootnotes(children, footnoteDefinitions, diagnostics, annotations, inlineWork);
   const idsUnique = checkBlockIdUniqueness(children, footnoteDefinitions, diagnostics, annotations);
 
   if (failed || !footnoteResolution.ok || !idsUnique) {
-    // a duplicate footnote definition is no footnote; the recovery keeps its text (review 2026-11-09)
-    for (const duplicate of footnoteResolution.duplicates) {
-      const [start, end] = footnoteSpans.get(duplicate)!;
-      const error: ErrorBlock = {
-        type: 'errorBlock',
-        reason: `duplicate footnote definition [^${duplicate.identifier}]`,
-        rawContent: text.slice(start, end),
-      };
-      annotations.set(error, start, end);
-      recoveryChildren.push(error);
-    }
-    const recovery: RecoveryDocument = { type: 'recoveryDocument', children: recoveryChildren, footnotes: footnoteResolution.footnotes };
-    annotations.set(recovery, 0, text.length);
     if (options.errorRecovery !== true) {
       return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
     }
+    for (const duplicate of footnoteResolution.duplicates) {
+      addError(`duplicate footnote definition [^${duplicate.identifier}]`, footnoteRanges.get(duplicate)!);
+    }
+    // Lookahead can diagnose through a closer the scanner has yet to consume. Give the
+    // next error its own source, slicing only after all owners (including duplicates) are known.
+    let nextStart = text.length;
+    for (let i = recoveryRanges.length - 1; i >= 0; i -= 1) {
+      const { error, start, end } = recoveryRanges[i]!;
+      if (error === undefined) continue;
+      const ownedEnd = Math.min(end, nextStart);
+      error.rawContent = text.slice(start, ownedEnd);
+      annotations.set(error, start, ownedEnd);
+      nextStart = start;
+    }
+    const recovery: RecoveryDocument = { type: 'recoveryDocument', children: recoveryChildren, footnotes: footnoteResolution.footnotes };
+    annotations.set(recovery, 0, text.length);
     return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain(), recovery, annotations: annotations.seal() };
   }
   const document: Document = { type: 'document', children, footnotes: footnoteResolution.footnotes };
   annotations.set(document, 0, text.length);
   if (options.strict === true) {
-    const canonical = checkParsedCanonical(raw, document);
+    const canonical = checkParsedCanonical(raw, document, inlineWork, transport);
+    if (canonical.status === 'resource') return { status: 'resource', offsetUnit: OFFSET_UNIT, diagnostics: canonical.diagnostics };
     if (canonical.status !== 'canonical') {
       // Noncanonical input has valid semantics, so recovery has nothing to recover.
       return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: canonical.diagnostics };
@@ -261,7 +296,6 @@ function checkBlockIdUniqueness(
   return ok;
 }
 
-/** Conservative, allocation-free guard before recursive logical-line parsing. */
 /**
  * UTF-8 byte length of a JS (UTF-16) string, computed directly so the Rust port
  * measures the same quantity `ResourceBudget.maxSourceBytes` names (bytes, not
@@ -280,23 +314,4 @@ function utf8ByteLength(text: string): number {
     } else bytes += 3;
   }
   return bytes;
-}
-
-function maximumStructuralFrames(text: string): number {
-  let maximum = 0; let lineStart = 0;
-  for (let index = 0; index <= text.length; index += 1) {
-    if (index !== text.length && text.charCodeAt(index) !== 0x0a) continue;
-    let cursor = lineStart; let frames = 0;
-    while (cursor < index && text.charCodeAt(cursor) === 0x20) cursor += 1;
-    frames += Math.floor((cursor - lineStart) / 2);
-    while (cursor < index && text.charCodeAt(cursor) === 0x3e) {
-      frames += 1; cursor += 1; if (text.charCodeAt(cursor) === 0x20) cursor += 1;
-      while (cursor < index && text.charCodeAt(cursor) === 0x20) cursor += 1;
-    }
-    const code = text.charCodeAt(cursor);
-    if (code === 0x2d || code === 0x2a || code === 0x2b || code === 0x3a || code >= 0x30 && code <= 0x39) frames += 1;
-    if (frames > maximum) maximum = frames;
-    lineStart = index + 1;
-  }
-  return maximum;
 }

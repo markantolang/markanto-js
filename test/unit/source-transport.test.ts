@@ -52,6 +52,13 @@ test('rawOffsetProjector undoes the CRLF collapse; BOM and lone CR do not shift'
   assert.equal(toRaw(3), 4); // just after it -> +1
   assert.equal(toRaw(6), 8); // after both -> +2
 
+  const mixed = normalizeTransport('a\r\n'.repeat(80) + 'x'.repeat(200) + '\r\nend');
+  const indexed = rawOffsetProjector(mixed.report, mixed.text);
+  const independent = rawOffsetProjector(mixed.report);
+  for (let offset = mixed.text.length; offset >= 0; offset -= 1) {
+    assert.equal(indexed(offset), independent(offset));
+  }
+
   // a lone CR is a 1:1 rewrite -> no shift
   const lone = rawOffsetProjector(normalizeTransport('a\rb\n').report);
   assert.equal(lone(3), 3);

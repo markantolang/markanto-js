@@ -54,7 +54,7 @@ export interface TransportReport {
 }
 
 /** UTF-16 code-unit offset of the first unpaired surrogate, or -1. */
-function firstLoneSurrogate(text: string): number {
+export function firstLoneSurrogate(text: string): number {
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
     if (code >= 0xd800 && code <= 0xdbff) {
@@ -145,14 +145,31 @@ export function normalizeTransport(raw: string): {
  */
 export function rawOffsetProjector(
   report: TransportReport,
+  normalizedText?: string,
 ): (normalizedOffset: number) => number {
   const crlf = report.crlfOffsets;
   if (crlf.length === 0) return (n) => n;
+  // During parsing the source bounds the size of the index. Standalone report queries can
+  // also use this function without allocating space for source text they do not own.
+  const width = 64;
+  const first = crlf[0]!;
+  const last = crlf[crlf.length - 1]!;
+  const checkpoints: number[] = [];
+  if (normalizedText !== undefined && first >= 0 && last < normalizedText.length) {
+    let index = 0;
+    for (let offset = first; offset <= last; offset += width) {
+      while (index < crlf.length && crlf[index]! < offset) index += 1;
+      checkpoints.push(index);
+    }
+  }
   return (n) => {
-    let lo = 0;
-    let hi = crlf.length;
+    if (n <= first) return n;
+    if (n > last) return n + crlf.length;
+    const bucket = Math.floor((n - first) / width);
+    let lo = checkpoints[bucket] ?? 0;
+    let hi = checkpoints[bucket + 1] ?? crlf.length;
     while (lo < hi) {
-      const mid = (lo + hi) >> 1;
+      const mid = Math.floor((lo + hi) / 2);
       if (crlf[mid]! < n) lo = mid + 1;
       else hi = mid;
     }

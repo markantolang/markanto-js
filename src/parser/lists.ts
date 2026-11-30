@@ -1,33 +1,48 @@
-import type { List, ListItem, ListKind } from '../ast.ts';
-import { SourceAnnotationBuilder } from '../parser-contract.ts';
-import { LineMap, LineReader, type PhysicalLine } from '../source/index.ts';
-import type { BlockResult, ContainerContext, Advisory } from './blocks.ts';
-import { isAsciiBlankCode, parseBlockSequence } from './blocks.ts';
-import { codeFenceCloser, codeFenceOpener, commentClosesOnLine, commentContentStart } from './grid.ts';
-import { transferAnnotations } from './annotation-transfer.ts';
+import type { InlineWork } from './inline/work.ts';
+import type { Inline, List, ListItem, ListKind } from '../ast.ts';
+import type { LineCursor, PhysicalLine } from '../source/index.ts';
+import type { BlockResult, BlockFrame, BlockState } from './blocks.ts';
+import { frameLimitExceeded, isAsciiBlankCode, leadingSpaces, onlyAsciiBlank, sequenceScope } from './blocks.ts';
+import type { PrefixedLine } from '../source/lines.ts';
+import { lineStart, type LineScope } from './line-start.ts';
 
 const TASK_PREFIX_LENGTH = 4;
 
 export interface ListMarker {
-  readonly indent: number; readonly kind: ListKind; readonly contentStart: number;
+  readonly punctuation: number; readonly indent: number; readonly kind: ListKind; readonly contentStart: number;
   readonly number?: number; readonly task?: 'open' | 'done';
 }
-type MarkerResult = ListMarker | { readonly error: string } | null;
+/** A marker at a line start, or the error of a malformed one: either way the line is a list's, not a paragraph's. */
+export type ScannedMarker = ListMarker | { readonly error: string; readonly punctuation: number; readonly headerCandidate?: true };
+type MarkerResult = ScannedMarker | null;
 
-export function scanListMarker(text: string, line: PhysicalLine): MarkerResult {
-  let cursor = line.start;
-  while (cursor < line.contentEnd && text.charCodeAt(cursor) === 0x20) cursor += 1;
-  if (text.charCodeAt(cursor) !== 0x09) return scanMarkerAt(text, line, cursor);
+export function taskState(text: string, start: number, end: number): 'open' | 'done' | undefined {
+  if (start + 2 >= end || text[start] !== '[' || text[start + 2] !== ']') return undefined;
+  const state = text[start + 1];
+  return state === ' ' ? 'open' : state === 'x' || state === 'X' ? 'done' : undefined;
+}
+
+export function taskLabel(node: Inline | undefined): boolean {
+  if (node?.type !== 'link' || node.download || node.children.length !== 1 || node.children[0]?.type !== 'text') return false;
+  const label = '[' + node.children[0].value + ']';
+  return label.length === 3 && taskState(label, 0, label.length) !== undefined;
+}
+
+export function scanListMarker(text: string, line: PhysicalLine, work?: InlineWork): MarkerResult {
+  const cursor = line.start + leadingSpaces(text, line);
+  if (text.charCodeAt(cursor) !== 0x09) return scanMarkerAt(text, line, cursor, work);
   // A tab in the indentation is error 9.5 only when a list marker follows it, an item's or one of the marker errors
   // of §9.13 (`\t- item`, `\t-x`): the structural error comes first (§7.4). Any other line is ordinary content whose
   // block reads the tab: `\t2026 report` and `\t*em*` are paragraphs, which drop it with the advisory of §1.2.
   let probe = cursor;
   while (probe < line.contentEnd && isAsciiBlankCode(text.charCodeAt(probe))) probe += 1;
-  return scanMarkerAt(text, line, probe) === null ? null : { error: 'tab in list indentation' };
+  work?.step(probe - cursor);
+  const marker = scanMarkerAt(text, line, probe, work);
+  return marker === null ? null : { error: 'tab in list indentation', punctuation: marker.punctuation };
 }
 
 /** The list marker at `markerStart`, the first character after the line's indentation. */
-function scanMarkerAt(text: string, line: PhysicalLine, markerStart: number): MarkerResult {
+function scanMarkerAt(text: string, line: PhysicalLine, markerStart: number, work?: InlineWork): MarkerResult {
   let cursor = markerStart;
   const indent = cursor - line.start;
   let kind: ListKind; let number: number | undefined;
@@ -35,163 +50,143 @@ function scanMarkerAt(text: string, line: PhysicalLine, markerStart: number): Ma
   if (code === 0x2d || code === 0x2a || code === 0x2b || code === 0x3a) {
     if (code === 0x2d && text.charCodeAt(cursor + 1) === 0x2d) return null;
     if ((code === 0x2a || code === 0x2b) && cursor + 1 < line.contentEnd && text.charCodeAt(cursor + 1) !== 0x20) return null;
-    // `:::tldr`: a fence the container recogniser declined, since its name follows without a space (§2.7.5); the
-    // line stays an error, said as what it most likely meant
-    if (code === 0x3a && indent === 0) {
-      let run = cursor;
-      while (run < line.contentEnd && text.charCodeAt(run) === 0x3a) run += 1;
-      if (run - cursor >= 3 && run < line.contentEnd && !isAsciiBlankCode(text.charCodeAt(run))) {
-        return { error: "a fenced container's name follows its fence after a space" };
-      }
-    }
     kind = code === 0x3a ? 'definition' : 'unordered'; cursor += 1;
   } else if (code >= 0x30 && code <= 0x39) {
     const numberStart = cursor;
     while (cursor < line.contentEnd) { const digit = text.charCodeAt(cursor); if (digit < 0x30 || digit > 0x39) break; cursor += 1; }
+    work?.step(cursor - numberStart);
     const delimiter = text.charCodeAt(cursor);
     if (delimiter !== 0x2e && delimiter !== 0x29) return null;
     // a digit after the delimiter makes a number, never a marker: `3.14`, `2.0` (§9.3.1)
     const next = text.charCodeAt(cursor + 1);
     if (cursor + 1 < line.contentEnd && next >= 0x30 && next <= 0x39) return null;
+    if (cursor + 1 < line.contentEnd && next !== 0x20) return missingSpace(text, line, cursor);
     const digits = text.slice(numberStart, cursor); cursor += 1;
     const normalized = stripZeros(digits);
-    if (normalized.length > 9 || Number(normalized) > 999_999_999) return { error: 'ordered list number exceeds range' };
+    if (normalized.length > 9 || Number(normalized) > 999_999_999) return { error: 'ordered list number exceeds range', punctuation: cursor - 1 };
     number = Number(normalized); kind = 'ordered';
   } else return null;
-  if (text.charCodeAt(cursor) !== 0x20) return { error: 'list marker requires a space after it' };
+  const punctuation = cursor - 1;
+  if (text.charCodeAt(cursor) !== 0x20) return missingSpace(text, line, punctuation);
   // more than one space is read as one (§9.3); the content column lies after all of them (§9.4)
+  const spacesStart = cursor;
   while (cursor < line.contentEnd && text.charCodeAt(cursor) === 0x20) cursor += 1;
-  if (cursor >= line.contentEnd) return { error: kind === 'definition' ? 'invalid definition marker spacing' : 'empty list item' };
-  let task: 'open' | 'done' | undefined;
-  if (kind !== 'definition' && text.charCodeAt(cursor) === 0x5b && cursor + 2 < line.contentEnd && text.charCodeAt(cursor + 2) === 0x5d) {
-    const state = text.charCodeAt(cursor + 1);
-    if (state === 0x20 || state === 0x78 || state === 0x58) {
-      if (text.charCodeAt(cursor + 3) !== 0x20 || cursor + TASK_PREFIX_LENGTH >= line.contentEnd) return { error: 'task marker requires one space and content' };
-      task = state === 0x20 ? 'open' : 'done'; cursor += TASK_PREFIX_LENGTH;
-    }
+  work?.step(cursor - spacesStart);
+  if (cursor >= line.contentEnd || text.charCodeAt(cursor) === 0x09 && onlyAsciiBlank(text, cursor, line.contentEnd, work)) {
+    return { error: kind === 'definition' ? 'invalid definition marker spacing' : 'empty list item', punctuation };
   }
-  return { indent, kind, contentStart: cursor, ...(number === undefined ? {} : { number }), ...(task === undefined ? {} : { task }) };
+  const task = kind === 'definition' ? undefined : taskState(text, cursor, line.contentEnd);
+  if (task !== undefined) {
+    if (text.charCodeAt(cursor + 3) !== 0x20 || cursor + TASK_PREFIX_LENGTH >= line.contentEnd) return { error: 'task marker requires one space and content', punctuation };
+    cursor += TASK_PREFIX_LENGTH;
+  }
+  return { punctuation, indent, kind, contentStart: cursor, ...(number === undefined ? {} : { number }), ...(task === undefined ? {} : { task }) };
 }
 
-export function startsList(text: string, line: PhysicalLine): boolean { return scanListMarker(text, line) !== null; }
+function missingSpace(text: string, line: PhysicalLine, punctuation: number): ScannedMarker {
+  const next = punctuation + 1;
+  return { error: 'list marker requires a space after it', punctuation,
+    ...(next < line.contentEnd && !isAsciiBlankCode(text.charCodeAt(next)) && { headerCandidate: true }) };
+}
 
-export function recognizeList(lines: LineReader, text: string, annotations: SourceAnnotationBuilder, context: ContainerContext, onAdvisory?: Advisory): BlockResult | null {
-  const opener = lines.current; if (opener === null) return null;
-  const first = scanListMarker(text, opener); if (first === null) return null;
+/** Project the next line of an open item at its logical baseline (§9.4, §9.6, §9.8).
+ * The child reader asks for literal lines only after it has taken a literal opener. */
+function itemPrefix(text: string, first: PhysicalLine, marker: ListMarker, outer: LineScope): PrefixedLine {
+  const contentColumn = marker.contentStart - first.start - (marker.task === undefined ? 0 : TASK_PREFIX_LENGTH);
+  // The first nested marker can move the continuation base. Later nested markers can
+  // stand on a different column. Keep both columns until the nested item ends (§9.8).
+  interface Columns { base: number; nested: number | null; sawNested: boolean }
+  function following(columns: Columns, hadBlank: boolean): PrefixedLine['following'] {
+    return (line, literal) => {
+      const { base, nested, sawNested } = columns;
+      const indent = leadingSpaces(text, line);
+      if (line.indentEnd === undefined) outer.work?.step(indent);
+      const indentEnd = line.start + indent;
+      const blank = indentEnd === line.contentEnd || text.charCodeAt(indentEnd) === 9 &&
+        onlyAsciiBlank(text, indentEnd, line.contentEnd, outer.work);
+      let strip: number;
+      let next = columns;
+      if (blank || literal === 'fence') {
+        strip = nested ?? base;
+        if (!blank && indent < strip) return null;
+        strip = Math.min(indent, strip);
+      } else {
+        // A nonblank line below two spaces, including every outer closer, ends the item.
+        if (indent < 2) return null;
+        const reachesNested = nested !== null && indent >= nested + 2;
+        const start = !reachesNested || indent < base ? lineStart(text, line, null, outer, 'first') : null;
+        const markerLine = start?.kind === 'list' && !('error' in start.marker);
+        if (reachesNested && (indent >= base || markerLine && !literal)) {
+          // A marker belongs to the innermost item it reaches even below the original continuation base (§9.4).
+          strip = nested;
+        } else if (markerLine && !literal) {
+          if (indent !== 2 && indent !== contentColumn && indent !== 4) {
+            return { kind: 'error', line: null, error: nestedIndentationMessage(indent, contentColumn) };
+          }
+          next = { base: indent === 2 || !sawNested ? indent : base, nested: indent, sawNested: true };
+          strip = indent;
+        } else {
+          if (indent < base) return null;
+          strip = base;
+          if (!hadBlank && !markerLine && indent <= base + 3) {
+            // A tight continuation loses its indentation (§9.6).
+            strip = indent;
+          } else if (nested !== null && indent - base >= 2) {
+            // Back at the parent (§9.9). Leave one space of surplus so the child
+            // ends and an introducer requiring the parent's exact baseline stays text.
+            strip = indent - 1;
+          }
+          if (!literal && nested !== null) next = { ...columns, nested: null };
+        }
+      }
+      return { kind: 'line', line: { ...line, start: line.start + strip, indentEnd },
+        blankIndent: next.nested ?? next.base, following: following(next, hadBlank || blank) };
+    };
+  }
+  return { kind: 'line', line: { number: first.number, start: marker.contentStart, end: first.end, contentEnd: first.contentEnd, terminated: first.terminated },
+    blankIndent: 2, following: following({ base: 2, nested: null, sawNested: false }, false) };
+}
+
+export function* recognizeList(lines: LineCursor, state: BlockState,
+  first: NonNullable<MarkerResult>, depth: number, scope: LineScope): BlockFrame<BlockResult> {
+  const { text, annotations } = state;
+  const opener = lines.current!;
   if ('error' in first) { lines.advance(); return fail(first.error, opener.start, opener.contentEnd); }
   if (first.indent !== 0) {
     lines.advance();
     return fail(`list marker indented ${spaces(first.indent)}: a list that is not nested in a list item starts without indentation`, opener.start, opener.contentEnd);
   }
+  if (depth > state.frameLimit) return frameLimitExceeded;
   const kind = first.kind; const items: ListItem[] = [];
-  // Item parsing is synchronous: one callback can use the current item's
-  // projection instead of allocating another closure for every sibling.
-  let itemSource: ReturnType<typeof buildVirtual>;
-  const onItemAdvisory: Advisory | undefined = onAdvisory === undefined ? undefined
-    : (message, start, end) => onAdvisory(message, itemSource.project(start), itemSource.project(end));
   let visiblePrevious = first.number ?? 1; let listEnd = opener.contentEnd; let nodeCount = 1;
+  const childScope = sequenceScope(state, 'list-item');
+  let trailingBlank = false;
+  let marker = first;
   while (lines.current !== null) {
-    const itemLine = lines.current; const marker = items.length === 0 ? first : scanListMarker(text, itemLine);
-    if (marker === null || 'error' in marker || marker.indent !== 0 || marker.kind !== kind) break;
-    if (marker.kind === 'ordered' && marker.number === undefined) break;
-    lines.advance();
-    const rows: Array<{ line: PhysicalLine; start: number }> = [{ line: itemLine, start: marker.contentStart }];
-    // The item's base (§9.8): two spaces, or the column of its first nested marker when that stands on the content
-    // column or four spaces in; a nested marker at two sets it back to two. A line below it ends the item.
-    let base = 2;
-    // The column of the open nested item, whose lines lose that column, so that it stands at 0 in the item's text.
-    // It is the base unless a later nested marker stands on another column §9.4 reads (`1. A`, `   - B`, `    - C`).
-    // Null before the first nested marker, and again after a line of this item has ended the nested list.
-    let nested: number | null = null;
-    let sawNested = false;
-    let inComment = false;
-    let literal: { char: number; length: number; strip: number } | null = null;
-    let afterBlank = false; let itemEnd = itemLine.contentEnd;
-    while (lines.current !== null) {
-      const line = lines.current;
-      if (line.contentEnd === line.start) { afterBlank = true; rows.push({ line, start: line.start }); itemEnd = line.contentEnd; lines.advance(); continue; }
-      const leading = leadingSpaces(text, line);
-      // Literal content loses only the structural prefix its opener lost. Its
-      // indentation, tabs, and marker-looking text are not list syntax.
-      if (literal !== null) {
-        if (leading < literal.strip) break;
-        const start = line.start + literal.strip;
-        if (
-          leading - literal.strip <= 3 &&
-          text.charCodeAt(line.start + leading) === literal.char &&
-          codeFenceCloser(text, { ...line, start }, literal.char, literal.length)
-        ) literal = null;
-        rows.push({ line, start }); itemEnd = line.contentEnd; lines.advance();
-        continue;
+    const itemLine = lines.current;
+    lines.enterPrefix(itemPrefix(text, itemLine, marker, scope));
+    let itemEnd = itemLine.contentEnd;
+    const parsed = yield { lines, depth, scope: childScope,
+      onBlock(_block, _start, end) { itemEnd = end; } };
+    if (parsed.status === 'error') {
+      itemEnd = Math.max(itemEnd, parsed.safeEnd);
+      // Keep the remaining indented lines of this failed item in its recovery block.
+      while (lines.current) {
+        const line = lines.advance()!;
+        if (!lines.isWhitespaceOnly(line)) itemEnd = line.contentEnd;
       }
-      const nextMarker = scanListMarker(text, line);
-      const isMarker = nextMarker !== null && !('error' in nextMarker);
-      if (isMarker && nextMarker.indent === 0) break;
-      const indent = leading;
-      let strip: number;
-      if (isMarker && !inComment && indent >= 2) {
-        if (nested !== null && indent >= nested + 2) strip = nested; // within the nested item, which reads it
-        else {
-          // a nested marker of this item, on a column §9.4 reads: two, the content column, or four spaces in;
-          // the task prefix is not part of the content column
-          const contentColumn = marker.contentStart - itemLine.start - (marker.task === undefined ? 0 : TASK_PREFIX_LENGTH);
-          if (indent !== 2 && indent !== contentColumn && indent !== 4) {
-            lines.advance();
-            return fail(nestedIndentationMessage(indent, contentColumn), opener.start, line.contentEnd);
-          }
-          if (indent === 2) base = 2;
-          else if (!sawNested) base = indent;
-          sawNested = true; nested = indent; strip = indent;
-        }
-      } else {
-        if (indent < base) break;
-        // A line two or more spaces past the open nested marker goes to that item, with or without a blank line
-        // before it, and the item reads it by the same rules with its own base (§9.8): a continuation line thus
-        // continues the deepest open item it reaches (§9.6), and a block after a blank line is that item's.
-        if (nested !== null && indent >= nested + 2) strip = nested;
-        else if (!afterBlank && !isMarker && indent <= base + 3) {
-          // A line of this item without a blank line before it: it loses all of its indentation, as a continuation
-          // line does (§9.6). With a nested list open it stands below that item's base and ends the list (§9.9).
-          strip = indent;
-          if (!inComment) nested = null;
-        } else {
-          // A line of this item itself, below the nested item's base: it ends
-          // the nested list. It keeps its surplus over the base, except that
-          // with a nested list open two or three spaces become one, which the
-          // nested item does not take and no block reads differently.
-          strip = nested !== null && indent - base >= 2 ? indent - 1 : base;
-          if (!inComment) nested = null;
-        }
-      }
-      const start = line.start + strip;
-      // A fence-looking line inside a comment is not a code/math opener.
-      if (inComment) {
-        if (commentClosesOnLine(text, line, start)) inComment = false;
-      } else if (leading - strip <= 3) {
-        // Only possible openers need a logical-line view. Ordinary prose and
-        // deeply indented literal text need neither a copy nor a fence scan.
-        const firstCode = text.charCodeAt(line.start + leading);
-        if (firstCode === 0x60 || firstCode === 0x7e) {
-          const fence = codeFenceOpener(text, { ...line, start });
-          // its content loses what this line's owner strips: the nested item's column, or the base
-          literal = fence === null ? null : { ...fence, strip: nested ?? base };
-        } else if (firstCode === 0x3c) {
-          const commentStart = commentContentStart(text, { ...line, start });
-          if (commentStart >= 0) inComment = !commentClosesOnLine(text, line, commentStart);
-        }
-      }
-      rows.push({ line, start: line.start + strip }); itemEnd = line.contentEnd; lines.advance();
     }
-    while (rows.length > 1 && rows.at(-1)!.line.contentEnd === rows.at(-1)!.line.start) rows.pop();
-    itemEnd = rows.at(-1)!.line.contentEnd;
-    const virtual = buildVirtual(rows, text);
-    itemSource = virtual;
-    const builder = new SourceAnnotationBuilder('utf16-code-unit', { text: virtual.text, sourceMap: new LineMap(virtual.text), toSourceOffset: (offset) => offset });
-    const parsed = parseBlockSequence(new LineReader(virtual.text), virtual.text, builder, () => false, 'list-item',
-      onItemAdvisory);
-    if (parsed.status === 'error') return { ...parsed, status: 'error', start: opener.start, safeEnd: itemEnd };
+    const prefixError = lines.leavePrefix();
+    if (parsed.status === 'resource') return parsed;
+    if (prefixError !== undefined) {
+      itemEnd = lines.advance()!.contentEnd;
+      if (parsed.status === 'ok') return fail(prefixError, opener.start, itemEnd);
+    }
+    if (parsed.status === 'error') return { ...parsed, start: opener.start, safeEnd: itemEnd };
     if (parsed.blocks.length === 0 || parsed.blocks[0]!.type !== 'paragraph') return fail('list item must begin with inline paragraph', opener.start, itemEnd);
-    for (const block of parsed.blocks) transferAnnotations(block, builder, annotations, virtual.project);
+    if (kind !== 'definition' && marker.task === undefined && taskLabel(parsed.blocks[0].children[0])) {
+      return fail('task marker requires one space and content', opener.start, itemEnd);
+    }
     const item: ListItem = {
       type: 'listItem',
       ...(kind === 'ordered' && items.length > 0 && marker.number !== visiblePrevious + 1 ? { value: marker.number } : {}),
@@ -201,18 +196,16 @@ export function recognizeList(lines: LineReader, text: string, annotations: Sour
     annotations.set(item, itemLine.start, itemEnd); items.push(item); nodeCount += parsed.nodeCount + 1;
     if (kind === 'ordered') visiblePrevious = marker.number!;
     listEnd = itemEnd;
+    trailingBlank = lines.current !== null && lines.lineAt(lines.current.number - 1)!.contentEnd > itemEnd;
+    const sibling = lines.current && lineStart(text, lines.current, lines.peek(1), scope, 'first');
+    if (sibling?.kind !== 'list' || 'error' in sibling.marker || sibling.marker.indent !== 0 || sibling.marker.kind !== kind) break;
+    marker = sibling.marker;
   }
-  if (items.length === 0) { const malformed = scanListMarker(text, lines.current ?? opener); if (malformed !== null && 'error' in malformed) { lines.advance(); return fail(malformed.error, opener.start, (lines.current ?? opener).contentEnd); } return null; }
   const node: List = { type: 'list', kind, ...(kind === 'ordered' && first.number !== 1 ? { start: first.number } : {}), items: items as List['items'] };
   annotations.set(node, opener.start, listEnd);
-  return { status: 'ok', node, start: opener.start, end: listEnd, nodeCount };
+  return { status: 'ok', node, start: opener.start, end: listEnd, nodeCount, trailingBlank };
 }
 
-function buildVirtual(rows: readonly { line: PhysicalLine; start: number }[], source: string): { text: string; project(offset: number): number } {
-  let text = ''; const offsets: number[] = [];
-  for (const row of rows) { for (let original = row.start; original < row.line.contentEnd; original += 1) { offsets[text.length] = original; text += source[original]!; } offsets[text.length] = row.line.contentEnd; if (row.line.terminated) { text += '\n'; offsets[text.length] = row.line.end; } }
-  return { text, project: (offset) => offsets[offset] ?? rows.at(-1)!.line.contentEnd };
-}
 /** §7.8: how far the marker stands from its parent's, and the columns §9.4 reads there. */
 function nestedIndentationMessage(indent: number, contentColumn: number): string {
   const columns = contentColumn === 2 || contentColumn === 4 ? 'two or four spaces in'
@@ -220,6 +213,5 @@ function nestedIndentationMessage(indent: number, contentColumn: number): string
   return `nested list marker indented ${spaces(indent)} from its parent's marker: a nested list is read ${columns}`;
 }
 function spaces(count: number): string { return count === 1 ? '1 space' : `${count} spaces`; }
-function leadingSpaces(text: string, line: PhysicalLine): number { let cursor = line.start; while (cursor < line.contentEnd && text.charCodeAt(cursor) === 0x20) cursor += 1; return cursor - line.start; }
 function stripZeros(value: string): string { let index = 0; while (index + 1 < value.length && value.charCodeAt(index) === 0x30) index += 1; return value.slice(index); }
 function fail(message: string, start: number, safeEnd: number, category: 'syntax' | 'semantic' = 'syntax'): BlockResult { return { status: 'error', message, start, safeEnd, category }; }

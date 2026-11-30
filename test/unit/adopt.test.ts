@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Document, Heading } from '../../src/ast.ts';
+import type { Document, Heading, List, Paragraph } from '../../src/ast.ts';
 import { adoptDocument, parse, validate } from '../../src/index.ts';
 
 function counter(): () => string {
@@ -16,6 +16,32 @@ function documentOf(source: string): Document {
   return result.document;
 }
 
+for (const depth of [1_000, 5_000]) {
+  test(`adoptDocument clones a list nested ${depth} levels deep`, () => {
+    const paragraph: Paragraph = { type: 'paragraph', children: [{ type: 'text', value: 'x' }] };
+    let list: List = { type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [paragraph] }] };
+    for (let i = 1; i < depth; i += 1) {
+      list = { type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [paragraph, list] }] };
+    }
+    const source: Document = { type: 'document', children: [list], footnotes: [] };
+    const result = adoptDocument(source, counter());
+    assert.equal(result.addedIds, 1);
+    assert.equal(list.id, undefined);
+    let copy = result.document.children[0];
+    assert.ok(copy?.type === 'list' && copy.id === 'g1');
+    for (let i = 1; i < depth; i += 1) {
+      copy = copy.items[0].children[1];
+      assert.ok(copy?.type === 'list' && copy.id === undefined);
+    }
+    assert.notEqual(copy.items[0].children[0], paragraph);
+    assert.deepEqual(copy.items[0].children, [paragraph]);
+    const limited = adoptDocument(source, () => assert.fail('budget exceeded before ID assignment'), { maxFrames: depth - 1 });
+    assert.ok(limited.status === 'resource' && limited.diagnostics[0]?.category === 'resource');
+    const exact = adoptDocument(source, counter(), { maxFrames: depth });
+    assert.ok(exact.status === 'ok' && exact.addedIds === 1);
+  });
+}
+
 test('adoptDocument fills every document-level block that lacks an id', () => {
   const source = documentOf('# One\n\nTwo.\n\n> Quote.\n');
   const { document, addedIds } = adoptDocument(source, counter());
@@ -23,6 +49,22 @@ test('adoptDocument fills every document-level block that lacks an id', () => {
   assert.deepEqual(document.children.map((child) => (child as { id?: string }).id), ['g1', 'g2', 'g3']);
   // The original is untouched.
   assert.equal((source.children[0] as { id?: string }).id, undefined);
+});
+
+test('adoptDocument rejects a cycle in the input tree', () => {
+  const list: List = { type: 'list', kind: 'unordered', items: [
+    { type: 'listItem', children: [{ type: 'paragraph', children: [{ type: 'text', value: 'x' }] }] },
+  ] };
+  list.items[0].children.push(list);
+  assert.throws(() => adoptDocument({ type: 'document', children: [list], footnotes: [] }, counter()), /cyclic document/u);
+});
+
+test('budgeted adoption reports node exhaustion and malformed shapes before generating IDs', () => {
+  const createId = () => assert.fail('unexpected ID assignment');
+  const limited = adoptDocument(documentOf('Text.\n'), createId, { maxNodes: 1 });
+  assert.equal(limited.status, 'resource');
+  const invalid = adoptDocument({ type: 'document', children: [null], footnotes: [] } as never, createId, {});
+  assert.equal(invalid.status, 'invalid');
 });
 
 test('adoptDocument never overwrites an explicit id and is idempotent', () => {

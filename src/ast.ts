@@ -619,6 +619,10 @@ export interface AdoptResult {
   addedIds: number;
 }
 
+export type BudgetedAdoptResult =
+  | ({ status: 'ok' } & AdoptResult)
+  | { status: 'resource' | 'invalid'; diagnostics: readonly Diagnostic[] };
+
 /**
  * ID generation policy is tooling, not language semantics. `createId` must
  * return values that satisfy the block-ID grammar (§5.2) and must eventually
@@ -649,20 +653,24 @@ export const isContainer = (node: unknown): node is Container =>
   ((node as { form?: unknown }).form === 'lined' ||
    (node as { form?: unknown }).form === 'fenced');
 
+const INLINE_TYPES = new Set<string>([
+  'text', 'softBreak', 'hardBreak', 'inlineCode', 'inlineMath',
+  'em', 'strong', 'deletion', 'obsolete', 'insert', 'mark', 'sup', 'sub',
+  'link', 'inlineImage', 'autolink', 'footnoteReference', 'metadataSpan',
+]);
+
 export const hasInlineType = (node: unknown): node is Inline => {
   if (typeof node !== 'object' || node === null || !('type' in node)) return false;
-  return new Set<string>([
-    'text', 'softBreak', 'hardBreak', 'inlineCode', 'inlineMath',
-    'em', 'strong', 'deletion', 'obsolete', 'insert', 'mark', 'sup', 'sub',
-    'link', 'inlineImage', 'autolink', 'footnoteReference', 'metadataSpan',
-  ]).has(String((node as { type: unknown }).type));
+  return INLINE_TYPES.has(String((node as { type: unknown }).type));
 };
+
+const DOCUMENT_BLOCK_TYPES = new Set<string>([
+  'heading', 'paragraph', 'horizontalRule', 'codeBlock', 'mathBlock',
+  'commentBlock', 'imageBlock', 'videoBlock', 'audioBlock', 'embedBlock',
+  'downloadBlock', 'quoteRegion', 'container', 'list', 'table',
+]);
 
 export const hasDocumentBlockType = (node: unknown): node is DocumentBlock => {
   if (typeof node !== 'object' || node === null || !('type' in node)) return false;
-  return new Set<string>([
-    'heading', 'paragraph', 'horizontalRule', 'codeBlock', 'mathBlock',
-    'commentBlock', 'imageBlock', 'videoBlock', 'audioBlock', 'embedBlock',
-    'downloadBlock', 'quoteRegion', 'container', 'list', 'table',
-  ]).has(String((node as { type: unknown }).type));
+  return DOCUMENT_BLOCK_TYPES.has(String((node as { type: unknown }).type));
 };

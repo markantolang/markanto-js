@@ -45,7 +45,35 @@ After outer structural context has been resolved, use this priority:
 
 Recognition operates on logical lines after structural indentation and quote
 prefixes are removed. Tables and typed lined container headers require at most one
-logical line of buffered lookahead.
+logical line of buffered lookahead. A separator is checked on characters.
+The row above it and subsequent body rows use the inline tables to locate
+delimiting pipes. The parser and the formatter's paragraph and tight-list
+guards use `tableHeader` to confirm a header and its separator together.
+Rendered lines use the classifier's `closer` and `grid` in their enclosing scope.
+
+A sequence keeps one `lineStart` value per logical line for steps 1 to 9.
+The classifier charges its character scans to the parser's work budget.
+Dispatch passes the measured marker and content offsets to the selected
+reader. Paragraph continuation and text-range lookahead use the same
+value. Both treat an underline after paragraph text as the Setext error.
+A prefix-stripped child has its own baseline and scope. List items reuse the
+classifier for their siblings. An item projects its prefix on demand, including
+the next line requested by an open literal. A trailing
+blank separates the list from an ID. The marker line needs content after
+its spaces. Tabs alone cannot supply it. An attached character after an
+ordered delimiter is checked before the numeric range, so a long numeric TYPE
+remains a lined-header candidate. A quote postfix takes its content start
+from the classifier after the active boundary check and ends at the line end. A typed lined start
+carries the parsed header. Its canonical spelling must pass the same
+introducer check used in validation. The quote prefix applies before every
+literal line (§3.15.3). Validation checks the direct placement of code, math and
+comments for a leading `>` that would change the level. The comment opener
+protects its first line.
+
+The writer asks the classifier of its rendered paragraph lines. It then
+checks each line against its finished successor with the same table and
+resource queries as the reader. The table check also covers the structural
+prefix of a tight nested list item.
 
 ## 4. Containers
 
@@ -134,6 +162,13 @@ star delimiters whenever safe.
 - typed-content mismatches are errors;
 - block captions use mandatory trailing hard break + one full emphasis carrier line.
 
+A primary with a multiline label fills no physical line. After reading the
+paragraph, the parser applies the validator's block-resource rule, including
+inside multiline labels and spans. A paragraph line containing only Unicode
+whitespace is a syntax error. Paragraphs, headings and cells strip Unicode
+edge whitespace from decoded Text (§7.7). The inline reader also strips it
+beside a break inside a label or span.
+
 Attribute matrix:
 
 - metadata span: `lang`, `data-*`
@@ -183,7 +218,14 @@ single-line owning context (heading, table cell, caption, attribution).
 `Obsolete`/`Insert`/`Mark` (`--`/`++`/`==`) and `Sup`/`Sub` stay strictly
 line-local. Inline code collapses each crossed line ending to one space.
 
-Balanced link destinations use counters/state, not backtracking regexes.
+One reader advances through an inline run. Each open label or wrapper owns a
+scope with a known end, its delimiter frames and its children. Closing the
+scope attaches one node to its parent and advances past the carrier.
+
+Run-wide tables supply the end of a label, destination, code span or wrapper.
+The first query builds the corresponding table from right to left. A scope
+compares the returned position with its own end. The row tokenizer and the
+canonical writer use the same boundary rules.
 
 At its permitted boundary, an unmatched `*`, `_`, `~~`, `--`, `++`, or `==`
 delimiter frame is resolved left-to-right into literal `Text` in normal mode.
@@ -259,18 +301,22 @@ node — is defined in `src/parser-contract.ts` and documented in
 
 ## Fenced-container Grid recognition
 
-After the outer fenced-container opener establishes its content baseline, the body
-starts in an explicit **undecided** state. Scan forward structurally for complete
-baseline marker lines `::`, `--`, and `==`, while honoring code/math/comment literal
-regions. The first such marker commits the body to Grid interpretation. If the outer
-closer arrives first, parse it as ordinary fenced-container content. `^` and `<` never
-trigger Grid mode by themselves.
+A fenced body starts as ordinary blocks with a possible Grid boundary on its
+baseline (§2.7.7). Its sequence reads to the first visible `::`, `--`, `==`
+or matching closer. A paragraph asks `GridCodeSpans` whether a separator lies
+in inline code. Reaching the closer first yields ordinary fenced content.
+Reaching a separator commits the blocks already read as the first cell and
+decides any pending ID fault at its original line (§5.3). If another block
+fails before this decision, the slot retains the readings in source order.
+Recovery can then emit both faults with their own ranges. Each subsequent
+sequence reads one cell. A cell consisting of one `^` or `<` line continues
+an anchor. A headerless 1×1 Grid has no Grid-triggering canonical surface.
 
-Do not implement this as parse-fail-rewind. Retain uncommitted source slices/cell
-candidates and deeply block-parse each final ordinary slice once after classification.
-A pre-trigger `^`/`<` is a continuation only if its complete resolved cell is exactly
-that marker. A headerless 1x1 Grid is not a valid semantic value because it has no
-Grid-triggering canonical surface.
+Reading reports a faulty child before the matrix check. With valid cells the
+matrix budget applies before span resolution. Geometry recovery includes the
+closer in the container's error block. When no later fence is long enough to
+close a container, recovery resumes after its opener. When all candidates
+belong to literals, the error block includes the body through end of input.
 
 `::` occurs at most once and partitions a non-empty header from a non-empty body.
 Header and body are independent matrices, so rowspan cannot cross the boundary.

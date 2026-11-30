@@ -1,10 +1,12 @@
+import { asciiAlnum } from './unicode.ts';
+import type { InlineWork } from './work.ts';
 import names from '../../../data/html-named-character-references-v0.1.0.json' with { type: 'json' };
 
 export type EntityResult = { kind: 'none' } | { kind: 'decoded'; value: string; end: number } |
   { kind: 'error'; message: string };
 const table: Readonly<Record<string, string>> = names;
 
-export function scanEntity(text: string, start: number, end: number): EntityResult {
+export function scanEntity(text: string, start: number, end: number, work: InlineWork): EntityResult {
   if (text.charCodeAt(start) !== 0x26 || start + 2 >= end) return { kind: 'none' };
   let cursor = start + 1;
   if (text.charCodeAt(cursor) === 0x23) {
@@ -15,6 +17,7 @@ export function scanEntity(text: string, start: number, end: number): EntityResu
     const maxDigits = radix === 10 ? 7 : 6;
     let value = 0;
     while (cursor < end && cursor - digits < maxDigits) {
+      work.step();
       const digit = digitValue(text.charCodeAt(cursor), radix);
       if (digit < 0) break;
       value = value * radix + digit; cursor += 1;
@@ -25,9 +28,13 @@ export function scanEntity(text: string, start: number, end: number): EntityResu
   }
   const nameStart = cursor;
   while (cursor < end && asciiAlnum(text.charCodeAt(cursor))) cursor += 1;
+  work.step(cursor - nameStart);
   if (cursor === nameStart || text.charCodeAt(cursor) !== 0x3b) return { kind: 'none' };
-  const value = table[text.slice(nameStart, cursor)];
-  if (value === undefined || !allowedString(value)) return { kind: 'none' };
+  const name = text.slice(nameStart, cursor);
+  if (!Object.hasOwn(table, name)) return { kind: 'none' };
+  const value = table[name]!;
+  work.step(value.length);
+  if (!allowedString(value)) return { kind: 'none' };
   return { kind: 'decoded', value, end: cursor + 1 };
 }
 
@@ -50,7 +57,4 @@ function digitValue(code: number, radix: number): number {
   if (radix === 16 && code >= 65 && code <= 70) return code - 55;
   if (radix === 16 && code >= 97 && code <= 102) return code - 87;
   return -1;
-}
-function asciiAlnum(code: number): boolean {
-  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }

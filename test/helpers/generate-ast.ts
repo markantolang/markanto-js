@@ -6,7 +6,7 @@
  *
  * `mulberry32` is re-exported so callers pin one seed.
  */
-import type { Document, DocumentBlock, Inline } from '../../src/ast.ts';
+import type { Document, DocumentBlock, FootnoteDefinition, List, ListItem, Paragraph } from '../../src/ast.ts';
 
 export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -18,86 +18,59 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-const WORDS = ['alpha', 'beta', 'gamma', 'value', 'note', 'item'];
-// Deliberately awkward Text payloads the parser would never hand back verbatim.
-const TEXT_ATOMS = [
-  'plain', 'a', 'x', 'two words', 'C:\\notepad', 'a & b', 'less < than', 'more > than',
-  '*', '_', '-', '--', '~', '^', '#', '###', ':', '::', '|', '1.', '10)', '3.14',
-  'a*b*c', '\\escaped', 'end#', '# start', 'trailing hash #', 'snake_case', 'mc^2',
-  '©', '×', '§', '•', '½', '\u00a0nbsp\u00a0trim',
+export const hostileText = [
+  'plain', 'two words', 'C:\\notepad', 'a & b', 'less < than', 'snake_case', '*', '_', '~', '^',
+  '* i', 'm*', '* *', 'a*!b', 'a*_x_', '-a', '[ ] t', '[x]', '|', 'a |', ': .',
+  '](1)', '[k](<(>)', '[k](bad', '\\', '--- {#v}', '--- {#}', '--', '==', '::', '\ufeff',
 ];
-const HREFS = ['', 'plain', '/root', '#frag', '$sym', 'a b', 'a\tb', 'a(b)c', 'a)b', 'has&amp;', 'https://ex.com/p'];
 
-interface Ctx { r: () => number; depth: number }
-const pick = <T>(ctx: Ctx, xs: readonly T[]): T => xs[Math.floor(ctx.r() * xs.length)]!;
-const chance = (ctx: Ctx, p: number): boolean => ctx.r() < p;
-const word = (ctx: Ctx): string => pick(ctx, WORDS);
-
-function text(ctx: Ctx): Inline {
-  return { type: 'text', value: pick(ctx, TEXT_ATOMS) };
-}
-
-function inlineNode(ctx: Ctx): Inline {
-  if (ctx.depth >= 4) return text(ctx);
-  const kind = pick(ctx, [
-    'text', 'text', 'text', 'em', 'strong', 'deletion', 'obsolete', 'insert', 'mark',
-    'inlineCode', 'sup', 'sub', 'link', 'inlineImage', 'autolink', 'metadataSpan',
-  ] as const);
-  const kids = (): Inline[] => {
-    const child = { ...ctx, depth: ctx.depth + 1 };
-    const n = 1 + Math.floor(child.r() * 2);
-    return Array.from({ length: n }, () => inlineNode(child));
+export function generateAst(random: () => number): Document {
+  const pick = <T>(values: readonly T[]): T => values[Math.floor(random() * values.length)]!;
+  const word = () => ({ type: 'text' as const, value: pick(hostileText) });
+  type Content = FootnoteDefinition['children'];
+  const inlines = (): Content => {
+    const payload = word();
+    const span = pick(['em', 'strong', 'mark', 'insert', 'obsolete', 'deletion'] as const);
+    const atom = pick<Content[number]>([
+      { type: 'inlineCode', value: payload.value }, { type: 'inlineMath', value: payload.value },
+      { type: 'sup', value: 'up' }, { type: 'sub', value: 'down' },
+      { type: 'autolink', kind: 'url', value: 'https://example.org' },
+      { type: 'link', href: pick(['', 'a b', 'x(y)', 'a)b']), children: [word()] },
+      { type: 'inlineImage', src: 'image', alt: [word()] },
+      { type: 'metadataSpan', attrs: { lang: 'en' }, children: [word()] },
+      { type: 'em', children: [{ type: 'strong', children: [word()] }] },
+    ]);
+    return pick<Content>([[payload], [{ type: span, children: [payload] }],
+      [{ type: 'em', children: [word()] }, { type: 'text', value: ' ' }, atom],
+      [atom, { type: 'text', value: ' ' }, { type: span, children: [payload] }]]);
   };
-  switch (kind) {
-    case 'em': return { type: 'em', children: kids() as [Inline, ...Inline[]] };
-    case 'strong': return { type: 'strong', children: kids() as [Inline, ...Inline[]] };
-    case 'deletion': return { type: 'deletion', children: kids() as [Inline, ...Inline[]] };
-    case 'obsolete': return { type: 'obsolete', children: kids() as [Inline, ...Inline[]] };
-    case 'insert': return { type: 'insert', children: kids() as [Inline, ...Inline[]] };
-    case 'mark': return { type: 'mark', children: kids() as [Inline, ...Inline[]] };
-    case 'inlineCode': return { type: 'inlineCode', value: `${word(ctx)} ${word(ctx)}` };
-    case 'sup': return { type: 'sup', value: word(ctx) };
-    case 'sub': return { type: 'sub', value: word(ctx) };
-    case 'link': return { type: 'link', href: pick(ctx, HREFS), children: kids(), ...(chance(ctx, 0.3) ? { title: word(ctx) } : {}) };
-    case 'inlineImage': return { type: 'inlineImage', src: pick(ctx, HREFS), alt: [text(ctx)] };
-    case 'autolink': return { type: 'autolink', kind: 'url', value: `https://example.com/${word(ctx)}` };
-    case 'metadataSpan': return { type: 'metadataSpan', attrs: { lang: 'de' }, children: kids() as [Inline, ...Inline[]] };
-    default: return text(ctx);
-  }
-}
-
-function inlineSeq(ctx: Ctx): [Inline, ...Inline[]] {
-  const n = 1 + Math.floor(ctx.r() * 4);
-  return Array.from({ length: n }, () => inlineNode(ctx)) as [Inline, ...Inline[]];
-}
-
-function block(ctx: Ctx): DocumentBlock {
-  const kind = pick(ctx, ['paragraph', 'paragraph', 'heading', 'hr', 'code', 'list', 'quote'] as const);
-  switch (kind) {
-    case 'heading': return { type: 'heading', level: (1 + Math.floor(ctx.r() * 6)) as 1, children: inlineSeq(ctx) as never };
-    case 'hr': return { type: 'horizontalRule' };
-    case 'code': return { type: 'codeBlock', value: `${word(ctx)}\n${word(ctx)}`, ...(chance(ctx, 0.5) ? { lang: 'js' } : {}) };
-    case 'list': {
-      const items = 1 + Math.floor(ctx.r() * 3);
-      return {
-        type: 'list', kind: pick(ctx, ['unordered', 'ordered'] as const),
-        items: Array.from({ length: items }, () => ({ type: 'listItem', children: [{ type: 'paragraph', children: inlineSeq({ ...ctx, depth: ctx.depth + 1 }) }] })) as never,
-      };
-    }
-    case 'quote': return {
-      type: 'quoteRegion',
-      children: [{ level: 1, block: { type: 'paragraph', children: inlineSeq({ ...ctx, depth: ctx.depth + 1 }) } }] as never,
-    };
-    default: return { type: 'paragraph', children: inlineSeq(ctx) };
-  }
-}
-
-export function generateAst(r: () => number): Document {
-  const ctx: Ctx = { r, depth: 0 };
-  const count = 1 + Math.floor(r() * 4);
-  return {
-    type: 'document',
-    children: Array.from({ length: count }, () => block(ctx)),
-    footnotes: [],
-  };
+  const para = (): Paragraph => ({ type: 'paragraph', children: inlines() });
+  const simple = (): List => ({ type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [para()] }] });
+  const p = para();
+  const block: DocumentBlock = pick<DocumentBlock>([
+    p, { type: 'paragraph', children: [...p.children, { type: pick(['hardBreak', 'softBreak'] as const) }, word()] },
+    { type: 'heading', level: pick([1, 2, 3, 4, 5, 6] as const), children: inlines() },
+    { type: 'codeBlock', value: word().value }, { type: 'mathBlock', value: word().value },
+    { type: 'commentBlock', value: word().value }, { type: 'horizontalRule' },
+    { type: 'container', form: 'lined', containerType: 'Note', title: null, children: [p] },
+    { type: 'container', form: 'fenced', containerType: null, title: null, children: [p] },
+    { type: 'container', form: 'fenced', containerType: null, title: null, children: [
+      { type: 'grid', columns: 2, rows: [{ type: 'gridRow', cells: [
+        { type: 'gridCell', column: 1, children: [p] }, { type: 'gridCell', column: 2, children: [para()] },
+      ] }] },
+    ] },
+    { type: 'table', alignments: ['default'], head: { type: 'tableRow', cells: [{ type: 'tableCell', children: inlines() }] }, body: [] },
+    { type: 'list', kind: pick(['ordered','unordered'] as const), items: [{ type: 'listItem',
+      task: pick(['open', 'done'] as const), children: pick<ListItem['children']>([[p, simple()], [p, para(), simple()]]) }] },
+    { type: 'list', kind: 'definition', items: [{ type: 'listItem', children: [p] }] },
+    { type: 'quoteRegion', children: [{ level: 1, block: p }], attribution: inlines() },
+    { type: 'imageBlock', src: 'img', alt: [word()], caption: inlines() },
+    { type: 'videoBlock', src: 'video', label: [word()], caption: inlines() },
+    { type: 'audioBlock', src: 'audio', label: [word()], caption: inlines() },
+    { type: 'embedBlock', target: 'embed', label: [word()], caption: inlines() },
+    { type: 'downloadBlock', href: 'file', label: [word()], caption: inlines() },
+  ]);
+  return { type: 'document', children: [block, { type: 'paragraph', children: [
+    { type: 'text', value: 'note' }, { type: 'footnoteReference', identifier: 'n' },
+  ] }], footnotes: [{ type: 'footnoteDefinition', identifier: 'n', children: inlines() }] };
 }

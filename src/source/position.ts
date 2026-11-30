@@ -29,32 +29,35 @@ export interface Span {
   readonly end: Point;
 }
 
+// One scalar-aligned starting point for each fixed-width source interval.
+const CHECKPOINT_WIDTH = 64;
+
 export class LineMap {
   private readonly text: string;
   /** `lineStarts[n]` is the code-unit offset where 1-based line `n + 1` begins. */
   private readonly lineStarts: readonly number[];
-  private readonly length: number;
+  private readonly checkpoints: Point[] = [];
 
   constructor(text: string) {
     this.text = text;
     const starts = [0];
-    // Recognise every physical line terminator the public source space can
-    // contain: LF, CRLF (one terminator), and lone CR.
-    for (let i = 0; i < text.length; i += 1) {
-      const c = text.charCodeAt(i);
-      if (c === 0x0a) {
-        starts.push(i + 1);
-      } else if (c === 0x0d) {
-        if (text.charCodeAt(i + 1) === 0x0a) {
-          starts.push(i + 2);
-          i += 1;
-        } else {
-          starts.push(i + 1);
-        }
+    let column = 1;
+    let previous = -1;
+    for (let offset = 0; offset <= text.length; offset += 1) {
+      const code = text.charCodeAt(offset);
+      const lowHalf = code >= 0xdc00 && code <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff;
+      if (offset % CHECKPOINT_WIDTH === 0) {
+        // Both offsets inside and after a surrogate pair have a defined public column.
+        const back = lowHalf ? 1 : 0;
+        this.checkpoints.push({ offset: offset - back, line: starts.length, column: column - back });
       }
+      if (code === 0x0a || (code === 0x0d && text.charCodeAt(offset + 1) !== 0x0a)) {
+        starts.push(offset + 1);
+        column = 1;
+      } else if (!lowHalf) column += 1;
+      previous = code;
     }
     this.lineStarts = starts;
-    this.length = text.length;
   }
 
   /** Number of line starts; a trailing newline opens a further (empty) line. */
@@ -69,27 +72,18 @@ export class LineMap {
   }
 
   pointAt(offset: number): Point {
-    const clamped = offset < 0 ? 0 : offset > this.length ? this.length : offset;
-    const lineIndex = this.lineIndexFor(clamped);
-    const lineStart = this.lineStarts[lineIndex] ?? 0;
-    const column = codePointCount(this.text, lineStart, clamped) + 1;
-    return { line: lineIndex + 1, column, offset: clamped };
+    const clamped = Math.max(0, Math.min(offset, this.text.length));
+    const checkpoint = this.checkpoints[Math.floor(clamped / CHECKPOINT_WIDTH)] ?? this.checkpoints[0]!;
+    let line = checkpoint.line;
+    while (line < this.lineStarts.length && this.lineStarts[line]! <= clamped) line += 1;
+    const sameLine = line === checkpoint.line;
+    const from = sameLine ? checkpoint.offset : this.lineStarts[line - 1]!;
+    const column = (sameLine ? checkpoint.column : 1) + codePointCount(this.text, from, clamped);
+    return { line, column, offset: clamped };
   }
 
   spanAt(start: number, end: number): Span {
     return { start: this.pointAt(start), end: this.pointAt(end) };
-  }
-
-  /** Binary search: 0-based line index whose range contains `offset`. */
-  private lineIndexFor(offset: number): number {
-    let lo = 0;
-    let hi = this.lineStarts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if ((this.lineStarts[mid] ?? 0) <= offset) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo;
   }
 }
 

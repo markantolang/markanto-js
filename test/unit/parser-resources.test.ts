@@ -1,36 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { workFor } from '../helpers/measure-work.ts';
 
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
 import { isWellFormedBcp47, parseMOpen, validateAttributeContext } from '../../src/parser/resources.ts';
 
 test('mOpen parses exact spacing, quoted values, and rejects duplicate or unknown keys', () => {
   const source = '<m video data-label="a\\"b" lang=DE>';
-  const parsed = parseMOpen(source, 0, source.length);
+  const parsed = parseMOpen(source, 0, source.length, workFor(source));
   assert.equal(parsed?.status, 'ok');
   if (parsed?.status === 'ok') {
     assert.equal(parsed.kind, 'video');
     assert.deepEqual(parsed.attrs, { lang: 'de', dataAttrs: { label: 'a"b' } });
   }
-  assert.equal(parseMOpen('<m  lang=en>', 0, 12)?.status, 'error');
-  assert.equal(parseMOpen('<m lang=en lang=en>', 0, 19)?.status, 'error');
-  assert.equal(parseMOpen('<m width=2>', 0, 11)?.status, 'error');
-  assert.equal(parseMOpen('<m lang=en >', 0, 12)?.status, 'error');
+  for (const invalid of ['<m  lang=en>', '<m lang=en lang=en>', '<m width=2>', '<m lang=en >']) {
+    assert.equal(parseMOpen(invalid, 0, invalid.length, workFor(invalid))?.status, 'error');
+  }
 });
 
 test('attribute matrix accepts and rejects each resource context', () => {
-  assert.equal(validateAttributeContext('generic', { lang: 'de', dataAttrs: { role: 'term' } }), null);
-  assert.equal(validateAttributeContext('generic', { group: 'x' })?.category, 'semantic');
-  assert.equal(validateAttributeContext('image', { group: 'x' }), null);
-  assert.equal(validateAttributeContext('image', { lang: 'de' }), null);
-  assert.equal(validateAttributeContext('video', { group: 'x', lang: 'de', preview: 'poster.jpg' }), null);
-  assert.equal(validateAttributeContext('download', { lang: 'de' }), null);
-  assert.equal(validateAttributeContext('download', { preview: 'x' })?.category, 'semantic');
+  const work = workFor('');
+  assert.equal(validateAttributeContext('generic', { lang: 'de', dataAttrs: { role: 'term' } }, work), null);
+  assert.equal(validateAttributeContext('generic', { group: 'x' }, work)?.category, 'semantic');
+  assert.equal(validateAttributeContext('image', { group: 'x' }, work), null);
+  assert.equal(validateAttributeContext('image', { lang: 'de' }, work), null);
+  assert.equal(validateAttributeContext('video', { group: 'x', lang: 'de', preview: 'poster.jpg' }, work), null);
+  assert.equal(validateAttributeContext('download', { lang: 'de' }, work), null);
+  assert.equal(validateAttributeContext('download', { preview: 'x' }, work)?.category, 'semantic');
 });
 
 test('BCP 47 validation is syntactic but structurally complete', () => {
-  for (const value of ['de', 'de-de', 'zh-hant-tw', 'sl-rozaj', 'en-us-u-ca-gregory', 'x-private']) assert.equal(isWellFormedBcp47(value), true, value);
-  for (const value of ['', 'e', 'en_US', 'en-', 'en-a', 'en-12', 'en-u-ca-u-nu']) assert.equal(isWellFormedBcp47(value), false, value);
+  for (const value of ['de', 'de-de', 'zh-hant-tw', 'sl-rozaj', 'en-us-u-ca-gregory', 'x-private']) assert.equal(isWellFormedBcp47(value, workFor(value)), true, value);
+  for (const value of ['', 'e', 'en_US', 'en-', 'en-a', 'en-12', 'en-u-ca-u-nu']) assert.equal(isWellFormedBcp47(value, workFor(value)), false, value);
 });
 
 test('whole-line classification distinguishes block and inline resources', () => {
@@ -46,6 +47,18 @@ test('whole-line classification distinguishes block and inline resources', () =>
   const adjacent = parse('Text.\n![Alt](image.jpg)\n');
   assert.equal(adjacent.status, 'ok');
   if (adjacent.status === 'ok') assert.deepEqual(adjacent.document.children.map((node) => node.type), ['paragraph', 'imageBlock']);
+});
+
+test('a typed wrapper requires an opening bracket on its primary link', () => {
+  for (const source of ['<m video>ab](c)</m>\n', '<m video>😀]()</m>\n', 'x<m download>>](d<m)</m>\n']) {
+    for (const strict of [false, true]) {
+      const result = parse(source, { strict });
+      assert.equal(result.status, 'invalid', source);
+      assert.equal(result.diagnostics[0]?.category, 'semantic', source);
+      assert.equal(result.diagnostics[0]?.severity, 'error', source);
+      assert.match(result.diagnostics[0]?.message ?? '', /typed resource requires (exactly )?one primary link/u);
+    }
+  }
 });
 
 test('caption requires the hard-break carrier and formats canonically', () => {
@@ -192,4 +205,28 @@ test('formatter rejects present-but-empty resource attribute objects', () => {
     { type: 'paragraph', children: [{ type: 'text', value: 'A ' }, { type: 'inlineImage', src: 'i.jpg', alt: [], attrs: {} }] },
     { type: 'paragraph', children: [{ type: 'text', value: 'Get ' }, { type: 'link', href: 'f.zip', children: [], download: true, attrs: {} }] },
   ]) assert.equal(format({ type: 'document', children: [child], footnotes: [] } as never).status, 'invalid');
+});
+
+test('a kindless image commits a malformed destination before checking its attributes', () => {
+  for (const body of ['![Alt](my img.png)', '![![](']) {
+    for (const prefix of ['', 'x ']) {
+      const source = prefix + '<m group=g>' + body + '</m>';
+      const result = parse(source);
+      assert.equal(result.status, 'invalid');
+      assert.equal(result.diagnostics[0]?.category, 'syntax');
+      assert.match(result.diagnostics[0]!.message!, /invalid link destination/);
+    }
+  }
+  const source = 'p\n<m lang=en>![a](unclosed</m>';
+  const result = parse(source, { errorRecovery: true });
+  assert.deepEqual(result.recovery?.children.map(node => node.type), ['paragraph', 'errorBlock']);
+  assert.equal(result.diagnostics[0]?.range?.start.offset, 2);
+  assert.equal(result.diagnostics[0]?.range?.end.offset, source.length);
+});
+
+test('an image that does not fill its line is paragraph text, and its label is read once, by the paragraph', () => {
+  const result = parse('p\n![<tag> [x](v)](u) tail', { errorRecovery: true });
+  assert.deepEqual(result.recovery?.children.map(node => node.type), ['errorBlock']);
+  assert.deepEqual(result.diagnostics.map(d => [d.category, d.range?.start.offset]), [['advisory', 4], ['syntax', 0]]);
+  assert.equal(result.diagnostics[1]?.message, 'nested link');
 });

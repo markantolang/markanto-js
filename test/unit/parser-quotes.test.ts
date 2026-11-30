@@ -126,3 +126,11 @@ test('quote attribution and quote-region IDs; blank separation prevents attachme
     assert.deepEqual(separated.document.children.map((child) => child.type), ['quoteRegion', 'paragraph']);
   }
 });
+
+test('inline tag lookahead skips structural prefixes and reports the physical closer', () => {
+  const source = '> <tag\r\n> tail>\r\n';
+  const result = parse(source);
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(result.diagnostics.map(d => [d.category, d.range?.end.offset]), [['advisory', source.lastIndexOf('>') + 1]]);
+  assert.deepEqual(parse('> <tag\n> tail\n').diagnostics, []);
+});

@@ -1,8 +1,8 @@
 /**
  * Large deterministic property soak (audit #6). A seeded run of many thousands
  * of generated documents — both surface text and hand-built ASTs — checked
- * against the four §7.2 canonicalisation laws, the `validate()` domain, and a
- * coarse parser-linearity probe.
+ * against the four §7.2 canonicalisation laws, the `validate()` domain, and coarse
+ * parser and formatter linearity probes.
  *
  * This is a nightly / pre-freeze gate, **not** part of `bun run verify` (the
  * `property-*.test.ts` suites are the fast smoke version). The previous line
@@ -13,6 +13,7 @@
  *   bun run soak -- --count 5000 # shorter run
  *   bun run soak -- --seed 42
  */
+import type { Document } from '../src/ast.ts';
 import { format, parse, semanticDocumentEquals, validate } from '../src/index.ts';
 import { generateSource } from '../test/helpers/generate-source.ts';
 import { generateAst, mulberry32 } from '../test/helpers/generate-ast.ts';
@@ -65,17 +66,19 @@ function sourceStream(count: number, seed: number): StreamResult {
   return { checked, failures };
 }
 
-/** AST stream: laws 2 + 3 + 4 over every `validate()`-accepted `generateAst`. */
+/** AST stream: every constructed document must validate and satisfy the closure laws. */
 function astStream(count: number, seed: number): StreamResult {
   const r = mulberry32(seed ^ 0x1357);
   const failures: Failure[] = [];
   let checked = 0;
   for (let n = 0; n < count && failures.length <= 50; n += 1) {
     const document = generateAst(r);
-    if (validate(document).status !== 'ok') continue;
+    if (validate(document).status !== 'ok') {
+      failures.push({ stream: 'ast', n, law: 'validate', detail: JSON.stringify(document) });
+    }
     checked += 1;
     const formatted = format(document);
-    if (formatted.status !== 'ok') { failures.push({ stream: 'ast', n, law: 'format (validate-accepted)', detail: formatted.status }); continue; }
+    if (formatted.status !== 'ok') { failures.push({ stream: 'ast', n, law: 'format (constructed)', detail: formatted.status }); continue; }
     const reparsed = parse(formatted.source);
     if (reparsed.status !== 'ok') { failures.push({ stream: 'ast', n, law: 'canonical parses', detail: JSON.stringify(formatted.source) }); continue; }
     if (!equalDocs(document, reparsed.document)) { failures.push({ stream: 'ast', n, law: '2 (parseStrict∘format)', detail: JSON.stringify(formatted.source) }); continue; }
@@ -90,38 +93,52 @@ function astStream(count: number, seed: number): StreamResult {
 
 /**
  * Coarse linearity probe: parse the same document at doubling sizes and check
- * that per-byte cost does not blow up. Best-of-5 per point damps GC noise; a
+ * that cost per repetition does not blow up. Best-of-5 per point damps GC noise; a
  * warm-up pass precedes the first measured point; every point is compared to
  * the running minimum, so a mid-range spike is not masked by a fast endpoint.
  * This is a smoke check, not a rigorous complexity bound.
  */
-function linearityProbe(seed: number): string | null {
-  const r = mulberry32(seed ^ 0x2468);
-  const unit = `${generateSource(r)}\n${generateSource(r)}\n`;
+function measureScaling<T>(name: string, input: (n: number) => T, run: (value: T) => unknown): string | null {
   const factors = [8, 16, 32, 64, 128, 256];
-  parse(unit.repeat(factors[0]!)); // warm-up
-  const perByte = factors.map((factor) => {
-    const doc = unit.repeat(factor);
+  run(input(factors[0]!));
+  const perRepetition = factors.map((factor) => {
+    const value = input(factor);
     let best = Infinity;
     for (let i = 0; i < 5; i += 1) {
       const start = performance.now();
-      parse(doc);
-      best = Math.min(best, (performance.now() - start) / doc.length);
+      run(value);
+      best = Math.min(best, (performance.now() - start) / factor);
     }
     return best;
   });
-  // Linear parsing keeps per-byte cost roughly flat across a 32x size range.
+  // Linear parsing keeps cost per repetition roughly flat across a 32x size range.
   // Allow 3x slack for allocator / cache effects; a superlinear parser blows
   // past it well before the largest point.
-  let floor = perByte[0]!;
-  for (let i = 1; i < perByte.length; i += 1) {
-    if (perByte[i]! > floor * 3) {
-      return `per-byte parse cost spiked ${(perByte[i]! / floor).toFixed(1)}x at ${factors[i]}x input ` +
-        `(${perByte.map((v) => v.toExponential(1)).join(' → ')})`;
+  let floor = perRepetition[0]!;
+  for (let i = 1; i < perRepetition.length; i += 1) {
+    if (perRepetition[i]! > floor * 3) {
+      return `${name} cost per repetition spiked ${(perRepetition[i]! / floor).toFixed(1)}x at ${factors[i]}x input ` +
+        `(${perRepetition.map((v) => v.toExponential(1)).join(' → ')})`;
     }
-    floor = Math.min(floor, perByte[i]!);
+    floor = Math.min(floor, perRepetition[i]!);
   }
   return null;
+}
+
+function linearityProbe(seed: number): string | null {
+  const r = mulberry32(seed ^ 0x2468);
+  const unit = `${generateSource(r)}\n${generateSource(r)}\n`;
+  const errors = [measureScaling('parse', n => unit.repeat(n), parse)];
+  for (const marker of ['[a]((', '![', '[', '<']) {
+    errors.push(measureScaling<Document>('format ' + marker, n => {
+      const value = marker.repeat(16 * n) + (marker === '<' ? '>' : '');
+      return { type: 'document', children: [{ type: 'paragraph', children: [{ type: 'text', value }] }], footnotes: [] };
+    }, document => {
+      const result = format(document);
+      if (result.status !== 'ok') throw new Error(`scaling input failed to format: ${result.status}`);
+    }));
+  }
+  return errors.filter(Boolean).join('\n') || null;
 }
 
 function main(): void {
@@ -137,7 +154,7 @@ function main(): void {
   const elapsed = ((performance.now() - start) / 1000).toFixed(1);
 
   console.log(`source stream: ${source.checked.toLocaleString()} / ${count.toLocaleString()} parsed and law-checked`);
-  console.log(`ast stream:    ${ast.checked.toLocaleString()} / ${count.toLocaleString()} validate-accepted and law-checked`);
+  console.log(`ast stream:    ${ast.checked.toLocaleString()} / ${count.toLocaleString()} constructed and law-checked`);
   console.log(`linearity probe: ${linearity ?? 'ok'}`);
   console.log(`elapsed: ${elapsed}s`);
 

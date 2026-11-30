@@ -174,7 +174,7 @@ test('identity: required does not demand an id on a comment block', () => {
   assert.equal(validate(document, { identity: 'required' }).status, 'ok');
 });
 
-test('a structurally unrepresentable document is rejected via the formatter gate', () => {
+test('a structurally unrepresentable document has a semantic diagnostic', () => {
   // Footnotes stored out of canonical order: referenced-first is violated.
   const document: Document = {
     type: 'document',

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Security
+
+Parsing untrusted Markanto in 0.3.0 could block the calling application's event loop or throw on deeply nested input.
+
+- **Quadratic inline parsing.** Version 0.3.0 could repeatedly search the same text for the ends of link and image
+  labels, footnote references, autolinks, code and math spans, metadata and emphasis wrappers, and destinations.
+  Delimiter recovery and table row recognition could also repeat work. The parser now indexes inline boundaries
+  once per text range and shares the answers with block and table recognition (§7.5, §10.4–§10.10, §11.2,
+  §12.3, §13.2, §14.2).
+- **Quadratic block parsing and source positions.** Even valid documents with lined containers could take
+  quadratic time in 0.3.0. The parser now indexes fence candidates, classifies logical lines once per sequence,
+  and finds the ends of containers, Grid cells and list items as it reads them. Diagnostic position lookups
+  also reuse an index (§2.7.3, §2.7.7, §7.5, §9.12, §15.1).
+- **Stack exhaustion.** Deep inline nesting could throw a JavaScript `RangeError` in 0.3.0. The reader now
+  uses an explicit stack for nested labels and wrappers. A work budget remains in force and returns
+  `resource` when exhausted (§7.5, §10.6).
+- **Repeated searches during canonical formatting.** Version 0.3.0 could spend superlinear time deciding
+  which inline text needed escaping. The formatter now shares the parser's boundary rules and has its own
+  work budget (§7.2, §7.5, §10.8).
+
 ### Breaking
 
 - **Node.js 24.18.0 or later is required** (`engines.node` `>=24.18.0`, was `>=18.20.0`). The tests now run from
@@ -9,6 +29,153 @@
 - The type declarations keep `.ts` in their relative imports (`export * from './ast.ts'`); a project that
   type-checks against the packed package passed with TypeScript 5.8.3, the version tested, under NodeNext and
   Bundler resolution. The JavaScript in `dist/` imports `.js` as before.
+- **The CLI rejects malformed UTF-8** and reports the first bad byte's offset (§7.4). For example, the bytes
+  `61 20 FF 0A` could be read as `"a �\n"` in 0.3.0. `markanto format` now rejects that file and leaves its bytes intact.
+- **Labels and wrappers.** `[a ![bc] d](u)` now reads as text because a footnote reference requires the caret
+  in `[^id]`. A soft break at either edge of a link label, image alt, or inline span is a syntax error, as in
+  `"[\nb](u)"` or `"x <b>a\n</b>"` (§10.5.1, §10.7, §11.2). Wrapper closers now follow inline token boundaries
+  throughout the enclosing text. A metadata wrapper cut off by an enclosing closer reports an unclosed wrapper
+  (§4.7, §10.4).
+- **Resource lines.** A block-only wrapper starts a block at the beginning of a logical line. This makes
+  ``"p `a\n<m video>[b` c"`` invalid (§4.4, §10.7, §15.1). A malformed typed resource such as
+  `<m video>😀]()</m>` is rejected because its primary must be a Markdown link (§4.4).
+- A multiline image alt cannot make a block image. A paragraph line occupied only by an image is rejected,
+  including `"![a\nb](u)"` and indented or entity-padded images such as `" ![]()"` and `&nbsp;![a](u)`.
+  The check also rejects `" ![a](u)\\\n**"` and a download opening a paragraph line such as
+  `" <m download>[a](u)</m> z"`. Caption rules apply after a primary with Unicode padding too. For example,
+  `"\u3000![a](u)\\\n*c*\\"` reports a caption error (§4.4, §4.5, §7.7).
+- An image followed by a hard break with no caption can continue the current paragraph. For example,
+  `"p\n![a](u)\\\nx"` now gives one paragraph, previously two (§4.4, §4.5, §10.7).
+- **Whitespace.** A paragraph line containing only Unicode whitespace is a syntax error. This includes a
+  literal nonbreaking space in `"p\n\u00a0\nq"` and its entity spelling `"p\n&nbsp;\nq"`. Headings, cells and
+  paragraphs strip decoded Unicode whitespace at their edges and beside breaks. For example, `"# \tx"`
+  loses the tab, the body cell in `"| a |\n| - |\n| \u00a0 |"` is empty, and `"a&nbsp;\nb"` reads as `a`,
+  a soft break and `b` (§7.4, §7.7).
+- **Lined fences.** A baseline `___` ends the preceding paragraph even when the paragraph starts with
+  indentation. For example, `"![a](u)\n <m lang=en>x\n___\n![b](v) z</m>"` reports an unclosed wrapper
+  (§2.7.1, §15.1). Inside a lined container, a fence shorter than its opener and any prospective header above
+  it stay in the paragraph. `"____\n\na\nBox title\n___\nb\n\n____"` now has one paragraph, previously two.
+  With two short fence lines, as in `"____\n\na\n___\nb\n___\nc\n\n____"`, the inline grammar reports nested
+  strong emphasis (§2.7.3, §10.6). A baseline `___` can expose forbidden nesting, as in
+  `"> p\n>>  > q\n>> <\n>> ___\n>> * c*"` (§2.7.6, §3.16).
+- A definition marker above `___` starts a definition list. For example, `": d\n___\nx\n___"` gives a list
+  and an anonymous container, previously a container of type `:`. A bare `:` there now reports a missing
+  space, as does `":\td"`. Bare, empty, out-of-range and incomplete task list markers keep their list
+  diagnostics above a lined fence. `"\t-"` there reports `tab in list indentation`. A spelling such as
+  `-x` still works as a TYPE (§2.7.1, §7.4, §9.3, §9.18.1).
+- A leading tab keeps a possible header off the baseline. For example, `"\t# h\n___\n\nx\n___"` gives a
+  paragraph and an anonymous container. A header such as `"#\th"` above `___` reports `ambiguous lined header`
+  because its canonical spelling `# h` introduces a heading. The same check covers `"+\th"` and `"*\th"`
+  (§2.7.1, §7.4).
+- **List items.** A tab after a marker counts as whitespace. For example, `"- \t\n\n   ___"` reports
+  `empty list item` on its first line. A line of spaces between siblings is blank, so `"- a\n \n- b"`
+  is one list. A thematic break ends the list, so `"- a\n- --"` gives a list and a break. A blank line
+  separates a list from its ID, so `"- a\n\n{#id}"` is invalid. If stripping padding exposes a task-shaped
+  link at the start of an item, as in `- &nbsp;[x](u)`, the parser reports a task-marker error
+  (§2.2, §5.1, §7.4, §7.7, §9.3, §9.9, §15.1).
+- **Tables beside container and list boundaries.** A table row in a list item can begin with `<!--` or
+  `~~~`. The next baseline fence closes its container, and the next Grid separator ends its cell
+  (§2.7.3, §2.7.7, §12.3). In this example the first `___` after the table closes the container. The final
+  `w` and `___` start a typed container with no closer.
+
+  ````text
+  ___
+
+  - i
+
+    h | i
+    | - | - |
+    <!-- | y
+  ___
+    z -->
+  w
+  ___
+  ````
+
+- In `":::\n- i\n\n  h | i\n  | - | - |\n  <!-- | y\n--\nz -->\n:::"` the same rule makes the body a
+  two-cell Grid. Outside a container it can change the indentation of a following comment. In
+  `"- q\n  h | i\n  - | -\n  ~~~ | x\n  <!--\n     y\n  z -->"` its value changes from `"\n   y\nz "`
+  to `"\ny\nz "` (§2.4.1, §2.7.7, §9.8, §12.3).
+- **Grid separators.** In a paragraph, only code spans that the inline reader actually opens can contain a separator line.
+  Backticks in link or image titles or destinations, metadata attributes, autolinks, superscript, subscript
+  and inline math leave the separator visible. For example, the `--` in
+  ``":::\np [a](u \"`\")\n--\nq [b](v \"`\")\n:::"`` now makes a two-cell Grid (§2.7.7, §10.9).
+- A Grid separator takes precedence over a whitespace-only quote attribution. In `":::\n> q\n--  \nx\n:::"`,
+  the quote and `x` now occupy separate cells. To write an attribution with a literal space, use `-- &#32;`.
+  A cell with only blank lines, as in `":::\n\n--\nx\n:::"`, reports `empty grid cell` (§2.7.7, §3.17).
+- **Autolinks.** In `<http://\>` the closing angle bracket ends the autolink. Version 0.3.0 read it as a
+  bare autolink surrounded by text (§13.2).
+- Inline math stays on one line even inside an inline download label. For example,
+  ``"x <m download>[$`b\nc`$](u)</m>"`` reports a soft break in inline math (§10.7, §14.2).
+
+### Fixed
+
+- **Metadata and multiline labels.** A kindless `<m>` body is ordinary inline content. For example,
+  `x <m lang=en>a](u</m> y` now accepts `a](u` as literal span text. Inline downloads and wrapped images
+  preserve internal line endings as soft breaks, as in `"x <m download>[a\nb](u)</m>"` and
+  `"x <m lang=en>![a\nb](u)</m>"`. Inline code in those labels folds its line endings to spaces (§4.2,
+  §10.5.1, §10.7, §10.9).
+- **Image captions.** The primary must fill the line before the parser looks for a caption.
+  `"![a](u) x\\\n*a* b"` now parses as a paragraph. Formatting `"![a](u)\\\n\\**"` keeps the escape that
+  protects the literal stars from being read as a caption (§4.4, §4.5, §10.8).
+- **Table cells.** Only complete atomic inline tokens can shield pipes. For example, `| [a|b](u "") |`
+  above `| - |` now reads as one cell, while `"| [a | b](u \"t\x01\") |"` in a two-column table reads as
+  two text cells. Formatting preserves a paragraph whose lines could form a table after escaping, as in
+  `"a \\| b\n--|--"`, and preserves a tight nested list such as `"- \\|\n\n  - \\|"`. A pipe-led
+  paragraph above an escaped separator retains its canonical spelling `"\\| a |\n\\| --- |"`
+  (§9.14, §10.8, §12.3, §12.4).
+- **Container headers and literal lines.** `" p\n___\n\nq\n___"` now parses as a paragraph and an anonymous
+  lined container. After a lined container closes, later `___` lines inside a code fence remain code.
+  An attached character after an ordered delimiter can belong to a container TYPE at any number of
+  digits. For example, `1764460800.log` above `___` opens a typed lined container, as in 0.3.0. Outside a
+  lined header, `9999999999.x` now reports the missing space after the delimiter (§2.4, §2.7.1–§2.7.6,
+  §9.3.1, §15.1).
+- **List literals and siblings.** `"- a\n- - -"` now parses as a list and a thematic break. A whitespace-only
+  line in an item's code fence belongs to the code. The reader matches the closing fence after removing
+  the item prefix. For example, the following container successfully parses with an empty code block in
+  its item (§2.2, §2.4, §9.8, §9.9, §15.1).
+
+  ````text
+  ::::
+  * c
+    ```
+      ```
+  ::::
+  ````
+
+- A table row that looks like a literal opener can precede a container closer, a Grid separator or a
+  nested list. For example, `":::\n| a | b |\n| - | - |\n~~~ | x\n:::"` now closes normally, and
+  `"- i\n\n  h | i\n  | - | - |\n  ~~~ | x\n    - n"` keeps the nested list inside the item (§2.7.3,
+  §2.7.7, §9.8, §12.3).
+- **Grid code and text.** A real inline code span can contain a separator line, as in
+  ``":::\na `code\n--\nmore` b\n--\nc\n:::"``, which now reads as two cells. Canonical formatting preserves
+  a literal separator in ordinary fenced content, for example by escaping the indented `--` in
+  `":::\na\n --\n.\n:::"` (§2.7.7, §10.8, §10.9).
+- **Grid and container diagnostics.** A body reports the first block error it encounters. For example,
+  `":::\n#\n--\na\n==\nb\n:::"` reports `empty heading` before the geometry check. A faulty cell also takes
+  precedence over the matrix budget. With a one-slot budget, `":::\n\n--\nx\n:::"` reports an empty cell
+  and `":::\na\n--\nb\n:::"` still reports `resource` (§2.7.7, §7.5).
+- An ID in the first cell is a semantic error even when a later block in that cell also fails.
+  `":::\n{#i}\n#\n--\na\n:::"` reports the misplaced ID first. Recovery gives the empty heading its own
+  diagnostic and source. A suffix following a block in that cell reports `invalid block id suffix` (§5.3).
+- Grid geometry recovery produces one error block from the opener through the closer, as in
+  `":::\na\n--\nb\n==\nc\n:::"`. A container whose only possible closers belong to literals recovers
+  through end of input, as in ``":::\n```\n:::\n```"``. When no later fence could close the container,
+  only its opener is the error, as in `":::\na"` (§2.7.3, §2.7.7, §7.5).
+- **Canonical escaping.** Formatting preserves emphasis and neighboring literal punctuation across node
+  boundaries, as in `_m*_`, `<b>[</b>](1)` and `"\\[^a]^\n[^a]: n"`. It also protects literal checkboxes,
+  thematic breaks, footnote definitions and line breaks, as in `- [ \] t`, `--- \{#v}`,
+  `"[^a]: .\n\t[^a]: ."` and `"*a*\\\\\nb"`. Text containing U+FEFF at the start of the output is written
+  as `&#xfeff;` so that it survives transport decoding (§2.2, §7.2, §7.4, §9.3.2, §10.6–§10.8.1, §11.2).
+- **Quote literals.** Validation and formatting reject a literal directly in a quote when one of its
+  lines would introduce a deeper quote (§3.15.3). For example, a quoted code block with value `"> q"`
+  used to format to a source with an unclosed fence. A comment opener protects its first line, so the same
+  value in a quoted comment is representable.
+- **Resource limits and adoption.** Structural frame limits count the list and quote structure the reader
+  actually opens. For example, `"  x"` parses with `maxFrames: 0` (§7.5, §9.11).
+  `adoptDocument` now copies nested trees iteratively, detects cyclic
+  trees, and accepts an optional resource budget. The budgeted overload returns a tagged result
+  (§6.2, §7.5).
 
 ### Repository
 

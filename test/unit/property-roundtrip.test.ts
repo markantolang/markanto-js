@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
+import { checkCanonical, validate, format, parse, semanticDocumentEquals } from '../../src/index.ts';
+import { measuredParse, measuredScan } from '../helpers/inline-scaling.ts';
 import { generateSource, mulberry32 } from '../helpers/generate-source.ts';
 
 /**
@@ -26,11 +27,13 @@ test('multi-phase generated documents satisfy the four canonical laws', () => {
   for (let n = 0; n < 1500; n += 1) {
     const source = generateSource(r);
 
-    const first = parse(source);
+    const first = measuredParse(source).result;
     if (first.status !== 'ok') continue; // tolerated-surface generator may still emit an invalid combination
     checked += 1;
 
-    const formatted = format(first.document);
+    assert.equal(measuredScan(() => validate(first.document)).result.status, 'ok');
+    measuredScan(() => checkCanonical(source));
+    const formatted = measuredScan(() => format(first.document)).result;
     assert.equal(formatted.status, 'ok', `#${n} format failed for ${JSON.stringify(source)}`);
     if (formatted.status !== 'ok') continue;
 

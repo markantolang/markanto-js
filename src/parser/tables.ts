@@ -9,100 +9,75 @@
  * line of lookahead (the separator row).
  */
 import type { CellAlignment, Table, TableCell, TableRow } from '../ast.ts';
-import type { SourceAnnotationBuilder } from '../parser-contract.ts';
-import type { LineReader, PhysicalLine } from '../source/index.ts';
-import type { Advisory, BlockResult } from './blocks.ts';
-import { parseInline } from './inline/scanner.ts';
+import { findInSlice } from '../source/search.ts';
+import type { LineCursor, PhysicalLine } from '../source/index.ts';
+import type { BlockResult, BlockState } from './blocks.ts';
+import { readRun } from './inline/scanner.ts';
+import type { InlineWork } from './inline/work.ts';
 import { atomicTokenEnd } from './inline/atomic.ts';
-import { characterClass, codePointBefore } from './inline/unicode.ts';
+import { isAsciiBlankCode, characterClass, codePointBefore } from './inline/unicode.ts';
 import { trimAsciiBlankEnd } from './block-id.ts';
+import { skipLeadingWhitespace, stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
+import { type CellSpan, type LineFacts, type LineSpan, type RowCells, type TakeLine } from './line-facts.ts';
 
-interface CellSpan { readonly start: number; readonly end: number }
-interface RowScan {
-  /** Offsets of the `|` characters that act as column delimiters. */
-  readonly delimiters: readonly number[];
-  readonly leadingEdge: boolean;
-  readonly trailingEdge: boolean;
+/** A pipe delimits cells only outside escapes and complete, line-local tokens (§12.3).
+ * Keep the source offsets too: a writer protecting a header must escape those exact pipes. */
+export function rowCells(facts: LineFacts): RowCells | null {
+  if (facts.row !== undefined) return facts.row;
+  facts.row = scanRow(facts);
+  return facts.row;
 }
 
-const EMPTY_ROW_SCAN: RowScan = Object.freeze({ delimiters: Object.freeze([]) as readonly number[], leadingEdge: false, trailingEdge: false });
-
-/** Walk a row left to right, skipping atomic tokens, collecting real delimiters. */
-function scanRow(text: string, start: number, end: number): RowScan {
-  // A line with no `|` carries no table syntax — skip the per-character
-  // atomic-token walk entirely (the overwhelmingly common case for prose).
-  const firstPipe = text.indexOf('|', start);
-  if (firstPipe < 0 || firstPipe >= end) return EMPTY_ROW_SCAN;
-
+function scanRow(facts: LineFacts): RowCells | null {
+  const { text, start, end, work, tables } = facts;
+  work.step(end - start);
+  if (findInSlice(text, '|', start, end) < 0) return null;
+  const pipes: number[] = [];
   let scan = start;
-  let leadingEdge = false;
-  if (scan < end && text.charCodeAt(scan) === 0x7c) { leadingEdge = true; scan += 1; }
-  const delimiters: number[] = [];
-  let trailingEdge = false;
   while (scan < end) {
+    work.step();
     const code = text.charCodeAt(scan);
-    if (code === 0x5c) { scan += scan + 1 < end ? 2 : 1; continue; }
-    if (code === 0x7c) {
-      if (scan + 1 === end) { trailingEdge = true; scan += 1; break; }
-      delimiters.push(scan);
+    if (code === 0x5c) {
+      scan += 2;
+    } else if (code === 0x7c) {
+      pipes.push(scan);
       scan += 1;
-      continue;
+    } else {
+      const precededByWord = scan > start && characterClass(codePointBefore(text, scan, start)) === 'W';
+      const after = atomicTokenEnd(tables, scan, end, precededByWord);
+      scan = after > scan ? after : scan + 1;
     }
-    const precededByWord = scan > start && characterClass(codePointBefore(text, scan, start)) === 'W';
-    const tokenEnd = atomicTokenEnd(text, scan, end, precededByWord);
-    scan = tokenEnd > scan ? tokenEnd : scan + 1;
   }
-  return { delimiters, leadingEdge, trailingEdge };
+  return pipes.length ? { pipes, spans: cellSpans(text, start, end, pipes, work) } : null;
 }
 
-/** Column-delimiter offsets to trimmed cell text spans, honouring escapes and atomic tokens. */
-export function tokenizeRow(text: string, start: number, end: number): CellSpan[] {
-  const scan = scanRow(text, start, end);
-  const contentStart = scan.leadingEdge ? start + 1 : start;
-  const contentEnd = scan.trailingEdge ? end - 1 : end;
+function cellSpans(text: string, start: number, end: number, pipes: readonly number[], work: InlineWork): CellSpan[] {
+  let first = pipes[0] === start ? 1 : 0;
+  let last = pipes.length;
+  if (first) start += 1;
+  if (last > first && pipes[last - 1] === end - 1) { end -= 1; last -= 1; }
   const spans: CellSpan[] = [];
-  let cellStart = contentStart;
-  for (const delimiter of scan.delimiters) {
-    spans.push({ start: cellStart, end: delimiter });
-    cellStart = delimiter + 1;
+  for (; first <= last; first += 1) {
+    work.step();
+    const delimiter = first === last ? end : pipes[first]!;
+    const from = skipLeadingWhitespace(text, start, delimiter, work);
+    spans.push({ start: from, end: trimTrailingWhitespace(text, from, delimiter, work) });
+    start = delimiter + 1;
   }
-  spans.push({ start: cellStart, end: contentEnd });
-  return spans.map((span) => trim(text, span));
-}
-
-/**
- * True when `text[start, end)` carries table-row syntax: a real column
- * delimiter or an edge pipe, with atomic inline tokens (`\|` escapes, code
- * spans, autolinks, images, `<m>` wrappers, inline math) skipped exactly as the
- * row tokenizer skips them. The formatter's paragraph guards call this on a
- * bare line so they cannot disagree with the parser about which `|` is live.
- */
-export function rowHasTableSyntax(text: string, start: number, end: number): boolean {
-  const scan = scanRow(text, start, end);
-  return scan.delimiters.length > 0 || scan.leadingEdge || scan.trailingEdge;
-}
-
-/** True when the row carries table syntax: a real delimiter or an edge pipe. */
-export function looksLikeTableRow(text: string, line: PhysicalLine): boolean {
-  return rowHasTableSyntax(text, line.start, trimAsciiBlankEnd(text, line.start, line.contentEnd));
-}
-
-function trim(text: string, span: CellSpan): CellSpan {
-  let { start, end } = span;
-  while (start < end && isBlank(text.charCodeAt(start))) start += 1;
-  while (end > start && isBlank(text.charCodeAt(end - 1))) end -= 1;
-  return { start, end };
+  return spans;
 }
 
 /** A separator row: every cell is `:?-+:?`. Returns the alignments or null. */
-export function separatorAlignments(text: string, cells: readonly CellSpan[]): CellAlignment[] | null {
+function separatorAlignments(text: string, cells: readonly CellSpan[], work: InlineWork): CellAlignment[] | null {
   const alignments: CellAlignment[] = [];
+  work.step(cells.length);
   for (const cell of cells) {
     let cursor = cell.start;
     const left = text.charCodeAt(cursor) === 0x3a;
     if (left) cursor += 1;
     const dashStart = cursor;
     while (cursor < cell.end && text.charCodeAt(cursor) === 0x2d) cursor += 1;
+    work.step(cursor - dashStart);
     if (cursor === dashStart) return null;
     const right = cursor < cell.end && text.charCodeAt(cursor) === 0x3a;
     if (right) cursor += 1;
@@ -112,42 +87,68 @@ export function separatorAlignments(text: string, cells: readonly CellSpan[]): C
   return alignments;
 }
 
-export function recognizeTable(
-  lines: LineReader, text: string, annotations: SourceAnnotationBuilder, onAdvisory?: Advisory,
-): BlockResult | null {
-  const header = lines.current;
-  if (header === null || !looksLikeTableRow(text, header)) return null;
-  const separatorLine = lines.peek(1);
-  if (separatorLine === null || !looksLikeTableRow(text, separatorLine)) return null;
+/**
+ * The alignments of a separator row, or null. A separator holds only pipes, alignment markers and padding, so no
+ * escape and no inline token can hide one of its pipes: the line is judged on its characters alone, before any
+ * question about the row above it (§12.3).
+ */
+export function rowAlignments(text: string, start: number, end: number, work: InlineWork): CellAlignment[] | null {
+  const pipes: number[] = [];
+  for (let p = start; p < end; p += 1) {
+    work.step();
+    const code = text.charCodeAt(p);
+    if (code === 0x7c) pipes.push(p);
+    else if (code !== 0x2d && code !== 0x3a && !isAsciiBlankCode(code)) return null;
+  }
+  return pipes.length ? separatorAlignments(text, cellSpans(text, start, end, pipes, work), work) : null;
+}
 
-  const headerEnd = trimAsciiBlankEnd(text, header.start, header.contentEnd);
-  const headerCells = tokenizeRow(text, header.start, headerEnd);
-  const separatorCells = tokenizeRow(text, separatorLine.start, trimAsciiBlankEnd(text, separatorLine.start, separatorLine.contentEnd));
-  const alignments = separatorAlignments(text, separatorCells);
-  if (alignments === null) return null;
+export interface TableHeader {
+  readonly alignments: CellAlignment[];
+  readonly cells: RowCells;
+}
 
+/** Test the cheap separator first. Only a row over a separator can start a table. */
+export function tableHeader(facts: LineFacts, next: LineSpan | null): TableHeader | null {
+  if (!next) return null;
+  const end = trimAsciiBlankEnd(next.text, next.start, next.end);
+  facts.work.step(next.end - end);
+  const alignments = rowAlignments(next.text, next.start, end, facts.work);
+  if (!alignments) return null;
+  const cells = rowCells(facts);
+  return cells && { alignments, cells };
+}
+
+export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts, headerRow: TableHeader, take: TakeLine): BlockResult {
+  const { annotations, onAdvisory, inlineWork } = state;
+  const { alignments, cells } = headerRow;
+  const header = lines.current!;
+  const separator = lines.peek(1)!;
   lines.advance();
   lines.advance();
   let nodeCount = 1;
 
   // The separator on line 2 confirms the block (§12.3); a cell-count mismatch
   // against the header is then a syntax error, not a paragraph fallback.
-  if (alignments.length !== headerCells.length) {
-    return { status: 'error', message: 'table separator cell count differs from the header', start: header.start, safeEnd: separatorLine.contentEnd, category: 'syntax' };
+  if (alignments.length !== cells.spans.length) {
+    return { status: 'error', message: 'table separator cell count differs from the header', start: header.start, safeEnd: separator.contentEnd, category: 'syntax' };
   }
 
   type RowResult =
     | { readonly status: 'ok'; readonly row: TableRow; readonly count: number }
     | { readonly status: 'error'; readonly message: string; readonly category: 'syntax' | 'semantic'; readonly safeEnd: number };
 
-  const cellRow = (line: PhysicalLine, cells: readonly CellSpan[]): RowResult => {
+  // A cell is a scope of the row's run: the tables that found its delimiters are the ones its reader asks.
+  const cellRow = (line: PhysicalLine, facts: LineFacts, cells: readonly CellSpan[]): RowResult => {
     const parsedCells: TableCell[] = [];
     let count = 0;
     for (const span of cells) {
-      const parsed = parseInline(text, span.start, span.end, annotations, onAdvisory === undefined ? { tableCell: true } : { tableCell: true, onAdvisory });
+      inlineWork.step();
+      const parsed = readRun(facts.tables, span.start, span.end, annotations, { tableCell: true, onAdvisory });
       if (parsed.status === 'error') {
         return { status: 'error', message: parsed.message, category: parsed.category ?? 'syntax', safeEnd: line.contentEnd };
       }
+      parsed.nodeCount -= stripTextEdges(parsed.nodes, inlineWork);
       const cell: TableCell = { type: 'tableCell', children: parsed.nodes as TableCell['children'] };
       annotations.set(cell, span.start, span.end);
       parsedCells.push(cell);
@@ -158,24 +159,26 @@ export function recognizeTable(
     return { status: 'ok', row, count: count + 1 };
   };
 
-  const head = cellRow(header, headerCells);
+  const head = cellRow(header, facts, cells.spans);
   if (head.status === 'error') {
     // the separator was read too: the recovery keeps it (review 2026-11-09)
-    return { status: 'error', message: head.message, start: header.start, safeEnd: Math.max(head.safeEnd, separatorLine.contentEnd), category: head.category };
+    return { status: 'error', message: head.message, start: header.start, safeEnd: Math.max(head.safeEnd, separator.contentEnd), category: head.category };
   }
   nodeCount += head.count;
 
   const body: TableRow[] = [];
-  let tableEnd = separatorLine.contentEnd;
+  let tableEnd = separator.contentEnd;
+  let next: LineFacts | undefined;
   while (lines.current !== null) {
     const line = lines.current;
-    if (line.contentEnd === line.start || !looksLikeTableRow(text, line)) break;
-    const cells = tokenizeRow(text, line.start, trimAsciiBlankEnd(text, line.start, line.contentEnd));
-    if (cells.length !== alignments.length) {
+    const row = take();
+    const cells = rowCells(row);
+    if (!cells) { next = row; break; }
+    if (cells.spans.length !== alignments.length) {
       lines.advance();
       return { status: 'error', message: 'table row cell count differs from the header', start: header.start, safeEnd: line.contentEnd, category: 'syntax' };
     }
-    const parsed = cellRow(line, cells);
+    const parsed = cellRow(line, row, cells.spans);
     if (parsed.status === 'error') {
       lines.advance();
       return { status: 'error', message: parsed.message, start: header.start, safeEnd: parsed.safeEnd, category: parsed.category };
@@ -193,7 +196,5 @@ export function recognizeTable(
     body,
   };
   annotations.set(node, header.start, tableEnd);
-  return { status: 'ok', node, start: header.start, end: tableEnd, nodeCount };
+  return { status: 'ok', node, start: header.start, end: tableEnd, nodeCount, ...(next && { next: { facts: next } }) };
 }
-
-function isBlank(code: number): boolean { return code === 0x20 || code === 0x09; }

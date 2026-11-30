@@ -123,6 +123,9 @@ test('maxSourceBytes is measured in UTF-8 bytes, not UTF-16 code units (M4)', ()
 test('maxMatrixSlots bounds a parsed Grid occupancy matrix (M4)', () => {
   const grid = ':::\na\n--\nb\n:::\n'; // one 2x1 Grid = 2 slots
   assert.equal(parse(grid, { resourceBudget: { maxMatrixSlots: 1 } }).status, 'resource');
+  // A body is read cell by cell, and its size is known at its closer: a cell that fails is reported before it.
+  // The release line counted the slots first and answered `resource` (sketch2/answers.md, answer 4, question 2).
+  assert.equal(parse('::: G\n#\n--\na\n:::\n', { resourceBudget: { maxMatrixSlots: 1 } }).status, 'invalid');
   assert.equal(parse(grid, { resourceBudget: { maxMatrixSlots: 2 } }).status, 'ok');
 });
 
@@ -248,4 +251,51 @@ test('parse() rejects a document-wide duplicate block id (F-2, spec §6.1)', () 
     }
   }
   assert.equal(parse('# a {#x}\n\n# b {#y}\n').status, 'ok');
+});
+
+test('maxFrames counts open lists, quote levels and containers', () => {
+  assert.equal(parse(' '.repeat(2002) + 'x\n').status, 'ok');
+  assert.equal(parse('---\n', { resourceBudget: { maxFrames: 0 } }).status, 'ok');
+  assert.equal(parse('', { resourceBudget: { maxFrames: -1 } }).status, 'resource');
+  for (const [source, depth] of [
+    ['- - - x\n', 3],
+    ['> x\n> > y\n> > > z\n', 3],
+    ['Outer\n___\n::: G\n- x\n--\ny\n:::\n___\n', 3],
+  ] as const) {
+    const exhausted = parse(source, { resourceBudget: { maxFrames: depth - 1 } });
+    assert.equal(exhausted.status, 'resource', source);
+    assert.equal(exhausted.diagnostics[0]?.message, 'structural frame budget exceeded');
+  }
+  const nested = 'Outer\n___\n::: G\n- x\n--\ny\n:::\n___\n';
+  assert.equal(parse(nested, { resourceBudget: { maxFrames: 3 } }).status, 'ok');
+});
+
+test('recovery assigns overlapping lookahead to the next error, including duplicate definitions', () => {
+  // The diagnostic of an empty container reaches through its closer, which the scanner reads next as an error of its own.
+  const source = '[^f]: one\n:::\n:::\n[^f]: two\n';
+  const result = parse(source, { errorRecovery: true });
+  assert.ok(result.status === 'invalid' && result.recovery && result.annotations);
+  const errors = result.recovery.children.filter(node => node.type === 'errorBlock');
+  assert.deepEqual(errors.map(node => node.rawContent), [':::\n', ':::', '[^f]: two']);
+  const annotations = result.annotations;
+  for (const node of errors) {
+    const { start, end } = annotations.forNode(node)!.range;
+    assert.equal(source.slice(start.offset, end.offset), node.rawContent);
+  }
+  const diagnostic = result.diagnostics[0]!;
+  assert.equal(diagnostic.message, 'empty container');
+  assert.deepEqual([diagnostic.range!.start.offset, diagnostic.range!.end.offset], [10, 17]);
+});
+
+test('recovery keeps the cells of a Grid with a geometry fault in its error block', () => {
+  // The cells were read to find the Grid's geometry, so they are the error's source: they are not read a second
+  // time at document level, where `[^f]: two` would be a definition (sketch2/answers.md, answer 4, question 3).
+  const source = '[^f]: one\n::: A\n[^f]: two\n--\n:::\n';
+  const result = parse(source, { errorRecovery: true });
+  assert.ok(result.status === 'invalid' && result.recovery);
+  const errors = result.recovery.children.filter(node => node.type === 'errorBlock');
+  assert.deepEqual(errors.map(node => node.rawContent), ['::: A\n[^f]: two\n--\n:::']);
+  const diagnostic = result.diagnostics[0]!;
+  assert.equal(diagnostic.message, 'empty grid cell');
+  assert.deepEqual([diagnostic.range!.start.offset, diagnostic.range!.end.offset], [10, 32]);
 });

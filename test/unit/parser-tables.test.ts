@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { LineFacts } from '../../src/parser/line-facts.ts';
+import { workFor } from '../helpers/measure-work.ts';
 import { format, parse, semanticDocumentEquals, type Document } from '../../src/index.ts';
-import { separatorAlignments, tokenizeRow } from '../../src/parser/tables.ts';
+import { rowAlignments, rowCells } from '../../src/parser/tables.ts';
 import { LineReader } from '../../src/source/index.ts';
 
 function cells(source: string): string[] {
   const line = new LineReader(`${source}\n`).current!;
-  return tokenizeRow(source, line.start, line.contentEnd).map((span) => source.slice(span.start, span.end));
+  return rowCells(new LineFacts(source, line.start, line.contentEnd, workFor(source)))!.spans.map((span) => source.slice(span.start, span.end));
 }
 
 test('the row tokenizer honours edge pipes, escapes, and atomic inline tokens', () => {
@@ -21,8 +23,7 @@ test('the row tokenizer honours edge pipes, escapes, and atomic inline tokens', 
 test('separator rows classify alignment and reject non-separator cells', () => {
   const parse2 = (row: string): (string | null)[] => {
     const line = new LineReader(`${row}\n`).current!;
-    const spans = tokenizeRow(row, line.start, line.contentEnd);
-    return [separatorAlignments(row, spans)].map((r) => (r === null ? null : r.join(',')));
+    return [rowAlignments(row, line.start, line.contentEnd, workFor(row))].map((r) => (r === null ? null : r.join(',')));
   };
   assert.deepEqual(parse2('| --- | :--- | ---: | :---: |'), ['default,left,right,center']);
   assert.deepEqual(parse2('| -- | not |'), [null]);
@@ -135,4 +136,18 @@ test('a table interrupts a paragraph and normalises padding on a strict round-tr
   if (roundtrip.status === 'ok') {
     assert.deepEqual(semanticDocumentEquals(roundtrip.document, parsed.document), { status: 'ok', equal: true });
   }
+});
+
+test('row lookahead preserves label and quoted-tag boundaries in individual cells', () => {
+  const result = parse('| [![x](u "")](v) | a |\n| --- | --- |');
+  const table = result.document?.children[0];
+  assert.equal(table?.type, 'table');
+  assert.deepEqual(table.head.cells[0]?.children, [{
+    type: 'link', href: 'v', children: [{ type: 'inlineImage', src: 'u', title: '', alt: [{ type: 'text', value: 'x' }] }],
+  }]);
+
+  // The cell cuts the quoted attribute before its closing quote in the following cell.
+  const cut = parse('| <m lang=en> x <m data-x=" </m> | x"> |\n| --- | --- |');
+  assert.equal(cut.status, 'invalid');
+  assert.equal(cut.diagnostics[0]?.message, 'unclosed quoted resource attribute');
 });

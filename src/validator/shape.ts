@@ -5,19 +5,18 @@
  * wide AST yields `resource`, never a host stack overflow — and rejects, as
  * `invalid`, any node whose `type` is unknown, whose key set is not exactly the
  * one its type declares, or whose field has the wrong primitive type or a
- * `null` / non-object where a child node belongs. Deeper value invariants
- * (e.g. `Sup.value` contains no `^`) stay with the canonical formatter, which
- * `validate()` still runs as the representability gate once the shape holds.
+ * `null` / non-object where a child node belongs. The domain checks can then rely on these field types.
  *
  * It never throws for an arbitrary untrusted input.
  */
+import { firstLoneSurrogate } from '../source/transport.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
-import type { ResourceBudget } from '../ast.ts';
+import { hasDocumentBlockType, hasInlineType, type ResourceBudget } from '../ast.ts';
 
 export const DEFAULT_VALIDATION_BUDGET = { maxNodes: 100_000, maxFrames: 5_000 } as const;
 
 export type ShapeResult =
-  | { readonly status: 'ok'; readonly nodes: number }
+  | { readonly status: 'ok'; readonly nodes: number; readonly surfaceUnits: number }
   | { readonly status: 'invalid'; readonly diagnostics: readonly Diagnostic[] }
   | { readonly status: 'resource'; readonly diagnostics: readonly Diagnostic[] };
 
@@ -87,6 +86,25 @@ const SCHEMA: Record<string, Record<string, Field>> = {
   metadataSpan: { attrs: req('attrs'), children: req('nodeArray') },
 };
 
+function childFits(parent: string, field: string, child: unknown): boolean {
+  if (child === null || typeof child !== 'object' || !('type' in child) || typeof child.type !== 'string') return false;
+  const type = child.type;
+  const block = hasDocumentBlockType(child);
+  switch (parent) {
+    case 'document': return field === 'footnotes' ? type === 'footnoteDefinition' : block;
+    case 'container': return block || type === 'grid';
+    case 'gridCell': return block && type !== 'container';
+    case 'listItem': return block && type !== 'container' && type !== 'heading' && type !== 'horizontalRule';
+    case 'list': return type === 'listItem';
+    case 'quoteBlock': return block && type !== 'container' && type !== 'quoteRegion';
+    case 'table': return type === 'tableRow';
+    case 'tableRow': return type === 'tableCell';
+    case 'grid': return type === 'gridRow';
+    case 'gridRow': return type === 'gridCell';
+    default: return hasInlineType(child);
+  }
+}
+
 type Expect = 'node' | 'quoteBlock';
 interface Work { readonly value: unknown; readonly expect: Expect; readonly depth: number }
 
@@ -94,8 +112,9 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
   const maxNodes = budget?.maxNodes ?? DEFAULT_VALIDATION_BUDGET.maxNodes;
   const maxFrames = budget?.maxFrames ?? DEFAULT_VALIDATION_BUDGET.maxFrames;
 
-  const stack: Work[] = [{ value: root, expect: 'node', depth: 1 }];
+  const stack: Work[] = [{ value: root, expect: 'node', depth: 0 }];
   let nodes = 0;
+  const strings = { units: 0 };
   const resource = (what: string): ShapeResult => ({ status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: `validation ${what} budget exceeded` })] });
   const fail = (message: string): ShapeResult => ({ status: 'invalid', diagnostics: [diagnostic('semantic', 'error', { message })] });
 
@@ -103,8 +122,6 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
     const { value, expect, depth } = stack.pop()!;
     nodes += 1;
     if (nodes > maxNodes) return resource('node');
-    // `depth` is nesting depth, not stack size — a wide flat document is fine.
-    if (depth > maxFrames) return resource('frame');
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       return fail(`${expect === 'quoteBlock' ? 'quote block' : 'AST node'} must be an object`);
     }
@@ -114,7 +131,8 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       const keys = Object.keys(record);
       if (keys.length !== 2 || !('level' in record) || !('block' in record)) return fail('quote block must have exactly {level, block}');
       if (typeof record['level'] !== 'number' || !Number.isFinite(record['level'])) return fail('quote block level must be a number');
-      stack.push({ value: record['block'], expect: 'node', depth: depth + 1 });
+      if (!childFits('quoteBlock', 'block', record['block'])) return fail('invalid block in quote region');
+      stack.push({ value: record['block'], expect: 'node', depth });
       continue;
     }
 
@@ -123,6 +141,10 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       return fail(`unknown AST node type ${JSON.stringify(type)}`);
     }
     const schema = SCHEMA[type]!;
+    // Count open block frames, independent of helper records such as ListItem.
+    // The inline planner budgets its own frames at the start of each inline slice.
+    const blockDepth = type === 'list' || type === 'quoteRegion' || type === 'container' ? depth + 1 : depth;
+    if (blockDepth > maxFrames) return resource('frame');
 
     for (const key of Object.keys(record)) {
       if (key === 'type') continue;
@@ -134,15 +156,19 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
         if (field.optional) continue;
         return fail(`${type} is missing required property ${JSON.stringify(name)}`);
       }
-      const error = checkField(type, name, field.kind, record[name], stack, depth);
+      const error = checkField(type, name, field.kind, record[name], stack, blockDepth, strings);
       if (error !== null) return fail(error);
     }
   }
 
-  return { status: 'ok', nodes };
+  // Budget the inline surfaces that the writer scans. A resource can add both
+  // metadata tags, a carrier, a destination and title punctuation even with no
+  // payload. Escaped text and protective code fences expand the string fields.
+  return { status: 'ok', nodes, surfaceUnits: 64 * nodes + 8 * strings.units };
 }
 
-function checkField(type: string, name: string, kind: FieldKind, value: unknown, stack: Work[], depth: number): string | null {
+function checkField(type: string, name: string, kind: FieldKind, value: unknown, stack: Work[], depth: number, strings: { units: number }): string | null {
+  if (typeof value === 'string') strings.units += value.length;
   const where = `${type}.${name}`;
   if (typeof kind === 'object') {
     if ('enum' in kind) {
@@ -152,6 +178,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
     for (const entry of value) if (typeof entry !== 'string' || !kind.items.includes(entry)) return `${where} entries must be one of ${kind.items.join(' | ')}`;
     return null;
   }
+  if (typeof value === 'string' && firstLoneSurrogate(value) >= 0) return `${where} must contain Unicode scalar values`;
   switch (kind) {
     case 'string': return typeof value === 'string' ? null : `${where} must be a string`;
     case 'stringOrNull': return value === null || typeof value === 'string' ? null : `${where} must be a string or null`;
@@ -159,20 +186,23 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
     case 'boolean': return typeof value === 'boolean' ? null : `${where} must be a boolean`;
     case 'true': return value === true ? null : `${where} must be true when present`;
     case 'attrs':
-      // Closed resource / metadata attribute record. The formatter still runs
-      // the per-context attribute matrix and value semantics (§4.6/§4.7).
-      return checkAttrs(where, value);
+      // Closed resource / metadata attribute record. Attribute contexts and values are checked separately (§4.6/§4.7).
+      return checkAttrs(where, value, strings);
     case 'node':
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
-      stack.push({ value, expect: 'node', depth: depth + 1 });
+      if (!childFits(type, name, value)) return `invalid node in ${where}`;
+      stack.push({ value, expect: 'node', depth });
       return null;
     case 'nodeArray':
       if (!Array.isArray(value)) return `${where} must be an array`;
-      for (const entry of value) stack.push({ value: entry, expect: 'node', depth: depth + 1 });
+      for (const entry of value) {
+        if (!childFits(type, name, entry)) return `invalid node in ${where}`;
+        stack.push({ value: entry, expect: 'node', depth });
+      }
       return null;
     case 'quoteBlockArray':
       if (!Array.isArray(value)) return `${where} must be an array`;
-      for (const entry of value) stack.push({ value: entry, expect: 'quoteBlock', depth: depth + 1 });
+      for (const entry of value) stack.push({ value: entry, expect: 'quoteBlock', depth });
       return null;
     default:
       return `${where}: unhandled field kind`;
@@ -186,9 +216,9 @@ const ATTR_KEYS = new Set(['group', 'lang', 'preview', 'dataAttrs']);
  * (`ImageResourceAttributes`, `MediaResourceAttributes`,
  * `DownloadResourceAttributes`, `MetadataSpanAttributes`): only `group` /
  * `lang` / `preview` (strings) and `dataAttrs` (a non-null record of strings).
- * The formatter rejects a key not allowed in the node's context.
+ * The attribute context determines which keys this node may carry.
  */
-function checkAttrs(where: string, value: unknown): string | null {
+function checkAttrs(where: string, value: unknown, strings: { units: number }): string | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
@@ -197,11 +227,12 @@ function checkAttrs(where: string, value: unknown): string | null {
       const data = record[key];
       if (data === null || typeof data !== 'object' || Array.isArray(data)) return `${where}.dataAttrs must be an object`;
       for (const [dataKey, dataValue] of Object.entries(data as Record<string, unknown>)) {
-        if (typeof dataValue !== 'string') return `${where}.dataAttrs[${JSON.stringify(dataKey)}] must be a string`;
+        if (typeof dataValue !== 'string' || firstLoneSurrogate(dataValue) >= 0) return `${where}.dataAttrs[${JSON.stringify(dataKey)}] must be a string`;
+        strings.units += 1 + dataKey.length + dataValue.length;
       }
-    } else if (typeof record[key] !== 'string') {
+    } else if (typeof record[key] !== 'string' || firstLoneSurrogate(record[key]) >= 0) {
       return `${where}.${key} must be a string`;
-    }
+    } else strings.units += key.length + record[key].length;
   }
   return null;
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Document } from '../../src/ast.ts';
+import type { Document, Inline } from '../../src/ast.ts';
 import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
+import { doc, paragraph, text } from '../helpers/ast-builders.ts';
 
 const CASES = [
   ['em', '*foo\nbar*', 'em'],
@@ -36,6 +37,137 @@ for (const [name, source, type] of CASES) {
     if (strict.status === 'ok') assert.deepEqual(semanticDocumentEquals(parsed.document, strict.document), { status: 'ok', equal: true });
   });
 }
+
+const soft = { type: 'softBreak' } as const;
+const splitText = [text('a'), soft, text('b')] satisfies [Inline, ...Inline[]];
+for (const [label, children, canonicalLabel = label] of [
+  ['a\nb', splitText],
+  ['a\u00a0\n b', splitText, 'a\nb'],
+  ['*a\nb*', [{ type: 'em', children: splitText }]],
+  ['**a\nb**', [{ type: 'strong', children: splitText }]],
+  ['~~a\nb~~', [{ type: 'deletion', children: splitText }]],
+  ['<i>a\nb</i>', [{ type: 'em', children: splitText }], '*a\nb*'],
+  ['<b>a\nb</b>', [{ type: 'strong', children: splitText }], '**a\nb**'],
+  ['<m lang=en>a\nb</m>', [{ type: 'metadataSpan', attrs: { lang: 'en' }, children: splitText }]],
+  ['![a\nb](v)', [{ type: 'inlineImage', src: 'v', alt: splitText }]],
+  ['<m group=g>![a\nb](v)</m>', [{ type: 'inlineImage', src: 'v', alt: splitText, attrs: { group: 'g' } }]],
+  ['`a\nb`', [{ type: 'inlineCode', value: 'a b' }], '`a b`'],
+  ...['--', '++', '=='].map((delimiter): [string, Inline[], string] => {
+    const label = delimiter + 'a\nb' + delimiter;
+    return [label, [text(delimiter + 'a'), soft, text('b' + delimiter)], '\\' + label];
+  }),
+] satisfies [string, Inline[], string?][]) {
+  test(`inline download reads the line ending in ${JSON.stringify(label)}`, () => {
+    const source = `x <m download>[${label}](u)</m>\n`;
+    const canonical = `x <m download>[${canonicalLabel}](u)</m>\n`;
+    const expected = doc([paragraph([text('x '), { type: 'link', href: 'u', download: true, children }])]);
+    for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
+      const parsed = parse(source, { strict, errorRecovery });
+      if (strict && source !== canonical) {
+        assert.equal(parsed.status, 'invalid');
+        assert.deepEqual(parsed.diagnostics.map(d => [d.category, d.severity]), [['noncanonical', 'error']]);
+        continue;
+      }
+      assert.equal(parsed.status, 'ok');
+      assert.deepEqual(parsed.document, expected);
+      assert.equal(validate(parsed.document).status, 'ok');
+      const formatted = format(parsed.document);
+      assert.equal(formatted.status, 'ok');
+      assert.equal(formatted.source, canonical);
+      const again = parse(formatted.source, { strict: true, errorRecovery });
+      assert.equal(again.status, 'ok');
+      assert.deepEqual(again.document, expected);
+      assert.deepEqual(format(again.document), formatted);
+    }
+  });
+}
+
+test('the soft break in a download label is annotated at the source line ending', () => {
+  const source = 'x <m download>[a\nb](u)</m>\n';
+  for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
+    const parsed = parse(source, { strict, errorRecovery });
+    assert.equal(parsed.status, 'ok');
+    const block = parsed.document.children[0];
+    assert.equal(block?.type, 'paragraph');
+    const link = block.children[1];
+    assert.equal(link?.type, 'link');
+    const ranges = link.children.map(child => parsed.annotations.forNode(child)!.range);
+    const lf = source.indexOf('\n');
+    assert.deepEqual(ranges.map(({ start, end }) => [start.offset, end.offset]), [[lf - 1, lf], [lf, lf + 1], [lf + 1, lf + 2]]);
+  }
+});
+
+for (const kind of ['download', 'video', 'audio', 'embed']) for (const opener of ['[', '![']) {
+  test(`inline math in <m ${kind}>${opener} reports the soft break before the wrapper closes`, () => {
+    const source = 'x <m ' + kind + '>' + opener + '$`a\nb`$](u)</m>\n';
+    for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
+      const parsed = parse(source, { strict, errorRecovery });
+      assert.equal(parsed.status, 'invalid');
+      assert.deepEqual(parsed.diagnostics.map(d => [d.category, d.severity, d.message]),
+        [['syntax', 'error', 'inline math cannot contain a soft break']]);
+    }
+  });
+}
+
+// A paragraph hard break ends the run. Soft breaks belong to a completed
+// inline scope only when its delimiters enclose content on both sides.
+for (const [name, open, close] of [
+  ['link label', 'x [', '](u)'],
+  ['image alt', 'x ![', '](u)'],
+  ['image alt', 'x <m lang=en>![', '](u)</m>'],
+  ['link label', 'x <m download>[', '](u)</m>'],
+  ['emphasis', 'x <i>', '</i>'],
+  ['strong emphasis', 'x <b>', '</b>'],
+  ['metadata span', 'x <m lang=en>', '</m>'],
+] as const) {
+  test(`${name} edges reject soft breaks in ${open}…${close}`, () => {
+    for (const [body, edge] of [
+      ['\nb', 'begins'], ['a\n', 'ends'], ['\n', 'begins'], ['\nb\n', 'begins'],
+      [' \n b', 'begins'], ['a\n \u00a0', 'ends'],
+    ] as const) {
+      assertEdgeError(open + body + close + ' y\n', name, edge);
+    }
+  });
+}
+
+function assertEdgeError(source: string, construct: string, edge: string): void {
+  for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
+    const parsed = parse(source, { strict, errorRecovery });
+    assert.equal(parsed.status, 'invalid', source);
+    const errors = parsed.diagnostics.filter(d => d.severity === 'error');
+    assert.deepEqual(errors.map(d => [d.category, d.message]),
+      [['syntax', `${construct} ${edge} with a soft break`]], source);
+    assert.deepEqual(parsed.recovery?.children.map(n => n.type), errorRecovery ? ['errorBlock'] : undefined);
+    if (errorRecovery) assert.equal(parsed.recovery?.children[0]?.type === 'errorBlock' &&
+      parsed.recovery.children[0].rawContent, source.slice(0, -1));
+  }
+}
+
+test('the first completed scope with a break at its edge owns the diagnostic', () => {
+  assertEdgeError('[\nb](u)\n', 'link label', 'begins');
+  assertEdgeError('[a\n[\nb](u)\n', 'link label', 'begins');
+  assertEdgeError('x [![a\n](u)](v)\n', 'image alt', 'ends');
+  assertEdgeError('x <b><i>\nb</i></b>\n', 'emphasis', 'begins');
+  assertEdgeError('[a\n](v)![\nb](u)\n', 'link label', 'ends');
+  assertEdgeError('x ~~<i>\nb</i>~~\n', 'emphasis', 'begins');
+  assertEdgeError('> x [a\n> ](u)\n', 'link label', 'ends');
+  assertEdgeError('- x <m lang=en>\n  b</m>\n', 'metadata span', 'begins');
+
+  // These carriers never open a nested scope across the break.
+  for (const [source, boundary] of [
+    ['x ~~\nb~~ z\n', 'softBreak'],
+    ['x **\nb** z\n', 'softBreak'],
+    ['x [a\\\nb](u) y\n', 'hardBreak'],
+  ] as const) {
+    for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
+      const parsed = parse(source, { strict, errorRecovery });
+      assert.equal(parsed.status, 'ok', source);
+      const paragraph = parsed.document.children[0];
+      assert.equal(paragraph?.type, 'paragraph');
+      assert.deepEqual(paragraph.children.map(child => child.type), ['text', boundary, 'text']);
+    }
+  }
+});
 
 test('multiline inline code collapses each SoftBreak to a space and formats on one line', () => {
   const parsed = parse('before `cargo\nfix` after');

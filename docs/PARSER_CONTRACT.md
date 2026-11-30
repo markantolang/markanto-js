@@ -141,7 +141,16 @@ to the `errorRecovery` *option value*.
 
 A valid `Document` is returned **only** on `ok`. `ErrorBlock` appears **only**
 inside a `RecoveryDocument` and carries no `range` of its own — it is annotated
-by the recovery result's sidecar.
+by the recovery result's sidecar. Error blocks have disjoint source ranges.
+When lookahead diagnoses past the start of another error block, the earlier
+block's text ends at that start. The diagnostic retains its full range.
+
+A recognized fenced opener claims through its closer, inclusive. If recovery
+resumes inside that range, a competing fenced opener reports an unclosed container.
+An opener without a closer claims only its own line.
+
+During parsing, `maxFrames` counts open lists, quote levels and containers.
+Grid cells belong to their enclosing fenced container.
 
 ### `CanonicalFormatResult`, `ValidationResult`
 
@@ -152,9 +161,9 @@ diagnostics point at an AST node/path, never a source span, and carry no
 `Diagnostic.range`.
 
 `format(document, budget?)` accepts an optional `ResourceBudget`. Its
-`maxFrames` limits structural block nesting; exhaustion returns `resource`
-rather than throwing. `validate()` forwards its own budget to this formatter
-gate.
+`maxFrames` limits structural block nesting and inline frames. Exhaustion returns
+`resource`. Validation checks document relations, block constraints and the
+lexical boundaries of inline carriers directly.
 
 `maxMatrixSlots` bounds a Grid's transient occupancy matrix
 (`columns × (header + body rows)`). A compact AST can name a huge matrix
@@ -248,6 +257,12 @@ rule:
   `validate(adoptDocument(doc, id).document, { identity: 'required' })` is
   always `ok` for a shape-valid `doc`.
 
+`adoptDocument(doc, createId)` returns `{ document, addedIds }`. A third
+`ResourceBudget` argument requests the validator's shape check and its node
+and block-frame limits before copying the tree or generating IDs. This call
+returns `status: 'ok'` with the adopted document and count, or `'resource'` or
+`'invalid'` with the shape diagnostic.
+
 `canonical` is **reserved and currently ignored** — a source-free semantic AST
 has nothing to check surface canonicality against. Use the source-level
 `checkCanonical(source)` API instead.
@@ -268,12 +283,11 @@ bare `status: 'invalid'` envelope with `category: 'noncanonical'` diagnostics.
 
 ### Resource budgets in the validator
 
-`validate()` honours `resourceBudget` (`maxNodes`, `maxFrames` = maximum AST
-nesting depth). Every validator traversal — the closed shape check, the
+`validate()` honours `resourceBudget` (`maxNodes`, `maxFrames` = maximum open block or inline
+frames). Every validator traversal — the closed shape check, the
 block-ID / footnote / anchor relation walks — uses an explicit work stack and
 reports `resource` on a budget overrun; a source-controlled AST depth never
-produces a host stack overflow (spec §7.5). The canonical formatter is invoked
-as the representability gate only after the shape check has bounded the depth.
+produces a host stack overflow (spec §7.5). The validator shares the writer's inline carrier and block boundary checks.
 Defaults: `maxNodes` 100 000, `maxFrames` 5 000, `maxMatrixSlots` 100 000.
 
 ## Consumer obligations (Hadley and others)

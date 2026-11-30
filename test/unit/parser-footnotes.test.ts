@@ -101,3 +101,13 @@ test('footnote reference order is independent of JavaScript object-property orde
     }
   }
 });
+
+test('unused footnotes sharing a prefix keep byte order in both definitions and warnings', () => {
+  const prefix = 'p'.repeat(128);
+  const ids = ['a', '_', '', 'a0', '-', 'A', '9'].map(suffix => prefix + suffix);
+  const result = parse(ids.map(id => `[^${id}]: x\n`).join(''));
+  assert.ok(result.status === 'ok');
+  const expected = [...ids].sort();
+  assert.deepEqual(result.document.footnotes.map(note => note.identifier), expected);
+  assert.deepEqual(result.diagnostics.map(d => d.message), expected.map(id => `unused footnote definition [^${id}]`));
+});

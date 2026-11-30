@@ -1,24 +1,74 @@
+import { isAsciiBlankCode } from './inline/unicode.ts';
+export { isAsciiBlankCode } from './inline/unicode.ts';
+import type { InlineWork } from './inline/work.ts';
 import type { CodeBlock, CommentBlock, DocumentBlock, Heading, HorizontalRule, MathBlock, Paragraph } from '../ast.ts';
 import type { SourceAnnotationBuilder } from '../parser-contract.ts';
-import type { LineReader, PhysicalLine } from '../source/index.ts';
-import { parseStandaloneSuffix, splitSameLineId, trimAsciiBlankEnd } from './block-id.ts';
-import { parseParagraphInline } from './paragraph.ts';
-import { parseInline } from './inline/scanner.ts';
-import { isLinedHeaderIntroducer, recognizeFencedContainer, recognizeLinedContainer } from './containers.ts';
-import { recognizeBlockResource, startsBlockResource } from './resources.ts';
-import { recognizeQuote, startsQuote } from './quotes.ts';
-import { recognizeList, startsList } from './lists.ts';
-import { looksLikeTableRow, recognizeTable, separatorAlignments, tokenizeRow } from './tables.ts';
-import { footnoteDefinitionContentStart } from './footnotes.ts';
+import type { LineCursor, PhysicalLine } from '../source/index.ts';
+import { FirstFencedSlot } from './first-slot.ts';
+import type { ContainerIndex } from './container-index.ts';
+import { commentCloseOnLine } from './literal-lines.ts';
+import { attachStandaloneId, splitSameLineId, trimAsciiBlankEnd } from './block-id.ts';
+import { blockResourceLine, hardBreakStart, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
+import { parseInline, readRun } from './inline/scanner.ts';
+import { GridCodeSpans } from './inline/atomic.ts';
+import { findInSlice } from '../source/search.ts';
+import { readFencedContainer, readLinedContainer } from './containers.ts';
+import { readBlockResource, resourceLine, type ResourceClaim } from './resources.ts';
+import { recognizeQuote } from './quotes.ts';
+import { recognizeList } from './lists.ts';
+import { readTable, tableHeader, type TableHeader } from './tables.ts';
+import { skipLeadingWhitespace, stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
+import { takeLine, LineFacts, type TakeLine, type StartOf } from './line-facts.ts';
+import { lineStart, literalLine, type LineScope, type LineStart, type LineMemo } from './line-start.ts';
 
-export type BlockResult =
-  | { readonly status: 'ok'; readonly node: DocumentBlock; readonly start: number; readonly end: number; readonly nodeCount: number }
-  | {
-      readonly status: 'error'; readonly message: string; readonly start: number; readonly safeEnd: number; readonly category?: 'syntax' | 'semantic';
-      // where the input the error consumed begins, when that is before `start` (a container's opener): the recovery
-      // keeps it from there, while the diagnostic stays at `start` (spec 7.5)
-      readonly from?: number;
-    };
+/** Optional counter for structural loops with no character probe or line-cursor operation. */
+export interface BlockWork { steps: number }
+
+export interface BlockState extends LineMemo {
+  work?: BlockWork;
+  inlineWork: InlineWork;
+  text: string;
+  annotations: SourceAnnotationBuilder;
+  onAdvisory: Advisory;
+  matrixLimit: number;
+  frameLimit: number;
+  containers?: ContainerIndex;
+  /** The opener run of a fenced container whose body failed. Until its closer has passed, recovery reads
+   * every fenced fence as that body's, never as the opener of a container of its own. */
+  recovery?: { failedFenced?: number };
+}
+
+export const frameLimitExceeded = { status: 'resource', message: 'structural frame budget exceeded' } as const;
+
+type BlockResource = { readonly status: 'resource'; readonly message: string };
+
+type TextStart = { kind: 'table'; header: TableHeader } | { kind: 'resource'; claim: ResourceClaim };
+
+/** A text reader stopped before consuming this line. Its successor inherits the work already done. */
+export interface NextLine { facts: LineFacts; block?: TextStart }
+
+export interface BlockFault {
+  readonly status: 'error';
+  readonly message: string;
+  readonly start: number;
+  readonly safeEnd: number;
+  readonly category?: 'syntax' | 'semantic';
+  /** Recovery owns the consumed input. A diagnostic can point inside it or look ahead past it. */
+  readonly from?: number;
+  readonly recoveryEnd?: number;
+}
+
+interface ReadBlock {
+  readonly status: 'ok';
+  readonly trailingBlank?: boolean;
+  readonly node: DocumentBlock;
+  readonly start: number;
+  readonly end: number;
+  readonly nodeCount: number;
+}
+
+export type RecoveryPart = BlockFault | ReadBlock;
+export type BlockResult = (BlockResource | ReadBlock | (BlockFault & { following?: RecoveryPart[] })) & { readonly next?: NextLine };
 
 /**
  * The structural context a block is recognised in. Containers are only
@@ -27,86 +77,135 @@ export type BlockResult =
  */
 export type ContainerContext = 'document' | 'lined-body' | 'fenced-body' | 'grid-cell' | 'quote' | 'list-item';
 
-/**
- * Reports a tolerated surface as an `advisory`/`warning` (spec §7.8) in the caller's text space: each nesting
- * level that reads a virtual text projects the offsets back before it passes the report on.
- */
 export type Advisory = (message: string, start: number, end: number) => void;
 
-export function recognizeBlock(
-  lines: LineReader,
-  text: string,
-  annotations: SourceAnnotationBuilder,
-  context: ContainerContext = 'document',
-  stopAt?: (line: PhysicalLine) => boolean,
-  onAdvisory?: Advisory,
-): BlockResult {
-  const lined = recognizeLinedContainer(lines, text, annotations, context, onAdvisory);
-  if (lined !== null) return lined;
-  const fenced = recognizeFencedContainer(lines, text, annotations, context, onAdvisory);
-  if (fenced !== null) return fenced;
-  const comment = recognizeComment(lines, text);
-  if (comment !== null) return comment;
-  const fence = recognizeFence(lines, text);
-  if (fence !== null) return fence;
-  const heading = recognizeHeading(lines, text, annotations, onAdvisory);
-  if (heading !== null) {
-    return context === 'list-item' && heading.status === 'ok'
-      ? { status: 'error', message: 'heading not permitted in list item', start: heading.start, safeEnd: heading.end, category: 'semantic' }
-      : heading;
+export interface SequenceRequest {
+  lines: LineCursor;
+  scope: LineScope;
+  depth: number;
+  onBlock?: (node: DocumentBlock, start: number, end: number) => void;
+}
+export type BlockFrame<T> = Generator<SequenceRequest, T, BlockSequenceResult>;
+
+/** A frame yields the logical lines of one item or one quote level. Resume it after
+ * those blocks finish. Only the two grammar-bounded container levels use host calls. */
+function finishFrames<T>(root: BlockFrame<T>, state: BlockState): T {
+  const stack: BlockFrame<BlockSequenceResult>[] = [];
+  let body: BlockSequenceResult | undefined;
+  for (;;) {
+    if (state.work) state.work.steps += 1;
+    const frame = stack.at(-1);
+    let request: SequenceRequest;
+    if (frame === undefined) {
+      const step = body === undefined ? root.next() : root.next(body);
+      if (step.done) return step.value;
+      request = step.value;
+    } else {
+      const step = body === undefined ? frame.next() : frame.next(body);
+      if (step.done) {
+        stack.pop();
+        body = step.value;
+        continue;
+      }
+      request = step.value;
+    }
+    body = undefined;
+    stack.push(readSequence(request.lines, state, request.scope, request.depth, request.onBlock));
   }
-  const horizontalRule = recognizeHorizontalRule(lines, text);
-  if (horizontalRule !== null) {
-    return context === 'list-item' && horizontalRule.status === 'ok'
-      ? { status: 'error', message: 'thematic break not permitted in list item', start: horizontalRule.start, safeEnd: horizontalRule.end, category: 'semantic' }
-      : horizontalRule;
-  }
-  const list = recognizeList(lines, text, annotations, context, onAdvisory);
-  if (list !== null) return list;
-  const quote = recognizeQuote(lines, text, annotations, context, onAdvisory, stopAt);
-  if (quote !== null) return quote;
-  const table = recognizeTable(lines, text, annotations, onAdvisory);
-  if (table !== null) return table;
-  const resource = recognizeBlockResource(lines, text, annotations, context, onAdvisory);
-  if (resource !== null) return resource;
-  return recognizeParagraph(lines, text, annotations, stopAt, context, onAdvisory);
 }
 
-/**
- * True when `header` + `separator` confirm a table (used as a paragraph
- * boundary). A recognisable separator on line 2 confirms the block per §12.3
- * even when its cell count differs from the header — that mismatch is then a
- * syntax error inside `recognizeTable`, not a silent paragraph fallback.
- */
-export function startsTable(text: string, header: PhysicalLine, separator: PhysicalLine): boolean {
-  if (!looksLikeTableRow(text, header) || !looksLikeTableRow(text, separator)) return false;
-  const separatorCells = tokenizeRow(text, separator.start, trimAsciiBlankEnd(text, separator.start, separator.contentEnd));
-  return separatorAlignments(text, separatorCells) !== null;
+/** What ends a sequence of blocks on its baseline: a container's closer, and in a fenced body a Grid separator. */
+type SequenceEnd = Pick<LineScope, 'closer' | 'grid'>;
+
+/** The scope of a sequence of blocks: its context, what ends it, and the caches its lines share. */
+export function sequenceScope(state: BlockState, context: ContainerContext, end: SequenceEnd = {}): LineScope {
+  return {
+    context, memo: state, starts: new WeakMap(), work: state.inlineWork, ...end,
+    // An inner lined closer immediately followed by its outer closer signals forbidden nesting.
+    nestedLined: header => state.containers?.doubleLined[header.number + 2] === true,
+  };
+}
+
+export function recognizeBlock(lines: LineCursor, state: BlockState, scope: LineScope, start: LineStart,
+  next: NextLine | undefined): BlockResult {
+  return finishFrames(readBlock(lines, state, scope, 0, start, next), state);
+}
+
+/** Dispatch on the line's classification (§15.1): each reader is entered only by the start that names it. */
+function* readBlock(lines: LineCursor, state: BlockState, scope: LineScope, depth: number, start: LineStart,
+  next: NextLine | undefined): BlockFrame<BlockResult> {
+  const { text } = state;
+  const { context } = scope;
+  switch (start.kind) {
+    case 'lined': return readLinedContainer(lines, state, context, depth + 1, start);
+    case 'fenced': return readFencedContainer(lines, state, context, depth + 1, start);
+    case 'comment': return readComment(lines, text, start.contentStart);
+    case 'fence': return readFence(lines, text, start);
+    case 'heading': {
+      const heading = readHeading(lines, state, start, next?.facts);
+      return context === 'list-item' && heading.status === 'ok'
+        ? { status: 'error', message: 'heading not permitted in list item', start: heading.start, safeEnd: heading.end, category: 'semantic' }
+        : heading;
+    }
+    case 'thematicBreak': {
+      const horizontalRule = readHorizontalRule(lines, start);
+      return context === 'list-item' && horizontalRule.status === 'ok'
+        ? { status: 'error', message: 'thematic break not permitted in list item', start: horizontalRule.start, safeEnd: horizontalRule.end, category: 'semantic' }
+        : horizontalRule;
+    }
+    case 'list': return yield* recognizeList(lines, state, start.marker, depth + 1, scope);
+    case 'quote': return yield* recognizeQuote(lines, state, depth, start, scope);
+    case 'text': break;
+    // The sequence that owns the line takes these itself, and a Setext underline exists only after a paragraph line.
+    case 'blank': case 'attribution': case 'boundary': case 'suffix': case 'footnote': case 'setext':
+      throw new Error(`block dispatch was given a ${start.kind} line`);
+  }
+  const startOf: StartOf = (line, following, position) =>
+    lineStart(text, line, following, scope, position);
+  let range = next?.facts.tables;
+  const take = (): LineFacts => {
+    const facts = takeLine(lines, text, state.inlineWork, startOf, range);
+    range = facts.tables;
+    return facts;
+  };
+  const facts = next?.facts ?? take();
+  const block = next?.block ?? textBlockStart(facts, lines.peek(1));
+  let result: BlockResult;
+  switch (block?.kind) {
+    case 'table': result = readTable(lines, state, facts, block.header, take); break;
+    case 'resource': result = readBlockResource(lines, state, facts, block.claim); break;
+    default: result = recognizeParagraph(lines, state, facts, take, startOf);
+  }
+  // A resource, or a row diagnosed after commitment, can finish inside a text range.
+  // Hand the remaining tables to the next line even when this reader needed no lookahead.
+  if (!result.next && range && lines.current && lines.current.contentEnd <= range.end) return { ...result, next: { facts: take() } };
+  return result;
+}
+
+function textBlockStart(facts: LineFacts, next: PhysicalLine | null): TextStart | null {
+  const following = next && { text: facts.text, start: next.start, end: next.contentEnd };
+  const header = tableHeader(facts, following);
+  if (header) return { kind: 'table', header };
+  const claim = resourceLine(facts, following);
+  return claim && { kind: 'resource', claim };
 }
 
 export type BlockSequenceResult =
-  | { readonly status: 'ok'; readonly blocks: DocumentBlock[]; readonly nodeCount: number }
-  | { readonly status: 'error'; readonly message: string; readonly start: number; readonly safeEnd: number; readonly category: 'syntax' | 'semantic' };
+  | BlockResource
+  // `next` is the line that ended the sequence, when a text range reaches past it: a Grid's next cell reads on in it.
+  | { readonly status: 'ok'; readonly blocks: DocumentBlock[]; readonly nodeCount: number; readonly next?: NextLine; readonly boundary?: Extract<LineStart, { kind: 'boundary' }> }
+  | (BlockFault & { readonly next?: NextLine; following?: RecoveryPart[] });
 
-/**
- * Consume blocks from `lines` until `boundary(lines.current)` is true or the
- * reader is at end, without consuming the boundary line. Handles blank-line
- * skipping, standalone `{#id}` suffix lines, and the same-line/next-line
- * `{#id}` attachment exactly as `parse()` does. On the first block error,
- * stops and returns it (no recovery document; the caller turns it into a
- * block-level error).
- *
- * `context` governs which nested containers are legal for the range being
- * parsed.
- */
-export function parseBlockSequence(
-  lines: LineReader,
-  text: string,
-  annotations: SourceAnnotationBuilder,
-  boundary: (line: PhysicalLine) => boolean,
-  context: ContainerContext,
-  onAdvisory?: Advisory,
-): BlockSequenceResult {
+/** Read to a boundary of this scope or the end of its logical lines. The owner consumes the boundary. */
+export function parseBlockSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number,
+  first?: NextLine): BlockSequenceResult {
+  return finishFrames(readSequence(lines, state, scope, depth, undefined, first), state);
+}
+
+function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number,
+  onBlock?: SequenceRequest['onBlock'], inherited?: NextLine): BlockFrame<BlockSequenceResult> {
+  const { context } = scope;
+  const { text, annotations } = state;
   const blocks: DocumentBlock[] = [];
   let nodeCount = 0;
   let separatedByBlank = true;
@@ -114,135 +213,153 @@ export function parseBlockSequence(
   // line, trailing suffix, or same-line on a heading/paragraph — is a semantic
   // scope error, not a value the AST may hold and `validate()` has to catch.
   const idForbiddenScope = context === 'list-item' || context === 'quote' || context === 'grid-cell';
+  const slot = context === 'fenced-body' && scope.grid ? new FirstFencedSlot(state.recovery !== undefined) : undefined;
+  function idFault(message: string, start: number, safeEnd: number, ordinary: 'valid' | 'invalid', from = start): BlockFault | undefined {
+    const fault = { status: 'error', message, start, safeEnd, category: 'semantic' } as const;
+    if (slot) slot.recordId({ ...fault, from }, ordinary);
+    else if (idForbiddenScope) return fault;
+    else if (ordinary === 'invalid') return { ...fault, category: 'syntax' };
+    return undefined;
+  }
+  let boundary: Extract<LineStart, { kind: 'boundary' }> | undefined;
+  let next = inherited;
   while (!lines.atEnd) {
+    const first = next;
+    next = undefined;
     const current = lines.current!;
-    if (lines.isWhitespaceOnly(current)) {
-      lines.advance();
+    const start = lineStart(text, current, lines.peek(1), scope, 'first');
+    if (start.kind === 'blank') {
+      lines.takeBlankLines();
       separatedByBlank = true;
       continue;
     }
-    if (boundary(current)) break;
-    const standalone = parseStandaloneSuffix(text.slice(current.start, current.contentEnd));
-    if (standalone.kind !== 'not-suffix') {
+    if (start.kind === 'boundary') {
+      boundary = start;
+      next = first;
+      break;
+    }
+    if (start.kind === 'suffix') {
       lines.advance();
-      const message = standalone.kind === 'valid' && separatedByBlank
+      const message = start.id !== undefined && separatedByBlank
         ? 'block id after blank line'
         : 'invalid block id suffix';
-      return { status: 'error', message, start: current.start, safeEnd: current.contentEnd, category: idForbiddenScope ? 'semantic' : 'syntax' };
+      const fault = idFault(message, current.start, current.contentEnd, 'invalid');
+      if (fault) return fault;
+      separatedByBlank = false;
+      continue;
     }
-    const result = recognizeBlock(lines, text, annotations, context, boundary, onAdvisory);
+    const result = yield* readBlock(lines, state, scope, depth, start, first);
+    next = result.next;
+    if (result.status === 'resource') return result;
     if (result.status === 'error') {
-      return { status: 'error', message: result.message, start: result.start, safeEnd: result.safeEnd, category: result.category ?? 'syntax' };
+      // With an unresolved ID, only the boundary can tell us which fault came first.
+      if (slot?.hasId) {
+        if (lines.current === current) lines.advance();
+        const last = lines.current ? lines.current.number - 1 : lines.lineCount;
+        const { message, start, safeEnd, category } = result;
+        slot.recordError({ status: 'error', message, start, safeEnd, category: category ?? 'syntax',
+          from: current.start, recoveryEnd: lines.lineAt(last)!.contentEnd });
+        separatedByBlank = false;
+        continue;
+      }
+      // Only a reader on the same baseline can inherit its remaining tables.
+      if (context !== 'list-item' && context !== 'quote') return result;
+      const { next: _next, ...fault } = result;
+      return fault;
     }
-    if (idForbiddenScope && (result.node as { id?: string }).id !== undefined) {
-      return { status: 'error', message: `block id {#${(result.node as { id?: string }).id}} not permitted at ${context} scope`, start: result.start, safeEnd: result.end, category: 'semantic' };
+    const id = (result.node as { id?: string }).id;
+    if ((idForbiddenScope || slot) && id !== undefined) {
+      const fault = idFault(`block id {#${id}} not permitted at ${slot ? 'grid-cell' : context} scope`, result.start, result.end, 'valid');
+      if (fault) return fault;
     }
     let blockEnd = result.end;
-    const suffixLine = lines.current;
+    const suffixLine = result.trailingBlank ? null : lines.current;
     if (suffixLine !== null) {
-      const suffix = parseStandaloneSuffix(text.slice(suffixLine.start, suffixLine.contentEnd));
-      if (suffix.kind !== 'not-suffix') {
+      const suffix = lineStart(text, suffixLine, lines.peek(1), scope, 'first');
+      if (suffix.kind === 'suffix') {
+        next = undefined;
         lines.advance();
-        const eligible = !idForbiddenScope && (result.node.type === 'paragraph' || result.node.type === 'codeBlock' || result.node.type === 'mathBlock' ||
-          result.node.type === 'imageBlock' || result.node.type === 'videoBlock' || result.node.type === 'audioBlock' ||
-          result.node.type === 'embedBlock' || result.node.type === 'downloadBlock' || result.node.type === 'quoteRegion' || result.node.type === 'list' || result.node.type === 'table' ||
-          result.node.type === 'container');
-        if (eligible && suffix.kind === 'valid') {
-          result.node.id = suffix.id;
-          blockEnd = suffixLine.contentEnd;
-        } else {
-          return { status: 'error', message: 'invalid block id suffix', start: suffixLine.start, safeEnd: suffixLine.contentEnd, category: idForbiddenScope ? 'semantic' : 'syntax' };
+        const attached = !idForbiddenScope && attachStandaloneId(result.node, suffix.id);
+        if (attached) blockEnd = suffixLine.contentEnd;
+        if (slot || !attached) {
+          const fault = idFault('invalid block id suffix', suffixLine.start, suffixLine.contentEnd, attached ? 'valid' : 'invalid', result.start);
+          if (fault) return fault;
         }
       }
     }
     annotations.set(result.node, result.start, blockEnd);
+    onBlock?.(result.node, result.start, blockEnd);
+    if (slot?.hasId) slot.recordBlock(result, blockEnd);
     blocks.push(result.node);
     nodeCount += result.nodeCount;
-    separatedByBlank = false;
+    separatedByBlank = result.trailingBlank === true;
   }
-  return { status: 'ok', blocks, nodeCount };
+  if (slot?.hasId) {
+    const last = lines.current ? lines.current.number - 1 : lines.lineCount;
+    const fault = slot.resolve(boundary?.separator !== undefined, lines.lineAt(last)!.contentEnd, state.inlineWork);
+    if (fault) return fault;
+  }
+  return { status: 'ok', blocks, nodeCount, ...(next && { next }), ...(boundary && { boundary }) };
 }
 
-function recognizeComment(lines: LineReader, text: string): BlockResult | null {
+function readComment(lines: LineCursor, text: string, valueStart: number): BlockResult {
   const opener = lines.current!;
-  const indent = leadingSpaces(text, opener);
-  if (indent > 3 || !text.startsWith('<!--', opener.start + indent)) return null;
-  const valueStart = opener.start + indent + 4;
-  lines.advance();
-  let current = opener;
-  while (true) {
-    const searchStart = current === opener ? valueStart : current.start;
-    const closer = text.indexOf('-->', searchStart);
-    if (closer >= 0 && closer + 3 <= current.contentEnd) {
-      // The per-iteration `lines.advance()` below already left the reader on the
-      // line after `current`; no extra sync is needed here.
-      if (!onlyAsciiBlank(text, closer + 3, current.contentEnd)) {
-        return { status: 'error', message: 'content after comment closer', start: opener.start, safeEnd: current.contentEnd };
+  let current: PhysicalLine | null = opener;
+  let last = opener;
+  const parts: string[] = [];
+  while (current) {
+    if (current !== opener && lines.hasPrefix && lines.isWhitespaceOnly(current)) {
+      last = lines.takeBlankLines({ kind: 'comment', parts });
+    } else {
+      const start = current === opener ? valueStart : current.start;
+      const closer = commentCloseOnLine(text, current, start);
+      if (closer >= 0) {
+        lines.advance();
+        if (!onlyAsciiBlank(text, closer + 3, current.contentEnd)) {
+          return { status: 'error', message: 'content after comment closer', start: opener.start, safeEnd: current.contentEnd };
+        }
+        parts.push(text.slice(start, closer));
+        const node: CommentBlock = { type: 'commentBlock', value: parts.join('\n') };
+        return { status: 'ok', node, start: opener.start, end: current.contentEnd, nodeCount: 1 };
       }
-      const node: CommentBlock = { type: 'commentBlock', value: text.slice(valueStart, closer) };
-      return { status: 'ok', node, start: opener.start, end: current.contentEnd, nodeCount: 1 };
+      parts.push(text.slice(start, current.contentEnd));
+      last = current;
+      lines.advance('comment');
     }
-    const next = lines.current;
-    if (next === null) {
-      return { status: 'error', message: 'unclosed comment', start: opener.start, safeEnd: current.contentEnd };
-    }
-    current = next;
-    lines.advance();
+    current = lines.current;
   }
+  return { status: 'error', message: 'unclosed comment', start: opener.start, safeEnd: last.contentEnd };
 }
 
-function recognizeFence(lines: LineReader, text: string): BlockResult | null {
+function readFence(lines: LineCursor, text: string, fence: Extract<LineStart, { kind: 'fence' }>): BlockResult {
   const opener = lines.current!;
-  const indent = leadingSpaces(text, opener);
-  if (indent > 3) return null;
-  const markerStart = opener.start + indent;
-  const markerCode = text.charCodeAt(markerStart);
-  if (markerCode !== 0x60 && markerCode !== 0x7e) return null;
-  const openerLength = runLength(text, markerStart, markerCode, opener.contentEnd);
-  if (openerLength < 3) return null;
-
-  // A backtick fence's info string may not contain a backtick (spec §2.4).
-  // When the rest of the opener line does, this is not a fence at all — it is a
-  // paragraph line whose leading `` ```+ `` opens an inline code span (closed by
-  // a matching run later on the same line). Let it fall through to a paragraph.
-  if (markerCode === 0x60) {
-    for (let index = markerStart + openerLength; index < opener.contentEnd; index += 1) {
-      if (text.charCodeAt(index) === 0x60) return null;
-    }
-  }
-
-  let infoStart = markerStart + openerLength;
+  let infoStart = fence.after;
   while (infoStart < opener.contentEnd && isAsciiBlankCode(text.charCodeAt(infoStart))) infoStart += 1;
-  let infoEnd = trimAsciiBlankEnd(text, infoStart, opener.contentEnd);
+  const infoEnd = trimAsciiBlankEnd(text, infoStart, opener.contentEnd);
   const info = text.slice(infoStart, infoEnd);
   let infoValid = true;
   for (let index = infoStart; index < infoEnd; index += 1) {
     const code = text.charCodeAt(index);
-    if (isAsciiBlankCode(code) || (markerCode === 0x60 && code === 0x60)) infoValid = false;
+    if (isAsciiBlankCode(code)) infoValid = false;
   }
 
-  lines.advance();
-  const contentStart = lines.current?.start ?? opener.end;
+  lines.advance('fence');
+  const parts: string[] = [];
   let closer: PhysicalLine | null = null;
   let lastConsumed: PhysicalLine = opener;
   while (!lines.atEnd) {
     const candidate = lines.current!;
-    const candidateIndent = leadingSpaces(text, candidate);
-    if (candidateIndent <= 3) {
-      const runStart = candidate.start + candidateIndent;
-      const run = runLength(text, runStart, markerCode, candidate.contentEnd);
-      if (
-        run >= openerLength &&
-        runStart + run <= candidate.contentEnd &&
-        onlyAsciiBlank(text, runStart + run, candidate.contentEnd)
-      ) {
-        closer = candidate;
-        lines.advance();
-        break;
-      }
+    if (lines.hasPrefix && lines.isWhitespaceOnly(candidate)) {
+      lastConsumed = lines.takeBlankLines({ kind: 'fence', parts });
+      continue;
     }
+    if (literalLine(text, candidate, fence) === 'boundary') {
+      closer = lines.advance();
+      break;
+    }
+    parts.push(text.slice(candidate.start, candidate.contentEnd));
     lastConsumed = candidate;
-    lines.advance();
+    lines.advance('fence');
   }
   const safeEnd = (closer ?? lastConsumed).contentEnd;
   if (!infoValid) {
@@ -251,34 +368,16 @@ function recognizeFence(lines: LineReader, text: string): BlockResult | null {
   if (closer === null) {
     return { status: 'error', message: 'unclosed code fence', start: opener.start, safeEnd };
   }
-  let valueEnd = closer.start;
-  if (valueEnd > contentStart && text.charCodeAt(valueEnd - 1) === 0x0a) valueEnd -= 1;
-  const value = text.slice(contentStart, valueEnd);
+  const value = parts.join('\n');
   const node: CodeBlock | MathBlock = info === 'math'
     ? { type: 'mathBlock', value }
     : { type: 'codeBlock', value, ...(info.length === 0 ? {} : { lang: info }) };
   return { status: 'ok', node, start: opener.start, end: closer.contentEnd, nodeCount: 1 };
 }
 
-function recognizeHorizontalRule(lines: LineReader, text: string): BlockResult | null {
-  const line = lines.current!;
-  const indent = leadingSpaces(text, line);
-  if (indent > 3) return null;
-  const suffix = splitSameLineId(text, line.start, line.contentEnd);
-  const bodyEnd = suffix.bodyEnd;
-  let marker = 0;
-  let markerCount = 0;
-  let mixed = false;
-  for (let index = line.start + indent; index < bodyEnd; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code === 0x20 || code === 0x09) continue;
-    if (code !== 0x2d && code !== 0x2a) return null;
-    markerCount += 1;
-    if (marker === 0) marker = code;
-    else if (marker !== code) mixed = true;
-  }
-  if (markerCount < 3) return null;
-  lines.advance();
+function readHorizontalRule(lines: LineCursor, rule: Extract<LineStart, { kind: 'thematicBreak' }>): BlockResult {
+  const line = lines.advance()!;
+  const { suffix, mixed } = rule;
   if (suffix.error !== undefined) {
     return { status: 'error', message: suffix.error, start: line.start, safeEnd: line.contentEnd };
   }
@@ -292,22 +391,16 @@ function recognizeHorizontalRule(lines: LineReader, text: string): BlockResult |
   return { status: 'ok', node, start: line.start, end: line.contentEnd, nodeCount: 1 };
 }
 
-function recognizeHeading(
-  lines: LineReader,
-  text: string,
-  annotations: SourceAnnotationBuilder,
-  onAdvisory?: Advisory,
-): BlockResult | null {
-  const line = lines.current!;
-  const indent = leadingSpaces(text, line);
-  if (indent > 3) return null;
-  const markerStart = line.start + indent;
-  let level = 0;
-  while (markerStart + level < line.contentEnd && text.charCodeAt(markerStart + level) === 0x23) level += 1;
-  if (level < 1 || level > 6) return null;
-  const afterMarker = markerStart + level;
-  if (afterMarker < line.contentEnd && text.charCodeAt(afterMarker) !== 0x20) return null;
+export function closingHashes(text: string, start: number, end: number): number {
+  let run = end;
+  while (run > start && text.charCodeAt(run - 1) === 0x23) run -= 1;
+  return run === start || text.charCodeAt(run - 1) === 0x20 ? run : end;
+}
 
+function readHeading(lines: LineCursor, state: BlockState, heading: Extract<LineStart, { kind: 'heading' }>, facts?: LineFacts): BlockResult {
+  const { text, annotations, onAdvisory, inlineWork } = state;
+  const line = lines.current!;
+  const { level, afterMarker } = heading;
   const suffix = splitSameLineId(text, line.start, line.contentEnd);
   lines.advance();
   if (suffix.error !== undefined) {
@@ -315,18 +408,17 @@ function recognizeHeading(
   }
 
   let contentEnd = trimAsciiBlankEnd(text, afterMarker, suffix.bodyEnd);
-  let hashesStart = contentEnd;
-  while (hashesStart > afterMarker && text.charCodeAt(hashesStart - 1) === 0x23) hashesStart -= 1;
-  if (hashesStart < contentEnd && hashesStart > afterMarker && text.charCodeAt(hashesStart - 1) === 0x20) {
-    contentEnd = trimAsciiBlankEnd(text, afterMarker, hashesStart - 1);
-  }
-  let contentStart = afterMarker;
-  while (contentStart < contentEnd && text.charCodeAt(contentStart) === 0x20) contentStart += 1;
+  const hashesStart = closingHashes(text, afterMarker, contentEnd);
+  if (hashesStart < contentEnd) contentEnd = trimAsciiBlankEnd(text, afterMarker, hashesStart);
+  const contentStart = skipLeadingWhitespace(text, afterMarker, contentEnd, inlineWork);
+  contentEnd = trimTrailingWhitespace(text, contentStart, contentEnd, inlineWork);
   if (contentEnd <= contentStart) {
     return { status: 'error', message: 'empty heading', start: line.start, safeEnd: line.contentEnd };
   }
-  const inline = parseInline(text, contentStart, contentEnd, annotations, onAdvisory === undefined ? {} : { onAdvisory });
+  const inline = facts ? readRun(facts.tables, contentStart, contentEnd, annotations, { onAdvisory })
+    : parseInline(text, contentStart, contentEnd, annotations, { onAdvisory }, inlineWork);
   if (inline.status === 'error') return { status: 'error', message: inline.message, start: line.start, safeEnd: line.contentEnd, ...(inline.category === undefined ? {} : { category: inline.category }) };
+  inline.nodeCount -= stripTextEdges(inline.nodes, inlineWork);
   if (inline.nodes.length === 0) return { status: 'error', message: 'empty heading', start: line.start, safeEnd: line.contentEnd };
   const node: Heading = {
     type: 'heading',
@@ -337,88 +429,74 @@ function recognizeHeading(
   return { status: 'ok', node, start: line.start, end: line.contentEnd, nodeCount: 1 + inline.nodeCount };
 }
 
-function recognizeParagraph(
-  lines: LineReader,
-  text: string,
-  annotations: SourceAnnotationBuilder,
-  stopAt?: (line: PhysicalLine) => boolean,
-  context: ContainerContext = 'document',
-  onAdvisory?: Advisory,
-): BlockResult {
-  const consumed: PhysicalLine[] = [];
+/** Only a soft-break run containing a backtick could cross the first Grid separator it meets. */
+function gridSpansBefore(first: LineFacts, consumed: ParagraphLine[], separator: PhysicalLine): GridCodeSpans | null {
+  const { text, work } = first;
+  let from = consumed.length;
+  while (from > 0 && hardBreakStart(text, consumed[from - 1]!, consumed[from - 1]!.contentEnd, work) === null) from -= 1;
+  work.step(consumed.length - from);
+  if (from === consumed.length) return null;
+  const runStart = consumed[from]!.start;
+  work.step(separator.start - runStart);
+  if (findInSlice(text, '`', runStart, separator.start) < 0) return null;
+  const spans = new GridCodeSpans(first.tables);
+  for (let i = from; i < consumed.length; i += 1) spans.scanLine(consumed[i]!.start, consumed[i]!.contentEnd);
+  return spans;
+}
+
+/** A paragraph goes on while its next line is text to the classifier and to the two inline questions (§15.1). */
+function recognizeParagraph(lines: LineCursor, state: BlockState, first: LineFacts, take: TakeLine,
+  startOf: StartOf): BlockResult {
+  const { text, annotations, onAdvisory, inlineWork } = state;
+  const opener = lines.advance()!;
+  const consumed: ParagraphLine[] = [{ ...opener, inlineStart: first.inlineStart, inlineEnd: first.inlineEnd }];
+  let spans: GridCodeSpans | null = null;
+  let next: NextLine | undefined;
   while (!lines.atEnd) {
+    inlineWork.step();
     const line = lines.current!;
-    if (lines.isWhitespaceOnly(line)) break;
-    if (stopAt !== undefined && stopAt(line)) break;
-    if (parseStandaloneSuffix(text.slice(line.start, line.contentEnd)).kind !== 'not-suffix') break;
-    if (consumed.length > 0 && context === 'document' && footnoteDefinitionContentStart(text, line) !== null) break;
-    if (consumed.length > 0 && startsBlockResource(text, line, annotations)) break;
-    const nextLine = lines.peek(1);
-    if (consumed.length > 0 && nextLine !== null && startsTable(text, line, nextLine)) break;
-    // Don't break the paragraph right before a line the boundary predicate
-    // will stop at anyway — e.g. the enclosing lined container's own `___`
-    // closer, where the current line is just the final body content line
-    // (`A\nB\nC\n___` → one paragraph, not `A\nB` + `C`).
-    const nextStops = nextLine !== null && stopAt !== undefined && stopAt(nextLine);
-    if (
-      consumed.length > 0 &&
-      isLinedFenceLine(text, line) &&
-      isLinedHeaderIntroducer(text.slice(consumed[0]!.start, consumed[0]!.contentEnd))
-    ) break;
-    // A typed lined-container header candidate followed by a `___` fence is an
-    // unambiguous block start (spec §2.5); it interrupts the paragraph in
-    // normal mode rather than being absorbed as a further text line.
-    if (
-      consumed.length > 0 &&
-      nextLine !== null &&
-      !nextStops &&
-      isLinedFenceLine(text, nextLine) &&
-      leadingSpaces(text, line) === 0 &&
-      !isLinedFenceLine(text, line) &&
-      !lines.isWhitespaceOnly(line) &&
-      !isLinedHeaderIntroducer(text.slice(line.start, line.contentEnd))
-    ) break;
-    // before a thematic break or list marker may end the paragraph: `Title` over `---` is a Setext attempt (§2.1)
-    if (consumed.length > 0 && isSetextUnderline(text, line)) {
+    const following = lines.peek(1);
+    const start = startOf(line, following, 'continuation');
+    if (start.kind === 'setext') {
       lines.advance();
-      return { status: 'error', message: 'setext heading not permitted', start: consumed[0]!.start, safeEnd: line.contentEnd };
+      return { status: 'error', message: 'setext heading not permitted', start: opener.start, safeEnd: line.contentEnd };
     }
-    if (consumed.length > 0 && (startsQuote(text, line) || startsList(text, line) || startsComment(text, line) || startsFence(text, line) || startsHeading(text, line) || startsHorizontalRule(text, line))) break;
-    consumed.push(line);
+    let inCode = false;
+    if (start.kind === 'boundary' && start.separator) {
+      spans ??= gridSpansBefore(first, consumed, line);
+      inCode = spans?.crosses(line.start) === true;
+    }
+    if (start.kind !== 'text' && !inCode) break;
+    const facts = take();
+    const block = inCode ? null : textBlockStart(facts, following);
+    if (block) { next = { facts, block }; break; }
+    consumed.push({ ...line, inlineStart: facts.inlineStart, inlineEnd: facts.inlineEnd, ...(inCode && { inCode }) });
     lines.advance();
+    if (spans !== null) {
+      spans.scanLine(line.start, line.contentEnd);
+      if (hardBreakStart(text, facts, line.contentEnd, inlineWork) !== null) spans = null;
+    }
   }
-  const inline = parseParagraphInline(text, consumed, annotations, onAdvisory);
-  if (inline.status === 'error') return { status: 'error', message: inline.message, start: consumed[0]!.start, safeEnd: consumed[consumed.length - 1]!.contentEnd, ...(inline.category === undefined ? {} : { category: inline.category }) };
+  const start = opener.start;
+  const end = consumed[consumed.length - 1]!.contentEnd;
+  const inline = parseParagraphInline(text, consumed, annotations, onAdvisory, inlineWork, first.tables);
+  if (inline.status === 'error') return { status: 'error', message: inline.message, start, safeEnd: end,
+    ...(inline.category && { category: inline.category }), ...(next && { next }) };
+  const problem = blockResourceLine(inline.children, inlineWork);
+  if (problem) return { status: 'error', message: problem, start, safeEnd: end, category: 'semantic', ...(next && { next }) };
   const node: Paragraph = { type: 'paragraph', children: inline.children };
   // Paragraph recognition consumes its continuation lines. Only the first
   // line of a fresh block gets the §1.2 discarded-indentation advisory.
-  if (indentedAsCode(text, consumed[0]!)) {
-    onAdvisory?.(DROPPED_INDENTATION, consumed[0]!.start, consumed[consumed.length - 1]!.contentEnd);
+  if (indentedAsCode(text, opener)) {
+    onAdvisory(DROPPED_INDENTATION, start, end);
   }
   return {
     status: 'ok',
     node,
-    start: consumed[0]!.start,
-    end: consumed[consumed.length - 1]!.contentEnd,
+    start, end,
     nodeCount: 1 + inline.nodeCount,
+    ...(next && { next }),
   };
-}
-
-function isLinedFenceLine(text: string, line: PhysicalLine): boolean {
-  if (leadingSpaces(text, line) !== 0) return false;
-  const run = runLength(text, line.start, 0x5f, line.contentEnd);
-  return run >= 3 && onlyAsciiBlank(text, line.start + run, line.contentEnd);
-}
-
-/** A line of only `=`, or of three or more `-`, after up to three spaces (§2.1): what CommonMark reads as a Setext underline. */
-function isSetextUnderline(text: string, line: PhysicalLine): boolean {
-  const indent = leadingSpaces(text, line);
-  if (indent > 3) return false;
-  const code = text.charCodeAt(line.start + indent);
-  if (code !== 0x3d && code !== 0x2d) return false;
-  const count = runLength(text, line.start + indent, code, line.contentEnd);
-  if (code === 0x2d && count < 3) return false;
-  return onlyAsciiBlank(text, line.start + indent + count, line.contentEnd);
 }
 
 const DROPPED_INDENTATION = 'leading indentation on this block is dropped, not preserved (§1.2): Markanto has no indented code block — use a fenced code block for code';
@@ -435,73 +513,23 @@ function indentedAsCode(text: string, line: PhysicalLine): boolean {
   return spaces >= 4;
 }
 
-export function startsComment(text: string, line: PhysicalLine): boolean {
-  const indent = leadingSpaces(text, line);
-  return indent <= 3 && text.startsWith('<!--', line.start + indent);
-}
-
-export function startsFence(text: string, line: PhysicalLine): boolean {
-  const indent = leadingSpaces(text, line);
-  if (indent > 3) return false;
-  const start = line.start + indent;
-  const code = text.charCodeAt(start);
-  if (code !== 0x60 && code !== 0x7e) return false;
-  const run = runLength(text, start, code, line.contentEnd);
-  if (run < 3) return false;
-  // A backtick fence's info string may not contain a backtick (spec §2.4); with
-  // one, the line is a paragraph whose leading `` ```+ `` opens an inline code
-  // span, not a fence — so it does not interrupt an in-progress paragraph.
-  if (code === 0x60) {
-    for (let index = start + run; index < line.contentEnd; index += 1) {
-      if (text.charCodeAt(index) === 0x60) return false;
-    }
-  }
-  return true;
-}
-
-export function startsHorizontalRule(text: string, line: PhysicalLine): boolean {
-  const indent = leadingSpaces(text, line);
-  if (indent > 3) return false;
-  const suffix = splitSameLineId(text, line.start, line.contentEnd);
-  let count = 0;
-  for (let index = line.start + indent; index < suffix.bodyEnd; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code === 0x2d || code === 0x2a) count += 1;
-    else if (code !== 0x20 && code !== 0x09) return false;
-  }
-  return count >= 3;
-}
-
-export function startsHeading(text: string, line: PhysicalLine): boolean {
-  const indent = leadingSpaces(text, line);
-  if (indent > 3) return false;
-  let index = line.start + indent;
-  let count = 0;
-  while (index < line.contentEnd && text.charCodeAt(index) === 0x23) {
-    index += 1;
-    count += 1;
-  }
-  return count >= 1 && count <= 6 && (index === line.contentEnd || text.charCodeAt(index) === 0x20);
-}
-
 export function leadingSpaces(text: string, line: PhysicalLine): number {
+  if (line.indentEnd !== undefined) return line.indentEnd - line.start;
   let count = 0;
   while (line.start + count < line.contentEnd && text.charCodeAt(line.start + count) === 0x20) count += 1;
   return count;
 }
 
-export function runLength(text: string, start: number, code: number, end: number): number {
+export function runLength(text: string, start: number, code: number, end: number, work?: InlineWork): number {
   let count = 0;
   while (start + count < end && text.charCodeAt(start + count) === code) count += 1;
+  work?.step(count);
   return count;
 }
 
-export function isAsciiBlankCode(code: number): boolean {
-  return code === 0x20 || code === 0x09;
-}
-
-export function onlyAsciiBlank(text: string, start: number, end: number): boolean {
+export function onlyAsciiBlank(text: string, start: number, end: number, work?: InlineWork): boolean {
   for (let index = start; index < end; index += 1) {
+    work?.step();
     if (!isAsciiBlankCode(text.charCodeAt(index))) return false;
   }
   return true;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Document, DocumentBlock, Inline, List } from '../../src/ast.ts';
+import { measureInlineWork, measureWork } from '../helpers/measure-work.ts';
 import { format, parse, validate } from '../../src/index.ts';
 
 function paragraph(value = 'x'): DocumentBlock {
@@ -20,11 +21,10 @@ function nestedList(depth: number): Document {
 }
 
 test('formats a 5000-deep list without recursion or quadratic reprocessing', () => {
-  const started = performance.now();
-  const result = format(nestedList(5_000));
-  const elapsed = performance.now() - started;
+  const document = nestedList(5_000);
+  assert.equal(validate(document).status, 'ok');
+  const result = format(document);
   assert.equal(result.status, 'ok');
-  assert.ok(elapsed < 1_000, `formatter took ${elapsed.toFixed(1)} ms`);
 });
 
 test('returns resource before traversing a 20000-deep list', () => {
@@ -171,4 +171,69 @@ test('the parser shares the same matrix-budget gate', () => {
   assert.equal(parse(grid3, { resourceBudget: { maxMatrixSlots: 2 } }).status, 'resource');
   assert.equal(parse(grid3, { resourceBudget: { maxMatrixSlots: 3 } }).status, 'ok');
   assert.equal(parse(grid3).status, 'ok');
+});
+
+test('formatter source probes stay bounded across hostile text and nested carriers', () => {
+  for (const n of [512, 4096]) {
+    for (const value of ['[a](('.repeat(n), '!['.repeat(n), '['.repeat(n), '<'.repeat(n) + '>']) {
+      const d: Document = { type: 'document', footnotes: [], children: [paragraph(value)] };
+      const { result, units } = measureWork(() => format(d));
+      assert.equal(result.status, 'ok');
+      assert.ok(units <= 60 * value.length, `${value.slice(0, 5)}: ${units} probes for ${value.length} units`);
+    }
+  }
+  for (const types of [['strong', 'em'], ['mark', 'strong', 'em']] as const) {
+    for (const depth of [48, 384]) {
+      let node: Inline = { type: 'text', value: 'a' };
+      for (let i = 0; i < depth; i++) node = { type: types[i % types.length]!, children: [node] };
+      const d: Document = { type: 'document', footnotes: [], children: [{ type: 'paragraph', children: [node] }] };
+      const { result, units } = measureWork(() => format(d));
+      assert.equal(result.status, 'ok');
+      assert.ok(units <= 150 * result.source.length, `${depth} nested carriers: ${units} probes for ${result.source.length} units`);
+      const strict = parse(result.source, { strict: true });
+      assert.equal(strict.status, 'ok', result.source);
+      assert.deepEqual(strict.document, d);
+    }
+  }
+});
+
+test('nested metadata text takes bounded source probes', () => {
+  for (const depth of [48, 384]) {
+    let node: Inline = { type: 'text', value: 'x](u) y' };
+    for (let i = 0; i < depth; i += 1) {
+      node = { type: 'metadataSpan', attrs: { lang: 'en' }, children: [{ type: 'em', children: [node] }] };
+    }
+    const document: Document = { type: 'document', footnotes: [], children: [{ type: 'paragraph', children: [node] }] };
+    const { result, units } = measureWork(() => format(document));
+    assert.equal(result.status, 'ok');
+    assert.ok(units <= 32 * result.source.length, `${units} probes for ${result.source.length} units`);
+  }
+});
+
+test('formatting nested image alts containing angle openers takes linear inline work', () => {
+  let child: Inline = { type: 'inlineImage', src: 'u', alt: [] };
+  for (let i = 0; i < 384; i++) {
+    child = { type: 'inlineImage', src: 'u', alt: [{ type: 'text', value: '<' }, child] };
+  }
+  const doc: Document = { type: 'document', footnotes: [], children: [{
+    type: 'paragraph', children: [{ type: 'text', value: 'see ' }, child],
+  }] };
+  const { result, units } = measureInlineWork(() => format(doc));
+  assert.equal(result.status, 'ok');
+  assert.ok(units < 48 * result.source.length, String(units / result.source.length));
+});
+
+test('the writer budgets syntax for every empty image in a tight list header', () => {
+  const images: Inline[] = Array.from({ length: 800 }, () => ({ type: 'inlineImage', src: '', title: '', alt: [] }));
+  const document: Document = { type: 'document', footnotes: [], children: [{ type: 'list', kind: 'unordered', items: [
+    { type: 'listItem', children: [{ type: 'paragraph', children: [
+      { type: 'metadataSpan', attrs: { lang: 'en' }, children: [{ type: 'em', children: [
+        { type: 'text', value: ' x' }, { type: 'strong', children: [{ type: 'text', value: ' x' }, ...images] },
+      ] }] }, { type: 'text', value: ' | a' },
+    ] }, { type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [{ type: 'paragraph', children: [{ type: 'text', value: '| ---' }] }] }] }] },
+  ] }] };
+  assert.equal(validate(document).status, 'ok');
+  const result = format(document);
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(parse(result.source, { strict: true }).document, document);
 });

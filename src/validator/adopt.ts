@@ -11,8 +11,9 @@
  * validator; `adoptDocument` only avoids re-emitting an ID that is already
  * present in the input.
  */
-import type { AdoptResult, Container, Document, DocumentBlock, IdGenerator } from '../ast.ts';
+import type { AdoptResult, BudgetedAdoptResult, Document, IdGenerator, ResourceBudget } from '../ast.ts';
 import { isIdentifier } from '../parser/block-id.ts';
+import { checkShape } from './shape.ts';
 
 /**
  * Attempts allowed per position before `createId` is judged non-conforming.
@@ -22,10 +23,15 @@ import { isIdentifier } from '../parser/block-id.ts';
  */
 const MAX_ID_ATTEMPTS = 1_000;
 
-export function adoptDocument(doc: Document, createId: IdGenerator): AdoptResult {
-  const document = cloneNode(doc);
+export function adoptDocument(doc: Document, createId: IdGenerator): AdoptResult;
+export function adoptDocument(doc: Document, createId: IdGenerator, budget: ResourceBudget): BudgetedAdoptResult;
+export function adoptDocument(doc: Document, createId: IdGenerator, budget?: ResourceBudget): AdoptResult | BudgetedAdoptResult {
+  if (budget !== undefined) {
+    const shape = checkShape(doc, budget);
+    if (shape.status !== 'ok') return shape;
+  }
   const used = new Set<string>();
-  collectExistingIds(document, used);
+  const document = cloneDocument(doc, used);
 
   let addedIds = 0;
   const assign = (block: { id?: string }): void => {
@@ -46,47 +52,44 @@ export function adoptDocument(doc: Document, createId: IdGenerator): AdoptResult
     addedIds += 1;
   };
 
-  for (const block of document.children) adoptBlock(block, assign);
-  for (const definition of document.footnotes) assign(definition);
-
-  return { document, addedIds };
-}
-
-function adoptBlock(block: DocumentBlock, assign: (block: { id?: string }) => void): void {
-  if (block.type !== 'commentBlock') assign(block);
-  if (block.type === 'container') {
-    for (const child of (block as Container).children) {
-      if (child.type === 'grid') continue; // Grid-cell blocks carry no IDs.
-      adoptBlock(child, assign);
+  const pending = document.children.slice().reverse();
+  while (pending.length > 0) {
+    const block = pending.pop()!;
+    if (block.type !== 'commentBlock') assign(block);
+    if (block.type === 'container') {
+      for (let i = block.children.length - 1; i >= 0; i -= 1) {
+        const child = block.children[i]!;
+        if (child.type !== 'grid') pending.push(child);
+      }
     }
   }
+  for (const definition of document.footnotes) assign(definition);
+
+  return budget === undefined ? { document, addedIds } : { status: 'ok', document, addedIds };
 }
 
-/**
- * Structural deep clone for the semantic AST, which is plain data: strings,
- * numbers, booleans, arrays, and object literals. No `structuredClone`
- * dependency (not in the configured lib), no prototype or reference sharing.
- */
-function cloneNode<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((entry) => cloneNode(entry)) as unknown as T;
+/** Copy the plain-data tree and reserve all existing IDs before drawing the first new one. */
+function cloneDocument(doc: Document, used: Set<string>): Document {
+  const document = { ...doc };
+  const ancestors = new Set<object>();
+  const pending: { source: object; copy?: object }[] = [{ source: doc, copy: document }];
+  while (pending.length > 0) {
+    const { source, copy } = pending.pop()!;
+    if (copy === undefined) {
+      ancestors.delete(source);
+      continue;
+    }
+    if (ancestors.has(source)) throw new Error('adoptDocument: cyclic document');
+    ancestors.add(source);
+    pending.push({ source }); // leave this path after copying its children
+    const record = copy as Record<string, unknown>;
+    for (const [key, value] of Object.entries(record)) {
+      if (key === 'id' && typeof value === 'string') used.add(value);
+      if (value === null || typeof value !== 'object') continue;
+      const child = Array.isArray(value) ? value.slice() : { ...value };
+      record[key] = child;
+      pending.push({ source: value, copy: child });
+    }
   }
-  if (value === null || typeof value !== 'object') return value;
-  const source = value as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(source)) out[key] = cloneNode(source[key]);
-  return out as T;
-}
-
-function collectExistingIds(node: unknown, out: Set<string>): void {
-  if (Array.isArray(node)) {
-    for (const child of node) collectExistingIds(child, out);
-    return;
-  }
-  if (node === null || typeof node !== 'object') return;
-  const record = node as Record<string, unknown>;
-  if (typeof record['id'] === 'string') out.add(record['id']);
-  for (const value of Object.values(record)) {
-    if (value !== null && typeof value === 'object') collectExistingIds(value, out);
-  }
+  return document;
 }

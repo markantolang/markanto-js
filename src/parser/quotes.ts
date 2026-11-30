@@ -1,25 +1,19 @@
-import type { DocumentBlock, InlineWithoutBreak, QuoteBlock, QuoteRegion } from '../ast.ts';
-import { SourceAnnotationBuilder } from '../parser-contract.ts';
-import { LineMap, LineReader, type PhysicalLine } from '../source/index.ts';
-import type { BlockResult, ContainerContext, Advisory } from './blocks.ts';
-import { parseBlockSequence } from './blocks.ts';
+import type { InlineWork } from './inline/work.ts';
+import type { InlineWithoutBreak, QuoteBlock, QuoteRegion } from '../ast.ts';
+import type { LineCursor, PhysicalLine } from '../source/index.ts';
+import { frameLimitExceeded, sequenceScope, type BlockFrame, type BlockResult, type BlockState } from './blocks.ts';
 import { parseInline } from './inline/scanner.ts';
-import { parseStandaloneSuffix } from './block-id.ts';
-import { transferAnnotations } from './annotation-transfer.ts';
+import { lineStart, type LineScope, type LineStart } from './line-start.ts';
 
 export interface QuotePrefix { readonly depth: number; readonly contentStart: number; readonly empty: boolean }
 type PrefixResult = QuotePrefix | { readonly error: string } | null;
 
-/** A `>` at column 0 — an unambiguous quote-region start (spec §2.5, §3.2). */
-export function startsQuote(text: string, line: PhysicalLine): boolean {
-  return text.charCodeAt(line.start) === 0x3e;
-}
-
-export function scanQuotePrefix(text: string, line: PhysicalLine): PrefixResult {
+export function scanQuotePrefix(text: string, line: PhysicalLine, work?: InlineWork): PrefixResult {
   let cursor = line.start;
   if (text.charCodeAt(cursor) !== 0x3e) return null;
   let depth = 0;
   while (cursor < line.contentEnd && text.charCodeAt(cursor) === 0x3e) {
+    work?.step();
     depth += 1; cursor += 1;
     if (text.charCodeAt(cursor) === 0x09) return { error: 'tab in quote prefix' };
     if (text.charCodeAt(cursor) === 0x20) cursor += 1;
@@ -28,91 +22,75 @@ export function scanQuotePrefix(text: string, line: PhysicalLine): PrefixResult 
 }
 
 /**
- * `stopAt` is the boundary of the sequence that owns the quote (a container's closer, a Grid marker line): the line
+ * `scope` names what ends the sequence that owns the quote (a container's closer, a Grid separator): the line
  * after the quote is reported as a lazy-continuation candidate only when it does not end that sequence (§3.7).
  */
-export function recognizeQuote(lines: LineReader, text: string, annotations: SourceAnnotationBuilder, _context: ContainerContext, onAdvisory?: Advisory,
-  stopAt?: (line: PhysicalLine) => boolean): BlockResult | null {
-  const opener = lines.current;
-  if (opener === null) return null;
-  const first = scanQuotePrefix(text, opener);
-  if (first === null) return null;
-  if ('error' in first) { lines.advance(); return error(first.error, opener.start, opener.contentEnd); }
-  if (first.depth !== 1) { lines.advance(); return error('quote must start at depth 1', opener.start, opener.contentEnd); }
+export function* recognizeQuote(lines: LineCursor, state: BlockState, outerDepth: number, first: Extract<LineStart, { kind: 'quote' }>,
+  scope: LineScope): BlockFrame<BlockResult> {
+  const { text, annotations, onAdvisory } = state;
+  const opener = lines.current!;
 
-  const scanned: Array<{ line: PhysicalLine; prefix: QuotePrefix }> = [];
+  const runs: { depth: number; first: number; last: number }[] = [];
+  let regionEnd = opener.contentEnd;
   let currentDepth = 1;
   while (lines.current !== null) {
     const line = lines.current;
-    const prefix = scanQuotePrefix(text, line);
-    if (prefix === null) break;
+    const start = line === opener ? first : lineStart(text, line, lines.peek(1), scope, 'first');
+    if (start.kind !== 'quote') break;
+    const prefix = start.prefix;
     if ('error' in prefix) { lines.advance(); return error(prefix.error, opener.start, line.contentEnd); }
+    if (line === opener && prefix.depth !== 1) { lines.advance(); return error('quote must start at depth 1', opener.start, opener.contentEnd); }
     if (prefix.empty) {
       if (prefix.depth > currentDepth) { lines.advance(); return error('empty quote line opens a deeper level', opener.start, line.contentEnd); }
     } else {
       if (prefix.depth > currentDepth + 1) { lines.advance(); return error('quote depth rises by more than one', opener.start, line.contentEnd); }
       currentDepth = prefix.depth;
     }
-    scanned.push({ line, prefix }); lines.advance();
+    if (outerDepth + prefix.depth > state.frameLimit) return frameLimitExceeded;
+    const run = runs.at(-1);
+    if (run?.depth === prefix.depth) run.last = line.number;
+    else runs.push({ depth: prefix.depth, first: line.number, last: line.number });
+    lines.strip(line, prefix.contentStart);
+    regionEnd = line.contentEnd;
+    lines.advance();
   }
 
   const children: QuoteBlock[] = [];
   let nodeCount = 1;
-  for (let index = 0; index < scanned.length;) {
-    const depth = scanned[index]!.prefix.depth;
-    let end = index + 1;
-    while (end < scanned.length && scanned[end]!.prefix.depth === depth) end += 1;
-    const run = buildVirtual(scanned.slice(index, end), text);
-    const virtualLines = new LineReader(run.text);
-    const virtualBuilder = new SourceAnnotationBuilder('utf16-code-unit', {
-      text: run.text, sourceMap: new LineMap(run.text), toSourceOffset: (offset) => offset,
-    });
-    const parsed = parseBlockSequence(virtualLines, run.text, virtualBuilder, () => false, 'quote',
-      onAdvisory === undefined ? undefined : (message, start, end) => onAdvisory(message, run.project(start), run.project(end)));
-    // the whole region was read: the recovery keeps all of it, not only the level that failed (spec 7.5)
-    if (parsed.status === 'error') return { ...parsed, status: 'error', start: opener.start, safeEnd: scanned.at(-1)!.line.contentEnd };
-    nodeCount += parsed.nodeCount;
-    for (const block of parsed.blocks) {
-      transferAnnotations(block, virtualBuilder, annotations, run.project);
-      const blockAnnotation = virtualBuilder.forNode(block);
-      const quoteBlock: QuoteBlock = { level: depth, block: block as QuoteBlock['block'] };
-      if (blockAnnotation !== undefined) annotations.set(quoteBlock, run.project(blockAnnotation.range.start.offset), run.project(blockAnnotation.range.end.offset));
-      children.push(quoteBlock); nodeCount += 1;
-    }
-    index = end;
+  for (const run of runs) {
+    const parsed = yield {
+      lines: lines.region(run.first, run.last), scope: sequenceScope(state, 'quote'), depth: outerDepth + run.depth,
+      onBlock(block, start, end) {
+        const entry: QuoteBlock = { level: run.depth, block: block as QuoteBlock['block'] };
+        annotations.set(entry, start, end);
+        children.push(entry);
+      },
+    };
+    if (parsed.status === 'resource') return parsed;
+    if (parsed.status === 'error') return { ...parsed, start: opener.start, safeEnd: regionEnd };
+    nodeCount += parsed.nodeCount + parsed.blocks.length;
   }
-  if (children.length === 0) return error('empty quote region', opener.start, scanned.at(-1)!.line.contentEnd, 'semantic');
+  if (children.length === 0) return error('empty quote region', opener.start, regionEnd, 'semantic');
 
   let attribution: InlineWithoutBreak[] | undefined;
-  let regionEnd = scanned.at(-1)!.line.contentEnd;
   const postfix = lines.current;
-  if (postfix !== null && text.startsWith('-- ', postfix.start) && postfix.start + 3 < postfix.contentEnd) {
-    const parsed = parseInline(text, postfix.start + 3, postfix.contentEnd, annotations, onAdvisory === undefined ? {} : { onAdvisory });
+  const start = postfix && lineStart(text, postfix, lines.peek(1), scope, 'afterQuote');
+  if (postfix !== null && start?.kind === 'attribution') {
+    const parsed = parseInline(text, start.contentStart, postfix.contentEnd, annotations, { onAdvisory }, state.inlineWork);
     if (parsed.status === 'error' || parsed.nodes.length === 0 || parsed.nodes.some((node) => node.type === 'softBreak' || node.type === 'hardBreak')) {
       lines.advance(); return error(parsed.status === 'error' ? parsed.message : 'invalid quote attribution', opener.start, postfix.contentEnd, parsed.status === 'error' ? parsed.category ?? 'syntax' : 'semantic');
     }
     attribution = parsed.nodes as InlineWithoutBreak[]; nodeCount += parsed.nodeCount; regionEnd = postfix.contentEnd; lines.advance();
-  } else if (postfix !== null && onAdvisory !== undefined && !lines.isWhitespaceOnly(postfix) && stopAt?.(postfix) !== true &&
-      parseStandaloneSuffix(text.slice(postfix.start, postfix.contentEnd)).kind === 'not-suffix') {
-    // where CommonMark may continue the quote's paragraph lazily (§3.7)
-    onAdvisory('a line without `>` ends the quote: start it with `>` to continue the quote, or put a blank line before it', postfix.start, postfix.contentEnd);
+  } else if (postfix !== null && start !== null) {
+    if (start.kind !== 'blank' && start.kind !== 'boundary' && start.kind !== 'suffix') {
+      onAdvisory('a line without `>` ends the quote: start it with `>` to continue the quote, or put a blank line before it', postfix.start, postfix.contentEnd);
+    }
   }
   const node: QuoteRegion = attribution === undefined
     ? { type: 'quoteRegion', children: children as QuoteRegion['children'] }
     : { type: 'quoteRegion', children: children as QuoteRegion['children'], attribution: attribution as NonNullable<QuoteRegion['attribution']> };
   annotations.set(node, opener.start, regionEnd);
   return { status: 'ok', node, start: opener.start, end: regionEnd, nodeCount };
-}
-
-function buildVirtual(rows: readonly { line: PhysicalLine; prefix: QuotePrefix }[], source: string): { text: string; project(offset: number): number } {
-  let text = '';
-  const offsets: number[] = [];
-  for (const { line, prefix } of rows) {
-    for (let original = prefix.contentStart; original < line.contentEnd; original += 1) { offsets[text.length] = original; text += source[original]!; }
-    offsets[text.length] = line.contentEnd;
-    if (line.terminated) { text += '\n'; offsets[text.length] = line.end; }
-  }
-  return { text, project: (offset) => offsets[offset] ?? rows.at(-1)!.line.contentEnd };
 }
 
 function error(message: string, start: number, safeEnd: number, category: 'syntax' | 'semantic' = 'syntax'): BlockResult {

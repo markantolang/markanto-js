@@ -140,6 +140,8 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 
 ## Lists
 
+- adjacent same-kind lists require an ID on the first list to keep their boundary
+- an untasked item cannot begin with a link whose opening label is a task marker
 - list has at least one item
 - each item begins with a non-empty paragraph
 - ordered marker/value range is `0..999,999,999`
@@ -162,6 +164,8 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
   `Deletion`, `MetadataSpan`, a link label, and an image alt may contain a
   `SoftBreak` at any depth but never a `HardBreak`; `Obsolete`, `Insert`,
   `Mark`, `Sup`, and `Sub` contain neither and stay line-local (spec §10.7)
+- a soft break in a link label, image alt, emphasis, strong emphasis, deletion,
+  or metadata span must have inline content on both sides within that sequence
 - a `SoftBreak` inside any of those spans still has no Unicode whitespace on
   either side of it (spec §7.7) — the constraint recurses into nested spans,
   though a nested sequence's own outer edge may carry whitespace (`[ x](y)`)
@@ -172,6 +176,9 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
   last element and never immediately adjacent to another `SoftBreak`/`HardBreak`
   (spec §10.7). A terminal trailing backslash is a literal backslash, not a
   `HardBreak`.
+- a continuation line consisting of a single image, or beginning with a typed
+  download, cannot rely on escaping the resource opener to remain a paragraph
+- fixed raw tokens in a label or wrapper must leave its enclosing closer intact
 - a wrapper may not directly contain another wrapper of the same semantic kind
 - a `Link` label and an image alt contain no nested `Link`, no `Autolink`, and
   no `FootnoteReference` at any depth (each would produce a nested anchor); a
@@ -247,4 +254,6 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 - when one escape neutralizes a multi-character structural marker, the canonical escape is the leftmost effective character
 - source-semantic choices such as container form are preserved
 - canonical attribute keys and unused footnotes use locale-independent ASCII order
+- document-initial U+FEFF in Text is written as `&#xfeff;`. An initial lined
+  container TYPE starting with U+FEFF has no such spelling
 - strict byte input rejects BOM and CRLF as noncanonical; normal mode may normalize them

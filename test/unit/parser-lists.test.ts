@@ -241,3 +241,18 @@ test('a leading tab is literal content unless a list marker follows it (§7.4)',
     if (result.status === 'invalid') assert.equal(result.diagnostics[0]?.message, 'tab in list indentation', source);
   }
 });
+
+test('a nested marker can move inward without lowering the item continuation base', () => {
+  const nested = '1.        A\n          - one\n    - two\n';
+  const three = parse(nested + '      - three\n');
+  const canonical = parse('1. A\n  - one\n  - two\n    - three\n', { strict: true });
+  assert.equal(three.status, 'ok');
+  assert.equal(canonical.status, 'ok');
+  assert.deepEqual(three.document, canonical.document);
+  const result = parse(nested + '      prose\n');
+  assert.equal(result.status, 'ok');
+  if (result.status === 'ok') {
+    assert.deepEqual(result.document.children.map(block => block.type), ['list', 'paragraph']);
+    assert.deepEqual(result.diagnostics.map(d => d.category), ['advisory']);
+  }
+});

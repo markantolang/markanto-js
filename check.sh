@@ -60,6 +60,7 @@ fi
 
 bun scripts/validate-corpus.mjs
 bun scripts/audit-corpus.mjs
+node scripts/check-parser-search.mjs
 npm --ignore-scripts run check
 # Bun's tests run in its CI mode (this Bun has no --ci), so that a missing snapshot fails instead of being written,
 # with the empty configuration scripts/bunfig.empty.toml, so that no bunfig.toml redirects their output, and with the

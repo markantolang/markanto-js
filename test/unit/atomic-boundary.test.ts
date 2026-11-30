@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { workFor } from '../helpers/measure-work.ts';
 
 import { createSourceAnnotationBuilder } from '../../src/parser-contract.ts';
-import { atomicTokenEnd } from '../../src/parser/inline/atomic.ts';
+import { InlineTables } from '../../src/parser/inline/boundaries.ts';
+import { atomicTokenEnd as tokenEnd } from '../../src/parser/inline/atomic.ts';
 import { parseInline } from '../../src/parser/inline/scanner.ts';
 import { openSource } from '../../src/source/index.ts';
+
+function atomicTokenEnd(text: string, start: number, end: number, precededByWord: boolean): number {
+  return tokenEnd(new InlineTables(text, start, end, workFor(text)), start, end, precededByWord);
+}
 
 /**
  * `atomicTokenEnd` (used by the pipe-table row tokenizer) must agree with the
@@ -17,7 +23,7 @@ import { openSource } from '../../src/source/index.ts';
 function scannerFirstTokenEnd(text: string): { end: number; nodeCount: number; ok: boolean } {
   const source = openSource(text);
   const builder = createSourceAnnotationBuilder(source);
-  const result = parseInline(source.text, 0, source.text.length, builder);
+  const result = parseInline(source.text, 0, source.text.length, builder, {}, workFor(source.text));
   if (result.status !== 'ok' || result.nodes.length === 0) return { end: -1, nodeCount: 0, ok: false };
   const sealed = builder.seal();
   const annotation = sealed.forNode(result.nodes[0]!);

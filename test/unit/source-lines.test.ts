@@ -57,6 +57,8 @@ test('peek rejects negative or non-integer lookahead', () => {
   assert.throws(() => reader.peek(-1), RangeError);
   assert.throws(() => reader.peek(1.5), RangeError);
   assert.throws(() => reader.peek(Number.NaN), RangeError);
+  reader.enterPrefix({ kind: 'line', line: reader.current!, blankIndent: 2, following: () => null });
+  assert.throws(() => reader.peek(2), /prefixed lookahead exceeds one logical line/u);
 });
 
 test('whitespace-only detection distinguishes blank from spaces/tabs', () => {

@@ -9,29 +9,42 @@
  *  2. the document-wide relations — block-ID grammar / uniqueness / scope, the
  *     footnote reference relation, `identity: 'required'`, the `#anchor`
  *     advisory.
- *  3. the canonical formatter as the representability gate for the deep value
- *     invariants (only reached when 1 and 2 hold, and only after `checkShape`
- *     has bounded the tree depth, so the formatter's own recursion is safe).
+ *  3. block, inline and canonical representability constraints.
  */
 import type {
   Block, Container, Document, DocumentBlock, Grid, GridRow, IdScope, List, QuoteRegion,
 } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
-import { format } from '../formatter/format.ts';
+import type { ContainerContext as Placement } from '../parser/blocks.ts';
+import { blockProblem, joinedLists } from './domain.ts';
+import { inlinePlanner, InlineFrameBudgetError } from '../formatter/inline.ts';
 import { isIdentifier } from '../parser/block-id.ts';
-import { collectFootnoteReferences } from '../parser/footnotes.ts';
+import { collectFootnoteReferences, canonicalFootnoteOrder } from '../parser/footnotes.ts';
 import { exceedsGridMatrixBudget } from '../parser/grid.ts';
-import { parse } from '../parser/parse.ts';
-import { semanticDocumentEquals } from '../semantic-equality.ts';
-import { checkInlineWhitespace } from './inline-whitespace.ts';
 import type { ValidationOptions, ValidationResult } from '../parser-contract.ts';
-import { checkShape } from './shape.ts';
+import { InlineWork, inlineWorkLimit, InlineWorkExceeded } from '../parser/inline/work.ts';
+import { checkShape, DEFAULT_VALIDATION_BUDGET } from './shape.ts';
 
 export function validate(document: Document, options: ValidationOptions = {}): ValidationResult {
   const shape = checkShape(document, options.resourceBudget);
-  if (shape.status === 'resource') return { status: 'resource', diagnostics: shape.diagnostics };
-  if (shape.status === 'invalid') return { status: 'invalid', diagnostics: shape.diagnostics };
+  if (shape.status !== 'ok') return shape;
+  return checkDocument(document, options, false, new InlineWork(inlineWorkLimit(shape.surfaceUnits)));
+}
 
+/** The writer checks inline pieces and Grid geometry while emitting them. Its structural
+ * frame budget counts open blocks, independently of the number of AST helper records. */
+export function checkDocument(document: Document, options: ValidationOptions, writing: boolean, work: InlineWork): ValidationResult {
+  try {
+    return documentRelationsAndDomain(document, options, writing, work);
+  } catch (error) {
+    if (error instanceof InlineWorkExceeded) return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: error.message })] };
+    if (!(error instanceof InlineFrameBudgetError)) throw error;
+    return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: 'inline frame budget exceeded' })] };
+  }
+}
+
+function documentRelationsAndDomain(document: Document, options: ValidationOptions, writing: boolean, work: InlineWork): ValidationResult {
+  if (document.type !== 'document') return { status: 'invalid', diagnostics: [diagnostic('semantic', 'error', { message: 'not a document' })] };
   if (exceedsGridMatrixBudget(document, options.resourceBudget)) {
     return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: 'grid matrix slot budget exceeded' })] };
   }
@@ -41,6 +54,7 @@ export function validate(document: Document, options: ValidationOptions = {}): V
   // --- block-ID grammar + document-wide uniqueness + scope (spec §5, §6) --
   const ids = new Set<string>();
   const register = (id: string): void => {
+    work.step(id.length);
     if (!isIdentifier(id)) {
       diagnostics.push(diagnostic('semantic', 'error', { message: `invalid block id {#${id}}` }));
     } else if (ids.has(id)) {
@@ -69,7 +83,7 @@ export function validate(document: Document, options: ValidationOptions = {}): V
       diagnostics.push(diagnostic('semantic', 'error', { message: `duplicate footnote definition [^${identifier}]` }));
     }
   }
-  const referenced = new Set(collectFootnoteReferences(document.children));
+  const referenced = new Set(collectFootnoteReferences(document.children, work));
   for (const identifier of referenced) {
     if (!definedCounts.has(identifier)) {
       diagnostics.push(diagnostic('semantic', 'error', { message: `footnote reference [^${identifier}] has no definition` }));
@@ -91,52 +105,25 @@ export function validate(document: Document, options: ValidationOptions = {}): V
   }
 
   // --- document-anchor advisory (spec §5, §13) --------------------------
-  for (const anchor of collectAnchorReferences(document)) {
+  for (const anchor of collectAnchorReferences(document, work)) {
     if (!ids.has(anchor)) {
       diagnostics.push(diagnostic('advisory', 'warning', { message: `link to unresolved document anchor #${anchor}` }));
     }
   }
 
-  // --- inline whitespace domain (spec §7.7, INVARIANTS) ----------------
-  // A precise diagnostic for the one edge-whitespace mistake the closure gate
-  // below would otherwise only report as a generic "no canonical surface".
-  for (const message of checkInlineWhitespace(document)) {
-    diagnostics.push(diagnostic('semantic', 'error', { message }));
+  const order = canonicalFootnoteOrder(referenced, document.footnotes);
+  if (order?.some((id, i) => id !== document.footnotes[i]!.identifier)) {
+    diagnostics.push(diagnostic('semantic', 'error', { message: 'noncanonical footnote order' }));
   }
-
-  // --- representability gate: the canonical formatter + its closure ----
-  // Only consulted when the relations hold, so its generic message never
-  // masks a precise diagnostic; `checkShape` has already bounded the depth.
-  if (!diagnostics.some((entry) => entry.severity === 'error')) {
-    const structural = format(document, options.resourceBudget);
-    if (structural.status === 'resource') {
-      return { status: 'resource', diagnostics: [...diagnostics, ...structural.diagnostics] };
-    }
-    if (structural.status === 'invalid') {
-      return { status: 'invalid', diagnostics: [...diagnostics, ...structural.diagnostics] };
-    }
-    if (structural.status === 'ok') {
-      // §7.2 law 2: the canonical surface must strict-parse back to a document
-      // semantically equal to this AST. A formatter that emits a valid-looking
-      // surface which reparses differently (or not at all) means this AST has
-      // no canonical representation — it is not a valid semantic document.
-      const reparsed = parse(structural.source, options.resourceBudget === undefined ? {} : { resourceBudget: options.resourceBudget });
-      if (reparsed.status === 'resource') {
-        return { status: 'resource', diagnostics: [...diagnostics, ...reparsed.diagnostics] };
-      }
-      if (reparsed.status !== 'ok') {
-        diagnostics.push(diagnostic('semantic', 'error', { message: 'AST has no canonical surface: its formatted form does not parse (§7.2 law 2)' }));
-      } else {
-        const equality = semanticDocumentEquals(document, reparsed.document, options.resourceBudget);
-        if (equality.status === 'resource') {
-          return { status: 'resource', diagnostics: [...diagnostics, ...equality.diagnostics] };
-        }
-        if (!equality.equal) {
-          diagnostics.push(diagnostic('semantic', 'error', { message: 'AST has no canonical surface: its formatted form reparses to a different document (§7.2 law 2)' }));
-        }
-      }
-    }
+  const first = document.children[0];
+  if (joinedLists(document.children) || first?.type === 'container' && first.form === 'lined' && first.containerType?.startsWith('\ufeff')) {
+    diagnostics.push(diagnostic('semantic', 'error', { message: 'unrepresentable document boundary' }));
   }
+  const plan = writing ? undefined : inlinePlanner(options.resourceBudget?.maxFrames ?? DEFAULT_VALIDATION_BUDGET.maxFrames, work);
+  walkPlacedBlocks(document, (block, placement) => {
+    const problem = blockProblem(block, placement, plan, work);
+    if (problem !== null) diagnostics.push(diagnostic('semantic', 'error', { message: problem }));
+  });
 
   if (diagnostics.some((entry) => entry.severity === 'error')) {
     return { status: 'invalid', diagnostics };
@@ -161,29 +148,41 @@ export function isIdRequired(block: Block, scope: IdScope): boolean {
  * via an explicit stack. Assumes a shape-valid document.
  */
 export function walkBlockScopes(document: Document, visit: (block: Block, scope: IdScope) => void): void {
-  const stack: Array<{ block: Block; scope: IdScope }> = [];
-  for (const definition of document.footnotes) visit(definition, { owner: 'document' });
+  walkPlacedBlocks(document, (block, placement) => {
+    switch (placement) {
+      case 'document': return visit(block, { owner: 'document' });
+      case 'lined-body': case 'fenced-body': return visit(block, { owner: 'container' });
+      case 'quote': return visit(block, { owner: 'quoteRegion', idsAllowed: false });
+      case 'list-item': return visit(block, { owner: 'listItem', idsAllowed: false });
+      case 'grid-cell': return visit(block, { owner: 'gridCell', idsAllowed: false });
+    }
+  });
+}
+
+function walkPlacedBlocks(document: Document, visit: (block: Block, placement: Placement) => void): void {
+  const stack: Array<{ block: Block; placement: Placement }> = [];
+  for (const definition of document.footnotes) visit(definition, 'document');
   for (let index = document.children.length - 1; index >= 0; index -= 1) {
-    stack.push({ block: document.children[index]!, scope: { owner: 'document' } });
+    stack.push({ block: document.children[index]!, placement: 'document' });
   }
   while (stack.length > 0) {
-    const { block, scope } = stack.pop()!;
-    visit(block, scope);
+    const { block, placement } = stack.pop()!;
+    visit(block, placement);
     switch (block.type) {
       case 'container':
         for (const child of (block as Container).children) {
           if (child.type === 'grid') pushGrid(child, stack);
-          else stack.push({ block: child, scope: { owner: 'container' } });
+          else stack.push({ block: child, placement: block.form === 'lined' ? 'lined-body' : 'fenced-body' });
         }
         break;
       case 'quoteRegion':
         for (const entry of (block as QuoteRegion).children) {
-          stack.push({ block: entry.block, scope: { owner: 'quoteRegion', idsAllowed: false } });
+          stack.push({ block: entry.block, placement: 'quote' });
         }
         break;
       case 'list':
         for (const item of (block as List).items) {
-          for (const child of item.children) stack.push({ block: child, scope: { owner: 'listItem', idsAllowed: false } });
+          for (const child of item.children) stack.push({ block: child, placement: 'list-item' });
         }
         break;
       default:
@@ -192,20 +191,21 @@ export function walkBlockScopes(document: Document, visit: (block: Block, scope:
   }
 }
 
-function pushGrid(grid: Grid, stack: Array<{ block: Block; scope: IdScope }>): void {
+function pushGrid(grid: Grid, stack: Array<{ block: Block; placement: Placement }>): void {
   const rows: readonly GridRow[] = [...(grid.header ?? []), ...grid.rows];
   for (const row of rows) {
     for (const cell of row.cells) {
-      for (const child of cell.children) stack.push({ block: child, scope: { owner: 'gridCell', idsAllowed: false } });
+      for (const child of cell.children) stack.push({ block: child, placement: 'grid-cell' });
     }
   }
 }
 
 /** Every `[text](#identifier)` anchor reference, via an explicit stack. */
-function collectAnchorReferences(root: unknown): string[] {
+function collectAnchorReferences(root: unknown, work: InlineWork): string[] {
   const out: string[] = [];
   const stack: unknown[] = [root];
   while (stack.length > 0) {
+    work.step();
     const node = stack.pop();
     if (Array.isArray(node)) {
       for (const child of node) stack.push(child);
@@ -216,6 +216,7 @@ function collectAnchorReferences(root: unknown): string[] {
     if (record['type'] === 'link' && typeof record['href'] === 'string') {
       const href = record['href'];
       if (href.length > 1 && href.charCodeAt(0) === 0x23) {
+        work.step(href.length);
         const identifier = href.slice(1);
         if (isIdentifier(identifier)) out.push(identifier);
       }

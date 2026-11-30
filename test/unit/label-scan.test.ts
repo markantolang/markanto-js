@@ -16,3 +16,30 @@ test('a label still sees the complete links inside it, and only those', () => {
   assert.match(JSON.stringify(parse('[a [b] c](v)')), /"type":"text","value":"\[a \[b\] c\]\(v\)"/);
   assert.match(JSON.stringify(parse('![^a](u)')), /"type":"imageBlock","src":"u"/);
 });
+
+test('a wrapper closing inside a destination cannot expose another label end', () => {
+  const source = 'p <i>[x `![^n](a`](v)</i>) y](u) q';
+  const result = parse(source);
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(result.document.children[0], { type: 'paragraph', children: [
+    { type: 'text', value: 'p ' },
+    { type: 'em', children: [
+      { type: 'text', value: '[x ' }, { type: 'inlineCode', value: '![^n](a' }, { type: 'text', value: '](v)' },
+    ] },
+    { type: 'text', value: ') y](u) q' },
+  ] });
+  assert.equal(parse('x <i>[x `[y](u`</i>) z](w)').status, 'ok');
+});
+
+test('a committed destination reports the fault visible inside its wrapper', () => {
+  for (const [body, fault] of [
+    ['u ', 'not closed with'], ['<u', 'has no `>`'], ['u "t', 'title is not closed'],
+    ['a(b', 'unbalanced parenthesis'], ['u "t" ', 'malformed title'],
+  ] as const) {
+    const parsed = parse('p <i>[x](' + body + '</i>)');
+    assert.equal(parsed.status, 'invalid');
+    assert.equal(parsed.diagnostics[0]?.category, 'syntax');
+    assert.equal(parsed.diagnostics[0]?.severity, 'error');
+    assert.ok(parsed.diagnostics[0]?.message?.includes(fault), body);
+  }
+});

@@ -134,6 +134,26 @@ function recoveryStart(result: ParseResult): AnnotatedPoint | undefined {
 
 function createId(): string { return randomUUID().replaceAll('-', ''); }
 
+function readSource(file: string): string {
+  const bytes = readFileSync(file);
+  try {
+    // Leave a leading BOM for the parser's normal and strict transport rules.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch (error) {
+    // The fatal decoder gives no offset. Locate the first replacement produced
+    // by decoding, skipping any U+FFFD actually encoded in the file.
+    const replacement = Buffer.from('\ufffd');
+    let offset = 0;
+    for (const char of bytes.toString('utf8')) {
+      if (char === '\ufffd' && !bytes.subarray(offset, offset + replacement.length).equals(replacement)) {
+        throw new Error(`invalid UTF-8 at byte offset ${offset}`);
+      }
+      offset += Buffer.byteLength(char);
+    }
+    throw error;
+  }
+}
+
 function replaceFile(file: string, content: string): void {
   // Resolve a symlink so the atomic swap rewrites the file the user named
   // rather than replacing the link, and carry the original permission bits
@@ -178,7 +198,7 @@ function main(): void {
   if (command === 'adopt' && strict) fail('adopt does not accept --strict');
 
   let source: string;
-  try { source = readFileSync(file, 'utf8'); }
+  try { source = readSource(file); }
   catch (error) { fail(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`); }
 
   const result = command === 'check'

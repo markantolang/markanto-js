@@ -54,7 +54,7 @@ test('the lined one-line-lookahead guard keeps quote and list markers out of hea
       type: 'container',
       form: 'lined',
       containerType: '-',
-      title: null,
+      title: 'item',
       children: [{ type: 'paragraph', children: [{ type: 'text', value: 'X.' }] }],
     }],
     footnotes: [],
@@ -236,6 +236,28 @@ test("a container's error keeps its diagnostic where the error is, its recovery 
   const first = result.recovery.children[0];
   assert.equal(first?.type, 'errorBlock');
   if (first?.type === 'errorBlock') assert.ok(first.rawContent.startsWith('::: box\nKept.'));
+});
+
+test('a failed fenced container leaves the next sibling its own closer', () => {
+  const result = parse('::: box1\n#\n:::\n\n::: box2\nText.\n:::\n', { errorRecovery: true });
+  assert.ok(result.status === 'invalid' && result.recovery);
+  assert.deepEqual(result.diagnostics.map(d => [d.message, d.range?.start.line]), [
+    ['empty heading', 2], ['unclosed fenced container', 3],
+  ]);
+  const sibling = result.recovery.children.at(-1);
+  assert.ok(sibling?.type === 'container' && sibling.containerType === 'box2');
+  assert.deepEqual(sibling.children, [{ type: 'paragraph', children: [{ type: 'text', value: 'Text.' }] }]);
+});
+
+test('only a recognized opener with a closer can claim a fenced range', () => {
+  const real = '::: Real\nx\n:::\n';
+  const table = parseOk('| H1 | H2 |\n| --- | --- |\n::: a | b\n\n' + real);
+  assert.deepEqual(table.children.map(block => block.type), ['table', 'container']);
+  for (const prefix of [':::: Unclosed\n', '::: A|B\n']) {
+    const result = parse(prefix + real, { errorRecovery: true });
+    assert.ok(result.status === 'invalid' && result.recovery);
+    assert.deepEqual(result.recovery.children.at(-1), table.children[1]);
+  }
 });
 
 test('the fence message is only for a fence on its baseline with its name and no space', () => {

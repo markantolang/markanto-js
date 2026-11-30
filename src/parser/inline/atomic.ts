@@ -1,316 +1,124 @@
-/**
- * Read-only atomic inline-token boundary scanner (spec §10.4, §12.3).
- *
- * `atomicTokenEnd` returns the exclusive end offset of the complete atomic
- * inline token that begins at `start`, or `start` itself when no such token
- * begins there. It parses nothing and builds no AST — it only locates where a
- * token the inline scanner treats as one indivisible unit ends.
- *
- * The pipe-table row tokenizer (`src/parser/tables.ts`) and the inline scanner
- * share this so their notion of "inside an atomic token" cannot drift: an
- * unescaped `|` inside the returned span is never a table column delimiter.
- * `test/unit/atomic-boundary.test.ts` cross-checks it against the real scanner.
- */
+/** Atomic row tokens (§12.3) share the inline reader's run tables and lexical recognizers. */
+import type { InlineTables } from './boundaries.ts';
+import { at, atomic, escapable, bareUrlEnd, urlSchemeLength, footnoteEnd, bracketAutolink, emphasisTag, startsInlineMath } from './tokens.ts';
+import { characterClass, codePointBefore } from './unicode.ts';
 import { parseMOpen } from '../resources.ts';
 import { scanEntity } from './entities.ts';
-import { isUnicodeWhitespace } from './unicode.ts';
 
-function at(text: string, start: number, end: number, value: string): boolean {
-  if (start < 0 || start + value.length > end) return false;
-  for (let i = 0; i < value.length; i += 1) if (text.charCodeAt(start + i) !== value.charCodeAt(i)) return false;
-  return true;
-}
-function run(text: string, start: number, end: number, code: number): number {
-  let cursor = start;
-  while (cursor < end && text.charCodeAt(cursor) === code) cursor += 1;
-  return cursor - start;
-}
-function find(text: string, start: number, end: number, value: string): number {
-  for (let cursor = start; cursor + value.length <= end; cursor += 1) if (at(text, cursor, end, value)) return cursor;
-  return -1;
-}
-function blank(code: number): boolean { return code === 0x20 || code === 0x09; }
-function boundary(code: number): boolean { return blank(code) || code === 0x3e; }
-function isControl(code: number): boolean {
-  return (code >= 0 && code <= 0x1f && code !== 0x09) || (code >= 0x7f && code <= 0x9f);
-}
-function asciiAlnum(code: number): boolean {
-  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
-}
-function trailing(code: number): boolean {
-  return code === 0x3f || code === 0x21 || code === 0x2e || code === 0x2c || code === 0x3a || code === 0x2a || code === 0x5f || code === 0x7e;
-}
+interface Carrier { body: number; end: number; after: number }
 
-/**
- * The escape that writes a delimiter run as literal text (§10.8, leftmost effective character): `_` is a word
- * character, so escaping the leftmost underscore suffices; `*` and `~` are punctuation, so `**` and `~~` need both.
- */
-export function literalDelimiterEscape(delimiter: string): string {
-  const first = delimiter[0]!;
-  return delimiter === '**' || delimiter === '~~' ? `\\${first}\\${first}` : `\\${first}${delimiter.slice(1)}`;
-}
-
-/**
- * URL / email autolink domains, shared verbatim with the inline scanner
- * (`bracketAutolink`, `bareAutolink`) so an atomic-token boundary decision can
- * never diverge from what the scanner would actually recognise.
- */
-export function isUrlAutolink(value: string): boolean {
-  const n = value.startsWith('https://') ? 8 : value.startsWith('http://') ? 7 : -1;
-  if (n < 0 || value.length <= n) return false;
-  for (let i = n; i < value.length; i += 1) {
-    const cp = value.codePointAt(i)!;
-    if (isUnicodeWhitespace(cp) || cp === 0x3c || cp === 0x3e) return false;
-    if (cp > 0xffff) i += 1;
+/** The same label and wrapper extents as the inline reader. Their syntax is opaque;
+ * their bodies own inline content in a new scope. */
+function carrierAt(tables: InlineTables, start: number, end: number): Carrier | null {
+  const { text } = tables;
+  if (text[start] === '[' || at(text, start, end, '![')) {
+    const body = start + (text[start] === '[' ? 1 : 2);
+    const after = tables.groupEnd(body, end);
+    return after < 0 ? null : { body, end: tables.labelEnd(body), after };
   }
-  return true;
+  if (text[start] !== '<') return null;
+  const tag = emphasisTag(text, start, end);
+  const open = tag ? null : parseMOpen(text, start, end, tables.work);
+  if (!tag && open?.status !== 'ok') return null;
+  const body = open?.status === 'ok' ? open.end : start + tag!.length;
+  const close = tables.wrapperEnd(tag ?? '<m', body);
+  return close < body || close + 4 > end || tag && close === body ? null : { body, end: close, after: close + 4 };
 }
 
-export function isEmailAutolink(value: string): boolean {
-  const a = value.indexOf('@');
-  const dot = value.lastIndexOf('.');
-  if (a <= 0 || a !== value.lastIndexOf('@') || dot <= a + 1 || value.length - dot - 1 < 2) return false;
-  for (let i = 0; i < value.length; i += 1) {
-    const c = value.charCodeAt(i);
-    if (c === 0x40 || c === 0x2e || c === 0x2d || (i < a && (c === 0x5f || c === 0x25 || c === 0x2b))) continue;
-    if (!asciiAlnum(c)) return false;
+/** Exclusive end of an atomic row token (§12.3), or its starting position. */
+export function atomicTokenEnd(tables: InlineTables, start: number, end: number, precededByWord: boolean): number {
+  const { text } = tables;
+  if (text[start] === '`') {
+    const span = tables.codeSpan(start, end);
+    return span ? span.close + span.length : start;
   }
-  return true;
-}
-
-/** Exclusive end of a `` `…` `` code span, or `start` when the run is not closed. */
-export function codeSpanEnd(text: string, start: number, end: number): number {
-  const length = run(text, start, end, 0x60);
-  if (length === 0) return start;
-  let cursor = start + length;
-  while (cursor < end) {
-    if (text.charCodeAt(cursor) !== 0x60) { cursor += 1; continue; }
-    const candidate = run(text, cursor, end, 0x60);
-    if (candidate === length) return cursor + length;
-    cursor += candidate;
+  if (at(text, start, end, '[^')) {
+    const note = footnoteEnd(text, start, end, tables.work);
+    if (note > 0) return note;
   }
-  return start;
+  return carrierAt(tables, start, end)?.after ?? leafEnd(tables, start, end, precededByWord);
 }
 
-/** Exclusive end of a matching `opener…closer` wrapper pair (`<i>`/`<b>`), or `-1`. */
-export function wrapperClose(text: string, start: number, end: number, opener: string, closer: string): number {
-  let depth = 0;
-  for (let cursor = start; cursor < end; cursor += 1) {
-    if (at(text, cursor, end, opener)) { depth += 1; cursor += opener.length - 1; continue; }
-    if (!at(text, cursor, end, closer)) continue;
-    if (depth === 0) return cursor;
-    depth -= 1;
-    cursor += closer.length - 1;
-  }
-  return -1;
-}
-
-/** Offset of the `</m>` that closes the wrapper opened before `start`, or `-1`. */
-export function metadataClose(text: string, start: number, end: number): number {
-  let depth = 0;
-  for (let cursor = start; cursor < end; cursor += 1) {
-    if (at(text, cursor, end, '<m') && boundary(text.charCodeAt(cursor + 2))) {
-      const nested = parseMOpen(text, cursor, end);
-      if (nested?.status === 'ok') { depth += 1; cursor = nested.end - 1; continue; }
-    }
-    if (!at(text, cursor, end, '</m>')) continue;
-    if (depth === 0) return cursor;
-    depth -= 1; cursor += 3;
-  }
-  return -1;
-}
-
-/** Exclusive end of a `(destination "title")` group starting at the `(`, or `-1`. */
-function destinationEnd(text: string, start: number, end: number): number {
-  if (text.charCodeAt(start) !== 0x28) return -1;
-  let cursor = start + 1;
-  if (text.charCodeAt(cursor) === 0x3c) {
-    cursor += 1;
-    while (cursor < end) {
-      const code = text.charCodeAt(cursor);
-      if (code === 0x3e) break;
-      if (code === 0x5c && cursor + 1 < end) { cursor += 2; continue; }
-      if (isControl(code)) return -1;
-      cursor += 1;
-    }
-    if (cursor >= end) return -1;
-    cursor += 1;
-  } else {
-    let depth = 0;
-    while (cursor < end) {
-      const code = text.charCodeAt(cursor);
-      if (code === 0x5c && cursor + 1 < end) { cursor += 2; continue; }
-      if (code === 0x28) depth += 1;
-      else if (code === 0x29) { if (depth === 0) break; depth -= 1; }
-      else if (isUnicodeWhitespace(code) || isControl(code)) break; // scanner's `destination()` uses the same class
-      cursor += 1;
-    }
-    if (depth !== 0) return -1;
-  }
-  while (cursor < end && blank(text.charCodeAt(cursor))) cursor += 1;
-  const titleOpener = text.charCodeAt(cursor);
-  if (titleOpener === 0x22 || titleOpener === 0x27 || titleOpener === 0x28) {
-    const titleCloser = titleOpener === 0x28 ? 0x29 : titleOpener;
-    const titleStart = ++cursor;
-    while (cursor < end && text.charCodeAt(cursor) !== titleCloser) {
-      if (text.charCodeAt(cursor) === 0x5c && cursor + 1 < end) cursor += 2;
-      else cursor += 1;
-    }
-    if (cursor >= end || cursor === titleStart) return -1;
-    cursor += 1;
-    while (cursor < end && blank(text.charCodeAt(cursor))) cursor += 1;
-  }
-  return text.charCodeAt(cursor) === 0x29 ? cursor + 1 : -1;
-}
-
-/**
- * Offset of the `]` that closes the label/alt begun after `start`, skipping a
- * complete nested `[…](…)` / `![…](…)` and any `[^id]`, or `-1`. Mirrors the
- * inline scanner's `findLabelEnd`.
- */
-function labelEnd(text: string, start: number, end: number): number {
-  let cursor = start;
-  let open = 0;
-  while (cursor < end) {
-    const code = text.charCodeAt(cursor);
-    if (code === 0x5c && cursor + 1 < end) { cursor += 2; continue; }
-    if (at(text, cursor, end, '[^')) {
-      const footnote = footnoteEnd(text, cursor, end);
-      if (footnote > 0) { cursor = footnote; continue; }
-    }
-    if (at(text, cursor, end, '![')) {
-      const footnote = footnoteEnd(text, cursor + 1, end);
-      if (footnote > 0) {
-        const dest = text.charCodeAt(footnote) === 0x28 ? destinationEnd(text, footnote, end) : -1;
-        cursor = dest > 0 ? dest : footnote;
-        continue;
-      }
-      open += 1; cursor += 2; continue;
-    }
-    if (code === 0x5b) { open += 1; cursor += 1; continue; }
-    if (code === 0x5d) {
-      if (open === 0) return cursor;
-      const dest = text.charCodeAt(cursor + 1) === 0x28 ? destinationEnd(text, cursor + 1, end) : -1;
-      if (dest <= 0) return cursor;
-      open -= 1; cursor = dest; continue;
-    }
-    cursor += 1;
-  }
-  return -1;
-}
-
-/** Exclusive end of a `[label](dest)` / `![alt](dest)` direct link/image, or `start`. */
-function directResourceEnd(text: string, start: number, end: number): number {
-  const image = at(text, start, end, '![');
-  const close = labelEnd(text, start + (image ? 2 : 1), end);
-  if (close < 0 || text.charCodeAt(close + 1) !== 0x28) return start;
-  const destEnd = destinationEnd(text, close + 1, end);
-  return destEnd < 0 ? start : destEnd;
-}
-
-/** Exclusive end of `[^identifier]`, or `-1`. */
-function footnoteEnd(text: string, start: number, end: number): number {
-  let cursor = start + 2;
-  const from = cursor;
-  while (cursor < end) {
-    const code = text.charCodeAt(cursor);
-    if (asciiAlnum(code) || code === 0x5f || code === 0x2d) cursor += 1;
-    else break;
-  }
-  return cursor > from && text.charCodeAt(cursor) === 0x5d ? cursor + 1 : -1;
-}
-
-/** Exclusive end of an angle autolink `<scheme:…>` / `<local@domain>`, or `start`. */
-function angleAutolinkEnd(text: string, start: number, end: number): number {
-  const close = find(text, start + 1, end, '>');
-  if (close < 0) return start;
-  const value = text.slice(start + 1, close);
-  return isUrlAutolink(value) || isEmailAutolink(value) ? close + 1 : start;
-}
-
-/** Exclusive end of a bare `http(s)://…` autolink, or `start`. Caller enforces the left boundary. */
-export function bareUrlEnd(text: string, start: number, end: number): number {
-  const scheme = at(text, start, end, 'https://') ? 8 : at(text, start, end, 'http://') ? 7 : 0;
-  if (scheme === 0) return start;
-  let stop = start + scheme;
-  while (stop < end) {
-    const cp = text.codePointAt(stop)!;
-    if (isUnicodeWhitespace(cp) || cp === 0x3c || cp === 0x3e) break; // scanner's `bareAutolink()` stop set
-    stop += cp > 0xffff ? 2 : 1;
-  }
-  let urlEnd = stop;
-  while (urlEnd > start + scheme && trailing(text.charCodeAt(urlEnd - 1))) urlEnd -= 1;
-  while (text.charCodeAt(urlEnd - 1) === 0x29 && excessParens(text, start, urlEnd)) urlEnd -= 1;
-  if (text.charCodeAt(urlEnd - 1) === 0x3b) {
-    let amp = urlEnd - 2;
-    while (amp >= start && asciiAlnum(text.charCodeAt(amp))) amp -= 1;
-    if (text.charCodeAt(amp) === 0x26 && amp + 1 < urlEnd - 1) urlEnd = amp;
-  }
-  return urlEnd > start + scheme && isUrlAutolink(text.slice(start, urlEnd)) ? urlEnd : start;
-}
-
-function excessParens(text: string, start: number, end: number): boolean {
-  let open = 0;
-  let close = 0;
-  for (let cursor = start; cursor < end; cursor += 1) {
-    if (text.charCodeAt(cursor) === 0x28) open += 1;
-    else if (text.charCodeAt(cursor) === 0x29) close += 1;
-  }
-  return close > open;
-}
-
-/**
- * Exclusive end of the atomic inline token beginning at `start`, or `start`
- * when none does. `precededByWord` is the character-class context the bare-URL
- * autolink rule needs (spec §10.4): a bare `http(s)://` run only autolinks
- * when it is not glued to a preceding word character.
- */
-export function atomicTokenEnd(text: string, start: number, end: number, precededByWord: boolean): number {
+function leafEnd(tables: InlineTables, start: number, end: number, precededByWord: boolean): number {
+  const { text, work } = tables;
   const code = text.charCodeAt(start);
-
-  if (code === 0x60) return codeSpanEnd(text, start, end);
-
-  if (at(text, start, end, '$`')) {
-    const close = find(text, start + 2, end, '`$');
-    return close > start + 2 ? close + 2 : start;
+  if (startsInlineMath(text, start, end)) {
+    const close = tables.mathClose(start + 2);
+    return close > start + 2 && close + 2 <= end ? close + 2 : start;
   }
-
-  if (code === 0x5b && at(text, start, end, '[^')) {
-    const footnote = footnoteEnd(text, start, end);
-    if (footnote > 0) return footnote;
-  }
-  if (code === 0x5b || at(text, start, end, '![')) {
-    return directResourceEnd(text, start, end);
-  }
-
   if (code === 0x3c) {
-    if (at(text, start, end, '<i>')) {
-      const close = wrapperClose(text, start + 3, end, '<i>', '</i>');
-      return close > start + 3 ? close + 4 : start;
-    }
-    if (at(text, start, end, '<b>')) {
-      const close = wrapperClose(text, start + 3, end, '<b>', '</b>');
-      return close > start + 3 ? close + 4 : start;
-    }
-    if (at(text, start, end, '<m') && boundary(text.charCodeAt(start + 2))) {
-      const open = parseMOpen(text, start, end);
-      if (open?.status === 'ok') {
-        const close = metadataClose(text, open.end, end);
-        if (close >= 0) return close + 4;
-      }
-      return start;
-    }
-    return angleAutolinkEnd(text, start, end);
+    const close = tables.angleClose(start);
+    return close > start && close < end && bracketAutolink(text, start, close, work) ? close + 1 : start;
   }
 
-  if (!precededByWord && (code === 0x68) && (at(text, start, end, 'http://') || at(text, start, end, 'https://'))) {
-    return bareUrlEnd(text, start, end);
+  if (!precededByWord && code === 0x68 && urlSchemeLength(text, start, end)) {
+    return bareUrlEnd(text, start, end, work);
   }
 
   if (code === 0x26) {
-    const entity = scanEntity(text, start, end);
+    const entity = scanEntity(text, start, end, work);
     if (entity.kind === 'decoded') return entity.end;
   }
 
   return start;
+}
+
+/** Lexical scopes of a paragraph run that could carry code across a Grid separator (§2.7.7).
+ * Direct carriers enter their labels and resume after their destinations. The paragraph scans
+ * the lines it takes and asks at a separator whether a span reaches across its start.
+ * No inline nodes or delimiter frames are built here. */
+export class GridCodeSpans {
+  private readonly scopes: Carrier[] = [];
+  private readonly tables: InlineTables;
+  private cursor: number;
+
+  constructor(tables: InlineTables) {
+    this.tables = tables;
+    this.cursor = tables.start;
+  }
+
+  crosses(start: number): boolean { return this.cursor > start; }
+
+  scanLine(start: number, end: number): void {
+    const { tables, scopes } = this;
+    const { text, work } = tables;
+    let cursor = Math.max(start, this.cursor);
+    while (cursor < end) {
+      work.step();
+      const scope = scopes.at(-1);
+      if (scope && cursor === scope.end) {
+        scopes.pop();
+        cursor = scope.after;
+        continue;
+      }
+      const limit = scope?.end ?? tables.end;
+      const local = Math.min(limit, end);
+      const code = text.charCodeAt(cursor);
+      if (code === 0x60) {
+        const span = tables.codeSpan(cursor, limit);
+        cursor = span ? span.close + span.length : cursor + tables.codeRun(cursor).length;
+      } else if (code === 0x5c) {
+        cursor += cursor + 1 < local && escapable(text.charCodeAt(cursor + 1)) ? 2 : 1;
+      } else if (code === 0x7e && at(text, cursor, local, '~~')) {
+        cursor += 2;
+      } else if (code === 0x5e || code === 0x7e) {
+        cursor = atomic(text, cursor, local, code, work)?.end ?? cursor + 1;
+      } else {
+        const carrier = carrierAt(tables, cursor, limit);
+        if (carrier) {
+          if (carrier.after <= end) cursor = carrier.after;
+          else {
+            scopes.push(carrier);
+            cursor = carrier.body;
+          }
+          continue;
+        }
+        const note = code === 0x5b ? footnoteEnd(text, cursor, local, work) : -1;
+        const word = code === 0x68 && characterClass(codePointBefore(text, cursor, start)) === 'W';
+        const after = note > 0 ? note : leafEnd(tables, cursor, local, word);
+        cursor = after > cursor ? after : cursor + 1;
+      }
+    }
+    this.cursor = cursor;
+  }
 }
