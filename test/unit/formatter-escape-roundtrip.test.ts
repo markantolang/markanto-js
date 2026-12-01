@@ -204,7 +204,7 @@ test('edge whitespace on Paragraph / Heading / TableCell text has no canonical s
   assert.equal(validate(footnote).status, 'ok');
 });
 
-test('canonical constructs and mid-line text retain their spelling', () => {
+test('a real heading / list / container / caption is not over-escaped', () => {
   for (const source of [
     '# Heading\n', '- item\n', '::: Note\nx\n:::\n', '1. one\n2. two\n',
     'ends with a hash #\n', 'has - a hyphen mid line\n',
@@ -217,7 +217,9 @@ test('canonical constructs and mid-line text retain their spelling', () => {
     const formatted = format(parsed.document);
     assert.equal(formatted.status === 'ok' && formatted.source, source, source);
   }
+});
 
+test('the writer probes ordinary text only where an inline construct can start', () => {
   for (const repetitions of [16, 1024]) {
     const prose = 'plain café 🙂 '.repeat(repetitions);
     const value = prose + '+ middle = end';
