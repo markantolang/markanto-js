@@ -2,14 +2,14 @@
 # Regenerate with: bun scripts/facts.ts
 
 package:
-  version: "0.4.0"
+  version: "0.4.1"
   runtime_dependencies: 0
 language:
   version: "0.3.0"
 corpus:
   cases: 784
 tests:
-  count: 2628
+  count: 2629
 commonmark:
   cases: 672
   failed: 0

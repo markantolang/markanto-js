@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-01
+
+### Performance
+
+- `format` is about a quarter faster than in 0.4.0 (realistic corpus, Bun and Node). The writer asked the grammar at every character of a text; it now asks only where an inline construct can start, using the same set of characters as the reader. Every output is the same as in 0.4.0, byte for byte, and so is the charged work.
+
 ## 0.4.0 — 2026-11-30
 
 ### Security
