@@ -8,8 +8,9 @@
 # commands rewrite them (named in the failure).
 # It guards against mistakes in an ordinary clone, not against deliberate circumvention: NODE_OPTIONS, git
 # update-index flags, symlinked index entries or .gitattributes tricks that hide or redirect changes are outside it.
-# It needs Bun, Node, git, and npm, tar and gzip for the package smoke test, and mise, which fetches gitleaks; only
-# without mise (an isolated runner without network) is the secret scan left out, and the gate says so.
+# It needs Bun, Node, git, and npm, tar and gzip for the package smoke test, and gitleaks: through mise, which fetches
+# it, or without mise (an isolated runner without network) the gitleaks on the PATH if it is the version mise.toml
+# pins. With neither, the secret scan is left out, and the gate says so.
 # On Windows, run `./check.sh` in Git Bash.
 # check:spec-sync is left out: it needs a checkout of the specification beside this repository.
 set -euo pipefail
@@ -25,11 +26,15 @@ if ((${#missing[@]} > 0)); then
   exit 1
 fi
 secret_scan=yes
-if ! command -v mise >/dev/null; then
+gitleaks_pin=$(sed -En 's/^gitleaks = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mise.toml)
+if command -v mise >/dev/null; then
+  gitleaks() { mise exec -- gitleaks "$@" --redact --no-banner --log-level warn; }
+elif [[ -n $gitleaks_pin && "$(command gitleaks version 2>/dev/null)" == "$gitleaks_pin" ]]; then
+  gitleaks() { command gitleaks "$@" --redact --no-banner --log-level warn; }
+else
   secret_scan=no
-  echo 'check.sh: mise is not on the PATH, so the gitleaks secret scan is left out'
+  echo "check.sh: no mise, and no gitleaks $gitleaks_pin on the PATH, so the gitleaks secret scan is left out"
 fi
-gitleaks() { mise exec -- gitleaks "$@" --redact --no-banner --log-level warn; }
 
 # Each step is called directly, or a package script through `npm --ignore-scripts run`, never through `bun run`, so
 # that no package lifecycle hook (a `pretest`) runs with it.
