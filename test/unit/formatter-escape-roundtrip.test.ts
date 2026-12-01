@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { Document } from '../../src/ast.ts';
 import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
 
 /**
@@ -203,7 +204,7 @@ test('edge whitespace on Paragraph / Heading / TableCell text has no canonical s
   assert.equal(validate(footnote).status, 'ok');
 });
 
-test('a real heading / list / container / caption is not over-escaped', () => {
+test('canonical constructs and mid-line text retain their spelling', () => {
   for (const source of [
     '# Heading\n', '- item\n', '::: Note\nx\n:::\n', '1. one\n2. two\n',
     'ends with a hash #\n', 'has - a hyphen mid line\n',
@@ -215,5 +216,30 @@ test('a real heading / list / container / caption is not over-escaped', () => {
     if (parsed.status !== 'ok') continue;
     const formatted = format(parsed.document);
     assert.equal(formatted.status === 'ok' && formatted.source, source, source);
+  }
+
+  for (const repetitions of [16, 1024]) {
+    const prose = 'plain café 🙂 '.repeat(repetitions);
+    const value = prose + '+ middle = end';
+    const surface = `*${value}*`;
+    const document: Document = { type: 'document', footnotes: [], children: [{
+      type: 'paragraph', children: [{ type: 'em', children: [{ type: 'text', value }] }],
+    }] };
+
+    // The assembled surface tests for the active emphasis closer with startsWith.
+    const startsWith = String.prototype.startsWith;
+    const probes: number[] = [];
+    String.prototype.startsWith = function (this: string, search, position = 0) {
+      if (search === '*' && this === surface) probes.push(position);
+      return startsWith.call(this, search, position);
+    };
+    let result;
+    try {
+      result = format(document);
+    } finally {
+      String.prototype.startsWith = startsWith;
+    }
+    assert.deepEqual(result, { status: 'ok', source: surface + '\n', diagnostics: [] });
+    assert.deepEqual(probes, [1 + value.indexOf('+'), 1 + value.indexOf('=')]);
   }
 });

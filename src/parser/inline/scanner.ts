@@ -5,25 +5,15 @@ import type { Advisory } from '../blocks.ts';
 import { readDestinationParts } from './destinations.ts';
 import type { InlineWork } from './work.ts';
 import { InlineTables, type InlineClosers } from './boundaries.ts';
-import { at, bareUrlEnd, startsInlineMath, urlSchemeLength, literalDelimiterEscape, footnoteEnd, emphasisTag, bracketAutolink, atomic, delimiterAt, canOpen, canClose, escapable } from './tokens.ts';
+import { at, isInlineStart, bareUrlEnd, startsInlineMath, urlSchemeLength, literalDelimiterEscape, footnoteEnd, emphasisTag, bracketAutolink, atomic, delimiterAt, canOpen, canClose, escapable } from './tokens.ts';
 import { trimText } from './text-edges.ts';
 import { scanEntity } from './entities.ts';
 import { asciiAlnum, isAsciiBlankCode, characterClass, codePointAt, codePointBefore, isUnicodeWhitespace } from './unicode.ts';
 
 type Kind = 'em' | 'strong' | 'deletion' | 'obsolete' | 'insert' | 'mark';
 
-/**
- * ASCII bytes that can begin an inline construct or close an open frame. A byte
- * that is not flagged here (and every non-ASCII code unit) is ordinary text and
- * is consumed in bulk by the scanner's fast path. Keep in sync with the
- * per-character checks in `parseInline`.
- */
-export const inlineStartCharacters = '\\`$![<&*_~+-=^h';
-const INLINE_SIGNIFICANT = (() => {
-  const table = new Uint8Array(128);
-  for (const ch of inlineStartCharacters) table[ch.charCodeAt(0)] = 1;
-  return table;
-})();
+export { inlineStartCharacters } from './tokens.ts';
+
 interface Frame {
   kind: Kind | 'root';
   delimiter: string;
@@ -219,14 +209,13 @@ export function readRun(tables: InlineTables, start: number, end: number, annota
     }
     const code = text.charCodeAt(cursor);
 
-    // Fast path: consume a run of ordinary text in one slice. Only bytes flagged
-    // in `INLINE_SIGNIFICANT` can start a construct or close `top`.
-    if (code >= 0x80 || INLINE_SIGNIFICANT[code] === 0) {
+    // Consume a run of ordinary text in one slice.
+    if (!isInlineStart(code)) {
       let run = cursor + 1;
       while (run < end) {
         work.step();
         const c = text.charCodeAt(run);
-        if (softBreaks?.has(run) === true || c < 0x80 && INLINE_SIGNIFICANT[c] === 1) break;
+        if (softBreaks?.has(run) === true || isInlineStart(c)) break;
         run += 1;
       }
       append({ type: 'text', value: text.slice(cursor, run) }, cursor, run);

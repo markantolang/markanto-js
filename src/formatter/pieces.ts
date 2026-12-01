@@ -2,7 +2,7 @@ import type { InlineWork } from '../parser/inline/work.ts';
 import { InlineTables } from '../parser/inline/boundaries.ts';
 import {
   atomic, bracketAutolink, canClose, canOpen, closingFlanks, delimiterAt, emailAutolinkCandidate, emphasisTag,
-  escapable, footnoteEnd, literalDelimiterEscape, rawTagLength, startsInlineMath, urlSchemeLength, type RawOpener,
+  escapable, footnoteEnd, isInlineStart, literalDelimiterEscape, rawTagLength, startsInlineMath, urlSchemeLength, type RawOpener,
 } from '../parser/inline/tokens.ts';
 import { scanEntity } from '../parser/inline/entities.ts';
 import { characterClass, codePointBefore, isUnicodeWhitespace } from '../parser/inline/unicode.ts';
@@ -172,6 +172,8 @@ function writeLiteral(piece: Piece, prev: Piece | undefined, next: Piece | undef
     const c = value[i]!;
     const first = i === 0;
     const last = i === value.length - 1;
+    // Literal escapes protect inline starts, piece edges, label closers and table pipes.
+    if (!first && !last && c !== ']' && c !== '|' && !isInlineStart(value.charCodeAt(i))) continue;
     let replacement: string | undefined;
     const looseHyphen = last && i > 0 && next?.kind === 'close' && next.value === '--' &&
       isUnicodeWhitespace(codePointBefore(value, i, 0));
@@ -277,8 +279,9 @@ function indexDelimiters(source: string, owned: readonly number[], located: read
     }
     if (piece.kind === 'text') {
       work.step(end - start);
+      // The scanner's start set includes the first character of every delimiter closer.
       for (let pos = start; pos < end; pos += 1) {
-        if (!owned[pos]) continue;
+        if (!owned[pos] || !isInlineStart(source.charCodeAt(pos))) continue;
         const d = delimiterAt(source, pos, slice.end);
         if (d && canClose(source, pos, d, slice.start, slice.end)) mark(d, pos);
       }
@@ -337,8 +340,9 @@ export function renderPieces(pieces: readonly Piece[], table: boolean, work: Inl
       default: continue;
     }
     work.step(end - start);
+    // Bracketed forms, bare URLs, math, delimiter runs and atomic sup/sub start in the scanner's set.
     for (let pos = start; pos < end; pos += 1) {
-      if (owned[pos] !== 1) continue;
+      if (owned[pos] !== 1 || !isInlineStart(source.charCodeAt(pos))) continue;
       const c = source[pos]!;
       if (c === '[') {
         const close = boundaries.labelEnd(pos + 1);

@@ -3,6 +3,21 @@ import { parseMOpen } from '../resources.ts';
 import type { InlineWork } from './work.ts';
 import { asciiAlnum, characterClass, codePointAt, codePointBefore, isUnicodeWhitespace } from './unicode.ts';
 
+/**
+ * ASCII characters that can begin an inline construct or close an open frame.
+ * The scanner consumes ordinary text in bulk and the writer uses the same set
+ * to decide where to probe for constructs.
+ */
+export const inlineStartCharacters = '\\`$![<&*_~+-=^h';
+const INLINE_SIGNIFICANT = (() => {
+  const table = new Uint8Array(128);
+  for (const ch of inlineStartCharacters) table[ch.charCodeAt(0)] = 1;
+  return table;
+})();
+export function isInlineStart(code: number): boolean {
+  return code < 0x80 && INLINE_SIGNIFICANT[code] === 1;
+}
+
 export function at(text: string, start: number, end: number, value: string): boolean {
   return start >= 0 && start + value.length <= end && text.startsWith(value, start);
 }
