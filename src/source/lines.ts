@@ -40,8 +40,10 @@ class PhysicalLines {
   /** Line i occupies [offsets[i], offsets[i+1]), including its LF when terminated. */
   private readonly offsets: Uint32Array;
   private readonly terminatedLines: number;
-  private readonly active = new Map<number, PhysicalLine>();
-  private readonly projected = new Map<number, PhysicalLine>();
+  /** Cached and projected records, so that a lookup asks one map. */
+  private readonly records = new Map<number, PhysicalLine>();
+  /** The lines whose record is a prefix projection: consumption keeps them for child cursors. */
+  private readonly projected = new Set<number>();
 
   constructor(text: string) {
     let count = 0;
@@ -60,18 +62,21 @@ class PhysicalLines {
   get(index: number, cache: boolean): PhysicalLine | null {
     const end = this.offsets[index + 1];
     if (index < 0 || end === undefined) return null;
-    const known = this.projected.get(index) ?? this.active.get(index);
+    const known = this.records.get(index);
     if (known) return known;
     const terminated = index < this.terminatedLines;
     const line = { number: index + 1, start: this.offsets[index]!, contentEnd: end - Number(terminated), end, terminated };
-    if (cache) this.active.set(index, line);
+    if (cache) this.records.set(index, line);
     return line;
   }
 
-  strip(index: number, line: PhysicalLine): void { this.projected.set(index, line); }
+  strip(index: number, line: PhysicalLine): void {
+    this.records.set(index, line);
+    this.projected.add(index);
+  }
 
   consumed(index: number): void {
-    this.active.delete(index);
+    if (!this.projected.has(index)) this.records.delete(index);
   }
 }
 
