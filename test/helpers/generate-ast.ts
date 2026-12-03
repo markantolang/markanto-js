@@ -20,7 +20,7 @@ export function mulberry32(seed: number): () => number {
 
 export const hostileText = [
   'plain', 'two words', 'C:\\notepad', 'a & b', 'less < than', 'snake_case', '*', '_', '~', '^',
-  '* i', 'm*', '* *', 'a*!b', 'a*_x_', '-a', '[ ] t', '[x]', '|', 'a |', ': .',
+  '* i', 'm*', '* *', 'a*!b', 'é*a*', 'a*_x_', '-a', '[ ] t', '[x]', '|', 'a |', ': .',
   '](1)', '[k](<(>)', '[k](bad', '\\', '--- {#v}', '--- {#}', '--', '==', '::', '\ufeff',
 ];
 
@@ -41,6 +41,7 @@ export function generateAst(random: () => number): Document {
       { type: 'em', children: [{ type: 'strong', children: [word()] }] },
     ]);
     return pick<Content>([[payload], [{ type: span, children: [payload] }],
+      [{ type: span, children: [{ type: 'text', value: 'x' }] }, payload],
       [{ type: 'em', children: [word()] }, { type: 'text', value: ' ' }, atom],
       [atom, { type: 'text', value: ' ' }, { type: span, children: [payload] }]]);
   };

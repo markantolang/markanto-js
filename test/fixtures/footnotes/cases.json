@@ -566,11 +566,16 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "\\[^a]: literal\n"
+          "canonical": "[^a\\]: literal\n"
         },
         "strict": {
-          "valid": true,
-          "canonical": "\\[^a]: literal\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
         }
       },
       "semanticAst": {
@@ -702,7 +707,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "Text\\[^a]\n\n[^a]: note.\n",
+          "canonical": "Text[\\^a]\n\n[^a]: note.\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -711,12 +716,11 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "Text\\[^a]\n\n[^a]: note.\n",
+          "valid": false,
           "diagnostics": [
             {
-              "category": "advisory",
-              "severity": "warning"
+              "category": "noncanonical",
+              "severity": "error"
             }
           ]
         }
@@ -1209,7 +1213,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "Text\\[^a]b]\n\n[^a]: note.\n",
+          "canonical": "Text[\\^a]b]\n\n[^a]: note.\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -1541,6 +1545,279 @@
               {
                 "type": "text",
                 "value": "note."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnotes.reference.after-exclamation",
+      "spec": "10.5.1",
+      "source": "x ![^n] y\n\n[^n]: note\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "x ![^n] y\n\n[^n]: note\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "x ![^n] y\n\n[^n]: note\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x !"
+              },
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              },
+              {
+                "type": "text",
+                "value": " y"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "note"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote.definition-like.content",
+      "spec": "10.5, 10.8",
+      "source": "x[^n]\n\n[^n]: [a]: b\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "x[^n]\n\n[^n]: [a\\]: b\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x"
+              },
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote.definition-like.literal-note-in-content",
+      "spec": "10.8",
+      "source": "x[^n]\n\n[^n]: [\\^n]: b\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "x[^n]\n\n[^n]: [^n\\]: b\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x"
+              },
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "[^n]: b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote.definition-like.two-closes",
+      "spec": "10.5, 10.8",
+      "source": "x[^n]\n\n[^n]: [a]: b]: c\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "x[^n]\n\n[^n]: [a\\]: b\\]: c\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x"
+              },
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b]: c"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnote.definition-like.three-closes",
+      "spec": "10.5, 10.8",
+      "source": "x[^n]\n\n[^n]: [a]: b]: c]: d\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "x[^n]\n\n[^n]: [a\\]: b\\]: c\\]: d\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x"
+              },
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b]: c]: d"
               }
             ]
           }

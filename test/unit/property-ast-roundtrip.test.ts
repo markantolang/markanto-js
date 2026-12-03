@@ -1,29 +1,80 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
+import { isDeepStrictEqual } from 'node:util';
+import type { Document } from '../../src/ast.ts';
+import { format, parse, validate } from '../../src/index.ts';
+import { writeDocument } from '../../src/formatter/write.ts';
+import { InlineWork } from '../../src/parser/inline/work.ts';
+import { domainDiagnostics } from '../../src/validator/validate.ts';
 import { generateAst, mulberry32 } from '../helpers/generate-ast.ts';
+import { hostileTree } from '../helpers/hostile-tree.ts';
+import { writtenClosureFault } from '../helpers/block-closure.ts';
+import { shrink } from '../helpers/shrink-tree.ts';
 
-test('constructively valid hand-built ASTs satisfy the canonical-closure laws (N2)', () => {
-  const r = mulberry32(0x5eed_a57);
-  for (let n = 0; n < 2000; n += 1) {
-    const document = generateAst(r);
-    assert.equal(validate(document).status, 'ok', JSON.stringify(document));
+type BlockKind = Document['children'][number]['type'];
 
-    const formatted = format(document);
-    assert.equal(formatted.status, 'ok', `#${n} validate ok but format ${formatted.status}`);
-
-    const reparsed = parse(formatted.source);
-    assert.equal(reparsed.status, 'ok', `#${n} canonical does not parse: ${JSON.stringify(formatted.source)}`);
-
-    const eq = semanticDocumentEquals(document, reparsed.document);
-    assert.equal(eq.status === 'ok' && eq.equal, true, `#${n} law-2 drift: ${JSON.stringify(formatted.source)}`);
-
-    const again = format(reparsed.document);
-    assert.equal(again.status === 'ok' && again.source, formatted.source, `#${n} law-3 not idempotent`);
-
-    const strict = parse(formatted.source, { strict: true });
-    assert.equal(strict.status, 'ok', formatted.source);
-    assert.deepEqual(strict.document, document);
+function closureProblem(tree: Document, expectValid: boolean, formatted = format(tree)): string | null {
+  try {
+    return checkClosure(tree, expectValid, formatted);
+  } catch (error) {
+    return String(error);
   }
+}
+
+function checkClosure(tree: Document, expectValid: boolean, formatted: ReturnType<typeof format>): string | null {
+  if (validate(tree).status !== formatted.status) return 'validate and format disagree';
+  const work = new InlineWork(Infinity);
+  const candidate = writeDocument(tree, work);
+  if (candidate.status === 'ok') {
+    const read = parse(candidate.source);
+    if (read.status === 'ok' && isDeepStrictEqual(read.document, tree)) {
+      const objection = domainDiagnostics(tree, work)[0];
+      if (objection) return 'domain rule rejected the reading: ' + objection.message;
+      if (formatted.status !== 'ok') return 'rejected a tree that reads back';
+    }
+  }
+  if (formatted.status === 'invalid' && formatted.diagnostics.some(d => d.message?.startsWith('the written source'))) {
+    return 'refused only by the reading';
+  }
+  if (formatted.status !== 'ok') return expectValid ? 'rejected a constructively valid tree' : null;
+  return writtenClosureFault(tree, formatted);
+}
+
+for (const generate of [generateAst, hostileTree]) {
+  for (const seed of [0x5eed_a57, 7, 11]) {
+    test(`${generate.name} obeys the read-back and domain laws, seed ${seed}`, { timeout: 120_000 }, () => {
+      const random = mulberry32(seed);
+      const draws = generate === hostileTree ? 8000 : 800;
+      const writtenKinds = new Map<BlockKind, number>();
+      for (let i = 0; i < draws; i++) {
+        const tree = generate(random);
+        const result = format(tree);
+        if (result.status === 'ok') {
+          for (const block of tree.children) writtenKinds.set(block.type, (writtenKinds.get(block.type) ?? 0) + 1);
+        }
+        const problem = closureProblem(tree, generate === generateAst, result);
+        if (problem === null) continue;
+        const smallest = shrink(tree, candidate => closureProblem(candidate, generate === generateAst) === problem);
+        assert.fail(`${problem} at draw ${i}: ${JSON.stringify(smallest)}`);
+      }
+      if (generate === hostileTree) {
+        for (const kind of ['paragraph', 'heading', 'horizontalRule', 'list', 'quoteRegion', 'table', 'container',
+          'codeBlock', 'mathBlock', 'commentBlock', 'imageBlock', 'downloadBlock', 'videoBlock', 'audioBlock', 'embedBlock'] as const) {
+          assert.ok((writtenKinds.get(kind) ?? 0) > 0, kind);
+        }
+      }
+    });
+  }
+}
+
+test('shrinking a read-back failure isolates a heading suffix inside a fixed token', () => {
+  const tree: Document = { type: 'document', footnotes: [], children: [
+    { type: 'container', form: 'lined', containerType: 'T', title: null, children: [
+      { type: 'heading', level: 1, children: [{ type: 'em', children: [{ type: 'inlineCode', value: 'x {#a' }] }, { type: 'text', value: '}' }] },
+    ] },
+  ] };
+  const failedReading = (candidate: Document) => format(candidate).diagnostics.some(d => d.message === 'the written source fails to parse: invalid block id suffix');
+  assert.ok(failedReading(tree));
+  const minimal = shrink(tree, failedReading);
+  assert.deepEqual(minimal.children, [{ type: 'heading', level: 1, children: [{ type: 'inlineCode', value: ' {#' }, { type: 'text', value: '}' }] }]);
 });

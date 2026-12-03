@@ -77,3 +77,51 @@ test('all canonical corpus targets are classified canonical', () => {
   }
   assert.ok(checked > 250, `expected all normally valid corpus cases, got ${checked}`);
 });
+
+test('canonical checking reports the same failed reading as formatting', () => {
+  for (const [source, reason] of [
+    ['x&#32;[^n]\n\n[^n]: y\n', /invalid inline sequence/u],
+  ] as const) {
+    const read = parse(source);
+    assert.equal(read.status, 'ok');
+    const written = format(read.document);
+    assert.equal(written.status, 'invalid');
+    assert.match(written.diagnostics.find(d => d.severity === 'error')!.message!, reason);
+    const checked = parse(source, { readBack: true, errorRecovery: true });
+    assert.equal(checked.status, 'invalid');
+    const error = checked.recovery?.children[0];
+    assert.ok(error?.type === 'errorBlock');
+    assert.match(error.reason, /source has no canonical form/u);
+    assert.match(error.reason, reason);
+    assert.equal(error.rawContent, source);
+    assert.equal(checked.annotations?.forNode(error)?.range.end.offset, source.length);
+    assert.deepEqual(checkCanonical(source), written);
+    assert.deepEqual(parse(source, { strict: true }).diagnostics, written.diagnostics);
+  }
+});
+
+test('readBack accepts a tolerated spelling with its original annotations and advisories', () => {
+  const source = '\ufeff>p\r\nq\r\n';
+  const normal = parse(source);
+  const checked = parse(source, { readBack: true });
+  assert.equal(normal.status, 'ok');
+  assert.equal(checked.status, 'ok');
+  assert.deepEqual(checked.document, normal.document);
+  assert.deepEqual(checked.diagnostics, normal.diagnostics);
+  for (const [i, block] of checked.document.children.entries()) {
+    assert.deepEqual(checked.annotations.forNode(block), normal.annotations.forNode(normal.document.children[i]!));
+  }
+  const written = format(checked.document);
+  assert.equal(written.status, 'ok');
+  assert.deepEqual(parse(written.source, { strict: true, readBack: true }).document, checked.document);
+  assert.deepEqual(parse(source, { strict: true, readBack: true }).diagnostics, parse(source, { strict: true }).diagnostics);
+});
+
+test('readBack applies the source budget to the canonical spelling', () => {
+  const resourceBudget = { maxSourceBytes: 1 };
+  assert.equal(parse('a', { resourceBudget }).status, 'ok');
+  const checked = parse('a', { resourceBudget, readBack: true, errorRecovery: true });
+  assert.equal(checked.status, 'resource');
+  assert.equal(checked.diagnostics[0]?.category, 'resource');
+  assert.equal(checked.recovery, undefined);
+});

@@ -40,7 +40,7 @@ const bodies: readonly (readonly [name: string, source: string, canonical: strin
     ':::\n![a](u)\\\n*c | x*\n\n| - | - |\n\n<!-- | y\n--\nz -->\n\nw `k`\n:::\n'],
   ['a table row that begins like a code fence, in a list item of a lined body',
     '___\n\n- i\n\n  | a | b |\n  | - | - |\n  ~~~ | x\n___\n',
-    '___\n\n- i\n\n  | a | b |\n  | --- | --- |\n  | \\~\\~~ | x |\n___\n'],
+    '___\n\n- i\n\n  | a | b |\n  | --- | --- |\n  | \\~~~ | x |\n___\n'],
   ['a table row that begins like a comment, in a list item above a Grid separator',
     ':::\n- i\n\n  | a | b |\n  | - | - |\n  <!-- | x\n--\ny --> z\n:::\n',
     ':::\n- i\n\n  | a | b |\n  | --- | --- |\n  | <!-- | x |\n--\ny \\--> z\n:::\n'],
@@ -54,10 +54,10 @@ const bodies: readonly (readonly [name: string, source: string, canonical: strin
     '::::\n* c\n  ```\n    ```\n::::\n', ':::\n- c\n\n  ```\n  ```\n:::\n'],
   ['ordinary indentation resumes for a comment below a literal-looking table row in an item',
     '- q\n  h | i\n  - | -\n  ~~~ | x\n  <!--\n     y\n  z -->\n',
-    '- q\n\n  | h | i |\n  | --- | --- |\n  | \\~\\~~ | x |\n\n  <!--\n  y\n  z -->\n'],
+    '- q\n\n  | h | i |\n  | --- | --- |\n  | \\~~~ | x |\n\n  <!--\n  y\n  z -->\n'],
   ['a nested item after a table row that starts like a fence',
     '- i\n\n  | a | b |\n  | - | - |\n  ~~~ | x\n    - n\n',
-    '- i\n\n  | a | b |\n  | --- | --- |\n  | \\~\\~~ | x |\n\n  - n\n'],
+    '- i\n\n  | a | b |\n  | --- | --- |\n  | \\~~~ | x |\n\n  - n\n'],
 ];
 
 for (const options of modes) {
@@ -305,5 +305,25 @@ test('the first cell decides its ID fault even when another block fails before t
         end = range.end.offset;
       }
     }
+  }
+});
+
+test('Grid lookahead reads an image alt across a separator within a link and its wrapper', () => {
+  const alt = [{ type: 'inlineCode', value: '^ b -- c' }];
+  const image = { type: 'inlineImage', src: 's', alt };
+  for (const wrapped of [false, true]) {
+    const before = wrapped ? '<i>' : '';
+    const after = wrapped ? '</i>' : '';
+    const read = parse(':::\n[a ' + before + '^x![`^ b\n--\nc`](s)' + after + ' d](u)\n:::\n');
+    if (wrapped) {
+      // The superscript in the wrapper consumes the backtick. The separator ends the cell.
+      assert.equal(read.status, 'invalid');
+      assert.match(read.diagnostics[0]!.message!, /unclosed inline wrapper/u);
+      continue;
+    }
+    assert.equal(read.status, 'ok');
+    const children = [{ type: 'text', value: 'a ^x' }, image];
+    assert.deepEqual(read.document.children, [{ type: 'container', form: 'fenced', containerType: null, title: null,
+      children: [{ type: 'paragraph', children: [{ type: 'link', href: 'u', children: [...children, { type: 'text', value: ' d' }] }] }] }]);
   }
 });

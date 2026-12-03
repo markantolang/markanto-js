@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import type { Document } from '../../src/ast.ts';
 import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
+import { WrittenRun } from '../../src/formatter/run.ts';
 
 /**
  * Regression cases from the candidate-triage sweep: the formatter must escape
@@ -219,7 +220,7 @@ test('a real heading / list / container / caption is not over-escaped', () => {
   }
 });
 
-test('the writer probes ordinary text only where an inline construct can start', () => {
+test('the writer asks the reader only where an inline construct can start', () => {
   for (const repetitions of [16, 1024]) {
     const prose = 'plain café 🙂 '.repeat(repetitions);
     const value = prose + '+ middle = end';
@@ -228,20 +229,24 @@ test('the writer probes ordinary text only where an inline construct can start',
       type: 'paragraph', children: [{ type: 'em', children: [{ type: 'text', value }] }],
     }] };
 
-    // The assembled surface tests for the active emphasis closer with startsWith.
-    const startsWith = String.prototype.startsWith;
-    const probes: number[] = [];
-    String.prototype.startsWith = function (this: string, search, position = 0) {
-      if (search === '*' && this === surface) probes.push(position);
+    // The reader tests for the closer of the open emphasis wherever it is asked what begins: on the run the writer
+    // writes, counted from the run's end, and not on the source that is read back.
+    const startsWith = WrittenRun.prototype.startsWith;
+    const asked: number[] = [];
+    WrittenRun.prototype.startsWith = function (this: WrittenRun, search, position = 0) {
+      if (search === '*') asked.push(this.length - position);
       return startsWith.call(this, search, position);
     };
     let result;
     try {
       result = format(document);
     } finally {
-      String.prototype.startsWith = startsWith;
+      WrittenRun.prototype.startsWith = startsWith;
     }
     assert.deepEqual(result, { status: 'ok', source: surface + '\n', diagnostics: [] });
-    assert.deepEqual(probes, [1 + value.indexOf('+'), 1 + value.indexOf('=')]);
+    const fromEnd = (character: string): number => surface.length - 1 - value.indexOf(character);
+    // The closing star is asked when it is written and again when the character before it is; then the two
+    // characters of the Text that can begin something, from the last to the first.
+    assert.deepEqual(asked, [1, 1, fromEnd('='), fromEnd('+')]);
   }
 });

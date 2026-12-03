@@ -1,3 +1,5 @@
+import { InternalRangeError } from '../shared/internal-range-error.ts';
+
 /** Physical and prefix-stripped lines share the offsets of one normalized source. */
 export interface PhysicalLine {
   /** First non-space offset, when already scanned while matching an outer prefix. */
@@ -32,18 +34,53 @@ export interface PrefixedLine {
   following: (line: PhysicalLine, literal?: Literal) => PrefixMatch;
 }
 
+/** Dense input needs only an end offset per line. Materialize records for
+ * active readers and lookahead; a reverse fence-index scan needs no cache. */
+class PhysicalLines {
+  private readonly ends: Uint32Array;
+  private readonly projected = new Map<number, PhysicalLine>();
+  private readonly active = new Map<number, PhysicalLine>();
+  private readonly text: string;
+
+  constructor(text: string) {
+    this.text = text;
+    let count = text.length > 0 && !text.endsWith('\n') ? 1 : 0;
+    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) count++;
+    this.ends = new Uint32Array(count);
+    let line = 0;
+    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) this.ends[line++] = i + 1;
+    if (line < count) this.ends[line] = text.length;
+  }
+
+  get length(): number { return this.ends.length; }
+
+  get(index: number, cache: boolean): PhysicalLine | null {
+    const end = this.ends[index];
+    if (end === undefined) return null;
+    const known = this.projected.get(index) ?? this.active.get(index);
+    if (known) return known;
+    const terminated = this.text.charCodeAt(end - 1) === 10;
+    const line = { number: index + 1, start: this.ends[index - 1] ?? 0, contentEnd: end - Number(terminated), end, terminated };
+    if (cache) this.active.set(index, line);
+    return line;
+  }
+
+  strip(index: number, line: PhysicalLine): void { this.projected.set(index, line); }
+  consumed(index: number): void { this.active.delete(index); }
+}
+
 /** Cursors over half-open ranges of one line table. Once an owning frame consumes a
  * prefix, only its child reads that line again, at the new logical start. */
 export class LineCursor {
   private index: number;
   private readonly limit: number;
   private readonly text: string;
-  private readonly lines: PhysicalLine[];
+  private readonly lines: PhysicalLine[] | PhysicalLines;
   // Outer to inner. The second stack caches one logical line of lookahead at each open prefix.
   private prefixes: PrefixMatch[] = [];
   private preview: PrefixMatch[] = [];
 
-  constructor(text: string, lines: PhysicalLine[], start: number, end: number) {
+  constructor(text: string, lines: PhysicalLine[] | PhysicalLines, start: number, end: number) {
     this.text = text;
     this.lines = lines;
     this.index = start;
@@ -55,7 +92,9 @@ export class LineCursor {
   }
 
   strip(line: PhysicalLine, start: number): void {
-    this.lines[line.number - 1] = { number: line.number, start, contentEnd: line.contentEnd, end: line.end, terminated: line.terminated };
+    const stripped = { number: line.number, start, contentEnd: line.contentEnd, end: line.end, terminated: line.terminated };
+    if (Array.isArray(this.lines)) this.lines[line.number - 1] = stripped;
+    else this.lines.strip(line.number - 1, stripped);
   }
 
   enterPrefix(first: PrefixedLine): void {
@@ -71,7 +110,7 @@ export class LineCursor {
 
   private following(literal?: Literal): PhysicalLine | null {
     const depth = this.prefixes.length;
-    const physical = this.index + 1 < this.limit ? this.lines[this.index + 1]! : null;
+    const physical = this.index + 1 < this.limit ? this.getLine(this.index + 1)! : null;
     if (literal && this.preview.length === depth && depth > 0) this.preview.pop();
     while (this.preview.length < depth) {
       const level = this.preview.length;
@@ -92,13 +131,14 @@ export class LineCursor {
       for (const prefix of this.prefixes) if (prefix?.kind === 'line') strip += prefix.blankIndent;
     }
     while (this.index + 1 < this.limit) {
-      const line = this.lines[this.index + 1]!;
+      const line = this.getLine(this.index + 1)!;
       if (!this.isWhitespaceOnly(line)) break;
       let start = line.start;
       if (literal) {
         while (start < line.contentEnd && start - line.start < strip && this.text.charCodeAt(start) === 32) start += 1;
         literal.parts.push(this.text.slice(start, line.contentEnd));
       }
+      if (!Array.isArray(this.lines)) this.lines.consumed(this.index);
       this.index += 1;
       last = line;
     }
@@ -108,7 +148,11 @@ export class LineCursor {
   }
 
   lineAt(number: number): PhysicalLine | null {
-    return this.lines[number - 1] ?? null;
+    return this.getLine(number - 1, false);
+  }
+
+  private getLine(index: number, cache = true): PhysicalLine | null {
+    return Array.isArray(this.lines) ? this.lines[index] ?? null : this.lines.get(index, cache);
   }
 
   get lineCount(): number {
@@ -124,7 +168,7 @@ export class LineCursor {
   /** The line the reader is positioned on, or `null` at end. */
   get current(): PhysicalLine | null {
     if (this.prefixes.length) return this.prefixes.at(-1)?.line ?? null;
-    return this.index < this.limit ? this.lines[this.index]! : null;
+    return this.index < this.limit ? this.getLine(this.index)! : null;
   }
 
   /**
@@ -134,15 +178,15 @@ export class LineCursor {
    */
   peek(ahead = 1): PhysicalLine | null {
     if (!Number.isInteger(ahead) || ahead < 0) {
-      throw new RangeError(`LineReader.peek: ahead must be a non-negative integer, got ${ahead}`);
+      throw new InternalRangeError(`LineReader.peek: ahead must be a non-negative integer, got ${ahead}`);
     }
     if (this.prefixes.length && ahead > 0) {
       // A structural prefix breaks a contiguous text range. Only the grammar's single-line preview is needed.
-      if (ahead !== 1) throw new RangeError('prefixed lookahead exceeds one logical line');
+      if (ahead !== 1) throw new InternalRangeError('prefixed lookahead exceeds one logical line');
       return this.following();
     }
     if (ahead === 0) return this.current;
-    return this.index + ahead < this.limit ? this.lines[this.index + ahead]! : null;
+    return this.index + ahead < this.limit ? this.getLine(this.index + ahead)! : null;
   }
 
   /** Advance past `current`; returns the line advanced over, or `null` at end. */
@@ -156,6 +200,7 @@ export class LineCursor {
         this.preview = consumed;
         this.preview.length = 0;
       }
+      if (!Array.isArray(this.lines)) this.lines.consumed(this.index);
       this.index += 1;
     }
     return line;
@@ -183,19 +228,7 @@ export class LineCursor {
 
 export class LineReader extends LineCursor {
   constructor(text: string) {
-    const lines: PhysicalLine[] = [];
-    let start = 0;
-    let number = 1;
-    for (let i = 0; i < text.length; i += 1) {
-      if (text.charCodeAt(i) === 0x0a) {
-        lines.push({ number, start, contentEnd: i, end: i + 1, terminated: true });
-        start = i + 1;
-        number += 1;
-      }
-    }
-    if (start < text.length) {
-      lines.push({ number, start, contentEnd: text.length, end: text.length, terminated: false });
-    }
+    const lines = new PhysicalLines(text);
     super(text, lines, 0, lines.length);
   }
 }

@@ -2,8 +2,40 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { checkCanonical, validate, format, parse, semanticDocumentEquals } from '../../src/index.ts';
+import { blockFragments } from '../helpers/block-fragments.ts';
+import { checkBracketSpelling } from '../helpers/bracket-spelling.ts';
+import { checkBracketWalk } from '../helpers/bracket-walk.ts';
+import { hostileLine } from '../helpers/inline-pieces.ts';
 import { measuredParse, measuredScan } from '../helpers/inline-scaling.ts';
 import { generateSource, mulberry32 } from '../helpers/generate-source.ts';
+
+test('every opener in generated inline sequences agrees with the recursive reference walk', () => {
+  const random = mulberry32(23);
+  let openers = 0;
+  for (const source of ['[a [b] c](u)', '[x^[n]^](u)', '[x^2](a),[x^3](b)', '[a <i>b](u) c</i>',
+    '[<m data-type=text data-value="]">a</m>](u)', '[a [\\^n] c](u)']) {
+    openers += checkBracketWalk(source);
+  }
+  for (let i = 0; i < 1500; i++) {
+    const opener = random() < 0.5 ? '[' : '![';
+    const source = opener + '<i>' + hostileLine(random, 3) + '</i>](u) ' + hostileLine(random, 2) + '](v)';
+    openers += checkBracketWalk(source);
+    const read = parse(source);
+    if (read.status !== 'ok') continue;
+    assert.equal(validate(read.document).status, 'ok', source);
+    const written = format(read.document);
+    assert.equal(written.status, 'ok', source);
+    const strict = parse(written.source, { strict: true });
+    assert.equal(strict.status, 'ok', source);
+    checkBracketSpelling(written.source, strict);
+    assert.deepEqual(strict.document, read.document, source);
+    assert.deepEqual(format(strict.document!), written);
+  }
+  for (const fragment of blockFragments(256, 23)) {
+    for (const line of fragment.split('\n')) openers += checkBracketWalk(line);
+  }
+  assert.ok(openers > 1500);
+});
 
 /**
  * Deterministic multi-phase closure check. A seeded generator composes
@@ -26,6 +58,7 @@ test('multi-phase generated documents satisfy the four canonical laws', () => {
   let checked = 0;
   for (let n = 0; n < 1500; n += 1) {
     const source = generateSource(r);
+    for (const line of source.split('\n')) checkBracketWalk(line);
 
     const first = measuredParse(source).result;
     if (first.status !== 'ok') continue; // tolerated-surface generator may still emit an invalid combination
@@ -44,6 +77,7 @@ test('multi-phase generated documents satisfy the four canonical laws', () => {
         strict.status === 'invalid' ? strict.diagnostics[0]?.message : strict.status}`,
     );
     if (strict.status !== 'ok') continue;
+    checkBracketSpelling(formatted.source, strict);
 
     const eq = semanticDocumentEquals(first.document, strict.document);
     assert.equal(eq.status === 'ok' && eq.equal, true, `#${n} LAW1 semantic drift for ${JSON.stringify(source)} -> ${JSON.stringify(formatted.source)}`);

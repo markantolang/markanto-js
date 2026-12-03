@@ -166,22 +166,12 @@ test('one reader advances through nested labels, wrappers and recovered delimite
   assert.equal(readers, 1);
 });
 
-test('a bare bracket closes all open labels unless it belongs to a complete group or footnote', () => {
+test('a plain closing bracket answers one nested image or link opener', () => {
   for (const source of ['[a ![bc] d](u)', '[a ![b] d](u)', '[a [b] c](u)']) {
     const doc = parse(source).document;
-    assert.deepEqual(doc?.children, [{ type: 'paragraph', children: [{ type: 'text', value: source }] }]);
+    assert.deepEqual(doc?.children, [{ type: 'paragraph', children: [{ type: 'link', href: 'u', children: [{ type: 'text', value: source.slice(1, -4) }] }] }]);
   }
-  const closed = parse('p <i>[x `![^n](a`](v)</i>) y](u) q');
-  assert.equal(closed.status, 'ok');
-  assert.deepEqual(closed.document.children[0], { type: 'paragraph', children: [
-    { type: 'text', value: 'p ' }, { type: 'em', children: [
-      { type: 'text', value: '[x ' }, { type: 'inlineCode', value: '![^n](a' }, { type: 'text', value: '](v)' },
-    ] }, { type: 'text', value: ') y](u) q' },
-  ] });
   assert.equal(parse('x <i>a `</i>` b</i>').status, 'invalid');
-  assert.deepEqual(parse('x [a `]` b](u)').document?.children[0], { type: 'paragraph', children: [
-    { type: 'text', value: 'x [a ' }, { type: 'inlineCode', value: ']' }, { type: 'text', value: ' b](u)' },
-  ] });
 });
 
 test('public AST operations report exhausted inline work as resource', () => {

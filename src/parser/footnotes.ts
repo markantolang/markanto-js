@@ -7,6 +7,7 @@
  * tree exists to validate the reference relation and produce the canonical
  * order (spec §11.7).
  */
+import { reportDefinitionLike } from './definition-label.ts';
 import { asciiOrder } from '../shared/ascii-order.ts';
 import type { DocumentBlock, FootnoteDefinition } from '../ast.ts';
 import type { DiagnosticSink } from '../diagnostics.ts';
@@ -45,6 +46,7 @@ export function footnoteDefinitionContentStart(text: string, line: PhysicalLine,
 
 export function readFootnoteDefinition(line: PhysicalLine, state: BlockState, scan: { identifier: string; contentStart: number }, tables?: InlineTables): FootnoteScanResult {
   const { text, annotations, onAdvisory, inlineWork } = state;
+  reportDefinitionLike(text, scan.contentStart, line.contentEnd, onAdvisory, inlineWork);
   const parsed = tables ? readRun(tables, scan.contentStart, line.contentEnd, annotations, { onAdvisory })
     : parseInline(text, scan.contentStart, line.contentEnd, annotations, { onAdvisory }, inlineWork);
   if (parsed.status === 'error') {

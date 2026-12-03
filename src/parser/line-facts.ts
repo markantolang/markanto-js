@@ -12,7 +12,7 @@ export interface RowCells {
   readonly spans: readonly CellSpan[];
 }
 
-/** One logical line. A row, resource or paragraph reads a scope of the same tables. */
+/** One logical line. Resources and paragraphs read scopes of the same inline tables. */
 export class LineFacts {
   readonly text: string;
   readonly start: number;

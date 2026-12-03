@@ -9,12 +9,8 @@ Markanto accepts explicitly documented tolerant input in normal mode, projects
 it to one semantic AST, validates that AST/context, and serializes canonical
 source. Strict mode accepts canonical source only; it must not change meaning.
 
-Required laws:
-
-1. semantic round-trip: `parse(format(ast))` reproduces the same semantic AST;
-2. formatter idempotence: canonical output is byte-stable;
-3. normal-form convergence: tolerated surfaces for the same AST converge;
-4. canonical output is valid strict input.
+The reference writer's domain and closure law are defined in
+[Semantic and Validation Invariants](INVARIANTS.md#valid-semantic-ast--formatter-domain).
 
 ## 2. Baselines
 
@@ -70,10 +66,16 @@ literal line (§3.15.3). Validation checks the direct placement of code, math an
 comments for a leading `>` that would change the level. The comment opener
 protects its first line.
 
-The writer asks the classifier of its rendered paragraph lines. It then
-checks each line against its finished successor with the same table and
-resource queries as the reader. The table check also covers the structural
-prefix of a tight nested list item.
+The writer asks the classifier as each paragraph line finishes in its
+right-to-left sweep. It checks the line and its successor with the reader's
+table and resource queries. Text-owned escapes enter the growing run before
+the preceding line is written. The block writer supplies the structural
+prefix for the table check across a tight nested list boundary.
+
+A table row, a heading with its ID, and a resource with its wrapper and
+caption each have one piece sequence. Row-wide token lookups protect cell
+separators. The heading suffix lookup sees the final brace and any explicit
+ID. The resource's primary and caption have separate inline scopes.
 
 ## 4. Containers
 
@@ -222,10 +224,12 @@ One reader advances through an inline run. Each open label or wrapper owns a
 scope with a known end, its delimiter frames and its children. Closing the
 scope attaches one node to its parent and advances past the carrier.
 
-Run-wide tables supply the end of a label, destination, code span or wrapper.
+The [bracket pass](PARSER.md#link-label-boundaries) supplies label boundaries.
+Run-wide tables supply the end of a destination, code span or wrapper.
 The first query builds the corresponding table from right to left. A scope
-compares the returned position with its own end. The row tokenizer and the
-canonical writer use the same boundary rules.
+compares the returned position with its own end. The canonical writer fills the same
+tables from the end of the run and asks the reader's dispatch what begins
+at each position.
 
 At its permitted boundary, an unmatched `*`, `_`, `~~`, `--`, `++`, or `==`
 delimiter frame is resolved left-to-right into literal `Text` in normal mode.
@@ -240,23 +244,17 @@ unchanged.
 - exactly one final LF
 - no tabs in structural indentation
 - hard breaks use trailing `\\`
-- canonical tables are compact and unpadded; source rows have the same logical cell count
-  after Markanto atomic row tokenization; table cells are positional and `^` / `<` have no
-  table-span meaning in 0.1.0
+- canonical table rows use outer pipes and one space of padding on each side of a cell
+- all rows have the same cell count after the [row cut](PARSER.md#table-row-boundaries).
+  Each cell is positional. A lone `^` or `<` in a cell is ordinary content
 - explicit IDs preserved
 - comments preserve their exact interior value
 
 ## 11. Valid AST / formatter domain
 
-`src/ast.ts` is a structural reference shape plus the normative invariants in
-`docs/INVARIANTS.md`. The formatter accepts only valid semantic ASTs and rejects
-unserializable/context-invalid structures rather than guessing. Required law:
-
-```text
-parseStrict(format(ast)) == ast
-```
-
-for every valid semantic AST.
+`src/ast.ts` gives the structural shape. The
+[formatter domain](INVARIANTS.md#valid-semantic-ast--formatter-domain)
+specifies which trees the implementation accepts.
 
 Valid ASTs are already in semantic normal form; the formatter is not a repair
 or normalization pass. This includes coalesced non-empty `Text` nodes,

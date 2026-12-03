@@ -1,11 +1,41 @@
 export const nestedAngles = (n: number) => '![<'.repeat(n) + 'a' + '](u)'.repeat(n);
 
+/** Each family grows a single label candidate. Brackets inside tighter tokens
+ * leave its opener pending. */
+export const labelFamilies = [
+  ['escapes', String.raw`\[\]`, 'ok'],
+  ['inline code', '`[]`', 'ok'],
+  ['inline math', '$`[]`$', 'ok'],
+  ['superscripts', '^[]`^', 'ok'],
+  ['subscripts', '~[]$~', 'ok'],
+  ['metadata attributes', '<m data-x="a []">m</m>', 'ok'],
+  ['emphasis tags', '<i>\\[</i><b>\\]</b>', 'ok'],
+  ['image destinations and titles', '![x](u] "a]")', 'ok'],
+  ['direct links', '[x](u "]")', 'invalid'],
+  ['footnote references', '[^n]', 'invalid'],
+  ['bracketed email', '\\[<a@b.co>', 'invalid'],
+  ['bracketed URLs', '<https://x/[]>', 'invalid'],
+  ['bare URLs', 'https://x/[]', 'invalid'],
+] as const;
+
+export const risingCodeRuns = (n: number): string =>
+  '[a ' + Array.from({ length: n }, (_, i) => 'x' + '`'.repeat(i + 1)).join('') + ' b](u)';
+
 export const inlineFamilies = [
+  ['scripts holding brackets in a candidate', (n: number) => '[a ' + '^a[b^ ~c[d~ '.repeat(n) + 'z](u)', 'ok'],
+  ['labels beside scripts', (n: number) => '[x^2](u)^a^ [~b](v)~c~ '.repeat(n), 'ok'],
+  ['code spans and brackets in one label', (n: number) => '[a ' + '`[]` x '.repeat(n) + 'b](u)', 'ok'],
   ['image alts containing an angle opener', nestedAngles, 'ok'],
   ['metadata bodies crossing image labels', (n: number) => '<m lang="en">a'.repeat(n) + '!['.repeat(n) + '](u)</m>'.repeat(n), 'invalid'],
   ['metadata bodies starting with a bracket', (n: number) => '<m lang="en">[a'.repeat(n) + '!['.repeat(n) + '](u)</m>'.repeat(n), 'invalid'],
   ['metadata closer followed by a footnote', (n: number) => '<m lang="en">'.repeat(n) + ' >'.repeat(n) + '</m>[^n]'.repeat(n), 'invalid'],
   ['destinations cut by alternating wrappers', (n: number) => '<b>[a`![^n](b`<i>[a`![^n](b`'.repeat(n) + '</i>)</b>)'.repeat(n), 'ok'],
+  ['backtick runs of rising length in one candidate', risingCodeRuns, 'invalid'],
+  ...labelFamilies.map(([name, token, status]) =>
+    [name + ' in one label candidate', (n: number) => '[a ' + (token + ' ').repeat(n) + 'b](u)', status] as const),
+  ['bare schemes in one URL within a candidate', (n: number) => '[ ' + 'http://x[]'.repeat(n) + ' b](u)', 'invalid'],
+  ['URL tails cut by a cell', (n: number) => '| [ ' + 'xhttp://x'.repeat(n) + '!'.repeat(n) + '| z |\n| --- | --- |', 'ok'],
+  ['a wrapper ending between carets after complete superscripts', (n: number) => '[a ' + '\\[<i>^a^</i> '.repeat(n) + '<i>^b</i>^](u)', 'ok'],
 ] as const;
 
 /** Alternate carriers so deeper nesting does not introduce direct same-kind spans. */

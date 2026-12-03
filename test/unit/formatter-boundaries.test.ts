@@ -30,7 +30,7 @@ for (const [input, expected] of [
   ['_m*_', '*m\\**'],
   [emphasis('* i'), '*\\* i*'],
   ['<i><b> r</b></i>', '*<b> r</b>*'],
-  ['<b>[</b>](1)', '**\\[**](1)'],
+  ['<b>[</b>](1)', '**[**\\](1)'],
   ['<i>* *</i>', '*\\* \\**'],
   ['_a*!b_', '*a\\*!b*'],
   ['a<i><b>b</b></i>c', 'a<i>**b**</i>c'],
@@ -38,8 +38,8 @@ for (const [input, expected] of [
   ['\\~^~^', '\\~^~^'],
   ['\\*~x~*', '\\*~x~*'],
   ['\\[^a]^', '\\[^a]^'],
-  ['\\[k](<(>)', '\\[k](<(>)'],
-  ['\\[k](bad', '\\[k](bad'],
+  ['\\[k](<(>)', '[k\\](<(>)'],
+  ['\\[k](bad', '[k\\](bad'],
   ['*a*\\\\\nb', '*a*\\\\\nb'],
   ['--- \\{#v}', '\\--- {#v}'],
   ['--- \\{#}', '\\--- {#}'],
@@ -52,8 +52,8 @@ for (const [input, expected] of [
   ['- |\n\n  - |', '- \\|\n  - |'],
   ['- a |\n\n  - |', '- a \\|\n  - |'],
   ['[^a]: .\n\t[^a]: .', '[^a]\\: .\n\n[^a]: .'],
-  ['\ufeff\ufeff', '&#xfeff;'],
-  [' \ufeff', '&#xfeff;'],
+  ['\ufeff\ufeff', '&#65279;'],
+  [' \ufeff', '&#65279;'],
   ['http://\\', '<http://\\>'],
   ['___\n\n a\n___\n\n```\n___\n___\n___\n```', '___\n\na\n___\n\n```\n___\n___\n___\n```'],
 ] as const) {
@@ -62,12 +62,11 @@ for (const [input, expected] of [
   });
 }
 
-for (const input of ['- a\n[^a]: .\n- b']) {
-  test(`unrepresentable block boundary ${JSON.stringify(input)}`, () => {
-    const document = documentFrom(input);
-    for (const result of [format(document), validate(document)]) {
-      assert.equal(result.status, 'invalid');
-      assert.ok(result.diagnostics.some(d => d.category === 'semantic' && d.severity === 'error'));
-    }
-  });
-}
+test('two document lists with no written boundary fail validation and formatting', () => {
+  const document = doc([...item('a').children, ...item('b').children],
+    [{ type: 'footnoteDefinition', identifier: 'a', children: [text('.')] }]);
+  for (const result of [format(document), validate(document)]) {
+    assert.equal(result.status, 'invalid');
+    assert.ok(result.diagnostics.some(d => d.category === 'semantic' && d.severity === 'error'));
+  }
+});

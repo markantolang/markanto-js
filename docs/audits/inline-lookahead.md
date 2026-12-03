@@ -1,5 +1,7 @@
 # Inline run tables compared with ccfa39b
 
+This audit records the implementation at `e4363a9`.
+
 The reader gets each lookahead answer from a right-to-left table of the inline run.
 The row tokenizer and the formatter use the same tables. The position of a closer
 can be compared with the current scope end without reading the nested body again.

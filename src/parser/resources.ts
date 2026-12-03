@@ -1,5 +1,7 @@
+import { decodeCellPipes } from './inline/cell.ts';
 import { destinationControl } from './inline/markers.ts';
 import type { InlineWork } from './inline/work.ts';
+import type { InlineText } from './inline/text.ts';
 import type {
   AudioBlock, DataAttributes, DocumentBlock, DownloadBlock, DownloadResourceAttributes,
   EmbedBlock, ImageBlock, ImageResourceAttributes, Inline, InlineWithoutBreak,
@@ -15,6 +17,10 @@ import { scanEntity } from './inline/entities.ts';
 import { codePointAt, isUnicodeWhitespace } from './inline/unicode.ts';
 
 export type MKind = 'video' | 'audio' | 'embed' | 'download';
+export function isBlockOnlyKind(kind: MKind | null): boolean {
+  return kind !== null && kind !== 'download';
+}
+
 export type AttributeContext = MKind | 'image' | 'generic';
 export interface ParsedAttributes {
   readonly group?: string;
@@ -30,12 +36,12 @@ type Metadata = Extract<MOpenResult, { status: 'ok' }>;
 
 export function normalizeGroup(value: string): string { return value.normalize('NFC'); }
 
-export function startsMOpen(text: string, start: number, end: number): boolean {
+export function startsMOpen(text: InlineText, start: number, end: number): boolean {
   return start + 2 < end && text.startsWith('<m', start) &&
     (text.charCodeAt(start + 2) === 0x20 || text.charCodeAt(start + 2) === 0x3e);
 }
 
-export function parseMOpen(text: string, start: number, end: number, work: InlineWork): MOpenResult | null {
+export function parseMOpen(text: InlineText, start: number, end: number, work: InlineWork, tableCell = false): MOpenResult | null {
   if (!startsMOpen(text, start, end)) return null;
   let cursor = start + 2;
   if (text.charCodeAt(cursor) === 0x3e) return { status: 'ok', kind: null, attrs: {}, end: cursor + 1 };
@@ -77,7 +83,7 @@ export function parseMOpen(text: string, start: number, end: number, work: Inlin
     if (values.has(key)) return syntax('duplicate resource attribute');
     if (delimiter !== 0x3d) return syntax('resource attribute requires a value');
     cursor += 1;
-    const valueResult = parseAttributeValue(text, cursor, end, work);
+    const valueResult = parseAttributeValue(text, cursor, end, work, tableCell);
     if (valueResult.status === 'error') return valueResult;
     values.set(key, valueResult.value);
     cursor = valueResult.end;
@@ -90,7 +96,7 @@ export function parseMOpen(text: string, start: number, end: number, work: Inlin
   return syntax('unclosed resource opener');
 }
 
-function parseAttributeValue(text: string, start: number, end: number, work: InlineWork):
+function parseAttributeValue(text: InlineText, start: number, end: number, work: InlineWork, tableCell: boolean):
   { status: 'ok'; value: string; end: number } | ResourceError {
   if (start >= end) return syntax('empty bare resource attribute');
   if (text.charCodeAt(start) === 0x27) return syntax('single-quoted resource attributes are not supported');
@@ -104,8 +110,8 @@ function parseAttributeValue(text: string, start: number, end: number, work: Inl
       if (code === 0x0a || code === 0x0d) return syntax('resource attribute crosses physical line');
       if (code === 0x5c) {
         const next = cursor + 1 < end ? text.charCodeAt(cursor + 1) : -1;
-        if (next !== 0x22 && next !== 0x5c) return syntax('invalid quoted resource escape');
-        value += text[cursor + 1]!; cursor += 2; continue;
+        if (next !== 0x22 && next !== 0x5c && !(tableCell && next === 0x7c)) return syntax('invalid quoted resource escape');
+        value += String.fromCharCode(next); cursor += 2; continue;
       }
       const cp = codePointAt(text, cursor, end);
       value += String.fromCodePoint(cp); cursor += cp > 0xffff ? 2 : 1;
@@ -117,13 +123,18 @@ function parseAttributeValue(text: string, start: number, end: number, work: Inl
     work.step();
     const cp = codePointAt(text, cursor, end);
     if (cp === 0x20 || cp === 0x3e) break;
+    if (tableCell && cp === 0x5c && cursor + 1 < end && text.charCodeAt(cursor + 1) === 0x7c) {
+      cursor += 2;
+      continue;
+    }
     if (!bareAttributeCharacter(cp)) {
       return syntax('invalid bare resource attribute');
     }
     cursor += cp > 0xffff ? 2 : 1;
   }
   if (cursor === start) return syntax('empty bare resource attribute');
-  return { status: 'ok', value: text.slice(start, cursor), end: cursor };
+  const value = text.slice(start, cursor);
+  return { status: 'ok', value: tableCell ? decodeCellPipes(value, work) : value, end: cursor };
 }
 
 export function bareAttributeCharacter(cp: number): boolean {
@@ -304,7 +315,7 @@ export function resourceLine(facts: LineFacts, next: LineSpan | null): ResourceC
   if (open?.status === 'error') return { error: open, withNext: false };
 
   const bodyStart = open?.end ?? start;
-  const blockOnly = open !== null && open.kind !== null && open.kind !== 'download';
+  const blockOnly = open !== null && isBlockOnlyKind(open.kind);
   if ((open === null || open.kind === null) && !text.startsWith('![', bodyStart)) return null;
 
   const extent = primaryExtent(facts, next, bodyStart, open, blockOnly);

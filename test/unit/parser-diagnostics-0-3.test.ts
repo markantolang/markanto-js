@@ -20,6 +20,9 @@ test('an opener of the same kind names the escape that writes it as text (§10.6
     ['**a **b** c**\n', '`**` opens a strong emphasis inside a strong emphasis that is still open: `\\*\\*` writes it as text'],
     ['_a _b_ c_\n', '`_` opens an emphasis inside an emphasis that is still open: `\\_` writes it as text'],
     ['__a __b__ c__\n', '`__` opens a strong emphasis inside a strong emphasis that is still open: `\\__` writes it as text'],
+    ['<b>*<b>a</b></b>\n', 'A strong emphasis is open already where `<b>` opens another: `\\<b>` writes the tag as text'],
+    ['x <i>***a*</i>\n', '`*` opens an emphasis inside an emphasis that is still open: `\\*` writes it as text'],
+    ['x <i>***a</i>\n', '`*` opens an emphasis inside an emphasis that is still open: `\\*` writes it as text'],
     ['<i>a <i>b</i> c</i>\n', 'An emphasis is open already where `<i>` opens another: `\\<i>` writes the tag as text'],
     ['**a <b>b</b> c**\n', 'A strong emphasis is open already where `<b>` opens another: `\\<b>` writes the tag as text'],
   ] as const) {
@@ -37,6 +40,7 @@ test('a malformed destination says what is wrong with it (§10.5.1)', () => {
     ['[a](foo(bar\n', 'an unbalanced parenthesis in the destination — write it as `\\(` or `\\)`'],
     ['[a](<foo\n', 'the destination opened with `<` has no `>`'],
     ['[a](u "t" x)\n', 'a malformed title — only `)` may follow it'],
+    ['![a](u "t\nx")\n', 'the link title is not closed'],
     ['[a](u "t\n', 'the link title is not closed'],
   ] as const) {
     const parsed = parse(source);
@@ -112,5 +116,14 @@ test('a tab in the leading whitespace of a paragraph gets the indentation adviso
     const marker = parse(source);
     assert.equal(marker.status, 'invalid', source);
     assert.deepEqual(marker.diagnostics.map((diagnostic) => diagnostic.message), ['tab in list indentation'], source);
+  }
+});
+
+test('the definition hint counts raw Unicode characters before inline recognition', () => {
+  for (const label of ['😀'.repeat(999), 'a'.repeat(997) + '\\]', '^a b', 'a\\\nb', '`a']) {
+    assert.equal(only('[' + label + ']: b' + (label === '`a' ? '`' : '') + '\n').text, '[' + label + ']:');
+  }
+  for (const label of ['😀'.repeat(1000), 'a'.repeat(998) + '\\]', ' \t ', 'a[b]', 'a\\\\]b']) {
+    assert.deepEqual(parse('[' + label + ']: b\n').diagnostics, [], label);
   }
 });

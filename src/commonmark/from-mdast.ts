@@ -2,7 +2,7 @@ import type {
   CellAlignment, Document, DocumentBlock, FootnoteDefinition, Inline, InlineWithoutBreak,
   List, ListItem, ListItemBlock, NonEmptyArray, Paragraph, QuoteBlock, TableCell,
 } from '../index.ts';
-import { format, parse } from '../index.ts';
+import { format } from '../index.ts';
 
 import type { DiagnosticCollector, MdastPosition } from './diagnostics.ts';
 
@@ -424,11 +424,7 @@ function withoutBreaks(nodes: readonly Inline[]): InlineWithoutBreak[] {
 
 function blockIsStable(block: DocumentBlock): boolean {
   const result = format({ type: 'document', children: [block], footnotes: [] });
-  if (result.status !== 'ok') return false;
-  const parsed = parse(result.source, { strict: true });
-  if (parsed.status !== 'ok') return false;
-  const again = format(parsed.document);
-  return again.status === 'ok' && again.source === result.source;
+  return result.status === 'ok';
 }
 
 function containsFootnoteReference(value: unknown): boolean {

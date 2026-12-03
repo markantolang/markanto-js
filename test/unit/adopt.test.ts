@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Document, Heading, List, Paragraph } from '../../src/ast.ts';
+import type { Document, Heading, List } from '../../src/ast.ts';
 import { adoptDocument, parse, validate } from '../../src/index.ts';
+import { deeplyNestedList } from '../helpers/ast-builders.ts';
 
 function counter(): () => string {
   let n = 0;
@@ -18,23 +19,23 @@ function documentOf(source: string): Document {
 
 for (const depth of [1_000, 5_000]) {
   test(`adoptDocument clones a list nested ${depth} levels deep`, () => {
-    const paragraph: Paragraph = { type: 'paragraph', children: [{ type: 'text', value: 'x' }] };
-    let list: List = { type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [paragraph] }] };
-    for (let i = 1; i < depth; i += 1) {
-      list = { type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [paragraph, list] }] };
-    }
+    const list = deeplyNestedList(depth);
     const source: Document = { type: 'document', children: [list], footnotes: [] };
     const result = adoptDocument(source, counter());
     assert.equal(result.addedIds, 1);
     assert.equal(list.id, undefined);
+    let original = list;
     let copy = result.document.children[0];
     assert.ok(copy?.type === 'list' && copy.id === 'g1');
     for (let i = 1; i < depth; i += 1) {
+      const child = original.items[0].children[1];
+      assert.ok(child?.type === 'list');
+      original = child;
       copy = copy.items[0].children[1];
       assert.ok(copy?.type === 'list' && copy.id === undefined);
     }
-    assert.notEqual(copy.items[0].children[0], paragraph);
-    assert.deepEqual(copy.items[0].children, [paragraph]);
+    assert.notEqual(copy.items[0].children[0], original.items[0].children[0]);
+    assert.deepEqual(copy.items[0].children, original.items[0].children);
     const limited = adoptDocument(source, () => assert.fail('budget exceeded before ID assignment'), { maxFrames: depth - 1 });
     assert.ok(limited.status === 'resource' && limited.diagnostics[0]?.category === 'resource');
     const exact = adoptDocument(source, counter(), { maxFrames: depth });

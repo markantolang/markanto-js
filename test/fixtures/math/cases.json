@@ -545,16 +545,11 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "\\$`x`\\$\n"
+          "canonical": "\\$`x`$\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "\\$`x`$\n"
         }
       },
       "semanticAst": {

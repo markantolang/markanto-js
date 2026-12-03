@@ -1,7 +1,8 @@
 import type { InlineWork } from './inline/work.ts';
 import type { InlineWithoutBreak, QuoteBlock, QuoteRegion } from '../ast.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
-import { frameLimitExceeded, sequenceScope, type BlockFrame, type BlockResult, type BlockState } from './blocks.ts';
+import { frameLimitExceeded, onlyAsciiBlank, sequenceScope, type BlockFrame, type BlockResult, type BlockState } from './blocks.ts';
+import { listsJoin } from './lists.ts';
 import { parseInline } from './inline/scanner.ts';
 import { lineStart, type LineScope, type LineStart } from './line-start.ts';
 
@@ -18,7 +19,17 @@ export function scanQuotePrefix(text: string, line: PhysicalLine, work?: InlineW
     if (text.charCodeAt(cursor) === 0x09) return { error: 'tab in quote prefix' };
     if (text.charCodeAt(cursor) === 0x20) cursor += 1;
   }
-  return { depth, contentStart: cursor, empty: cursor === line.contentEnd };
+  return { depth, contentStart: cursor, empty: onlyAsciiBlank(text, cursor, line.contentEnd, work) };
+}
+
+/** §3.15.4 measures a rise from the preceding content. Leading blanks can only state level one. */
+export function quoteLevelAllowed(previous: number, level: number, empty = false): boolean {
+  const limit = empty ? Math.max(1, previous) : previous + 1;
+  return Number.isInteger(level) && level >= 1 && level <= limit;
+}
+
+export function quoteListsJoin(previous: QuoteBlock | undefined, entry: QuoteBlock): boolean {
+  return previous?.level === entry.level && listsJoin(previous.block, entry.block);
 }
 
 /**
@@ -32,7 +43,7 @@ export function* recognizeQuote(lines: LineCursor, state: BlockState, outerDepth
 
   const runs: { depth: number; first: number; last: number }[] = [];
   let regionEnd = opener.contentEnd;
-  let currentDepth = 1;
+  let currentDepth = 0;
   while (lines.current !== null) {
     const line = lines.current;
     const start = line === opener ? first : lineStart(text, line, lines.peek(1), scope, 'first');
@@ -40,12 +51,23 @@ export function* recognizeQuote(lines: LineCursor, state: BlockState, outerDepth
     const prefix = start.prefix;
     if ('error' in prefix) { lines.advance(); return error(prefix.error, opener.start, line.contentEnd); }
     if (line === opener && prefix.depth !== 1) { lines.advance(); return error('quote must start at depth 1', opener.start, opener.contentEnd); }
-    if (prefix.empty) {
-      if (prefix.depth > currentDepth) { lines.advance(); return error('empty quote line opens a deeper level', opener.start, line.contentEnd); }
-    } else {
-      if (prefix.depth > currentDepth + 1) { lines.advance(); return error('quote depth rises by more than one', opener.start, line.contentEnd); }
-      currentDepth = prefix.depth;
+    if (!quoteLevelAllowed(currentDepth, prefix.depth, prefix.empty)) {
+      lines.advance();
+      if (prefix.empty || currentDepth === 0) {
+        const message = prefix.empty
+          ? 'empty quote line opens a deeper level: put content on the first line of the new level'
+          : 'the first non-empty quote line must start at level one: write its content with one quote marker';
+        // The rest of this region still belongs to the failed quote. A deeper continuation
+        // read as a fresh document block would report a second, spurious depth error.
+        let recoveryEnd = line.contentEnd;
+        while (state.recovery && lines.current && lineStart(text, lines.current, lines.peek(1), scope, 'first').kind === 'quote') {
+          recoveryEnd = lines.advance()!.contentEnd;
+        }
+        return { status: 'error', message, start: line.start, safeEnd: line.contentEnd, from: opener.start, recoveryEnd };
+      }
+      return error('quote depth rises by more than one', opener.start, line.contentEnd);
     }
+    if (!prefix.empty) currentDepth = prefix.depth;
     if (outerDepth + prefix.depth > state.frameLimit) return frameLimitExceeded;
     const run = runs.at(-1);
     if (run?.depth === prefix.depth) run.last = line.number;
@@ -62,12 +84,18 @@ export function* recognizeQuote(lines: LineCursor, state: BlockState, outerDepth
       lines: lines.region(run.first, run.last), scope: sequenceScope(state, 'quote'), depth: outerDepth + run.depth,
       onBlock(block, start, end) {
         const entry: QuoteBlock = { level: run.depth, block: block as QuoteBlock['block'] };
+        if (quoteListsJoin(children.at(-1), entry)) {
+          return 'adjacent lists in quote: put the empty line at the level of the list items';
+        }
         annotations.set(entry, start, end);
         children.push(entry);
       },
     };
     if (parsed.status === 'resource') return parsed;
-    if (parsed.status === 'error') return { ...parsed, start: opener.start, safeEnd: regionEnd };
+    if (parsed.status === 'error') {
+      if (parsed.from !== undefined) return { ...parsed, from: opener.start, recoveryEnd: regionEnd };
+      return { ...parsed, start: opener.start, safeEnd: regionEnd };
+    }
     nodeCount += parsed.nodeCount + parsed.blocks.length;
   }
   if (children.length === 0) return error('empty quote region', opener.start, regionEnd, 'semantic');

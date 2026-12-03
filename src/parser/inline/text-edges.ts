@@ -1,5 +1,6 @@
 import type { Inline, Text } from '../../ast.ts';
 import type { InlineWork } from './work.ts';
+import type { InlineText } from './text.ts';
 import { isUnicodeWhitespace } from './unicode.ts';
 
 export function skipLeadingWhitespace(text: string, start: number, end: number, work: InlineWork): number {
@@ -9,7 +10,7 @@ export function skipLeadingWhitespace(text: string, start: number, end: number, 
   return cursor;
 }
 
-export function trimTrailingWhitespace(text: string, start: number, end: number, work: InlineWork): number {
+export function trimTrailingWhitespace(text: InlineText, start: number, end: number, work: InlineWork): number {
   let cursor = end;
   while (cursor > start && isUnicodeWhitespace(text.charCodeAt(cursor - 1))) cursor -= 1;
   work.step(end - cursor);

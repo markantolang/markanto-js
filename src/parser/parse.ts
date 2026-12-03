@@ -1,14 +1,17 @@
-import { InlineWork, InlineWorkExceeded, inlineWorkLimit } from './inline/work.ts';
+import { InlineWork, inlineWorkLimit } from './inline/work.ts';
 import type { Container, Document, DocumentBlock, ErrorBlock, FootnoteDefinition, RecoveryDocument } from '../ast.ts';
 import { DiagnosticSink } from '../diagnostics.ts';
 import { createSourceAnnotationBuilder, type ParserOptions, type ParseResult, type SourceAnnotationBuilder } from '../parser-contract.ts';
-import { openSource } from '../source/index.ts';
+import { openSource, type PhysicalLine } from '../source/index.ts';
 import { frameLimitExceeded, recognizeBlock, sequenceScope, type BlockState, type BlockWork, type NextLine } from './blocks.ts';
+import { listsJoin } from './lists.ts';
 import { lineStart } from './line-start.ts';
 import { attachStandaloneId, isIdentifier } from './block-id.ts';
 import { readFootnoteDefinition, resolveFootnotes } from './footnotes.ts';
 import { checkParsedCanonical } from './canonical.ts';
-import { matrixSlotLimit } from './grid.ts';
+import { prefixLimit, matrixSlotLimit, totalMatrixLimit, resourceFailure } from '../shared/resource.ts';
+import { utf8ByteLength } from '../source/utf8.ts';
+import { DEFAULT_MAX_FRAMES } from '../ast.ts';
 
 interface RecoveryRange {
   start: number;
@@ -30,8 +33,7 @@ export function parseWithWork(raw: string, options: ParserOptions, inlineWork: I
   try {
     return readDocument(raw, options, inlineWork, work);
   } catch (error) {
-    if (error instanceof InlineWorkExceeded) return resource(error.message);
-    throw error;
+    return { ...resourceFailure(error), offsetUnit: OFFSET_UNIT };
   }
 }
 
@@ -43,6 +45,9 @@ function resource(message: string): ParseResult {
 }
 
 function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWork, work?: BlockWork): ParseResult {
+  if (options.resourceBudget?.maxSourceBytes !== undefined && utf8ByteLength(raw) > options.resourceBudget.maxSourceBytes) {
+    return resource('source byte budget exceeded');
+  }
   // Normalize and index the physical source before classifying its blocks.
   inlineWork.step(1 + raw.length);
   const source = openSource(raw);
@@ -64,6 +69,8 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
   let failed = false;
   let nodeCount = 0;
   let separatedByBlank = true;
+  // Definitions are extracted. A recovered error still separates the blocks on either side.
+  let previousBlock: DocumentBlock | undefined;
 
   function addError(reason: string, range: RecoveryRange): void {
     range.error = { type: 'errorBlock', reason, rawContent: '' };
@@ -73,14 +80,12 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
     const range = { start, end };
     recoveryRanges.push(range);
     addError(reason, range);
+    previousBlock = undefined;
     failed = true;
     nodeCount += 1;
   }
 
-  if (options.resourceBudget?.maxSourceBytes !== undefined && utf8ByteLength(raw) > options.resourceBudget.maxSourceBytes) {
-    return resource('source byte budget exceeded');
-  }
-  const frameLimit = options.resourceBudget?.maxFrames ?? 1000;
+  const frameLimit = options.resourceBudget?.maxFrames ?? DEFAULT_MAX_FRAMES;
   if (frameLimit < 0) return resource(frameLimitExceeded.message);
   const transportFault = transport.loneCrOffsets.length > 0
     ? 'lone CR is not valid Markanto transport'
@@ -90,15 +95,21 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
   if (transportFault !== null) {
     const transportOffset = transport.loneCrOffsets.length > 0 ? transport.loneCrOffsets[0]! : transport.firstLoneSurrogateOffset;
     diagnostics.syntaxError({ message: transportFault, range: spanFor(transportOffset, transportOffset + 1) });
+    return documentFault(transportFault);
+  }
+
+  function documentFault(reason: string): ParseResult {
     if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-    const error: ErrorBlock = { type: 'errorBlock', reason: transportFault, rawContent: text };
+    const error: ErrorBlock = { type: 'errorBlock', reason, rawContent: text };
     annotations.set(error, 0, text.length);
     const recovery: RecoveryDocument = { type: 'recoveryDocument', children: [error], footnotes: [] };
     annotations.set(recovery, 0, text.length);
     return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain(), recovery, annotations: annotations.seal() };
   }
 
-  const state: BlockState = { text, annotations, onAdvisory, inlineWork, frameLimit, matrixLimit: matrixSlotLimit(options.resourceBudget) };
+  const state: BlockState = { text, annotations, onAdvisory, inlineWork, frameLimit,
+    remainingSlots: totalMatrixLimit(options.resourceBudget), remainingPrefixes: prefixLimit(options.resourceBudget),
+    matrixLimit: matrixSlotLimit(options.resourceBudget) };
   if (options.errorRecovery === true) state.recovery = {};
   if (work) state.work = work;
   const scope = sequenceScope(state, 'document');
@@ -184,6 +195,7 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
       separatedByBlank = false;
     } else {
       let blockEnd = result.end;
+      let invalidSuffix: PhysicalLine | undefined;
       const suffixLine = result.trailingBlank ? null : lines.current;
       if (suffixLine !== null) {
         const suffix = lineStart(text, suffixLine, lines.peek(1), scope, 'first');
@@ -193,24 +205,28 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
           if (attachStandaloneId(result.node, suffix.id)) {
             blockEnd = suffixLine.contentEnd;
           } else {
-            annotations.set(result.node, result.start, result.end);
-            children.push(result.node);
-            recoveryChildren.push(result.node);
-            nodeCount += result.nodeCount;
-            const message = 'invalid block id suffix';
-            diagnostics.syntaxError({ message, range: spanFor(suffixLine.start, suffixLine.contentEnd) });
-            if (options.errorRecovery !== true) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-            recover(message, suffixLine.start, suffixLine.contentEnd);
-            separatedByBlank = false;
-            if (options.resourceBudget?.maxNodes !== undefined && nodeCount > options.resourceBudget.maxNodes) return resource('node budget exceeded');
-            continue;
+            invalidSuffix = suffixLine;
           }
         }
       }
-      annotations.set(result.node, result.start, blockEnd);
-      children.push(result.node);
-      recoveryChildren.push(result.node);
-      nodeCount += result.nodeCount;
+      if (listsJoin(previousBlock, result.node)) {
+        const message = 'a footnote definition separates lists of the same kind: move the definition before or after the list';
+        diagnostics.semanticError({ message, range: spanFor(result.start, blockEnd) });
+        if (!state.recovery) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
+        recover(message, result.start, blockEnd);
+      } else {
+        annotations.set(result.node, result.start, blockEnd);
+        previousBlock = result.node;
+        children.push(result.node);
+        recoveryChildren.push(result.node);
+        nodeCount += result.nodeCount;
+      }
+      if (invalidSuffix) {
+        const message = 'invalid block id suffix';
+        diagnostics.syntaxError({ message, range: spanFor(invalidSuffix.start, invalidSuffix.contentEnd) });
+        if (!state.recovery) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
+        recover(message, invalidSuffix.start, invalidSuffix.contentEnd);
+      }
       separatedByBlank = result.trailingBlank === true;
     }
     if (options.resourceBudget?.maxNodes !== undefined && nodeCount > options.resourceBudget.maxNodes) {
@@ -245,10 +261,16 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
   }
   const document: Document = { type: 'document', children, footnotes: footnoteResolution.footnotes };
   annotations.set(document, 0, text.length);
-  if (options.strict === true) {
-    const canonical = checkParsedCanonical(raw, document, inlineWork, transport);
+  if (options.strict === true || options.readBack === true) {
+    const canonical = checkParsedCanonical(raw, document, options.resourceBudget, transport);
     if (canonical.status === 'resource') return { status: 'resource', offsetUnit: OFFSET_UNIT, diagnostics: canonical.diagnostics };
-    if (canonical.status !== 'canonical') {
+    if (canonical.status === 'invalid' && options.strict !== true) {
+      const reason = canonical.diagnostics.find(entry => entry.severity === 'error')?.message;
+      const message = reason ? 'source has no canonical form: ' + reason : 'source has no canonical form';
+      diagnostics.semanticError({ message, range: spanFor(0, text.length) });
+      return documentFault(message);
+    }
+    if (options.strict === true && canonical.status !== 'canonical') {
       // Noncanonical input has valid semantics, so recovery has nothing to recover.
       return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: canonical.diagnostics };
     }
@@ -294,24 +316,4 @@ function checkBlockIdUniqueness(
   for (const block of children) walk(block);
   for (const definition of footnotes) if (definition.id !== undefined) register(definition.id, definition);
   return ok;
-}
-
-/**
- * UTF-8 byte length of a JS (UTF-16) string, computed directly so the Rust port
- * measures the same quantity `ResourceBudget.maxSourceBytes` names (bytes, not
- * code units). A surrogate pair is one 4-byte scalar; a lone surrogate — which
- * `parse()` rejects a few lines below — is counted as 3 for the size gate only.
- */
-function utf8ByteLength(text: string): number {
-  let bytes = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length) {
-      const low = text.charCodeAt(index + 1);
-      if (low >= 0xdc00 && low <= 0xdfff) { bytes += 4; index += 1; } else bytes += 3;
-    } else bytes += 3;
-  }
-  return bytes;
 }

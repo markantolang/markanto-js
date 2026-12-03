@@ -15,6 +15,9 @@
  */
 import type { Document } from '../src/ast.ts';
 import { format, parse, semanticDocumentEquals, validate } from '../src/index.ts';
+import { hostileRuns, hostileUnits } from '../test/helpers/inline-pieces.ts';
+import { checkWrittenEscapes } from '../test/helpers/needed-escapes.ts';
+import { hostileTree } from '../test/helpers/hostile-tree.ts';
 import { generateSource } from '../test/helpers/generate-source.ts';
 import { generateAst, mulberry32 } from '../test/helpers/generate-ast.ts';
 
@@ -148,6 +151,21 @@ function main(): void {
 
   const source = sourceStream(count, seed);
   const ast = astStream(count, seed);
+  // The mutation oracle reads once per escape. At full size cover 20,000
+  // documents for each kind of hostile run, plus 4,000 from each tree stream.
+  const draws = Math.ceil(count / 5);
+  for (const generate of [hostileRuns, hostileUnits]) for (const structured of [false, true]) {
+    const { written, escapes } = checkWrittenEscapes(generate(draws, seed, structured));
+    console.log(`${generate.name} (structured=${structured}): ${escapes} escapes in ${written} documents`);
+  }
+  for (const generate of [generateAst, hostileTree]) {
+    const random = mulberry32(seed);
+    function* trees() {
+      for (let i = 0; i < Math.ceil(draws / 5); i++) yield generate(random);
+    }
+    const { written, escapes } = checkWrittenEscapes(trees());
+    console.log(`${generate.name}: ${escapes} escapes in ${written} documents`);
+  }
   const linearity = linearityProbe(seed);
 
   const failures = [...source.failures, ...ast.failures];

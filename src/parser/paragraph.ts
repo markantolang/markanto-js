@@ -1,3 +1,4 @@
+import { reportDefinitionLike } from './definition-label.ts';
 import type { InlineWork } from './inline/work.ts';
 import type { Inline, Paragraph } from '../ast.ts';
 import type { SourceAnnotationBuilder } from '../parser-contract.ts';
@@ -6,6 +7,7 @@ import type { Advisory } from './blocks.ts';
 import { parseInline, readRun, type InlineContext, type SoftBreakBoundary } from './inline/scanner.ts';
 import { stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
 import type { InlineTables } from './inline/boundaries.ts';
+import type { InlineText } from './inline/text.ts';
 
 export type ParagraphInlineResult = { status: 'ok'; children: Paragraph['children']; nodeCount: number } |
   { status: 'error'; message: string; category?: 'syntax' | 'semantic' };
@@ -45,14 +47,15 @@ export function parseParagraphInline(text: string, lines: readonly ParagraphLine
   }
   return readParagraph(parts.join(''), logical, {
     set: (node, start, end) => annotations.set(node, origin[start]!, origin[end]!),
-  }, onAdvisory === undefined ? undefined : (message, start, end) => onAdvisory(message, origin[start]!, origin[end]!), work);
+  }, onAdvisory === undefined ? undefined : (message, start, end) => onAdvisory(message, origin[start]!, origin[end]!), work, undefined, origin);
 }
 
 function readParagraph(text: string, lines: readonly ParagraphLine[], annotations: Pick<SourceAnnotationBuilder, 'set'>,
-  onAdvisory: Advisory | undefined, work: InlineWork, tables?: InlineTables): ParagraphInlineResult {
+  onAdvisory: Advisory | undefined, work: InlineWork, tables?: InlineTables, origin?: Uint32Array): ParagraphInlineResult {
   const children: Inline[] = [];
   let nodeCount = 0;
   let chunkStart = 0;
+  reportDefinitionLike(text, lines[0]!.inlineStart, lines.at(-1)!.inlineEnd, onAdvisory, work);
   for (let index = 0; index < lines.length; index += 1) {
     work.step();
     const line = lines[index]!;
@@ -68,7 +71,7 @@ function readParagraph(text: string, lines: readonly ParagraphLine[], annotation
     }
     if (!hard && hasNext) continue;
 
-    const context: InlineContext = {};
+    const context: InlineContext = origin === undefined ? {} : { origin };
     if (chunkStart < index) {
       const softBreaks = new Map<number, SoftBreakBoundary>();
       for (let inner = chunkStart; inner < index; inner += 1) {
@@ -81,10 +84,7 @@ function readParagraph(text: string, lines: readonly ParagraphLine[], annotation
       context.softBreaks = softBreaks;
     }
     const firstStart = lines[chunkStart]!.inlineStart;
-    if (onAdvisory !== undefined) {
-      context.onAdvisory = onAdvisory;
-      if (chunkStart === 0) context.paragraphStart = firstStart;
-    }
+    if (onAdvisory !== undefined) context.onAdvisory = onAdvisory;
     // A run inside the text range block recognition asked about is a scope of that range's tables.
     const parsed = tables && inlineEnd <= tables.end ? readRun(tables, firstStart, inlineEnd, annotations, context) : parseInline(text, firstStart, inlineEnd, annotations, context, work);
     if (parsed.status === 'error') return parsed;
@@ -115,7 +115,7 @@ export function equalsOnly(text: string, start: number, end: number, work: Inlin
 }
 
 // Only literal ASCII spaces count towards a two-space hard break.
-export function hardBreakStart(text: string, line: Pick<ParagraphLine, 'inlineStart' | 'inlineEnd'>, contentEnd: number,
+export function hardBreakStart(text: InlineText, line: Pick<ParagraphLine, 'inlineStart' | 'inlineEnd'>, contentEnd: number,
   work: InlineWork): number | null {
   if (countTrailing(text, line.inlineStart, contentEnd, 0x20, work) >= 2) return line.inlineEnd;
   const slashes = countTrailing(text, line.inlineStart, line.inlineEnd, 0x5c, work);
@@ -123,7 +123,7 @@ export function hardBreakStart(text: string, line: Pick<ParagraphLine, 'inlineSt
     ? trimTrailingWhitespace(text, line.inlineStart, line.inlineEnd - 1, work) : null;
 }
 
-function countTrailing(text: string, start: number, end: number, code: number, work: InlineWork): number {
+function countTrailing(text: InlineText, start: number, end: number, code: number, work: InlineWork): number {
   let count = 0;
   while (end - count > start && text.charCodeAt(end - count - 1) === code) count += 1;
   work.step(count);

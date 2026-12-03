@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { InternalRangeError } from '../../src/index.ts';
 import type { Document, FootnoteDefinition, Heading } from '../../src/ast.ts';
 import {
   createSourceAnnotationBuilder,
@@ -131,11 +132,11 @@ test('a sealed sidecar is immutable, including its offsetUnit', () => {
 test('the builder rejects out-of-range / malformed offsets', () => {
   const { b, normalizedLength } = builderFor(LF_SOURCE);
   const n = paragraph([text('x')]);
-  assert.throws(() => b.set(n, -1, 3), RangeError);
-  assert.throws(() => b.set(n, 1.5, 3), RangeError);
-  assert.throws(() => b.set(n, Number.NaN, 3), RangeError);
-  assert.throws(() => b.set(n, 5, 3), RangeError); // start > end
-  assert.throws(() => b.set(n, 0, normalizedLength + 1), RangeError);
+  assert.throws(() => b.set(n, -1, 3), InternalRangeError);
+  assert.throws(() => b.set(n, 1.5, 3), InternalRangeError);
+  assert.throws(() => b.set(n, Number.NaN, 3), InternalRangeError);
+  assert.throws(() => b.set(n, 5, 3), InternalRangeError); // start > end
+  assert.throws(() => b.set(n, 0, normalizedLength + 1), InternalRangeError);
   // the boundary value is allowed
   assert.doesNotThrow(() => b.set(n, 0, normalizedLength));
 });

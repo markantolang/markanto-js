@@ -15,7 +15,7 @@ function boundedSlopes(samples: { units: number; length: number }[], source: str
 }
 
 // A header without an edge pipe can interrupt a paragraph. Its tokens exercise all
-// three wrapper tables and all four destination terminators in both row and cell runs.
+// three wrapper tables and all four destination terminators in the first cell.
 function mixedHeader(n: number, fill?: string): string {
   const unit = "x [![a](u 't')](a \"t\") [x](<u> (t)) <m lang=en>x</m> <i>a</i> <b>x</b> <tag> `x` $`x`$";
   const header = fill === undefined ? unit.repeat(n) : unit + fill.repeat(n * 32);
@@ -31,6 +31,7 @@ test('table, delimiter and nested scope families have bounded marginal parse wor
   const families = [...inlineFamilies.map(([, make]) => make), ...researchFamilies, ...reviewFamilies.map(([, make]) => make),
     ...tableFamilies.map(make => (n: number) => '| ' + make(n) + ' |\n| --- |\n'),
     nestedPrimaryText, nestedCutValue, cutMetadataTag, mixedHeader, imageHeader,
+    (n: number) => '![`[^n]` '.repeat(n) + 'x' + ' $`[^m]`$](u)'.repeat(n),
     ...['<', '>', '\\'].map(fill => (n: number) => mixedHeader(n, fill)),
     (n: number) => '<m lang=en>!['.repeat(n) + 'image' + '](u) caption</m>'.repeat(n)];
   for (const make of families) for (const errorRecovery of [false, true]) {
@@ -83,7 +84,7 @@ test('a possible separator carrying inline constructs is tokenized only as conte
   for (const n of [1, 2, 4]) measuredParse('| &amp;\n' + header.repeat(n) + '\n| --- |\n');
 });
 
-test('table row probes stay proportional to charged work on mixed atomic runs', () => {
+test('table row probes stay proportional to charged work on lines of mixed inline syntax', () => {
   for (const make of tableFamilies) for (const n of [32, 64, 128]) {
     const row = '|' + make(n) + '|';
     measuredScan(() => rowCells(new LineFacts(row, 0, row.length, workFor(row))));

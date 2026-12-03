@@ -7,9 +7,9 @@ package:
 language:
   version: "0.3.0"
 corpus:
-  cases: 784
+  cases: 858
 tests:
-  count: 2629
+  count: 3005
 commonmark:
   cases: 672
   failed: 0
@@ -17,4 +17,7 @@ soak:
   documents_per_stream: 100000
 limits:
   default_max_matrix_slots: 100000
+  default_max_frames: 1000
+  default_max_prefix_units: 2000000
+  default_max_total_matrix_slots: 100000
   hard_max_matrix_slots: 1000000

@@ -510,7 +510,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "[Text][id]\n\n[id]: /target\n",
+          "canonical": "[Text][id]\n\n[id\\]: /target\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -519,12 +519,11 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "[Text][id]\n\n[id]: /target\n",
+          "valid": false,
           "diagnostics": [
             {
-              "category": "advisory",
-              "severity": "warning"
+              "category": "noncanonical",
+              "severity": "error"
             }
           ]
         }
@@ -977,11 +976,16 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "\\\\\n"
+          "canonical": "\\\n"
         },
         "strict": {
-          "valid": true,
-          "canonical": "\\\\\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
         }
       }
     },
@@ -1253,7 +1257,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "![Alt][img]\n\n[img]: image.png\n",
+          "canonical": "![Alt][img]\n\n[img\\]: image.png\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -1262,12 +1266,11 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "![Alt][img]\n\n[img]: image.png\n",
+          "valid": false,
           "diagnostics": [
             {
-              "category": "advisory",
-              "severity": "warning"
+              "category": "noncanonical",
+              "severity": "error"
             }
           ]
         }
@@ -1304,7 +1307,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "[docs]: <https://example.org>\n",
+          "canonical": "[docs\\]: <https://example.org>\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -1350,7 +1353,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "[r]:/u\n",
+          "canonical": "[r\\]:/u\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -1359,12 +1362,11 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "[r]:/u\n",
+          "valid": false,
           "diagnostics": [
             {
-              "category": "advisory",
-              "severity": "warning"
+              "category": "noncanonical",
+              "severity": "error"
             }
           ]
         }
@@ -1392,7 +1394,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "- [a]: b\n",
+          "canonical": "- [a\\]: b\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -1401,12 +1403,11 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "- [a]: b\n",
+          "valid": false,
           "diagnostics": [
             {
-              "category": "advisory",
-              "severity": "warning"
+              "category": "noncanonical",
+              "severity": "error"
             }
           ]
         }
@@ -1484,7 +1485,7 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "[a]: b\n",
+          "canonical": "[a\\]: b\n",
           "diagnostics": []
         },
         "strict": {
@@ -3313,16 +3314,11 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "\\~~x~\\~\n"
+          "canonical": "\\~~x~~\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "\\~~x~~\n"
         }
       },
       "semanticAst": {
@@ -3391,16 +3387,11 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "\\**x*\\*\n"
+          "canonical": "\\**x**\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "\\**x**\n"
         }
       },
       "semanticAst": {
@@ -3956,16 +3947,11 @@
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "p ~~~a b~~\\~ r\n"
+          "canonical": "p ~~~a b~~~ r\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "p ~~~a b~~~ r\n"
         }
       },
       "semanticAst": {
@@ -4382,6 +4368,1763 @@
               {
                 "type": "text",
                 "value": " tail"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.code-close",
+      "spec": "10.5.1",
+      "source": "[a `]` b](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a `]` b](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[a `]` b](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a "
+                  },
+                  {
+                    "type": "inlineCode",
+                    "value": "]"
+                  },
+                  {
+                    "type": "text",
+                    "value": " b"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.destination-in-code",
+      "spec": "10.5.1",
+      "source": "[a `](u)` b\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a `](u)` b\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[a `](u)` b\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a "
+              },
+              {
+                "type": "inlineCode",
+                "value": "](u)"
+              },
+              {
+                "type": "text",
+                "value": " b"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.code-with-reference",
+      "spec": "10.5.1",
+      "source": "[`[^n]` syntax](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[`[^n]` syntax](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[`[^n]` syntax](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "inlineCode",
+                    "value": "[^n]"
+                  },
+                  {
+                    "type": "text",
+                    "value": " syntax"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.autolink-bracket",
+      "spec": "10.5.1",
+      "source": "[a <https://x/]> b](u)\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.label.script-and-reference",
+      "spec": "10.5.1",
+      "source": "![^[^n]&](u)\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.label.carets-in-links",
+      "spec": "10.5.1",
+      "source": "[x^2](a),[x^3](b)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[x^2](a),[x^3](b)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[x^2](a),[x^3](b)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "a",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x^2"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "value": ","
+              },
+              {
+                "type": "link",
+                "href": "b",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x^3"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.script-outside",
+      "spec": "10.5.1",
+      "source": "a^b[c](u)^\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "a^b[c](u)^\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "a^b[c](u)^\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "sup",
+                "value": "b[c](u)"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.complete-nested-image",
+      "spec": "10.5.1",
+      "source": "[![alt](src)](href)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[![alt](src)](href)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[![alt](src)](href)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "href",
+                "children": [
+                  {
+                    "type": "inlineImage",
+                    "src": "src",
+                    "alt": [
+                      {
+                        "type": "text",
+                        "value": "alt"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.escaped-superscript-brackets",
+      "spec": "10.5.1",
+      "source": "[x^\\[1\\]^](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[x^\\[1\\]^](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[x^\\[1\\]^](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  },
+                  {
+                    "type": "sup",
+                    "value": "\\[1\\]"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.superscript-literal-backtick",
+      "spec": "10.5.1",
+      "source": "[x ^a`b^ c](u) `d`\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[x ^a`b^ c](u) `d`\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[x ^a`b^ c](u) `d`\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x "
+                  },
+                  {
+                    "type": "sup",
+                    "value": "a`b"
+                  },
+                  {
+                    "type": "text",
+                    "value": " c"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "value": " "
+              },
+              {
+                "type": "inlineCode",
+                "value": "d"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.wrapper-bounds-subscript",
+      "spec": "10.5.1",
+      "source": "[a <i>~x</i>`~`](u) `y` z](v)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a *\\~x*`~`](u) `y` z](v)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a "
+                  },
+                  {
+                    "type": "em",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "~x"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "inlineCode",
+                    "value": "~"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "value": " "
+              },
+              {
+                "type": "inlineCode",
+                "value": "y"
+              },
+              {
+                "type": "text",
+                "value": " z](v)"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.wrapper-bounds-caret",
+      "spec": "10.5.1",
+      "source": "[a <i>^x</i>`^ b] c` d](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a *\\^x*`^ b] c` d](u)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a "
+                  },
+                  {
+                    "type": "em",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "^x"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "inlineCode",
+                    "value": "^ b] c"
+                  },
+                  {
+                    "type": "text",
+                    "value": " d"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.wrapper-bounds-opener",
+      "spec": "10.5.1",
+      "source": "[<i>[</i>](u) b](v)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[*\\[*](u) b](v)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "em",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "["
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "value": " b](v)"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.plain-bracket-pair",
+      "spec": "10.5.1",
+      "source": "[a [b] c](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a [b] c](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[a [b] c](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a [b] c"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.last-opener-commits",
+      "spec": "10.5.1",
+      "source": "[a [b](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a [b](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[a [b](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a "
+              },
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.paired-script-brackets",
+      "spec": "10.5.1",
+      "source": "[x^[n]^](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[x^[n]^](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[x^[n]^](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  },
+                  {
+                    "type": "sup",
+                    "value": "[n]"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.bare-url-stop",
+      "spec": "10.5.1",
+      "source": "[see https://x.org/a]\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[see <https://x.org/a>]\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[see "
+              },
+              {
+                "type": "autolink",
+                "kind": "url",
+                "value": "https://x.org/a"
+              },
+              {
+                "type": "text",
+                "value": "]"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.wrapper-bounds-tilde",
+      "spec": "10.5.1",
+      "source": "[a <i>x~2</i>~ b](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a *x\\~2*~ b](u)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a "
+                  },
+                  {
+                    "type": "em",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "x~2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "value": "~ b"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.wrapper-hides-close",
+      "spec": "10.5.1",
+      "source": "[a <i>b] c</i> d](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a *b\\] c* d](u)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a "
+                  },
+                  {
+                    "type": "em",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "b] c"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "value": " d"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.label.wrapper-crossing",
+      "spec": "10.5.1",
+      "source": "[a <i>b](u) c</i>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.escape.one-close",
+      "spec": "10.8",
+      "source": "x [a] \\[b](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "x [a] [b\\](u)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x [a] [b](u)"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.several-openers",
+      "spec": "10.8",
+      "source": "\\[\\[\\[](\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[[[\\](\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[[[]("
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.literal-note",
+      "spec": "10.8",
+      "source": "\\[\\^n]^\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[\\^n]^\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[^n]^"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.outer-colon",
+      "spec": "10.5",
+      "source": "[r [s]]:u\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[r [s]]:u\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[r [s]]:u\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[r [s]]:u"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.inner-colon",
+      "spec": "10.5",
+      "source": "[r [s]:u\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[r [s]:u\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[r [s]:u\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[r [s]:u"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.link-shaped-label",
+      "spec": "10.8",
+      "source": "[[a]\\(b)](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[\\[a\\](b)](u)\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "[a](b)"
+                  }
+                ],
+                "href": "u"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.before-unpaired-script",
+      "spec": "10.8",
+      "source": "\\[x](u)^]^\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "\\[x](u)^]^\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "\\[x](u)^]^\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[x](u)"
+              },
+              {
+                "type": "sup",
+                "value": "]"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.footnote-caret",
+      "spec": "10.8",
+      "source": "\\[^n]\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[\\^n]\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[^n]"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.footnote-caret-in-label",
+      "spec": "10.8",
+      "source": "[[\\^n]](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[[\\^n]](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[[\\^n]](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "[^n]"
+                  }
+                ],
+                "href": "u"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.paragraph-definition",
+      "spec": "10.8",
+      "source": "[a]: b\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a\\]: b\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.paragraph-footnote-definition",
+      "spec": "10.8",
+      "source": "[^n\\]: b\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[^n\\]: b\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[^n\\]: b\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[^n]: b"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.escape.paragraph-after-definition",
+      "spec": "10.8",
+      "source": "[a\\]: b\\](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a\\]: b\\](u)\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[a\\]: b\\](u)\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b](u)"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.nesting.recovered-before-tag",
+      "spec": "10.6",
+      "source": "<b>*<b>a</b></b>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.nesting.recovered-before-delimiter",
+      "spec": "10.6",
+      "source": "x <i>***a*</i>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.definition-like.caret-and-space",
+      "spec": "10.5",
+      "source": "[^a b]: c\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[^a b\\]: c\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[^a b]: c"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.code-contains-close",
+      "spec": "10.5, 10.8",
+      "source": "[`a]: b`\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "\\[`a]: b`\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "["
+              },
+              {
+                "type": "inlineCode",
+                "value": "a]: b"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.emphasis",
+      "spec": "10.5, 10.8",
+      "source": "[*a*]: b\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[*a*\\]: b\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "["
+              },
+              {
+                "type": "em",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "value": "]: b"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.hard-break",
+      "spec": "10.5, 10.8",
+      "source": "[a\\\nb]: c\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a\\\nb\\]: c\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a"
+              },
+              {
+                "type": "hardBreak"
+              },
+              {
+                "type": "text",
+                "value": "b]: c"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.nesting.unclosed-strong-inside-emphasis",
+      "spec": "10.6",
+      "source": "x <i>***a</i>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.nesting.unclosed-obsolete-inside-emphasis",
+      "spec": "10.6",
+      "source": "<i>a --b *c</i>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.nesting.emphasis-inside-emphasis",
+      "spec": "10.6",
+      "source": "<i>a *c</i>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "inline.definition-like.two-closes",
+      "spec": "10.5, 10.8",
+      "source": "[a]: b]: c\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a\\]: b\\]: c\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b]: c"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.three-closes",
+      "spec": "10.5, 10.8",
+      "source": "[a]: b]: c]: d\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[a\\]: b\\]: c\\]: d\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b]: c]: d"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.text-then-code-close",
+      "spec": "10.5, 10.8",
+      "source": "[a]: b`x]: c`\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "\\[a]: b`x]: c`\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "[a]: b"
+              },
+              {
+                "type": "inlineCode",
+                "value": "x]: c"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.definition-like.link-opener-and-code-close",
+      "spec": "10.5, 10.8",
+      "source": "[`a]: b`](u)\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[`a]: b`](u)\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "[`a]: b`](u)\n",
+          "diagnostics": [
+            {
+              "category": "advisory",
+              "severity": "warning"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "link",
+                "children": [
+                  {
+                    "type": "inlineCode",
+                    "value": "a]: b"
+                  }
+                ],
+                "href": "u"
               }
             ]
           }

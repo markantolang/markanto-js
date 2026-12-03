@@ -33,6 +33,7 @@ const DEFAULT_MAX_NODES = 20_000_000;
 interface Frame {
   readonly a: unknown;
   readonly b: unknown;
+  readonly dataAttrs?: boolean;
 }
 
 export function semanticDocumentEquals(
@@ -51,7 +52,7 @@ export function semanticDocumentEquals(
       return { status: 'resource', diagnostics: [resourceDiagnostic('frame budget')] };
     }
 
-    const { a, b } = stack.pop()!;
+    const { a, b, dataAttrs } = stack.pop()!;
     visited += 1;
     if (visited > maxNodes) {
       return { status: 'resource', diagnostics: [resourceDiagnostic('node budget')] };
@@ -88,8 +89,8 @@ export function semanticDocumentEquals(
 
     const objA = a as Record<string, unknown>;
     const objB = b as Record<string, unknown>;
-    const keysA = semanticKeys(objA);
-    const keysB = semanticKeys(objB);
+    const keysA = semanticKeys(objA, dataAttrs);
+    const keysB = semanticKeys(objB, dataAttrs);
     if (keysA.length !== keysB.length) return notEqual();
     if (stack.length + keysA.length > maxFrames) {
       return { status: 'resource', diagnostics: [resourceDiagnostic('frame budget')] };
@@ -97,18 +98,18 @@ export function semanticDocumentEquals(
 
     for (const key of keysA) {
       if (!Object.prototype.hasOwnProperty.call(objB, key)) return notEqual();
-      stack.push({ a: objA[key], b: objB[key] });
+      stack.push({ a: objA[key], b: objB[key], dataAttrs: key === 'dataAttrs' });
     }
   }
 
   return { status: 'ok', equal: true };
 }
 
-function semanticKeys(obj: Record<string, unknown>): string[] {
+function semanticKeys(obj: Record<string, unknown>, dataAttrs = false): string[] {
   // A `range` sibling of a string `type` is node-level source-location metadata
   // (docs/INVARIANTS.md), never semantic. In a plain map — e.g. `dataAttrs`
   // carrying `data-range` — `range` is an ordinary compared value.
-  const isNode = typeof obj['type'] === 'string';
+  const isNode = !dataAttrs && typeof obj['type'] === 'string';
   const keys: string[] = [];
   for (const key of Object.keys(obj)) {
     if (isNode && key === 'range') continue;

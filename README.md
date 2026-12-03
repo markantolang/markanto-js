@@ -80,6 +80,46 @@ per-result `annotations` sidecar (`parsed.annotations`, only present on `ok`
 and on recovery results). See
 [`docs/PARSER_CONTRACT.md`](docs/PARSER_CONTRACT.md).
 
+## Upgrading from 0.4.1 to 0.5.0
+
+- Replace calls to `formatParsed` with `format`. Both `format` and `validate`
+  now return `invalid` if the canonical source fails to read back as the supplied
+  tree. A failure only the reading explains has a message beginning with
+  `the written source`.
+- Allocate a fresh object at each position when building trees. Reusing the
+  same node, child array or attribute record makes a tree invalid.
+- Reformat stored canonical source before checking it in strict mode. Language
+  0.3.1 chooses canonical escapes for delimiter runs, backslashes, character
+  references and literal openers. The earlier spellings still parse in normal mode.
+- Recheck quote levels, adjacent lists and direct labels (0.3.1 changes 1–3).
+  A blanks-only quote line is empty and can preserve the previous content level.
+  An outer empty quote line or an intervening footnote definition cannot separate
+  two lists of the same kind.
+- Compare the old and new trees of stored documents containing link or image
+  brackets. Backslash escapes, entities, code spans, inline math, bracketed
+  autolinks and MIB wrapper tags with their attributes protect their brackets.
+  For example, ``[a `]` b](u)`` now reads as a link. A label that formerly took
+  unescaped brackets into a superscript or subscript can expose a nested image
+  or a forbidden nested anchor. A wrapper that ends inside a token the label
+  search passed whole, including a superscript or subscript, now gives a syntax
+  error even when the opening bracket never commits to a link or image.
+  Reformatting alone can return identical bytes for a changed tree. In table
+  rows, a link such as `[^n](a|b)` now keeps pipes in its destination or
+  title inside one cell. [Link label boundaries](docs/PARSER.md#link-label-boundaries)
+- Set `maxNodes` explicitly if you relied on the former 100,000-node validation
+  or formatting limit. Parsing and writing share document limits of 100,000
+  Grid slots and 2,000,000 prefix units by default. Raising `maxMatrixSlots`
+  raises the default total to at least that value. An explicit
+  `maxTotalMatrixSlots` takes precedence. `maxSourceBytes` also bounds output.
+  Strict parsing, read-back and canonical checking apply the budgets to the
+  write and its reading.
+- Use `parse(source, { readBack: true })` when you need a writable tree from
+  tolerant input. Default parsing can succeed on a tree the writer rejects.
+  `checkCanonical` returns a correction only when it reads back as the same tree.
+
+The package exports its matrix, prefix and block-frame defaults.
+See the [parser contract](docs/PARSER_CONTRACT.md#resource-budgets).
+
 ## CommonMark / GFM import
 
 Converting existing CommonMark or GFM into Markanto is an explicit, lossy
@@ -113,9 +153,8 @@ npx markanto adopt  <file> --stdout   # attach durable identity (see docs/PARSER
 
 ## Guarantees
 
-- **One meaning ⇒ one surface.** `format(parse(s).document)` is idempotent, and
-  two surfaces with the same meaning format to the same bytes.
-- **Semantic round-trip.** `parse(format(ast))` reproduces the same semantic AST.
+- **Canonical output.** The [formatter domain and closure law](docs/INVARIANTS.md#valid-semantic-ast--formatter-domain)
+  specify the guarantees for accepted trees.
 - **Linear time.** Target O(n) parsing with a monotonic cursor; the property
   gate (`bun run soak`) includes a parser-linearity probe.
 - **Portability.** The architecture is written to be ported mechanically to

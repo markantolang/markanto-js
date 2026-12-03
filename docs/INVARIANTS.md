@@ -7,22 +7,34 @@ not make an object a valid Markanto semantic AST**.
 
 ## Valid semantic AST / formatter domain
 
-A valid semantic AST is a `Document` that satisfies every invariant below.
-The canonical formatter accepts only valid semantic ASTs. It must reject an
-invalid AST rather than guess, silently discard data, or emit source that
-parses to a different AST.
+For the reference implementation, Core validation accepts a shape-correct
+`Document` when the current writer can spell it and a normal reading of those
+bytes produces the same semantic tree. The invariants below describe the
+language rules and explain known failures. Satisfying the checklist alone
+does not establish that the current writer can produce a spelling.
 
-Required closure law:
+Default normal parsing may therefore return a tree that validation and formatting
+report as `invalid`. When no more specific rule explains a failed reading,
+the diagnostic starts with `the written source` and says whether parsing
+failed or produced another tree. For example, an ID introducer inside
+inline code can become part of a heading suffix when Text supplies the
+final closing brace.
+With `readBack: true`, normal parsing verifies the same spelling before
+returning `ok`. An accepted input can use any tolerated surface.
+
+For a successful Core validation of `A`, formatting at the same budget yields
+a source `S`. At that budget, equality below means semantic equality for trees
+and byte equality for source.
 
 ```text
-for every valid semantic AST A:
-parseStrict(format(A)) == A
+parse(S).document == parseStrict(S).document == A
+format(parse(S).document).source == S
 ```
-
-The formatter must additionally be byte-idempotent.
 
 ## Document
 
+- every object in a document (including child arrays and attribute records)
+  occurs at exactly one position in its tree
 - valid semantic AST contains no `ErrorBlock`
 - explicit block IDs are unique document-wide
 - every referenced footnote identifier has exactly one definition
@@ -58,15 +70,14 @@ The formatter must additionally be byte-idempotent.
 - adjacent `Text` siblings are coalesced into one `Text` node
 - literal delimiter-looking `Text` is valid; the formatter escapes any
   flanking `*`, `_`, `~~`, `--`, `++`, or `==` opener needed to keep it literal
-- whitespace tolerated immediately before a footnote reference is source trivia
-  and is absent from the semantic AST
+- spaces and tabs tolerated immediately before a footnote reference are source
+  trivia. A Text node ending in either directly before a reference is invalid
 - `CommentBlock.value` contains no literal `-->`
 - `InlineMath.value` is non-empty, contains no LF, and contains no literal
   closing sequence `` `$ ``
 - `Sup.value` is non-empty, contains no Unicode whitespace, and contains no `^`
 - `Sub.value` is non-empty, contains no Unicode whitespace, and contains no `~`
-- in table-cell content, at any depth, neither `Sup.value` nor `Sub.value`
-  contains `\` directly before `|` (spec §12.3)
+- literal inline values at any depth in a cell obey the [table pipe rule](PARSER.md#table-row-boundaries) (§12.3)
 - `CodeBlock.lang`, when present, is non-empty and whitespace-free; `math` is
   represented by `MathBlock`, not `CodeBlock`; it contains no backtick because
   canonical code fences use backticks
@@ -131,7 +142,8 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 ## Quotes
 
 - `QuoteRegion.children` is non-empty
-- the first `QuoteBlock` has `level == 1`
+- the first `QuoteBlock` has `level == 1` even when the quote begins with empty lines
+- a line containing only ASCII spaces or tabs after its quote prefix cannot open a deeper level
 - depth may stay equal or decrease by any amount; it rises by at most one at a time
 - every `QuoteBlock.level >= 1`
 - quote content contains no Markanto container
@@ -141,6 +153,8 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 ## Lists
 
 - adjacent same-kind lists require an ID on the first list to keep their boundary
+- a footnote definition leaves its preceding and following document blocks adjacent
+- an empty outer quote line contributes no block between lists at the same quote level
 - an untasked item cannot begin with a link whose opening label is a task marker
 - list has at least one item
 - each item begins with a non-empty paragraph
@@ -179,6 +193,10 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 - a continuation line consisting of a single image, or beginning with a typed
   download, cannot rely on escaping the resource opener to remain a paragraph
 - fixed raw tokens in a label or wrapper must leave its enclosing closer intact
+- link labels and image alts use the [label boundary rules](PARSER.md#link-label-boundaries).
+  A superscript or subscript with an unpaired bracket has no spelling in the label's
+  sequence. An intervening metadata span, emphasis or strong emphasis supplies
+  a separate sequence through its tags
 - a wrapper may not directly contain another wrapper of the same semantic kind
 - a `Link` label and an image alt contain no nested `Link`, no `Autolink`, and
   no `FootnoteReference` at any depth (each would produce a nested anchor); a
@@ -190,14 +208,14 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 - metadata span has at least one permitted attribute
 - in normal mode an unmatched baseline or Markanto paired-delimiter frame is
   literal `Text`; strict mode accepts only its escaped canonical surface
-- a `Deletion` / `Obsolete` / `Insert` / `Mark` immediately adjacent to a `Text`
-  whose facing character is a word character (letter, digit, `_`) has no
-  canonical surface: the `--` / `++` / `==` / `~~` opener and closer are only
-  recognised next to whitespace or non-word punctuation (GFM-style flanking).
-  The `Obsolete` opener additionally has none when the preceding `Text` ends in
-  `-` (the `---` three-run rule). The parser never emits these adjacencies and
-  `validate` / `format` reject them. `Em` / `Strong` in the same position fall
-  back to the `<i>` / `<b>` wrapper form instead.
+- a `Deletion` / `Obsolete` / `Insert` / `Mark` whose delimiter flanks only
+  through an escape or a character reference is valid. This occurs beside a
+  `Text` whose facing character is a word character or whitespace, and for an
+  `Obsolete` after a `Text` that ends in `-` (the `---` three-run rule). The writer spells that
+  one character after a backslash where that makes the delimiter read
+  (`==a==\_b`), else as a character reference (`&#97;==b==`, `==&nbsp;b==`,
+  `x&#45;--a--`). Two `Obsolete` spans side by side have no spelling. `Em` /
+  `Strong` in the same position use the `<i>` / `<b>` wrapper form instead.
 
 ## Resources
 
@@ -227,7 +245,7 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 - `TableCell` is positional and stores no `column`, `rowSpan`, or `colSpan` geometry
 - table cells contain single-line inline content only
 - exact-cell `^` and `<` have no table-span semantics; they are ordinary inline/literal cell input
-- escaped `\|` and pipes inside complete atomic inline tokens are not column delimiters
+- each cell is one inline sequence after the [row cut](PARSER.md#table-row-boundaries)
 
 ## Links
 
@@ -247,13 +265,22 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 
 ## Canonicalization
 
-- every valid semantic AST has a representable canonical surface; headerless 1x1 Grid is excluded for this reason
-- strict output parses to same semantic AST
-- formatter is byte-idempotent
 - tolerated forms converge on canonical form
-- when one escape neutralizes a multi-character structural marker, the canonical escape is the leftmost effective character
+- when one escape neutralizes a multi-character structural marker, the
+  canonical escape is on the leftmost effective character
+- every literal delimiter the reader would open in its scope is escaped,
+  including immediately before an inline code span. A star followed by a
+  space stays plain. A paragraph containing one backslash writes that
+  backslash followed by LF
+- within a run of one delimiter character, canonical output uses the fewest
+  escapes that preserve its Text and open no unplanned frame. Among equal
+  counts it uses the leftmost effective escapes. The minimum applies to each
+  delimiter run and each opener independently, in right-to-left writing order
 - source-semantic choices such as container form are preserved
 - canonical attribute keys and unused footnotes use locale-independent ASCII order
-- document-initial U+FEFF in Text is written as `&#xfeff;`. An initial lined
+- where a character has to be written as a reference, the reference is its
+  name where the table has one (the shortest, and among those of that length
+  the last in ASCII order), else decimal. Examples include `&lt;`, `&nbsp;` and `&#97;`
+- document-initial U+FEFF in Text is written as `&#65279;`. An initial lined
   container TYPE starting with U+FEFF has no such spelling
 - strict byte input rejects BOM and CRLF as noncanonical; normal mode may normalize them

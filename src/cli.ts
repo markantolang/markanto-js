@@ -7,13 +7,13 @@ import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { Diagnostic } from './diagnostics.ts';
-import { format } from './formatter/format.ts';
-import { checkCanonical } from './parser/check-canonical.ts';
+import { compareCanonical } from './parser/canonical.ts';
 import { parse } from './parser/parse.ts';
 import type { IdGenerator } from './ast.ts';
 import type { AnnotatedPoint, ParseResult } from './parser-contract.ts';
 import { adoptDocument } from './validator/adopt.ts';
-import { validate } from './validator/validate.ts';
+import { format } from './formatter/format.ts';
+import { checkSpelling } from './validator/validate.ts';
 
 export interface CommandResult {
   readonly output: string;
@@ -49,13 +49,6 @@ export function runCheck(source: string, options: CheckOptions = {}): CommandRes
   if (parsed.status !== 'ok') {
     return { output: diagnostics.output.length > 0 ? diagnostics.output : statusError(parsed.status, 'parse'), exitCode: 1 };
   }
-  if (options.strict === true) {
-    const canonical = checkCanonical(source);
-    const checked = collectDiagnostics(canonical.diagnostics);
-    if (canonical.status !== 'canonical') {
-      return { output: checked.output.length > 0 ? checked.output : statusError(canonical.status === 'resource' ? 'resource' : 'invalid', 'canonical check'), exitCode: 1 };
-    }
-  }
   return { output: diagnostics.output, exitCode: diagnostics.hasErrors ? 1 : 0 };
 }
 
@@ -65,16 +58,12 @@ export function runFormat(source: string, options: FormatOptions = {}): CommandR
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
-  const validated = validate(parsed.document);
-  output = appendDiagnostics(output, validated.diagnostics);
-  if (validated.status !== 'ok') return { output: output.length > 0 ? output : statusError(validated.status, 'validation'), exitCode: 1 };
-
-  const formatted = format(parsed.document);
+  const formatted = checkSpelling(parsed.document, {});
   output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 
   if (options.check === true) {
-    const canonical = checkCanonical(source);
+    const canonical = compareCanonical(source, formatted.source);
     output = appendDiagnostics(output, canonical.diagnostics);
     if (canonical.status !== 'canonical') {
       if (canonical.diagnostics.length === 0) output = appendOutput(output, 'error[noncanonical]: file is not canonical');
@@ -91,7 +80,8 @@ export function runAdopt(source: string, options: AdoptOptions = {}): CommandRes
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
-  const validated = validate(parsed.document);
+  // Check before invoking the caller’s ID generator; adoption changes the spelling.
+  const validated = checkSpelling(parsed.document, {});
   output = appendDiagnostics(output, validated.diagnostics);
   if (validated.status !== 'ok') return { output: output.length > 0 ? output : statusError(validated.status, 'validation'), exitCode: 1 };
 
@@ -101,8 +91,8 @@ export function runAdopt(source: string, options: AdoptOptions = {}): CommandRes
   } catch (error) {
     return { output: appendOutput(output, `error[semantic]: ${error instanceof Error ? error.message : String(error)}`), exitCode: 1 };
   }
-  const formatted = format(adopted.document);
-  output = appendDiagnostics(output, formatted.diagnostics);
+  const formatted = adopted.addedIds ? format(adopted.document) : validated;
+  if (adopted.addedIds) output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 
   if (options.check === true && formatted.source !== source) {

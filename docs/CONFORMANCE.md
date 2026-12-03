@@ -66,15 +66,10 @@ Fixture IDs/names should remain stable across the TypeScript and Rust runners.
 When `semanticAst` is present it is normative expected document meaning, not an
 illustrative example. `scripts/validate-corpus.mjs` recursively validates the
 snapshot against the structural shape and major serializability/context
-invariants. Once the reference parser/formatter exists, every snapshot case must
-also satisfy:
-
-```text
-parseNormal(source) == semanticAst
-parseStrict(canonical) == semanticAst
-parseStrict(format(semanticAst)) == semanticAst
-format(semanticAst) == canonical
-```
+invariants. Every snapshot case must satisfy the
+[writer closure law](INVARIANTS.md#valid-semantic-ast--formatter-domain).
+Normal parsing of `source` must produce `semanticAst`, and formatting that
+snapshot must produce the fixture's `canonical` bytes.
 
 A fixture may not be changed merely to make an implementation pass; changes
 must be justified against the specification and recorded in review history.

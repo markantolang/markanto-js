@@ -235,19 +235,24 @@
       }
     },
     {
-      "id": "table.direct-link-pipe-atomic",
+      "id": "table.direct-link-pipe-splits-body",
       "spec": "12.5",
       "source": "| Link | Value |\n| --- | --- |\n| [x](https://example.org/a|b) | y |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| Link | Value |\n| --- | --- |\n| [x](https://example.org/a\\|b) | y |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
@@ -345,19 +350,24 @@
       }
     },
     {
-      "id": "table.inline-code-pipe-atomic",
+      "id": "table.inline-code-cut-in-body",
       "spec": "12.3",
       "source": "| A | B |\n| --- | --- |\n| `x|y` | z |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| `x\\|y` | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
@@ -681,19 +691,24 @@
       }
     },
     {
-      "id": "table.pipe-inside-link-not-delimiter",
+      "id": "table.pipe-inside-link-splits-header",
       "spec": "12.3",
       "source": "| [t](/x?a|b) | y |\n| --- | --- |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| [t](/x?a\\|b) | y |\n| --- | --- |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
@@ -701,18 +716,65 @@
       }
     },
     {
-      "id": "table.pipe-inside-metadata-wrapper-not-delimiter",
+      "id": "table.quoted-attribute-escaped-pipe",
       "spec": "12.3",
-      "source": "| <m data-x=\"</m>|x\">z</m> | y |\n| --- | --- |\n",
+      "source": "| <m data-x=\"</m>\\|x\">z</m> | y |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "| <m data-x=\"</m>|x\">z</m> | y |\n| --- | --- |\n"
+          "canonical": "| <m data-x=\"</m>\\|x\">z</m> | y |\n| --- | --- |\n"
         },
         "strict": {
           "valid": true,
-          "canonical": "| <m data-x=\"</m>|x\">z</m> | y |\n| --- | --- |\n"
+          "canonical": "| <m data-x=\"</m>\\|x\">z</m> | y |\n| --- | --- |\n"
         }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "metadataSpan",
+                      "attrs": {
+                        "dataAttrs": {
+                          "x": "</m>|x"
+                        }
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "z"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "y"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
       }
     },
     {
@@ -742,104 +804,42 @@
       "notes": "Tables participate in the document-wide durable block-ID relation."
     },
     {
-      "id": "tables.delimiter.pipe-in-autolink-atomic",
+      "id": "tables.delimiter.cut-autolink",
       "spec": "12.3",
       "source": "| A | B |\n| --- | --- |\n| <https://x.org/a|b> | z |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| <https://x.org/a\\|b> | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
         }
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "table",
-            "alignments": [
-              "default",
-              "default"
-            ],
-            "head": {
-              "type": "tableRow",
-              "cells": [
-                {
-                  "type": "tableCell",
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "A"
-                    }
-                  ]
-                },
-                {
-                  "type": "tableCell",
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "B"
-                    }
-                  ]
-                }
-              ]
-            },
-            "body": [
-              {
-                "type": "tableRow",
-                "cells": [
-                  {
-                    "type": "tableCell",
-                    "children": [
-                      {
-                        "type": "autolink",
-                        "kind": "url",
-                        "value": "https://x.org/a|b"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "tableCell",
-                    "children": [
-                      {
-                        "type": "text",
-                        "value": "z"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "footnotes": []
       }
     },
     {
-      "id": "tables.delimiter.pipe-in-code-atomic",
+      "id": "tables.delimiter.escaped-pipe-in-code",
       "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `a|b` | z |\n",
+      "source": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n",
       "expect": {
         "normal": {
           "valid": true,
           "canonical": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n"
         }
       },
       "semanticAst": {
@@ -905,22 +905,17 @@
       }
     },
     {
-      "id": "tables.delimiter.pipe-in-image-atomic",
+      "id": "tables.delimiter.escaped-pipe-in-image",
       "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| ![a|b](i.png) | z |\n",
+      "source": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n",
       "expect": {
         "normal": {
           "valid": true,
           "canonical": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n"
         }
       },
       "semanticAst": {
@@ -992,13 +987,13 @@
       }
     },
     {
-      "id": "tables.delimiter.pipe-in-m-wrapper-atomic",
+      "id": "tables.delimiter.escaped-pipe-in-quoted-attribute",
       "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <m data-x=\"a|b\">t</m> | z |\n",
+      "source": "| A | B |\n| --- | --- |\n| <m data-x=\"a\\|b\">t</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| <m data-x=a|b>t</m> | z |\n"
+          "canonical": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n"
         },
         "strict": {
           "valid": false,
@@ -1083,22 +1078,17 @@
       }
     },
     {
-      "id": "tables.cell.autolink-pipe-atomic",
+      "id": "tables.cell.escaped-autolink-pipe",
       "spec": "12.3",
-      "source": "| <https://x.org/a|b> | y |\n| --- | --- |\n",
+      "source": "| <https://x.org/a\\|b> | y |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
           "canonical": "| <https://x.org/a\\|b> | y |\n| --- | --- |\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "| <https://x.org/a\\|b> | y |\n| --- | --- |\n"
         }
       },
       "semanticAst": {
@@ -1141,7 +1131,7 @@
       }
     },
     {
-      "id": "tables.cell.inline-image-atomic",
+      "id": "tables.cell.inline-image",
       "spec": "12.3",
       "source": "| ![alt](i.png) | b |\n| --- | --- |\n| 1 | 2 |\n",
       "expect": {
@@ -1620,22 +1610,17 @@
       }
     },
     {
-      "id": "tables.delimiter.pipe-in-link-title",
+      "id": "tables.delimiter.escaped-pipe-in-link-title",
       "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| [x](a \"ti|tle\") | z |\n",
+      "source": "| A | B |\n| --- | --- |\n| [x](a \"ti\\|tle\") | z |\n",
       "expect": {
         "normal": {
           "valid": true,
           "canonical": "| A | B |\n| --- | --- |\n| [x](a \"ti\\|tle\") | z |\n"
         },
         "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
+          "valid": true,
+          "canonical": "| A | B |\n| --- | --- |\n| [x](a \"ti\\|tle\") | z |\n"
         }
       },
       "semanticAst": {
@@ -2326,12 +2311,22 @@
       "source": "| A | B |\n| --- | --- |\n| `a\\\\|b` | z |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| `a\\\\|b` | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| `a\\\\|b` | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         }
       }
     },
@@ -2605,19 +2600,24 @@
       }
     },
     {
-      "id": "tables.delimiter.raw-pipe-in-metadata-span-noncanonical",
+      "id": "tables.delimiter.cut-metadata-span",
       "spec": "12.4",
       "source": "| A | B |\n| --- | --- |\n| <m lang=de>t|u</m> | z |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| <m lang=de>t\\|u</m> | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
@@ -2625,17 +2625,17 @@
       }
     },
     {
-      "id": "tables.cell.metadata-attribute-pipe-as-written",
+      "id": "tables.cell.escaped-pipe-in-bare-attribute",
       "spec": "12.4",
-      "source": "| A | B |\n| --- | --- |\n| <m data-x=a|b>t</m> | z |\n",
+      "source": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| <m data-x=a|b>t</m> | z |\n"
+          "canonical": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n"
         },
         "strict": {
           "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| <m data-x=a|b>t</m> | z |\n"
+          "canonical": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n"
         }
       },
       "semanticAst": {
@@ -2896,9 +2896,9 @@
       }
     },
     {
-      "id": "tables.delimiter.double-backslash-pipe-in-sup-splits",
+      "id": "tables.delimiter.sup-backslash-value-before-pipe",
       "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| x^a\\\\|b^ | z |\n",
+      "source": "| A | B |\n| --- | --- |\n| x^a\\\\\\|b^ | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3225,84 +3225,28 @@
       }
     },
     {
-      "id": "tables.delimiter.raw-pipe-in-code-noncanonical",
+      "id": "tables.delimiter.cut-code",
       "spec": "12.4",
       "source": "| A | B |\n| --- | --- |\n| `a|b` | z |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
         }
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "table",
-            "alignments": [
-              "default",
-              "default"
-            ],
-            "head": {
-              "type": "tableRow",
-              "cells": [
-                {
-                  "type": "tableCell",
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "A"
-                    }
-                  ]
-                },
-                {
-                  "type": "tableCell",
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "B"
-                    }
-                  ]
-                }
-              ]
-            },
-            "body": [
-              {
-                "type": "tableRow",
-                "cells": [
-                  {
-                    "type": "tableCell",
-                    "children": [
-                      {
-                        "type": "inlineCode",
-                        "value": "a|b"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "tableCell",
-                    "children": [
-                      {
-                        "type": "text",
-                        "value": "z"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "footnotes": []
       }
     },
     {
@@ -3466,19 +3410,24 @@
       }
     },
     {
-      "id": "tables.delimiter.raw-pipe-in-link-destination-noncanonical",
-      "spec": "12.4",
+      "id": "tables.delimiter.raw-pipe-in-link-destination-splits",
+      "spec": "12.3",
       "source": "| A | B |\n| --- | --- |\n| [x](a|b) | z |\n",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| [x](a\\|b) | z |\n"
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         },
         "strict": {
           "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
               "severity": "error"
             }
           ]
@@ -3560,6 +3509,1223 @@
                     ]
                   }
                 ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.escape.independent-cell-close",
+      "spec": "10.8",
+      "source": "| [ | \\](u) |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [ | ](u) |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "["
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "](u)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.before-label-pairing",
+      "spec": "12.3",
+      "source": "| [a | b](u) |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [a | b](u) |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "| [a | b](u) |\n| --- | --- |\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "[a"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b](u)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.before-bare-url",
+      "spec": "12.3",
+      "source": "| https://x.org/a|b |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <https://x.org/a> | b |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "autolink",
+                      "kind": "url",
+                      "value": "https://x.org/a"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.bare-url-between-brackets",
+      "spec": "12.3",
+      "source": "| [ | https://x.org/a[ | ](u) |\n| --- | --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [ | <https://x.org/a[> | ](u) |\n| --- | --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "["
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "autolink",
+                      "kind": "url",
+                      "value": "https://x.org/a["
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "](u)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.bare-url-column-count",
+      "spec": "12.3",
+      "source": "| [ | https://x.org/a[ | ](u) |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.scripts-between-brackets",
+      "spec": "12.3",
+      "source": "| \\[ | ^]^a^[^ | ~](u)~ |\n| --- | --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [ | ^]^a^[^ | ~](u)~ |\n| --- | --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "["
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "sup",
+                      "value": "]"
+                    },
+                    {
+                      "type": "text",
+                      "value": "a"
+                    },
+                    {
+                      "type": "sup",
+                      "value": "["
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "sub",
+                      "value": "](u)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.emphasis-scripts-and-link",
+      "spec": "12.3",
+      "source": "| \\[ | *^]^~](u)~*^[^(u) | [\\^n]~](u)~[\\[a\\](u)](v) |\n| --- | --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [ | *^]^~](u)~*^[^(u) | [\\^n]~](u)~[\\[a\\](u)](v) |\n| --- | --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "["
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "em",
+                      "children": [
+                        {
+                          "type": "sup",
+                          "value": "]"
+                        },
+                        {
+                          "type": "sub",
+                          "value": "](u)"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "sup",
+                      "value": "["
+                    },
+                    {
+                      "type": "text",
+                      "value": "(u)"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "[^n]"
+                    },
+                    {
+                      "type": "sub",
+                      "value": "](u)"
+                    },
+                    {
+                      "type": "link",
+                      "href": "v",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "[a](u)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.cut-code-in-header",
+      "spec": "12.3",
+      "source": "| `a|b` |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.cut-emphasis-wrapper",
+      "spec": "12.3",
+      "source": "| <i>a|b</i> |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.cut-inline-math",
+      "spec": "12.3",
+      "source": "| $`a|b`$ |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.cut-bare-attribute",
+      "spec": "12.3",
+      "source": "| <m data-x=a|b>t</m> |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.cut-quoted-attribute",
+      "spec": "12.3",
+      "source": "| <m data-x=\"a|b\">t</m> |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.backticks-in-destinations",
+      "spec": "12.3",
+      "source": "| [a](\\`) | [b](\\`) |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [a](`) | [b](`) |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "link",
+                      "href": "`",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "a"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "link",
+                      "href": "`",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.cut-after-bare-url-backtick",
+      "spec": "12.3",
+      "source": "| https://x.org/`a | b` |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.backticks-in-bare-url-and-text",
+      "spec": "12.3",
+      "source": "| https://x.org/`a | b\\` |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <https://x.org/`a> | b\\` |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "autolink",
+                      "kind": "url",
+                      "value": "https://x.org/`a"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b`"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.backslash-before-attribute-pipe",
+      "spec": "12.3",
+      "source": "| <m data-x=\"x\\\\\\|y\">t</m> | z |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <m data-x=\"x\\\\\\|y\">t</m> | z |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "| <m data-x=\"x\\\\\\|y\">t</m> | z |\n| --- | --- |\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "metadataSpan",
+                      "attrs": {
+                        "dataAttrs": {
+                          "x": "x\\|y"
+                        }
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "t"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "z"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.paired-backslashes",
+      "spec": "12.3",
+      "source": "| a \\\\| b | c |\n| --- | --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| a \\ | b | c |\n| --- | --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "a \\"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "c"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.cut-url-angle",
+      "spec": "12.3, 13.2",
+      "source": "|<https://x.org/a|c|\n|-|-|\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <<https://x.org/a> | c |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "<"
+                    },
+                    {
+                      "type": "autolink",
+                      "kind": "url",
+                      "value": "https://x.org/a"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "c"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.cut-url-angle-padded",
+      "spec": "12.3, 13.2",
+      "source": "| <https://x.org/a | c |\n|-|-|\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <<https://x.org/a> | c |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "<"
+                    },
+                    {
+                      "type": "autolink",
+                      "kind": "url",
+                      "value": "https://x.org/a"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "c"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.delimiter.cut-email-angle",
+      "spec": "12.3, 13.2",
+      "source": "|<a@b|c.de>|\n|-|-|\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <a@b | c.de> |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "<a@b"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "c.de>"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.cell.bare-url-escaped-pipe",
+      "spec": "12.3",
+      "source": "| https://x.org/a\\|b |\n| --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| <https://x.org/a\\|b> |\n| --- |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "autolink",
+                      "kind": "url",
+                      "value": "https://x.org/a|b"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.cell.paired-backslash-in-link-text",
+      "spec": "12.3",
+      "source": "| a\\\\\\|b | [a\\\\\\|b](u) |\n| --- | --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| a\\\\\\|b | [a\\\\\\|b](u) |\n| --- | --- |\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "| a\\\\\\|b | [a\\\\\\|b](u) |\n| --- | --- |\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "a\\|b"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "link",
+                      "href": "u",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "a\\|b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.cell.paired-backslash-in-target-and-title",
+      "spec": "12.3",
+      "source": "| [x](a\\\\\\|b \"c\\\\\\|d\") |\n| --- |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| [x](a\\\\\\|b \"c\\\\\\|d\") |\n| --- |\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "| [x](a\\\\\\|b \"c\\\\\\|d\") |\n| --- |\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "link",
+                      "href": "a\\|b",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "x"
+                        }
+                      ],
+                      "title": "c\\|d"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "table.paragraph.separator-after-paired-backslashes",
+      "spec": "12.3",
+      "source": "a \\\\\\| b\n--- | ---\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "a \\\\| b\n\\--- | ---\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "a \\| b"
+              },
+              {
+                "type": "softBreak"
+              },
+              {
+                "type": "text",
+                "value": "--- | ---"
               }
             ]
           }

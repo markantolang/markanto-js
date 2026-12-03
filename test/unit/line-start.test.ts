@@ -37,7 +37,7 @@ test('a line has one classification, in the order of spec 15.1', () => {
 test('dispatch rejects a line owned by the enclosing sequence', () => {
   const source = openSource(' \n');
   const state = { text: source.text, annotations: createSourceAnnotationBuilder(source), inlineWork: workFor(source.text),
-    matrixLimit: 1, frameLimit: 1, onAdvisory() {} };
+    matrixLimit: 1, remainingSlots: 1, remainingPrefixes: 1, frameLimit: 1, onAdvisory() {} };
   const scope = { context: 'document' } as const;
   const blank = lineStart(source.text, source.lines.current!, null, scope, 'first');
   assert.throws(() => recognizeBlock(source.lines, state, scope, blank, undefined), /block dispatch was given a blank line/u);

@@ -1,134 +1,158 @@
-/**
- * Pure semantic-AST validator (spec §5, §6, §7.5, §11, `docs/INVARIANTS.md`).
- *
- * `validate()` runs three passes, all with explicit work stacks so a
- * source-controlled AST depth yields `resource`, never a host stack overflow:
- *
- *  1. `checkShape` — a total, closed structural check: known `type`, exact key
- *     set, correct field types, no `null` where a node belongs.
- *  2. the document-wide relations — block-ID grammar / uniqueness / scope, the
- *     footnote reference relation, `identity: 'required'`, the `#anchor`
- *     advisory.
- *  3. block, inline and canonical representability constraints.
- */
 import type {
-  Block, Container, Document, DocumentBlock, Grid, GridRow, IdScope, List, QuoteRegion,
+  Block, Container, Document, DocumentBlock, Grid, GridRow, IdScope, List, QuoteRegion, ResourceBudget,
 } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
 import type { ContainerContext as Placement } from '../parser/blocks.ts';
 import { blockProblem, joinedLists } from './domain.ts';
-import { inlinePlanner, InlineFrameBudgetError } from '../formatter/inline.ts';
+import { inlinePlanner } from '../formatter/inline.ts';
 import { isIdentifier } from '../parser/block-id.ts';
 import { collectFootnoteReferences, canonicalFootnoteOrder } from '../parser/footnotes.ts';
-import { exceedsGridMatrixBudget } from '../parser/grid.ts';
-import type { ValidationOptions, ValidationResult } from '../parser-contract.ts';
-import { InlineWork, inlineWorkLimit, InlineWorkExceeded } from '../parser/inline/work.ts';
-import { checkShape, DEFAULT_VALIDATION_BUDGET } from './shape.ts';
+import type { CanonicalFormatResult, ValidationOptions, ValidationResult } from '../parser-contract.ts';
+import { InlineWork, inlineWorkLimit } from '../parser/inline/work.ts';
+import { checkShape } from './shape.ts';
+import { writeDocument } from '../formatter/write.ts';
+import { prefixLimit, totalMatrixLimit, matrixSlotLimit, checkMatrixSlots, resourceFailure } from '../shared/resource.ts';
+import { prefixUnits } from '../shared/line-prefixes.ts';
+import { parse } from '../parser/parse.ts';
+import { semanticDocumentEquals } from '../semantic-equality.ts';
 
 export function validate(document: Document, options: ValidationOptions = {}): ValidationResult {
-  const shape = checkShape(document, options.resourceBudget);
-  if (shape.status !== 'ok') return shape;
-  return checkDocument(document, options, false, new InlineWork(inlineWorkLimit(shape.surfaceUnits)));
+  const { status, diagnostics } = checkSpelling(document, options);
+  return { status, diagnostics };
 }
 
-/** The writer checks inline pieces and Grid geometry while emitting them. Its structural
- * frame budget counts open blocks, independently of the number of AST helper records. */
-export function checkDocument(document: Document, options: ValidationOptions, writing: boolean, work: InlineWork): ValidationResult {
+/** Bound the tree, write it, and compare the normal reading. A caller that just
+ * parsed identical bytes supplies that reading as the witness. Relations add
+ * advisories and profile errors; domain rules explain failed spellings. */
+export function checkSpelling(document: Document, options: ValidationOptions, parsedSource?: string): CanonicalFormatResult {
   try {
-    return documentRelationsAndDomain(document, options, writing, work);
+    const budget = options.resourceBudget;
+    const shape = checkShape(document, budget);
+    if (shape.status !== 'ok') return shape;
+    if (document.type !== 'document') return invalid('not a document');
+    checkMatrixSlots(shape.maxGridSlots, shape.totalGridSlots, matrixSlotLimit(budget), totalMatrixLimit(budget));
+    const limit = prefixLimit(budget);
+    let prefixes = 0;
+    for (const block of document.children) prefixes += prefixUnits(block, limit - prefixes);
+    const work = new InlineWork(inlineWorkLimit(shape.surfaceUnits + prefixes));
+    if (shape.inlineProblem) {
+      const diagnostics: Diagnostic[] = [];
+      documentRelations(document, options, work, diagnostics, true);
+      diagnostics.push(diagnostic('semantic', 'error', { message: shape.inlineProblem }));
+      return { status: 'invalid', diagnostics };
+    }
+    const written = writeDocument(document, work, budget);
+    const spelling = written.status === 'ok' && written.source !== parsedSource
+      ? readSpelling(document, written, budget) : written;
+    if (spelling.status === 'resource' || parsedSource !== undefined && spelling.status === 'ok') return spelling;
+
+    const diagnostics: Diagnostic[] = [];
+    const explained = documentRelations(document, options, work, diagnostics, spelling.status === 'invalid');
+    if (spelling.status === 'invalid') {
+      const reasons = domainDiagnostics(document, work);
+      for (const reason of reasons) diagnostics.push(reason);
+      if (!explained && !reasons.length) diagnostics.push(...spelling.diagnostics);
+      return { status: 'invalid', diagnostics };
+    }
+    if (diagnostics.some(entry => entry.severity === 'error')) return { status: 'invalid', diagnostics };
+    return { ...spelling, diagnostics };
   } catch (error) {
-    if (error instanceof InlineWorkExceeded) return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: error.message })] };
-    if (!(error instanceof InlineFrameBudgetError)) throw error;
-    return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: 'inline frame budget exceeded' })] };
+    return resourceFailure(error);
   }
 }
 
-function documentRelationsAndDomain(document: Document, options: ValidationOptions, writing: boolean, work: InlineWork): ValidationResult {
-  if (document.type !== 'document') return { status: 'invalid', diagnostics: [diagnostic('semantic', 'error', { message: 'not a document' })] };
-  if (exceedsGridMatrixBudget(document, options.resourceBudget)) {
-    return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: 'grid matrix slot budget exceeded' })] };
+function readSpelling(document: Document, written: Extract<CanonicalFormatResult, { status: 'ok' }>,
+  budget?: ResourceBudget): CanonicalFormatResult {
+  const read = parse(written.source, budget === undefined ? {} : { resourceBudget: budget });
+  if (read.status === 'resource') return { status: 'resource', diagnostics: read.diagnostics };
+  if (read.status === 'invalid') {
+    const message = read.diagnostics.find(entry => entry.severity === 'error')?.message;
+    return invalid(message ? 'the written source fails to parse: ' + message : 'the written source fails to parse');
   }
 
-  const diagnostics: Diagnostic[] = [];
+  // Shape and parse already bounded both trees. Equality's standalone budget
+  // counts fields and pending siblings, independently of AST nodes and depth.
+  const equal = semanticDocumentEquals(document, read.document, { maxNodes: Infinity, maxFrames: Infinity });
+  if (equal.status !== 'ok' || !equal.equal) return invalid('the written source reads back as another tree');
+  return written;
+}
 
-  // --- block-ID grammar + document-wide uniqueness + scope (spec §5, §6) --
+function invalid(message: string): Extract<CanonicalFormatResult, { status: 'invalid' }> {
+  return { status: 'invalid', diagnostics: [diagnostic('semantic', 'error', { message })] };
+}
+
+/** Core relations explain only a failed reading. Warnings and identity policy apply to either verdict. */
+function documentRelations(document: Document, options: ValidationOptions, work: InlineWork,
+  diagnostics: Diagnostic[], explain: boolean): boolean {
+  let explained = false;
+  function reason(message: string): void {
+    diagnostics.push(diagnostic('semantic', 'error', { message }));
+    explained = true;
+  }
   const ids = new Set<string>();
-  const register = (id: string): void => {
-    work.step(id.length);
-    if (!isIdentifier(id)) {
-      diagnostics.push(diagnostic('semantic', 'error', { message: `invalid block id {#${id}}` }));
-    } else if (ids.has(id)) {
-      diagnostics.push(diagnostic('semantic', 'error', { message: `duplicate block id {#${id}}` }));
-    } else {
-      ids.add(id);
-    }
-  };
   walkBlockScopes(document, (block, scope) => {
     const id = (block as { id?: string }).id;
     if (id === undefined) return;
-    if (scope.owner !== 'document' && scope.owner !== 'container') {
-      diagnostics.push(diagnostic('semantic', 'error', { message: `block id {#${id}} not permitted at ${scope.owner} scope` }));
-      return;
+    if (explain) {
+      work.step(id.length);
+      if (scope.owner !== 'document' && scope.owner !== 'container') {
+        reason(`block id {#${id}} not permitted at ${scope.owner} scope`);
+        return;
+      }
+      if (!isIdentifier(id)) { reason(`invalid block id {#${id}}`); return; }
+      if (ids.has(id)) reason(`duplicate block id {#${id}}`);
     }
-    register(id);
+    ids.add(id);
   });
 
-  // --- footnote reference relation (spec §11) ----------------------------
-  const definedCounts = new Map<string, number>();
-  for (const definition of document.footnotes) {
-    definedCounts.set(definition.identifier, (definedCounts.get(definition.identifier) ?? 0) + 1);
-  }
-  for (const [identifier, count] of definedCounts) {
-    if (count > 1) {
-      diagnostics.push(diagnostic('semantic', 'error', { message: `duplicate footnote definition [^${identifier}]` }));
+  if (document.footnotes.length || explain) {
+    const defined = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const { identifier } of document.footnotes) {
+      if (explain && defined.has(identifier)) duplicates.add(identifier);
+      defined.add(identifier);
+    }
+    for (const identifier of duplicates) reason(`duplicate footnote definition [^${identifier}]`);
+    const referenced = new Set(collectFootnoteReferences(document.children, work));
+    if (explain) for (const identifier of referenced) {
+      if (!defined.has(identifier)) reason(`footnote reference [^${identifier}] has no definition`);
+    }
+    for (const identifier of defined) {
+      if (!referenced.has(identifier)) {
+        diagnostics.push(diagnostic('advisory', 'warning', { message: `footnote definition [^${identifier}] is never referenced` }));
+      }
+    }
+    if (explain) {
+      const order = canonicalFootnoteOrder(referenced, document.footnotes);
+      if (order?.some((id, i) => id !== document.footnotes[i]!.identifier)) reason('noncanonical footnote order');
     }
   }
-  const referenced = new Set(collectFootnoteReferences(document.children, work));
-  for (const identifier of referenced) {
-    if (!definedCounts.has(identifier)) {
-      diagnostics.push(diagnostic('semantic', 'error', { message: `footnote reference [^${identifier}] has no definition` }));
-    }
-  }
-  for (const identifier of definedCounts.keys()) {
-    if (!referenced.has(identifier)) {
-      diagnostics.push(diagnostic('advisory', 'warning', { message: `footnote definition [^${identifier}] is never referenced` }));
-    }
-  }
-
-  // --- `identity: 'required'` profile (spec §6) --------------------------
   if (options.identity === 'required') {
     walkBlockScopes(document, (block, scope) => {
-      if (isIdRequired(block, scope) && (block as { id?: string }).id === undefined) {
+      if (isIdRequired(block, scope) && !('id' in block && block.id !== undefined)) {
         diagnostics.push(diagnostic('semantic', 'error', { message: `block id required at ${scope.owner} scope for ${block.type}` }));
       }
     });
   }
-
-  // --- document-anchor advisory (spec §5, §13) --------------------------
   for (const anchor of collectAnchorReferences(document, work)) {
-    if (!ids.has(anchor)) {
-      diagnostics.push(diagnostic('advisory', 'warning', { message: `link to unresolved document anchor #${anchor}` }));
-    }
+    if (!ids.has(anchor)) diagnostics.push(diagnostic('advisory', 'warning', { message: `link to unresolved document anchor #${anchor}` }));
   }
+  return explained;
+}
 
-  const order = canonicalFootnoteOrder(referenced, document.footnotes);
-  if (order?.some((id, i) => id !== document.footnotes[i]!.identifier)) {
-    diagnostics.push(diagnostic('semantic', 'error', { message: 'noncanonical footnote order' }));
-  }
+export function domainDiagnostics(document: Document, work: InlineWork): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
   const first = document.children[0];
   if (joinedLists(document.children) || first?.type === 'container' && first.form === 'lined' && first.containerType?.startsWith('\ufeff')) {
     diagnostics.push(diagnostic('semantic', 'error', { message: 'unrepresentable document boundary' }));
   }
-  const plan = writing ? undefined : inlinePlanner(options.resourceBudget?.maxFrames ?? DEFAULT_VALIDATION_BUDGET.maxFrames, work);
+  const plan = inlinePlanner(work);
   walkPlacedBlocks(document, (block, placement) => {
     const problem = blockProblem(block, placement, plan, work);
     if (problem !== null) diagnostics.push(diagnostic('semantic', 'error', { message: problem }));
   });
 
-  if (diagnostics.some((entry) => entry.severity === 'error')) {
-    return { status: 'invalid', diagnostics };
-  }
-  return { status: 'ok', diagnostics };
+  return diagnostics;
 }
 
 /**

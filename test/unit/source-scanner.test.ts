@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { InternalRangeError } from '../../src/index.ts';
 import {
   isAsciiBlank,
   isIdentifierChar,
@@ -15,7 +16,7 @@ test('peek does not move the cursor; advance is monotonic', () => {
   assert.equal(s.pos, 0);
   s.advance();
   assert.equal(s.pos, 1);
-  assert.throws(() => s.advance(-1), RangeError);
+  assert.throws(() => s.advance(-1), InternalRangeError);
 });
 
 test('honours slice bounds', () => {
@@ -26,7 +27,7 @@ test('honours slice bounds', () => {
   s.advance(10);
   assert.equal(s.pos, 5);
   assert.equal(s.atEnd, true);
-  assert.throws(() => new Scanner('abc', 2, 1), RangeError);
+  assert.throws(() => new Scanner('abc', 2, 1), InternalRangeError);
 });
 
 test('peekCodePoint and next walk scalar values', () => {
@@ -98,28 +99,29 @@ test('identifier predicate matches the shared grammar', () => {
 });
 
 test('rejects non-integer / negative offsets at every numeric entry point', () => {
-  assert.throws(() => new Scanner('abc', Number.NaN, 1), RangeError);
-  assert.throws(() => new Scanner('abc', 0.5, 2), RangeError);
-  assert.throws(() => new Scanner('abc', -1, 2), RangeError);
+  assert.throws(() => new Scanner('abc', Number.NaN, 1), InternalRangeError);
+  assert.throws(() => new Scanner('abc', 0.5, 2), InternalRangeError);
+  assert.throws(() => new Scanner('abc', -1, 2), InternalRangeError);
 
   const s = new Scanner('abcdef');
-  assert.throws(() => s.advance(Number.NaN), RangeError);
-  assert.throws(() => s.advance(Infinity), RangeError);
-  assert.throws(() => s.advance(1.5), RangeError);
-  assert.throws(() => s.peekUnit(-1), RangeError);
-  assert.throws(() => s.peekAscii(-2), RangeError);
-  assert.throws(() => s.consumedSince(-1), RangeError);
+  assert.throws(() => s.advance(Number.NaN), InternalRangeError);
+  assert.throws(() => s.advance(Infinity), InternalRangeError);
+  assert.throws(() => s.advance(1.5), InternalRangeError);
+  assert.throws(() => s.peekUnit(-1), InternalRangeError);
+  assert.throws(() => s.peekAscii(-2), InternalRangeError);
+  assert.throws(() => s.consumedSince(-1), InternalRangeError);
 
   s.advance(2);
-  assert.throws(() => s.consumedSince(5), RangeError); // ahead of the cursor
+  assert.throws(() => s.consumedSince(5), InternalRangeError); // ahead of the cursor
   assert.equal(s.pos, 2); // unchanged after every rejected call
 });
 
 test('primitive scanner-argument contracts are enforced', () => {
   const s = new Scanner('###');
-  assert.throws(() => s.scanRun(''), RangeError);
-  assert.throws(() => s.scanRun('##'), RangeError);
-  assert.throws(() => s.scanRun('é'), RangeError);
-  assert.throws(() => s.startsWith(''), RangeError);
-  assert.throws(() => new Scanner('(a)').scanBalanced(0x28, 0x28), RangeError);
+  assert.throws(() => s.scanRun(''), InternalRangeError);
+  assert.throws(() => s.scanRun('##'), InternalRangeError);
+  assert.throws(() => s.scanRun('é'), InternalRangeError);
+  assert.throws(() => s.startsWith(''), InternalRangeError);
+  assert.throws(() => new Scanner('x').startsWith('é'), InternalRangeError);
+  assert.throws(() => new Scanner('(a)').scanBalanced(0x28, 0x28), InternalRangeError);
 });

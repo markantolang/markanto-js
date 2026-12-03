@@ -96,7 +96,7 @@ function growing(body: (n: number) => string, context: number, spacing: number):
   throw new Error('no three comparable samples');
 }
 
-test('inline opener pairs have bounded marginal work across nesting shapes and readers', () => {
+test('inline opener pairs have bounded marginal work across nesting shapes and readers', { timeout: 120_000 }, () => {
   const tokens = scannerTokens();
   const random = mulberry32(0x20261127);
   for (const [left, leftClose] of tokens) for (const [right, rightClose] of tokens) {

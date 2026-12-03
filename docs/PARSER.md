@@ -85,22 +85,30 @@ their content after the structural spaces have been removed. The quote reader re
 postfix at the end of its region. An active cell boundary takes priority
 over an attribution. Attribution text extends to the physical line end.
 
+After a valid quote prefix, a remainder made up of ASCII spaces and tabs
+counts as empty for depth checking. The reader retains the remainder for literal
+blocks. The first content must be at level one. Each run of lines at one
+level contributes to the same sequence of quote blocks. When appending a
+list, the reader checks the preceding block and its level, including across
+an empty run at an outer level. At document scope the preceding block
+survives extraction of a footnote definition. Both checks use the validator's
+list-boundary predicate, which accounts for an ID on the preceding list.
+
 ## Inline scanner
 
 A run can cross the soft breaks of one paragraph. The cursor advances through
 all its scopes. At a complete link opener the reader pushes a scope for the
 label. At the end of that scope it attaches the link or image, then continues
 after its destination. Each scope owns its delimiter stack and recovery state.
+When an unmatched delimiter becomes Text, its children belong to the enclosing
+frame. The reader checks the exposed openers for direct same-kind nesting there.
 
 The run builds each requested boundary table in one descending sweep. The
 terminal cell supplies the answer at the end of input. Where ordinary text
 inherits the next closer, a bitmap selects the next relevant cell. A backtick
 opener also checks adjacency when computing its length.
 
-After structural starts, block recognition tests the next line for separator
-characters. Only a separator can confirm a header. `rowCells` finds the
-delimiting pipes outside complete atomic tokens for both headers and body
-rows (§12.3). `resourceLine` compares the leading primary and wrapper closer
+`resourceLine` compares the leading primary and wrapper closer
 with the logical line end (§4.4). It reads Unicode whitespace and whitespace
 entities forwards from the primary or wrapper. Padding at an outer edge
 makes a standalone primary an error. Padding between an image and the hard
@@ -112,36 +120,90 @@ Each reader takes the current logical line with its text range's inline tables.
 Consecutive text lines share these tables until a structural boundary, blank,
 suffix or physical gap. A table passes the first line it declines back to
 block dispatch. A paragraph passes back the interrupting line and its already
-recognised table or resource. The next reader uses those facts directly. A
-table cell shares the row's marker index and uses its own end when matching
-labels and metadata wrappers. A destination or quoted opener can otherwise
-finish beyond the delimiting pipe. Resource labels use the tables of their
-line. A paragraph with intervening quote or list prefixes reads a projected
-run and maps its annotations back to the physical source.
+recognised table or resource. The next reader uses those facts directly.
+Resource labels use the tables of their line. A paragraph with intervening
+quote or list prefixes reads a projected run and maps its annotations back
+to the physical source.
 
 | Lookup at a position | Cell contents |
 | --- | --- |
 | Backtick | Remaining opener length and start of the next full run of that length |
-| Label body | First closing bracket after skipping escapes, footnote references and complete nested groups |
+| Bare URL | Stop with and without an open bracket, and excess closing parentheses in the suffix |
 | Bare destination | Stop position, parenthesis balance and last escaped control |
 | Angle value or title | Stop position and last control, for each of `>`, `"`, `'` and `)` |
 | Blanks | First position after spaces and tabs |
-| Literal parenthesis | Bare balance and stop with whitespace permitted, for the writer |
 | Wrapper body | Matching closer start, separately for `<i>`, `<b>` and `<m>` |
 | Bracket autolink | Next `>` before another `<` |
 | Tag-like advisory | Next unescaped `>` |
 | Inline math | Next backtick-dollar closer |
 
-A bare `]` ends every open label whose nested group is incomplete. A code
-span inside a label or wrapper leaves the raw closer visible. Wrapper openers
-of the same kind nest. The wrapper table judges metadata openers on the run, even
-when a scope ends inside a quoted attribute. A cut, committed destination can
-need one scan of its prefix to choose the terminal diagnostic.
+### Table row boundaries
 
-The formatter also asks for label ends with Text-owned opening brackets masked.
-That table shares the run's destination stops. A kindless metadata body takes
-image attributes when one complete image fills it. Other bodies enter the
-ordinary inline scope.
+After structural starts, block recognition tests the next line for separator
+characters. Only a separator can confirm a header. For headers and body
+rows, `rowCells` walks the characters from the left. A backslash pairs with
+the next character. Each pipe outside a pair delimits a cell (§12.3).
+Thus `\|` keeps the pipe, while `\\|` ends the cell after an escaped
+backslash. Each trimmed cell has its own inline tables and empty bracket list.
+
+Code, math and wrappers cut by a delimiter are unclosed. A `<` whose `>`
+falls outside the cell is Text. When reporting an error, the row can check
+the failed opener against the remaining line to explain which pipe to escape.
+
+Within a cell, `\|` spells a pipe throughout. Text, link text, destinations,
+titles and quoted attributes read `\\` as one backslash, so `\\\|` spells
+a backslash and a pipe. Code spans, math, autolinks, superscripts and
+subscripts preserve their backslashes. A backslash directly before a pipe
+in any of those values has no cell spelling (§12.3).
+
+### Link label boundaries
+
+Bracket ownership lives in `src/parser/inline/brackets.ts`. For each block,
+cell or wrapper body, `BracketPass` reads from the left with an initially empty
+`OpenBrackets` stack. The walk resumes when the reader asks for an opener's
+fate or whether a bracket is open at a position (§10.5.1).
+
+1. Pass a backslash escape, entity, code span, inline math, bracketed autolink
+   or complete MIB wrapper whole. A wrapper body has its own sequence.
+2. Pass a footnote reference whole when its closing bracket has no immediate `(`.
+3. Push a `[` or `![` opener when its `[` does not begin a footnote reference.
+4. At `]`, pop one opener. With none, the bracket is text. With an opener and
+   an immediate `(`, read the destination and optional title. A malformed
+   group is an error. Without `(`, both brackets are text.
+5. While a bracket is open, a superscript or subscript can consume only
+   brackets paired within its payload. Each unescaped `]` must answer an
+   earlier unescaped `[` and all opens must be answered.
+6. While a bracket is open, a bare URL stops before either bracket.
+7. Other positions use ordinary inline recognition.
+
+Openers left at the end of the sequence are text.
+
+A wrapper's closing tag bounds every token in its content. A `](` in the body with
+no local opener and a bracket open around the wrapper raises a syntax error
+because the label would cross that boundary.
+Paired delimiters close within their label or outside it. The reader applies
+the nested-anchor and nonempty-link restrictions to the resulting label.
+
+The standalone resource recognizer asks the pass for the primary opener's
+fate. Grid separator recognition uses the same bracket step while it follows
+multiline code spans.
+
+At the start of paragraph or footnote content, `definitionLabelClose` reads
+the raw reference label before inline recognition (§10.5). It admits up to
+999 characters including line endings, with some non-whitespace content
+and no unescaped brackets. An immediate colon triggers the advisory unless
+the label is a footnote identifier preceded by a caret.
+
+Wrapper openers of the same kind nest. The wrapper table judges metadata
+openers on the run, even when a scope ends inside a quoted attribute. For a
+bare destination cut by the scope end, its indexed stop establishes the
+fault. Only a reader reporting the diagnostic scans the visible prefix to
+distinguish unbalanced parentheses, a control character and a missing closer.
+
+The formatter uses these operations in its [bracket plan](../src/formatter/README.md).
+
+A kindless metadata body takes image attributes when one complete image
+fills it. Other bodies enter the ordinary inline scope.
 
 ## RE2 compatibility
 
@@ -174,7 +236,9 @@ does its semantic AST satisfy invariants?"
 Canonical checker answers: "was the accepted source already canonical?"
 
 Keep these concerns distinct even when one pass can cheaply collect data for all
-three.
+three. A normal parse with `readBack: true` ends with the formatter's checked
+spelling. It accepts a tolerated input whose canonical spelling reads back
+to its tree. Strict parsing also compares the spelling to the input.
 
 ## Recovery
 

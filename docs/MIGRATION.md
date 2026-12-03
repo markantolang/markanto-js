@@ -61,7 +61,7 @@ drop; do **not** ask Core to keep them.
 | `<f>`/`<v>`/`<au>`/`<e>` wrappers | folded into `<m>` (MIB) and the typed block resources `imageBlock`/`videoBlock`/`audioBlock`/`embedBlock` | renderer reads the typed block nodes; wrapper tag names are gone from source |
 | `<em>`/`<strong>` wrapper tags | `<i>`/`<b>` map to `Em`/`Strong` | source rewrite; AST nodes unchanged |
 | Sup/Sub with inline children | `Sup`/`Sub` carry an atomic `value: string` (no children) | flatten |
-| container discriminators / old `containerType` semantics | `form: 'lined' | 'fenced'`; `containerType` is opaque author vocabulary with no Core meaning | do not switch renderer behaviour on TYPE spelling except as an explicit theme convention |
+| container discriminators / old `containerType` semantics | `form: 'lined' \| 'fenced'`; `containerType` is opaque author vocabulary with no Core meaning | do not switch renderer behaviour on TYPE spelling except as an explicit theme convention |
 | automatic parser-assigned block IDs | IDs only from explicit `{#id}` (spec §5); adoption is separate tooling (`adoptDocument`) | if the renderer needs an id per block, derive it from the sidecar range or a traversal index, not from `node.id` |
 | reference-style links in Core | not recognised; resolution is the CommonMark import path (spec ch. 16) | run the importer before Core, or migrate the source |
 

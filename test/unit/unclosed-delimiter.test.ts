@@ -9,7 +9,7 @@ const cases = [
   ['_open', '\\_open'],
   ['**open', '\\*\\*open'],
   ['__open', '\\__open'],
-  ['~~open', '\\~\\~open'],
+  ['~~open', '\\~~open'],
   ['--open', '\\--open'],
   ['++open', '\\++open'],
   ['==open', '\\==open'],
@@ -74,12 +74,9 @@ test('a recovered opener adjacent to a following construct is escaped, not fused
   assert.deepEqual(format(strict.document), formatted);
 });
 
-test('a recovered `~~` opener neutralises both characters (§10.8 effective form)', () => {
-  // Leftmost-only would be shorter but is not always effective: a single
-  // exposed `~` can pair with a later `~` in the value, a `~~~…` run, or the
-  // opener of an adjacent `Sub` / `Deletion` sibling. Both `~` are escaped.
-  const values = ['~~open', '~~a ~', '~~a~', '~~a~~', '~~~a~'];
-  for (const value of values) {
+test('a recovered tilde run protects each character a reader would take as markup', () => {
+  for (const [value, expected] of [['~~open', '\\~~open'], ['~~a ~', '\\~~a ~'], ['~~a~', '\\~\\~a~'],
+    ['~~a~~', '\\~\\~a~~'], ['~~~a~', '\\~\\~\\~a~']] as const) {
     const document: Document = {
       type: 'document',
       children: [{ type: 'paragraph', children: [{ type: 'text', value }] }],
@@ -88,7 +85,7 @@ test('a recovered `~~` opener neutralises both characters (§10.8 effective form
     const formatted = format(document);
     assert.equal(formatted.status, 'ok', value);
     if (formatted.status !== 'ok') continue;
-    assert.match(formatted.source, /^\\~\\~/, `${JSON.stringify(value)} -> ${JSON.stringify(formatted.source)}`);
+    assert.equal(formatted.source, expected + '\n');
     const strict = parse(formatted.source, { strict: true });
     assert.equal(strict.status, 'ok', formatted.source);
     if (strict.status !== 'ok') continue;
@@ -111,7 +108,7 @@ test('a recovered `~~` opener neutralises both characters (§10.8 effective form
   assert.deepEqual(semanticDocumentEquals(subStrict.document, withSub), { status: 'ok', equal: true });
 });
 
-test('a Deletion/Obsolete/Insert/Mark against a word-character Text has no canonical surface', () => {
+test('a Deletion/Obsolete/Insert/Mark against a word-character Text is written with a reference or an escape there', () => {
   const span = (type: 'deletion' | 'obsolete' | 'insert' | 'mark') =>
     ({ type, children: [{ type: 'text' as const, value: 'a' }] });
   const wrap = (children: readonly unknown[]): Document => ({
@@ -119,24 +116,30 @@ test('a Deletion/Obsolete/Insert/Mark against a word-character Text has no canon
     children: [{ type: 'paragraph', children: children as never }],
     footnotes: [],
   });
+  const written = (doc: Document, source: string): void => {
+    assert.deepEqual(format(doc), { status: 'ok', source: source + '\n', diagnostics: [] });
+    assert.equal(validate(doc).status, 'ok', source);
+    const strict = parse(source + '\n', { strict: true });
+    assert.equal(strict.status, 'ok', source);
+    assert.deepEqual(strict.document, doc);
+  };
 
-  // Opener after a word character: `x--a--`, `a~~b~~`, … all reparse as literal
-  // text — the GFM/flanking opener is not recognised there.
-  for (const type of ['deletion', 'obsolete', 'insert', 'mark'] as const) {
-    const doc = wrap([{ type: 'text', value: 'x' }, span(type)]);
-    assert.equal(format(doc).status, 'invalid', `format opener/${type}`);
-    assert.equal(validate(doc).status, 'invalid', `validate opener/${type}`);
-    // Closer before a word character is equally unrepresentable.
-    const doc2 = wrap([span(type), { type: 'text', value: 'x' }]);
-    assert.equal(format(doc2).status, 'invalid', `format closer/${type}`);
-    assert.equal(validate(doc2).status, 'invalid', `validate closer/${type}`);
+  // A delimiter that flanks only through an escape or a character reference is valid: the neighbour takes an
+  // escape where it can, else it is written as a reference, by name where it has one.
+  for (const [type, delimiter] of [['deletion', '~~'], ['obsolete', '--'], ['insert', '++'], ['mark', '==']] as const) {
+    written(wrap([{ type: 'text', value: 'x' }, span(type)]), `&#120;${delimiter}a${delimiter}`);
+    written(wrap([span(type), { type: 'text', value: 'x' }]), `${delimiter}a${delimiter}&#120;`);
+    written(wrap([span(type), { type: 'text', value: '_x' }]), `${delimiter}a${delimiter}\\_x`);
+    written(wrap([{ type: 'text', value: 'é' }, span(type)]), `&eacute;${delimiter}a${delimiter}`);
   }
-  // The extra `-` three-run case for Obsolete specifically.
-  for (const lead of ['-', '--', 'x-']) {
-    const doc = wrap([{ type: 'text', value: lead }, span('obsolete')]);
-    assert.equal(format(doc).status, 'invalid', `format ${JSON.stringify(lead)}`);
-    assert.equal(validate(doc).status, 'invalid', `validate ${JSON.stringify(lead)}`);
-  }
+  written(wrap([{ type: 'mark', children: [{ type: 'text', value: ' a\u00a0' }] }]), '==&#32;a&nbsp;==');
+  // The `-` three-run case for Obsolete: the hyphen before the opener is a reference.
+  written(wrap([{ type: 'text', value: 'x-' }, span('obsolete')]), 'x&#45;--a--');
+  written(wrap([{ type: 'text', value: '-' }, span('obsolete')]), '&#45;--a--');
+  // Two obsolete spans side by side have no character between them to write otherwise.
+  const adjacent = wrap([span('obsolete'), span('obsolete')]);
+  assert.equal(format(adjacent).status, 'invalid');
+  assert.equal(validate(adjacent).status, 'invalid');
   // Whitespace or non-word punctuation on the boundary round-trips.
   for (const [before, after] of [[' ', ' '], ['.', ')'], ['(', '!']] as const) {
     const doc = wrap([{ type: 'text', value: `y${before}` }, span('deletion'), { type: 'text', value: `${after}z` }]);

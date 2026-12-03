@@ -17,7 +17,7 @@ signal. Invalid cases intentionally have no semantic AST.
 | math | `math.inline`, `math.block` | `math.block.tilde-normalizes` | `math.inline.cross-line-invalid`, `math.block.unclosed-invalid` | `math.block.duplicate-id-invalid` | `math.dollar-literal`, `math.shell-dollar-literal` | `math.inline`, `math.block` |
 | quotes | `quote.basic`, `quote.attribution` | `quote.compact-normalizes`, `quote.no-space-normalizes` | `quote.depth-jump-invalid`, `quote.tab-prefix-invalid` | `quote.container-invalid` | `quote.lazy-continuation-not-quote`, `quote.attribution.blank-separated-not-attribution` | `quote.basic` |
 | resources | `resource.image.bare`, `resource.video.basic` | `resource.attr.order-normalizes`, `resource.group.nfc-normalizes` | `resource.attr.duplicate-invalid`, `resource.kind.case-invalid` | `resource.image.typed-conflict`, `resource.lang.invalid-bcp47` | `resource.caption.no-hardbreak-not-caption`, `resource.download.inline` | `resource.metadata.lang-canonical`, `resource.image.bare` |
-| tables | `table.basic`, `table.alignment` | `table.no-outer-pipes-normalizes`, `table.padding-normalizes` | `table.short-body-row-invalid`, `table.cell-unclosed-emphasis-invalid` | `table.duplicate-id-invalid` | `table.candidate-does-not-override-list-opener`, `table.pipe-inside-metadata-wrapper-not-delimiter` | `table.basic`, `table.span-shaped-markers-literal` |
+| tables | `table.basic`, `table.alignment` | `table.no-outer-pipes-normalizes`, `table.padding-normalizes` | `table.short-body-row-invalid`, `table.delimiter.cut-emphasis-wrapper` | `table.duplicate-id-invalid` | `table.candidate-does-not-override-list-opener`, `table.quoted-attribute-escaped-pipe` | `table.basic`, `table.span-shaped-markers-literal` |
 
 ## Gaps closed during the coverage audit
 
@@ -64,9 +64,9 @@ additions are:
 - caption carriers and attribute-value boundaries:
   `resources.caption.double-emphasis-carrier`,
   `resources.attr.preview-quoted-space`;
-- atomic pipes and outer-construct precedence in tables:
-  `tables.delimiter.pipe-in-m-wrapper-atomic`, `tables.context.list-table`,
-  `tables.delimiter.pipe-in-link-title`.
+- escaped pipes, cut inline tokens and outer-construct precedence in tables:
+  `tables.delimiter.escaped-pipe-in-quoted-attribute`, `table.delimiter.cut-emphasis-wrapper`, `tables.context.list-table`,
+  `tables.delimiter.escaped-pipe-in-link-title`.
 
 Every promoted valid source pins its complete Semantic AST and was checked for
 normal-to-canonical convergence, strict canonical parsing, semantic round-trip,

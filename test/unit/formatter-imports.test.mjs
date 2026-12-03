@@ -5,18 +5,23 @@ import ts from 'typescript';
 
 // Mixed block modules also export content parsers. Authorize their local classifiers by name.
 const classifiers = {
-  'block-id': ['isIdentifier', 'splitSameLineId'],
+  'block-id': ['isIdentifier', 'headingSuffixAt'],
   blocks: ['closingHashes'],
   containers: ['containerHeader'],
+  'definition-label': ['labelCloses'],
   grid: ['gridContinuation'],
   'line-facts': ['LineFacts'],
   'line-start': ['lineStart'],
   lists: ['taskState'],
-  paragraph: ['equalsOnly'],
-  resources: ['bareAttributeCharacter', 'canonicalAttributes', 'hasAttrs', 'resourceLine', 'startsMOpen', 'validDestinationValue'],
+  // The writer asks the reader what begins at a position and how a paragraph line ends; it does not call the reader.
+  'inline/brackets': ['OpenBrackets'],
+  'inline/lexemes': ['hasUnpairedBracket'],
+  'inline/scanner': ['beginsAt', 'readToken'],
+  paragraph: ['equalsOnly', 'hardBreakStart'],
+  resources: ['bareAttributeCharacter', 'canonicalAttributes', 'hasAttrs', 'isBlockOnlyKind', 'resourceLine', 'startsMOpen', 'validDestinationValue'],
   tables: ['rowAlignments', 'tableHeader'],
 };
-const lexical = new Set(['inline/boundaries', 'inline/entities', 'inline/tokens', 'inline/unicode', 'inline/work']);
+const lexical = new Set(['inline/boundaries', 'inline/entities', 'inline/markers', 'inline/tokens', 'inline/unicode', 'inline/work']);
 
 const src = new URL('../../src/', import.meta.url);
 const dir = new URL('formatter/', src);

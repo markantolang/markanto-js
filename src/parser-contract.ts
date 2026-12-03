@@ -14,6 +14,7 @@
  * Full prose: `docs/PARSER_CONTRACT.md`.
  */
 
+import { InternalRangeError } from './shared/internal-range-error.ts';
 import type {
   Document,
   DocumentBlock,
@@ -192,7 +193,7 @@ export class SourceAnnotationBuilder implements SourceAnnotations {
     assertOffset(normalizedStart, 'start', max);
     assertOffset(normalizedEnd, 'end', max);
     if (normalizedStart > normalizedEnd) {
-      throw new RangeError(
+      throw new InternalRangeError(
         `SourceAnnotationBuilder: start ${normalizedStart} > end ${normalizedEnd}`,
       );
     }
@@ -249,7 +250,7 @@ export function createSourceAnnotationBuilder(
 
 function assertOffset(value: number, label: string, max: number): void {
   if (!Number.isInteger(value) || value < 0 || value > max) {
-    throw new RangeError(
+    throw new InternalRangeError(
       `SourceAnnotationBuilder: ${label} must be an integer in [0, ${max}], got ${value}`,
     );
   }
@@ -262,6 +263,8 @@ function assertOffset(value: number, label: string, max: number): void {
 export interface ParserOptions {
   /** `false`/default = documented tolerant input; `true` = canonical input only. */
   strict?: boolean;
+  /** Verify that the canonical spelling reads back as this tree. Off by default, implicit in strict mode. */
+  readBack?: boolean;
   /**
    * `true` = on invalid input, also produce a `RecoveryDocument` (which may
    * contain `ErrorBlock`s) instead of only diagnostics. Never changes the AST
@@ -283,10 +286,7 @@ export interface ValidationOptions {
    */
   identity?: IdentityValidationMode;
   /**
-   * Reserved. A pure semantic-AST validator has no source to judge surface
-   * canonicality against — every valid AST is already canonically
-   * representable. Surface-canonicality checking belongs to a future
-   * source-level `checkCanonical(source)` API. Currently ignored.
+   * Reserved and currently ignored. Use `checkCanonical(source)` to check a surface.
    */
   canonical?: boolean;
   resourceBudget?: ResourceBudget;

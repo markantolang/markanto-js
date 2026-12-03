@@ -4,8 +4,8 @@
 
 | Classification | Cases |
 |---|---:|
-| `same` | 345 |
-| `reject` | 140 |
+| `same` | 348 |
+| `reject` | 137 |
 | `structural` | 30 |
 | `import-only` | 88 |
 | `n/a` | 69 |

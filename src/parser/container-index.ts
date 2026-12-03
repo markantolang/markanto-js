@@ -35,12 +35,12 @@ export function fencedCloserRun(text: string, line: PhysicalLine, work?: InlineW
  */
 export class ContainerIndex {
   /** The longest lined fence on a later line. A shorter one means that no line can close the container. */
-  readonly linedAfter: number[] = [];
+  readonly linedAfter: Uint32Array;
   /** The same for the lines that can close a fenced container. */
-  readonly fencedAfter: number[] = [];
+  readonly fencedAfter: Uint32Array;
   /** Whether a lined fence directly followed by its outer closer stands on a later line, outside the code
    * fences and comments of the baseline. It tells a nested lined container from a last line of text. */
-  readonly doubleLined: boolean[] = [];
+  readonly doubleLined: Uint8Array;
 
   constructor(lines: LineCursor, state: BlockState) {
     const { text, inlineWork, work } = state;
@@ -49,8 +49,9 @@ export class ContainerIndex {
     let commentEnd = end;
     let followingFences = 0;
     let atTail = true;
-    this.linedAfter[end - 1] = 0;
-    this.fencedAfter[end - 1] = 0;
+    this.linedAfter = new Uint32Array(end);
+    this.fencedAfter = new Uint32Array(end);
+    this.doubleLined = new Uint8Array(end);
 
     const first = lines.current!.number;
     for (let i = end - 1; i >= first; i -= 1) {
@@ -84,7 +85,7 @@ export class ContainerIndex {
         if (lined) followingFences += 1;
         else { followingFences = 0; atTail = false; }
       }
-      this.doubleLined[i] = pair || (this.doubleLined[next] ?? false);
+      this.doubleLined[i] = pair ? 1 : this.doubleLined[next] ?? 0;
     }
   }
 }

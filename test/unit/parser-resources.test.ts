@@ -213,8 +213,9 @@ test('a kindless image commits a malformed destination before checking its attri
       const source = prefix + '<m group=g>' + body + '</m>';
       const result = parse(source);
       assert.equal(result.status, 'invalid');
-      assert.equal(result.diagnostics[0]?.category, 'syntax');
-      assert.match(result.diagnostics[0]!.message!, /invalid link destination/);
+      const primary = body.startsWith('![Alt]');
+      assert.equal(result.diagnostics[0]?.category, primary ? 'syntax' : 'semantic');
+      assert.match(result.diagnostics[0]!.message!, primary ? /invalid link destination/ : /attribute is not allowed on generic metadata/);
     }
   }
   const source = 'p\n<m lang=en>![a](unclosed</m>';

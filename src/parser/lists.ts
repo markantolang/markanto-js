@@ -1,5 +1,5 @@
 import type { InlineWork } from './inline/work.ts';
-import type { Inline, List, ListItem, ListKind } from '../ast.ts';
+import type { DocumentBlock, Grid, Inline, List, ListItem, ListKind } from '../ast.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
 import type { BlockResult, BlockFrame, BlockState } from './blocks.ts';
 import { frameLimitExceeded, isAsciiBlankCode, leadingSpaces, onlyAsciiBlank, sequenceScope } from './blocks.ts';
@@ -15,6 +15,11 @@ export interface ListMarker {
 /** A marker at a line start, or the error of a malformed one: either way the line is a list's, not a paragraph's. */
 export type ScannedMarker = ListMarker | { readonly error: string; readonly punctuation: number; readonly headerCandidate?: true };
 type MarkerResult = ScannedMarker | null;
+
+/** A suffix ID on the first list gives the next marker a new block (§9.9). */
+export function listsJoin(left: DocumentBlock | Grid | undefined, right: DocumentBlock | Grid): boolean {
+  return left?.type === 'list' && left.id === undefined && right.type === 'list' && left.kind === right.kind;
+}
 
 export function taskState(text: string, start: number, end: number): 'open' | 'done' | undefined {
   if (start + 2 >= end || text[start] !== '[' || text[start + 2] !== ']') return undefined;
@@ -169,7 +174,7 @@ export function* recognizeList(lines: LineCursor, state: BlockState,
     const parsed = yield { lines, depth, scope: childScope,
       onBlock(_block, _start, end) { itemEnd = end; } };
     if (parsed.status === 'error') {
-      itemEnd = Math.max(itemEnd, parsed.safeEnd);
+      itemEnd = Math.max(itemEnd, parsed.recoveryEnd ?? parsed.safeEnd);
       // Keep the remaining indented lines of this failed item in its recovery block.
       while (lines.current) {
         const line = lines.advance()!;
@@ -182,7 +187,10 @@ export function* recognizeList(lines: LineCursor, state: BlockState,
       itemEnd = lines.advance()!.contentEnd;
       if (parsed.status === 'ok') return fail(prefixError, opener.start, itemEnd);
     }
-    if (parsed.status === 'error') return { ...parsed, start: opener.start, safeEnd: itemEnd };
+    if (parsed.status === 'error') {
+      if (parsed.from !== undefined) return { ...parsed, from: opener.start, recoveryEnd: itemEnd };
+      return { ...parsed, start: opener.start, safeEnd: itemEnd };
+    }
     if (parsed.blocks.length === 0 || parsed.blocks[0]!.type !== 'paragraph') return fail('list item must begin with inline paragraph', opener.start, itemEnd);
     if (kind !== 'definition' && marker.task === undefined && taskLabel(parsed.blocks[0].children[0])) {
       return fail('task marker requires one space and content', opener.start, itemEnd);

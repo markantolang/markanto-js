@@ -119,7 +119,7 @@ exhaustive list** — any lossy surface→AST step behaves this way):
 
 ## Tagged results
 
-Discriminated on `status`; never thrown for expected failures.
+The result reports expected failures through `status`. A violated scanner, annotation or writer range invariant throws the exported `InternalRangeError`.
 
 ### `ParseResult`
 
@@ -128,9 +128,9 @@ Diagnostic[]`.
 
 | `status` | extra payload | meaning |
 |---|---|---|
-| `ok` | `document: Document`, `annotations: SourceAnnotations` | a fully valid semantic document. `diagnostics` may carry `warning`-severity advisories; never an `error`. |
+| `ok` | `document: Document`, `annotations: SourceAnnotations` | a parsed semantic document. `readBack` or `strict` also verifies its canonical spelling. Any diagnostics are warnings. |
 | `invalid` (recovered) | `recovery: RecoveryDocument`, `annotations` | no valid semantic document; `ParserOptions.errorRecovery` was set. `recovery` may contain `ErrorBlock`s; `annotations` annotates the recovery tree. |
-| `invalid` (bare) | — | no valid semantic document; recovery was not requested. |
+| `invalid` (bare) | — | no valid semantic document. Recovery was disabled, or strict checking rejected the surface after parsing. |
 | `resource` | — | a declared budget was exhausted before a verdict. No tree, not a validity judgement. |
 
 `document` / `recovery` / `annotations` are each pinned to `never` on the
@@ -149,9 +149,6 @@ A recognized fenced opener claims through its closer, inclusive. If recovery
 resumes inside that range, a competing fenced opener reports an unclosed container.
 An opener without a closer claims only its own line.
 
-During parsing, `maxFrames` counts open lists, quote levels and containers.
-Grid cells belong to their enclosing fenced container.
-
 ### `CanonicalFormatResult`, `ValidationResult`
 
 `ok` / `invalid` / `resource`, `diagnostics: readonly Diagnostic[]` throughout.
@@ -160,17 +157,39 @@ The formatter's `ok` adds `source: string`. Neither carries annotations or
 diagnostics point at an AST node/path, never a source span, and carry no
 `Diagnostic.range`.
 
-`format(document, budget?)` accepts an optional `ResourceBudget`. Its
-`maxFrames` limits structural block nesting and inline frames. Exhaustion returns
-`resource`. Validation checks document relations, block constraints and the
-lexical boundaries of inline carriers directly.
+With Core options, `validate(document)` and `format(document)` share the
+[formatter domain and closure law](INVARIANTS.md#valid-semantic-ast--formatter-domain).
+Validation includes document advisories and applies the requested identity
+profile even when a spelling fails. A successful format returns just the
+source and an empty diagnostic list.
+
+A [label crossing a wrapper](PARSER.md#link-label-boundaries) reports
+`syntax` / `error` in both modes. The diagnostic suggests closing the
+wrapper first or escaping the closing bracket. An incomplete token inside
+the wrapper receives its own diagnostic according to its grammar.
+
+See [Upgrading from 0.4.1 to 0.5.0](../README.md#upgrading-from-041-to-050) for migration steps.
+
+### Resource budgets
+
+Parsing, validation and formatting allow `DEFAULT_MAX_FRAMES` (1,000) open structural frames by default.
+Each open list, container and quote level contributes one frame. A Grid cell
+belongs to its enclosing fenced container. There is no default node limit.
+An explicit `maxNodes` limits the document's contents. Parsing checks
+`maxSourceBytes` on the raw UTF-8 input before indexing it.
+Writing charges UTF-8 bytes as it appends the candidate source, including line
+separators, definitions and the final LF.
+
+Inline nesting uses explicit stacks and the work budget in normal parsing,
+strict canonical comparison, validation and formatting. Only structural
+nesting counts toward `maxFrames`. Exhaustion in any pass returns `resource`.
 
 `maxMatrixSlots` bounds a Grid's transient occupancy matrix
 (`columns × (header + body rows)`). A compact AST can name a huge matrix
 through a large `columns` / `colSpan` with no matching source size, so `parse`,
 `validate`, and `format` all apply a default of **100 000** slots when the
 caller passes no `maxMatrixSlots` — well above any hand-authored Grid. An
-explicit budget raises or lowers that default.
+explicit budget raises or lowers `DEFAULT_MAX_MATRIX_SLOTS`.
 
 A second, **non-negotiable** bound sits above it: `HARD_MAX_MATRIX_SLOTS`
 (**1 000 000**, in `src/ast.ts`). No `maxMatrixSlots` can lift it — a matrix
@@ -178,6 +197,19 @@ past this ceiling, or one whose slot count is not a usable finite number, is
 `resource` before any array is allocated, whatever the caller passes. An
 unusable `maxMatrixSlots` value (NaN, Infinity, negative, non-number) is
 ignored and the default applies; it never disables the gate.
+
+Two fields bound expansion across the whole document on both sides.
+`maxTotalMatrixSlots` sums the per-Grid slot counts. Its default is the
+greater of `DEFAULT_MAX_TOTAL_MATRIX_SLOTS` (100,000) and a usable explicit
+`maxMatrixSlots`. An explicit usable total takes precedence even when smaller
+than the per-Grid limit. A Grid resource diagnostic names the exhausted field.
+`maxPrefixUnits` defaults to `DEFAULT_MAX_PREFIX_UNITS` (2,000,000) and sums the ASCII units
+used for canonical list markers, task markers, indentation and quote prefixes
+on written lines. This includes literal lines and inserted block separators.
+A blank list line drops its indent. A blank quoted line ends at its final
+`>`. Tolerated marker widths and spacing use their canonical costs. Finite
+nonnegative overrides raise or lower each total independently. All named constants in this section are package exports. See the
+[measurements behind these defaults](PERFORMANCE.md#document-expansion).
 
 ### Diagnostics
 
@@ -233,12 +265,30 @@ semantically equal. Enforced by `test/unit/parser-contract.test.ts` and
 
 ## Options
 
-`ParserOptions { strict?, errorRecovery?, resourceBudget? }` —
+`ParserOptions { strict?, readBack?, errorRecovery?, resourceBudget? }` —
 `errorRecovery` only affects invalid input.
 `ValidationOptions { identity?, canonical?, resourceBudget? }`.
 
 Annotations are always built (the `WeakMap` cost is negligible); there is no
 opt-out flag in the contract.
+
+### `readBack` and the formatter domain
+
+Normal parsing checks the tree rules as it builds blocks. Set `readBack: true`
+to require a tree the formatter can write at the same resource budget. The
+parser writes the document once. If the bytes equal the raw input, that input
+already witnesses the reading. Otherwise it parses the candidate in normal
+mode and compares the two semantic trees. Success returns the original tree,
+annotations and advisories, including for tolerated input.
+
+A failed spelling reports a semantic error over the document with the reason
+the writer or its reader gave. With recovery enabled, one error block owns
+the document. Earlier block errors keep their own diagnostics and recovery
+boundaries. Budget exhaustion in any pass returns `resource`.
+
+The option defaults to false. Strict mode already checks the spelling and
+also requires byte equality. Setting both options performs that check once
+and preserves strict diagnostics.
 
 ### `identity` and the durable-identity tooling profile
 
@@ -253,9 +303,8 @@ rule:
   direct child of a lined/fenced container (recursing through `lined -> fenced`
   nesting), or a footnote definition; **not** `commentBlock` (no identity slot),
   and never a block inside a list item, quote region, or Grid cell. This is
-  exactly the set `adoptDocument(doc, createId)` fills, so
-  `validate(adoptDocument(doc, id).document, { identity: 'required' })` is
-  always `ok` for a shape-valid `doc`.
+  the set `adoptDocument(doc, createId)` fills. Its result satisfies the
+  identity requirement and undergoes the ordinary Core spelling check.
 
 `adoptDocument(doc, createId)` returns `{ document, addedIds }`. A third
 `ResourceBudget` argument requests the validator's shape check and its node
@@ -274,21 +323,15 @@ results: `canonical`, `noncanonical`, `invalid`, or `resource`. A
 `noncanonical` result includes the exact canonical target in `canonical` and
 specific diagnostics for transport differences (BOM, CRLF, and terminal-LF
 count); other surface differences use a general diagnostic and are exposed by
-diffing the target. Invalid syntax or semantics remain `invalid` rather than
+diffing the target. The input itself witnesses an identical spelling.
+When the bytes differ the checker verifies the target with the formatter's
+normal reading. A failed spelling returns its diagnostics with no target.
+Invalid syntax or semantics remain `invalid` rather than
 being relabelled as noncanonical. A lone CR is invalid transport in both modes.
 
 Strict parsing uses the same canonicality comparison and diagnostics, but keeps
 the established `ParseResult` contract: noncanonical input is returned in the
 bare `status: 'invalid'` envelope with `category: 'noncanonical'` diagnostics.
-
-### Resource budgets in the validator
-
-`validate()` honours `resourceBudget` (`maxNodes`, `maxFrames` = maximum open block or inline
-frames). Every validator traversal — the closed shape check, the
-block-ID / footnote / anchor relation walks — uses an explicit work stack and
-reports `resource` on a budget overrun; a source-controlled AST depth never
-produces a host stack overflow (spec §7.5). The validator shares the writer's inline carrier and block boundary checks.
-Defaults: `maxNodes` 100 000, `maxFrames` 5 000, `maxMatrixSlots` 100 000.
 
 ## Consumer obligations (Hadley and others)
 

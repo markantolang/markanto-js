@@ -34,7 +34,7 @@ export type NodeId = string;
 import type { Diagnostic } from './diagnostics.ts';
 
 export interface ResourceBudget {
-  /** Tool-defined work/node budget; absence means use the implementation default. */
+  /** Maximum nodes. Parsing, validation and formatting have no default node limit. */
   maxNodes?: number;
   /** Tool-defined nesting/frame budget; not a language-validity rule. */
   maxFrames?: number;
@@ -42,6 +42,10 @@ export interface ResourceBudget {
   maxSourceBytes?: number;
   /** Tool-defined temporary occupancy/matrix budget, e.g. Grid geometry validation. */
   maxMatrixSlots?: number;
+  /** Sum of Grid matrix slots across the document. Defaults to at least an explicit maxMatrixSlots. */
+  maxTotalMatrixSlots?: number;
+  /** Sum of canonical list and quote prefix lengths across all written lines. */
+  maxPrefixUnits?: number;
 }
 
 /**
@@ -53,6 +57,15 @@ export interface ResourceBudget {
  * Any real hand-authored Grid is a few thousand slots at most.
  */
 export const DEFAULT_MAX_MATRIX_SLOTS = 100_000;
+
+/** Default cumulative Grid matrix slots per document. */
+export const DEFAULT_MAX_TOTAL_MATRIX_SLOTS = 100_000;
+
+/** Default cumulative structural prefix units per document. */
+export const DEFAULT_MAX_PREFIX_UNITS = 2_000_000;
+
+/** Default number of simultaneously open structural frames. */
+export const DEFAULT_MAX_FRAMES = 1000;
 
 /**
  * Absolute implementation ceiling for a Grid occupancy matrix. Unlike

@@ -1,3 +1,4 @@
+import type { InlineText } from './inline/text.ts';
 import type { DocumentBlock } from '../ast.ts';
 import type { InlineWork } from './inline/work.ts';
 import { isIdentifierChar } from '../source/index.ts';
@@ -23,6 +24,11 @@ export function attachStandaloneId(block: DocumentBlock, id: string | undefined)
   return true;
 }
 
+/** A same-line ID commits at the last such introducer when the trimmed line ends in a brace. */
+export function headingSuffixAt(text: InlineText, space: number, end: number): boolean {
+  return text.charCodeAt(end - 1) === 0x7d && space + 2 < end && text.startsWith(' {#', space);
+}
+
 /** Split the committed trailing ` {#...}` envelope from a single-line block. */
 export function splitSameLineId(text: string, start: number, end: number, work?: InlineWork): SameLineIdResult {
   const trimmedEnd = trimAsciiBlankEnd(text, start, end);
@@ -33,11 +39,7 @@ export function splitSameLineId(text: string, start: number, end: number, work?:
   work?.step(trimmedEnd - start);
   let suffixStart = -1;
   for (let index = start; index + 2 < trimmedEnd; index += 1) {
-    if (
-      text.charCodeAt(index) === 0x20 &&
-      text.charCodeAt(index + 1) === 0x7b &&
-      text.charCodeAt(index + 2) === 0x23
-    ) {
+    if (headingSuffixAt(text, index, trimmedEnd)) {
       suffixStart = index;
     }
   }

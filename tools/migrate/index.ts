@@ -8,7 +8,7 @@
  */
 import { parse as legacyParse } from './legacy/parser.js';
 
-import { format, parse, type Document, type DocumentBlock } from '../../src/index.ts';
+import { format, type Document, type DocumentBlock } from '../../src/index.ts';
 import { DiagnosticCollector, type MigrationDiagnostic } from './diagnostics.ts';
 import { transformDocument } from './from-v053.ts';
 
@@ -41,38 +41,12 @@ export function migrateV053(source: string, _options: MigrationOptions = {}): Mi
   const document = transformDocument(legacy, source, diagnostics);
   const formatted = format(document);
 
-  if (formatted.status === 'ok' && roundTrips(formatted.source)) {
+  if (formatted.status === 'ok') {
     return { text: formatted.source, diagnostics: diagnostics.ordered() };
   }
 
-  // The transform produced something with no canonical 0.1.0 surface. Name the
-  // actual obstruction instead of a generic fallback: `format`'s own diagnostic
-  // when it failed, otherwise the 0.1.0 parser's rejection of the formatted
-  // surface (e.g. "footnote reference [^x] has no definition", "invalid block
-  // id suffix", "empty inline token") — a construct-level message the reviewer
-  // and the evolution gate can act on.
-  let reason: string;
-  if (formatted.status !== 'ok') {
-    reason = `no 0.1.0 canonical surface: ${localizeFormatFailure(document)}`;
-  } else {
-    const reparsed = parse(formatted.source);
-    if (reparsed.status !== 'ok') {
-      reason = `the migrated surface is invalid 0.1.0: ${reparsed.diagnostics[0]?.message ?? 'unknown'}`;
-    } else {
-      // Parses, but not back to the intended tree. Name the structural shift so
-      // the diagnostic (and the evolution gate) can act on it.
-      reason = `no stable 0.1.0 surface for that content: ${describeShift(document, reparsed.document)}`;
-    }
-  }
-  diagnostics.add('unrepresentable', reason);
-  return { text: formatted.status === 'ok' ? formatted.source : '', diagnostics: diagnostics.ordered() };
-}
-
-function roundTrips(text: string): boolean {
-  const parsed = parse(text, { strict: true });
-  if (parsed.status !== 'ok') return false;
-  const again = format(parsed.document);
-  return again.status === 'ok' && again.source === text;
+  diagnostics.add('unrepresentable', `no 0.1.0 canonical surface: ${localizeFormatFailure(document)}`);
+  return { text: '', diagnostics: diagnostics.ordered() };
 }
 
 /** AST properties that hold child nodes — never attribute bags like `attrs` / `dataAttrs`. */
@@ -82,7 +56,7 @@ export const CHILD_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * `format` reports only "cannot format document". Walk the tree — following only
+ * For the migration diagnostic, walk the legacy transform’s output, following only
  * real child positions — to the smallest subtree that still fails in isolation
  * and name that node's `type` plus any obvious cause, so the diagnostic and the
  * evolution gate name a construct.
@@ -135,32 +109,6 @@ function localizeFormatFailure(document: Document): string {
   // whole-line-resource rule, so its enclosing construct is the real cause).
   const specific = inlineCulprits.find((node) => !describe(node).endsWith('has no 0.1.0 canonical surface'));
   return describe(specific ?? inlineCulprits[0]!);
-}
-
-/** Recursive `type` histogram over real child positions. */
-function typeHistogram(node: unknown, into = new Map<string, number>()): Map<string, number> {
-  if (node === null || typeof node !== 'object') return into;
-  if (Array.isArray(node)) { for (const item of node) typeHistogram(item, into); return into; }
-  const record = node as Record<string, unknown>;
-  if (typeof record['type'] === 'string') into.set(record['type'], (into.get(record['type']) ?? 0) + 1);
-  for (const [key, value] of Object.entries(record)) if (CHILD_KEYS.has(key)) typeHistogram(value, into);
-  return into;
-}
-
-/** Name how a reparsed tree differs in shape from the intended one. */
-function describeShift(want: Document, got: Document): string {
-  const a = typeHistogram(want);
-  const b = typeHistogram(got);
-  const deltas: string[] = [];
-  for (const type of new Set([...a.keys(), ...b.keys()])) {
-    const from = a.get(type) ?? 0;
-    const to = b.get(type) ?? 0;
-    if (from !== to) deltas.push(`\`${type}\` ${from}→${to}`);
-  }
-  deltas.sort();
-  return deltas.length > 0
-    ? `the migrated surface reparses with ${deltas.join(', ')}`
-    : 'the migrated surface parses but is not byte-idempotent under the 0.1.0 formatter';
 }
 
 const BLOCK_TYPES: ReadonlySet<string> = new Set([

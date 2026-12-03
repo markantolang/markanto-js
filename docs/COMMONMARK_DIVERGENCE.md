@@ -49,9 +49,10 @@ disagree, the chapters win.
 
 ### Inline
 
-| Construct | Markanto 0.3.0 | Spec | Harness |
+| Construct | Markanto | Spec | Harness |
 |---|---|---|---|
 | Inline links/images (direct) | retained; CommonMark destination/title grammar is the baseline; destination breaks only on ASCII space/tab/LF (not all Unicode whitespace); backslash escapes and entity/numeric references are resolved inside the destination and title (CommonMark 0.31.2), subject to the §10.8.1 scalar/control filter; an empty destination is permitted (`[x]()` / `[x](<>)` → empty `href`/`src`, canonical `<>`), as is a present empty title (`[x](u "")` → `title: ""`, distinct from no title). A kindless `<m>` may add `group`, `lang`, and `data-*` to an image. A whole-line image is structurally promoted from CommonMark's paragraph to Markanto `ImageBlock` by §4.4 | §4, §10, §10.5.1 | `same` / `structural` |
+| Bracket ownership | Since 0.3.1 an exposed closing bracket answers the innermost opener, as in CommonMark. Markanto gives each MIB wrapper its own sequence and reports a label crossing its boundary. Superscripts, subscripts and bare URLs follow the [inline bracket procedure](PARSER.md#link-label-boundaries). | §10.5.1 | `same` / `reject` |
 | Direct link/image — Markanto context restrictions | a syntax error, not a literal fallback, for: an empty link label (`[](dest)`, error 10.3); a malformed parenthesised group once `](` (or `![…](`) has committed — unescaped space / line break in a bare destination, unbalanced parentheses, an ill-formed title (CommonMark reparses these as text; Markanto does not); a nested anchor (`Link`, `Autolink`, or `FootnoteReference`) in a label or image alt. The label / alt may cross a `SoftBreak` in multiline-capable block content (see the *Multiline CommonMark inline constructs* row); the committing `](` and the destination / title stay on one line. A nested `InlineImage` (linked image) is allowed | §10.5.1, §10.7, INVARIANTS | `same` / `structural` / `reject` |
 | Reference-style links/images + `[label]: url` definitions | **not recognised**; `[text][label]`, `[text][]`, `[text]`, `[label]: url` are ordinary text, never an error, never promoted to a link | §1.2, ch. 16 | `import-only` (resolve to direct form) / `same` (CommonMark also leaves it literal) |
 | Unicode delimiter flanking classes | Markanto's Unicode-15.1.0 word class is `L*` ∪ `Nd` ∪ `_`; `White_Space` is whitespace and every other code point is punctuation for flanking. Unlike CommonMark 0.31.2's `P*` ∪ `S*` punctuation model, Markanto therefore treats `Nl`/`No` numbers, combining/format characters, and other non-letter/non-decimal characters as punctuation | §10.3 | `same` / `structural` |
@@ -71,7 +72,7 @@ disagree, the chapters win.
 
 | Construct | Markanto 0.3.0 | Spec | Harness |
 |---|---|---|---|
-| Pipe tables | retained; exact-width positional cells; **no** cell-span geometry — `^`/`<` in a cell are ordinary content; since 0.2.0 a backslash-escaped pipe stands for a pipe inside a code span, inline math or an autolink of a cell too, and canonical cells escape every pipe, as GFM does (only an MIB attribute value keeps it as written) | §12 | `same` / `structural` |
+| Pipe tables | [Row boundaries](PARSER.md#table-row-boundaries) pair backslashes as micromark, marked and comrak do. cmark-gfm can retain the pipe after an even run. Every pipe within canonical cell content has an odd run of preceding backslashes. Markanto requires exact-width positional cells. A lone `^` or `<` in a cell is ordinary content. | §12 | `same` / `structural` |
 | Strikethrough `~~x~~` | retained as `Deletion` → `<del>`; may preserve a `SoftBreak` in multiline-capable block content, not a `HardBreak` (see the *Multiline CommonMark inline constructs* row) | §10.7, §10.11 | `same` / `structural` |
 | `--x--` | Markanto addition: `Obsolete` → `<s>` (not GFM) | §10.11 | n/a (not in baseline) |
 | Autolink extension (bare URLs) | superseded by chapter 13 rules | §13.2a | `same` / `structural` (trim differences) |

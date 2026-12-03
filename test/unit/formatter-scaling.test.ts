@@ -1,34 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Document, DocumentBlock, Inline, List } from '../../src/ast.ts';
+import type { Document, Inline } from '../../src/ast.ts';
 import { measureInlineWork, measureWork } from '../helpers/measure-work.ts';
-import { format, parse, validate } from '../../src/index.ts';
+import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
+import { deeplyNestedList, doc, paragraph, text } from '../helpers/ast-builders.ts';
 
-function paragraph(value = 'x'): DocumentBlock {
-  return { type: 'paragraph', children: [{ type: 'text', value }] };
-}
-
-function nestedList(depth: number): Document {
-  let child: DocumentBlock = paragraph();
-  for (let index = 0; index < depth; index += 1) {
-    child = {
-      type: 'list', kind: 'unordered',
-      items: [{ type: 'listItem', children: [paragraph(), child] }],
-    } as List;
-  }
-  return { type: 'document', children: [child], footnotes: [] };
-}
-
-test('formats a 5000-deep list without recursion or quadratic reprocessing', () => {
-  const document = nestedList(5_000);
+test('formats a 1000-deep list without recursion or quadratic reprocessing', () => {
+  const document = doc([deeplyNestedList(1_000)]);
   assert.equal(validate(document).status, 'ok');
   const result = format(document);
   assert.equal(result.status, 'ok');
 });
 
 test('returns resource before traversing a 20000-deep list', () => {
-  const result = format(nestedList(20_000));
+  const result = format(doc([deeplyNestedList(20_000)]));
   assert.equal(result.status, 'resource');
   assert.equal(result.diagnostics[0]?.category, 'resource');
 });
@@ -36,29 +22,30 @@ test('returns resource before traversing a 20000-deep list', () => {
 test('a wide document is not mistaken for nesting exhaustion', () => {
   const document: Document = {
     type: 'document',
-    children: Array.from({ length: 10_000 }, (_, index) => paragraph(`p${index}`)),
+    children: Array.from({ length: 10_000 }, (_, index) => paragraph([text(`p${index}`)])),
     footnotes: [],
   };
   assert.equal(format(document).status, 'ok');
 });
 
 test('an explicit formatter frame budget is honoured', () => {
-  assert.equal(format(nestedList(20), { maxFrames: 10 }).status, 'resource');
+  assert.equal(format(doc([deeplyNestedList(20)]), { maxFrames: 10 }).status, 'resource');
 });
 
-test('deep inline nesting returns resource, not a RangeError (M4)', () => {
-  const deepInline = (depth: number): Document => {
-    let child: Inline = { type: 'text', value: 'x' };
-    for (let index = 0; index < depth; index += 1) {
-      child = { type: index % 2 === 0 ? 'em' : 'strong', children: [child] } as Inline;
-    }
-    return { type: 'document', children: [{ type: 'paragraph', children: [child] }], footnotes: [] };
-  };
-  assert.equal(format(deepInline(50), { maxFrames: 10 }).status, 'resource');
-  assert.equal(format(deepInline(12_000)).status, 'resource');
-  assert.equal(validate(deepInline(12_000)).status, 'resource');
-  // a normal shallow nest still formats
-  assert.equal(format(deepInline(3)).status, 'ok');
+test('deep inline image alts use the explicit stack under the parser’s structural frame budget', () => {
+  const depth = 12_000;
+  const source = 'p ' + '!['.repeat(depth) + 'x' + '](u)'.repeat(depth) + '\n';
+  for (const resourceBudget of [{}, { maxFrames: 0 }]) {
+    const normal = parse(source, { resourceBudget });
+    assert.equal(normal.status, 'ok');
+    assert.equal(validate(normal.document, { resourceBudget }).status, 'ok');
+    const written = format(normal.document, resourceBudget);
+    assert.equal(written.status, 'ok');
+    assert.equal(written.source, source);
+    const strict = parse(written.source, { strict: true, resourceBudget });
+    assert.equal(strict.status, 'ok');
+    assert.deepEqual(semanticDocumentEquals(strict.document, normal.document), { status: 'ok', equal: true });
+  }
 });
 
 test('maxMatrixSlots bounds the Grid occupancy matrix in every stage (M4)', () => {
@@ -70,8 +57,8 @@ test('maxMatrixSlots bounds the Grid occupancy matrix in every stage (M4)', () =
         type: 'grid', columns: 2,
         rows: [{
           type: 'gridRow', cells: [
-            { type: 'gridCell', column: 1, children: [paragraph('a')] },
-            { type: 'gridCell', column: 2, children: [paragraph('b')] },
+            { type: 'gridCell', column: 1, children: [paragraph([text('a')])] },
+            { type: 'gridCell', column: 2, children: [paragraph([text('b')])] },
           ],
         }],
       }],
@@ -91,7 +78,7 @@ const gridDoc = (columns: unknown, rows = 1, colSpan?: unknown): Document => ({
       rows: Array.from({ length: rows }, () => ({
         type: 'gridRow',
         cells: [{
-          type: 'gridCell', column: 1, children: [paragraph('x')],
+          type: 'gridCell', column: 1, children: [paragraph([text('x')])],
           ...(colSpan === undefined ? {} : { colSpan }),
         }],
       })),
@@ -131,7 +118,9 @@ test('an explicit maxMatrixSlots cannot lift the hard matrix ceiling (B1-R1)', (
   // well above it — and the gate returns before any Array is allocated.
   const overCeiling = { maxMatrixSlots: 2_000_000 };
   assert.equal(validate(gridDoc(1_000_001, 1), { resourceBudget: overCeiling }).status, 'resource');
-  assert.equal(format(gridDoc(1_000_001, 1), overCeiling).status, 'resource');
+  const capped = format(gridDoc(1_000_001, 1), overCeiling);
+  assert.equal(capped.status, 'resource');
+  assert.match(capped.diagnostics[0]!.message!, /hard ceiling for maxMatrixSlots/u);
   // A previously valid opt-in stays valid: slots under the ceiling, budget above.
   assert.equal(format(gridDoc(50_000, 1, 50_000), { maxMatrixSlots: 200_000 }).status, 'ok');
   // An unusable budget value never disables the gate — it falls back to the
@@ -176,7 +165,7 @@ test('the parser shares the same matrix-budget gate', () => {
 test('formatter source probes stay bounded across hostile text and nested carriers', () => {
   for (const n of [512, 4096]) {
     for (const value of ['[a](('.repeat(n), '!['.repeat(n), '['.repeat(n), '<'.repeat(n) + '>']) {
-      const d: Document = { type: 'document', footnotes: [], children: [paragraph(value)] };
+      const d: Document = { type: 'document', footnotes: [], children: [paragraph([text(value)])] };
       const { result, units } = measureWork(() => format(d));
       assert.equal(result.status, 'ok');
       assert.ok(units <= 60 * value.length, `${value.slice(0, 5)}: ${units} probes for ${value.length} units`);
@@ -221,6 +210,15 @@ test('formatting nested image alts containing angle openers takes linear inline 
   const { result, units } = measureInlineWork(() => format(doc));
   assert.equal(result.status, 'ok');
   assert.ok(units < 48 * result.source.length, String(units / result.source.length));
+});
+
+test('successive definition closes and destination openers take linear writer work', () => {
+  for (const count of [8, 32, 96, 384]) {
+    const value = '[a' + ']:](u)'.repeat(count);
+    const { result, units } = measureInlineWork(() => format(doc([paragraph([text(value)])])));
+    assert.equal(result.status, 'ok');
+    assert.ok(units < 32 * result.source.length, `${units} steps for ${result.source.length} units`);
+  }
 });
 
 test('the writer budgets syntax for every empty image in a tight list header', () => {

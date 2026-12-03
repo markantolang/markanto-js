@@ -180,12 +180,12 @@ const roundTrips = (children: unknown[], label: string, expected?: string): void
 
 test('a paragraph line that would open a block quote is escaped on continuation lines too', () => {
   const t = (value: string) => ({ type: 'text', value });
-  const sb = { type: 'softBreak' };
+  const softBreak = () => ({ type: 'softBreak' });
   roundTrips(
-    [{ type: 'paragraph', children: [t('plain'), sb, t('> q')] }] as never,
+    [{ type: 'paragraph', children: [t('plain'), softBreak(), t('> q')] }] as never,
     'plain / > q', 'plain\n\\> q\n',
   );
-  roundTrips([{ type: 'paragraph', children: [t('a'), sb, t('>'), sb, t('b')] }], 'a / > / b');
+  roundTrips([{ type: 'paragraph', children: [t('a'), softBreak(), t('>'), softBreak(), t('b')] }], 'a / > / b');
 });
 
 test('a paragraph / heading text that is a literal block-id suffix is escaped', () => {
@@ -207,15 +207,12 @@ test('a pipe-less table separator surface after content is escaped', () => {
   roundTrips([{ type: 'paragraph', children: [t('Cost'), sb, t('| --- |')] }], 'Cost / | --- |', 'Cost\n| --- |\n');
 });
 
-test('a `|` inside an atomic inline token on the header line does not trigger the separator guard', () => {
+test('a pipe in inline code on the header line triggers the separator guard', () => {
   const t = (value: string) => ({ type: 'text', value });
   const sb = { type: 'softBreak' };
-  // The parser reads a `|` inside a code span as content, so `` `|` header `` is
-  // not a table row and `--- | ---` below it needs no escape (the guard must
-  // walk atomic tokens exactly as the row scanner does).
   roundTrips(
     [{ type: 'paragraph', children: [{ type: 'inlineCode', value: '|' }, t(' header'), sb, t('--- | ---')] }],
-    'code-span pipe / ---|---', '`|` header\n--- | ---\n',
+    'code-span pipe / ---|---', '`|` header\n\\--- | ---\n',
   );
 });
 

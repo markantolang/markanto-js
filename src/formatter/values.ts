@@ -4,7 +4,7 @@ import { bareAttributeCharacter, canonicalAttributes, validDestinationValue, typ
 import { scanEntity } from '../parser/inline/entities.ts';
 import { isUnicodeWhitespace } from '../parser/inline/unicode.ts';
 
-export function formatMOpen(kind: MKind | null, attrs: ParsedAttributes, context: AttributeContext, work: InlineWork): string | null {
+export function formatMOpen(kind: MKind | null, attrs: ParsedAttributes, context: AttributeContext, work: InlineWork, tableCell = false): string | null {
   if (!canonicalAttributes(context, attrs, work)) return null;
   const tokens: Array<{ key: string; value: string }> = [];
   if (attrs.group !== undefined) tokens.push({ key: 'group', value: attrs.group });
@@ -18,7 +18,7 @@ export function formatMOpen(kind: MKind | null, attrs: ParsedAttributes, context
       tokens.push({ key: `data-${key}`, value: attrs.dataAttrs[key]! });
     }
   }
-  const rendered = tokens.map(({ key, value }) => `${key}=${formatAttributeValue(value, work)}`);
+  const rendered = tokens.map(({ key, value }) => `${key}=${encodeCellPipes(formatAttributeValue(value, work), tableCell)}`);
   const suffix = rendered.join(' ');
   return `<m${kind === null ? '' : ` ${kind}`}${suffix.length === 0 ? '' : ` ${suffix}`}>`;
 }
@@ -107,6 +107,6 @@ export function validOptionalTitle(value: string | undefined, work: InlineWork):
   return value === undefined || validDestinationValue(value, work);
 }
 
-export function cellPipes(value: string, inTableCell: boolean): string {
+export function encodeCellPipes(value: string, inTableCell: boolean): string {
   return inTableCell ? value.split('|').join('\\|') : value;
 }

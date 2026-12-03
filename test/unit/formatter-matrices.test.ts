@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Document, DocumentBlock, Inline, List, ListItem, Paragraph } from '../../src/ast.ts';
 import { format, parse, validate } from '../../src/index.ts';
-import { characterClass } from '../../src/parser/inline/unicode.ts';
 import { doc, listItem, paragraph, text, unorderedList } from '../helpers/ast-builders.ts';
 import { hostileText } from '../helpers/generate-ast.ts';
 
@@ -48,11 +47,9 @@ for (const value of hostileText) {
         if (atom.type === 'softBreak' || atom.type === 'hardBreak') {
           if (leading) nodes.push(text('b')); else nodes.unshift(text('a'));
         }
-        const d = doc([paragraph(nodes)], atom.type === 'footnoteReference' ? [{ ...note, children: [text('note')] }] : []);
-        const word = characterClass(value.codePointAt(leading ? value.length - 1 : 0)!) === 'W';
-        const paired = ['deletion', 'obsolete', 'mark', 'insert'].includes(atom.type);
-        if (paired && (word || leading && atom.type === 'obsolete' && value.endsWith('-'))) invalid(d);
-        else closure(d);
+        // A paired delimiter beside a word character or a hyphen flanks only through an escape or a character
+        // reference: the writer spells its neighbour so.
+        closure(doc([paragraph(nodes)], atom.type === 'footnoteReference' ? [{ ...note, children: [text('note')] }] : []));
       }
     }
   });
@@ -114,7 +111,7 @@ test('independently constructed tolerated and canonical surfaces converge', () =
     [['_a_', '<i>a</i>'], '*a*', doc([paragraph([{ type: 'em', children: [text('a')] }])])],
     [['1) one'], '1. one', doc([{ type: 'list', kind: 'ordered', items: [listItem([one])] }])],
     [['&copy;', '&#xa9;'], '©', doc([paragraph([text('©')])])],
-    [['\ufeff\ufeff', ' \ufeff'], '&#xfeff;', doc([paragraph([text('\ufeff')])])],
+    [['\ufeff\ufeff', ' \ufeff', '&#xfeff;'], '&#65279;', doc([paragraph([text('\ufeff')])])],
     [['- one\n\n- one'], '- one\n- one', doc([unorderedList([listItem([one]), listItem([one])])])],
   ] as const) {
     for (const surface of [...surfaces, canonical]) {
@@ -135,7 +132,7 @@ test('a tight sublist offers a Text escape when a header pipe belongs to Sup', (
 });
 
 test('raw token and literal boundaries in labels and metadata', () => {
-  for (const value of ['[', ']']) invalid(doc([{ type: 'imageBlock', src: 'u', alt: [{ type: 'inlineCode', value }] }]));
+  for (const value of ['[', ']']) closure(doc([{ type: 'imageBlock', src: 'u', alt: [{ type: 'inlineCode', value }] }]));
   for (const body of [
     [{ type: 'inlineCode', value: '](u)' }],
     [{ type: 'inlineMath', value: '](u)' }],
@@ -164,7 +161,8 @@ test('balanced raw tags and isolated literal escapes preserve canonical spelling
   closure(looseHyphen);
   const hyphen = format(looseHyphen);
   assert.equal(hyphen.status === 'ok' && hyphen.source, '--: ---\n');
-  for (const [value, source] of [['$`', '\\$\\`'], ['<http://>', '\\<http\\://>'], ['[^_]', '\\[^\\_]']] as const) {
+  // One escape each: the leftmost that makes the reader read the whole as text (§10.8).
+  for (const [value, source] of [['$`', '$\\`'], ['<http://>', '<http\\://>'], ['[^_]', '[^\\_]']] as const) {
     const d = doc([paragraph([text(value)])]);
     closure(d);
     const result = format(d);
@@ -176,7 +174,10 @@ test('a metadata closer must match on the complete planned surface', () => {
   const source = 'p <m lang=en><~](v "t"))`<m data-x="`\\</m>\\</b>](<w>)`">`</m> q\n';
   const result = parse(source);
   assert.equal(result.status, 'ok');
-  assert.equal(format(result.document).status, 'invalid');
+  // The escape before `</b>` is not needed: no `<b>` is open, and the reader reads the tag as text.
+  const written = format(result.document);
+  assert.equal(written.status === 'ok' && written.source, 'p <m lang=en><~](v "t"))`<m data-x="`\\</m></b>](<w>)`">`</m> q\n');
+  closure(result.document);
 });
 
 test('kindless metadata preserves ordinary bracket text and the soft break of a complete image', () => {

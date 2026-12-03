@@ -15,10 +15,9 @@ import { blockFamilies, linedFenceFamilies } from '../helpers/block-lookahead-fa
 import { closerFamilies, itemFamilies, earlierFamilies, lineFamilies, readerFamilies, secondReviewFamilies } from '../helpers/line-families.ts';
 import { assertParseGrowth, measuredParse } from '../helpers/inline-scaling.ts';
 
-/** Range table sets and individual cell closer sweeps covering each source position. */
+/** Count the distinct inline table sets swept at each source position. */
 function sweptBy(source: string, errorRecovery = false, strict = false) {
   const sets = new Set<InlineTables>();
-  const cellSweeps: { tables: InlineTables; start: number; end: number; metadata: boolean }[] = [];
   const prototype = InlineTables.prototype;
   const { sweep, closerSweep } = prototype;
   prototype.sweep = function (this: InlineTables, ...args: Parameters<typeof sweep>) {
@@ -26,11 +25,7 @@ function sweptBy(source: string, errorRecovery = false, strict = false) {
     return sweep.apply(this, args);
   } as typeof sweep;
   prototype.closerSweep = function (this: InlineTables, ...args: Parameters<typeof closerSweep>) {
-    const [, , , start = this.start, end = this.end] = args;
-    sets.add(this); // The shared marker index covers the full range, even for a cell lookup.
-    if (start !== this.start || end !== this.end) {
-      cellSweeps.push({ tables: this, start, end, metadata: args[0][0] === '<' });
-    }
+    sets.add(this);
     return closerSweep.apply(this, args);
   } as typeof closerSweep;
   try {
@@ -39,7 +34,8 @@ function sweptBy(source: string, errorRecovery = false, strict = false) {
     prototype.sweep = sweep;
     prototype.closerSweep = closerSweep;
   }
-  const count = new Array<number>(source.length).fill(0);
+  const ranges = new Array<number>(source.length).fill(0);
+  const cells = new Array<number>(source.length).fill(0);
   // A projected paragraph uses offsets in its prefix-free string. Translate those
   // offsets back before adding its visits to the visits made on physical lines.
   const offsets: number[] = [];
@@ -52,21 +48,20 @@ function sweptBy(source: string, errorRecovery = false, strict = false) {
     for (let p = prefix; p < line.length; p += 1) offsets.push(physical + p);
     physical += line.length;
   }
-  const labels = new Array<number>(source.length).fill(0);
-  const metadata = new Array<number>(source.length).fill(0);
-  function record(tables: InlineTables, start: number, end: number, counts: number[]): void {
-    const projected = tables.text !== source;
-    const from = projected ? logical.indexOf(tables.text) : 0;
+  for (const tables of sets) {
+    const count = tables.tableCell ? cells : ranges;
+    // The reader's tables hold an InlineText; a parse gives them the source string.
+    const text = tables.text.slice();
+    const projected = text !== source;
+    const from = projected ? logical.indexOf(text) : 0;
     assert.ok(from >= 0, 'projected paragraph must occur in the logical input');
-    if (projected) assert.equal(logical.indexOf(tables.text, from + 1), -1, 'fixture must locate the projection uniquely');
-    for (let p = start; p < end; p += 1) {
+    if (projected) assert.equal(logical.indexOf(text, from + 1), -1, 'fixture must locate the projection uniquely');
+    for (let p = tables.start; p < tables.end; p += 1) {
       const at = projected ? offsets[from + p]! : p;
-      counts[at] = counts[at]! + 1;
+      count[at] = count[at]! + 1;
     }
   }
-  for (const tables of sets) record(tables, tables.start, tables.end, count);
-  for (const sweep of cellSweeps) record(sweep.tables, sweep.start, sweep.end, sweep.metadata ? metadata : labels);
-  return { ranges: count, labels, metadata };
+  return { ranges, cells };
 }
 
 function documentOf(source: string) {
@@ -85,9 +80,7 @@ test('the tables of a text range are built once, whatever block recognition asks
         const behindPrefix = prefix === 'quote' && line.startsWith('> ') ||
           prefix === 'list' && (line.startsWith('- ') || line.startsWith('  '));
         const limit = behindPrefix ? 2 : 1;
-        for (const cells of [visits.labels, visits.metadata]) {
-          assert.ok(cells.slice(offset, offset + line.length + 1).every(count => count <= 1), name);
-        }
+        assert.ok(visits.cells.slice(offset, offset + line.length + 1).every(count => count <= 1), name);
         assert.ok(visits.ranges.slice(offset, offset + line.length + 1).every(count => count <= limit), `${name} at ${n}: ${line.slice(0, 60)}`);
         offset += line.length + 1;
       }
@@ -119,20 +112,20 @@ test('a cell reads in its row exactly as it reads alone', () => {
       assert.ok(cells, row);
       for (const { start, end } of cells.spans) {
         const cell = source.slice(start, end);
-        assert.deepEqual(readRun(facts.tables, start, end, annotations, { tableCell: true }),
-          parseInline(cell, 0, cell.length, annotations, { tableCell: true }, workFor(cell)), row);
+        const inRow = readRun(new InlineTables(source, start, end, work, { tableCell: true }), start, end, annotations, {});
+        const alone = parseInline(cell, 0, cell.length, annotations, {}, workFor(cell), true);
+        assert.deepEqual(inRow.status === 'error' && inRow.unfinished !== undefined
+          ? { ...inRow, unfinished: inRow.unfinished - start } : inRow, alone, row);
       }
     }
   }
 });
 
-test('the row sweep and the cell closer sweep both cover a link inside a cell', () => {
+test('only the cell containing the link needs inline tables', () => {
   const source = '| <m lang=en>[a](u)</m> | x |\n| --- | --- |\n';
   const visits = sweptBy(source);
-  assert.equal(visits.ranges[source.indexOf('[a]') + 1], 1);
-  assert.equal(visits.labels[source.indexOf('[a]') + 1], 1);
-  assert.equal(visits.metadata[source.indexOf('[a]') + 1], 1);
-  assert.equal(visits.labels[source.indexOf('|')], 0);
+  assert.equal(visits.cells[source.indexOf('[a]') + 1], 1);
+  assert.equal(visits.cells[source.indexOf('|')], 0);
 });
 
 test('a line that a structural block start claims is not asked about its inline content', () => {
@@ -143,7 +136,7 @@ test('a line that a structural block start claims is not asked about its inline 
 });
 
 test('a one-line paragraph is read with the tables of the line block recognition asked about', () => {
-  for (const source of ['![a](u) [b](v) tail\n', '| h |\n| - |\n`a|b` [c](d)\n', '<m lang=en>![a](u) x</m>\n']) {
+  for (const source of ['![a](u) [b](v) tail\n', '| h |\n| - |\n`a\\|b` [c](d)\n', '<m lang=en>![a](u) x</m>\n']) {
     assert.equal(documentOf(source).children.at(-1)?.type, 'paragraph');
     assert.equal(Math.max(...sweptBy(source).ranges), 1, source);
   }
@@ -218,14 +211,15 @@ test('a primary that commits to a malformed destination claims its line, with an
   }
 });
 
-test('a row token is atomic exactly when the inline reader completes it', () => {
-  const table = documentOf('| h |\n| --- |\n| [a|b](u "") |\n').children[0];
+test('a pipe in a label must be escaped to keep the link in one cell', () => {
+  const table = documentOf('| h |\n| --- |\n| [a\\|b](u "") |\n').children[0];
   assert.deepEqual(table?.type === 'table' && table.body[0]?.cells.map(cell => cell.children), [[
     { type: 'link', href: 'u', title: '', children: [{ type: 'text', value: 'a|b' }] },
   ]]);
-  // A group the reader rejects protects no pipe: its label is split, as with every other malformed destination.
-  const split = documentOf('| h | i |\n| --- | --- |\n| [a | b](u "t\u0001") |\n').children[0];
-  assert.equal(split?.type === 'table' && split.body[0]?.cells.length, 2);
+  for (const title of ['', 't\u0001']) {
+    const split = documentOf(`| h | i |\n| --- | --- |\n| [a | b](u "${title}") |\n`).children[0];
+    assert.equal(split?.type === 'table' && split.body[0]?.cells.length, 2);
+  }
 });
 
 test('a paragraph that ends inside its text range reads as one that ends with it', () => {
@@ -367,7 +361,7 @@ for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
       const row = parse('| ' + cell + gap + '| x |\n| - | - |\n', options);
       assert.equal(row.status, 'invalid');
       const { message, category, severity } = row.diagnostics[0]!;
-      assert.deepEqual([message, category, severity], [alone.diagnostics[0]?.message, 'syntax', 'error']);
+      assert.deepEqual([message, category, severity], ['invalid resource attribute separator', 'syntax', 'error']);
     }
     const padded = parse('![a](u)\\\n*c*&nbsp;\n', options);
     assert.equal(padded.status, 'invalid');
@@ -388,10 +382,12 @@ for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
       assert.deepEqual(encoded.document, parsed.document);
     }
     assert.deepEqual(format(parsed.document), { status: 'ok', source: canonical, diagnostics: [] });
+    // The opening bracket in code is literal. The angle destination ends at the cell boundary.
+    const left = '[a `[b` ](<u';
     for (const right of ['v>)', 'x']) {
-      const cut = parse(table('[a `[b` ](<u', right), options);
+      const cut = parse(table(left, right), options);
       assert.equal(cut.status, 'invalid');
-      assert.match(cut.diagnostics[0]!.message!, /destination opened with `<` has no `>`/u);
+      assert.match(cut.diagnostics[0]!.message!, right === 'x' ? /destination opened with `<` has no `>`/u : /unclosed link destination.*keep a pipe/u);
     }
   });
 

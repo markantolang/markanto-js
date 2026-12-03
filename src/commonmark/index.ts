@@ -2,7 +2,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
 
-import { format, parse } from '../index.ts';
+import { format } from '../index.ts';
 import { DiagnosticCollector, type ImportDiagnostic, type ImportLocation, type MdastPoint } from './diagnostics.ts';
 import { documentFromMdast } from './from-mdast.ts';
 
@@ -24,7 +24,7 @@ export function importCommonMark(source: string, options: ImportOptions = {}): I
   const diagnostics = new DiagnosticCollector((point) => transport.project(point));
   const document = documentFromMdast(root, transport.source, { rawHtml: options.rawHtml ?? 'drop' }, diagnostics);
   const formatted = format(document);
-  if (formatted.status === 'ok' && canonicalOutput(formatted.source)) {
+  if (formatted.status === 'ok') {
     return { markanto: formatted.source, diagnostics: diagnostics.ordered() };
   }
   // Core is deliberately frozen for this phase. If an otherwise valid mdast
@@ -33,13 +33,6 @@ export function importCommonMark(source: string, options: ImportOptions = {}): I
   diagnostics.add('unrepresentable', 'document contains a CommonMark combination with no canonical Markanto form and was dropped');
   const empty = format({ type: 'document', children: [], footnotes: [] });
   return { markanto: empty.status === 'ok' ? empty.source : '\n', diagnostics: diagnostics.ordered() };
-}
-
-function canonicalOutput(source: string): boolean {
-  const parsed = parse(source, { strict: true });
-  if (parsed.status !== 'ok') return false;
-  const reformatted = format(parsed.document);
-  return reformatted.status === 'ok' && reformatted.source === source;
 }
 
 interface NormalizedTransport {

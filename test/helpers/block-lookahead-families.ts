@@ -10,7 +10,7 @@ const markers = (n: number, tail: string): string =>
 
 /** A table followed immediately by a resource, a declined candidate and another confirmed header. */
 function tableAndResource(n: number): string {
-  return '| [h](u) |\n| --- |\n| [body](v) |\n![a](u)\n' + markers(n, '`|`') +
+  return '| [h](u) |\n| --- |\n| [body](v) |\n![a](u)\n' + markers(n, '`\\|`') +
     '\n| --- |\n![x](u) | y\n| --- | --- |\n';
 }
 
@@ -42,9 +42,9 @@ export const blockFamilies: readonly (readonly [string, Family, ('quote' | 'list
   ['a typed wrapper with a caption', n => '<m video>[' + 'a'.repeat(n) + '](u)\\\n*' + 'c '.repeat(n) + 'c*</m>\n'],
   ['a table and resource in a quote', n => prefixed(tableAndResource(n), '> '), 'quote'],
   ['a table and resource in a list item', n => '- intro\n\n' + prefixed(tableAndResource(n), '  '), 'list'],
-  ['a declined candidate in a list paragraph', n => '- p\n  ' + markers(n, '`|`') + '\n  | --- |\n', 'list'],
+  ['a declined candidate in a list paragraph', n => '- p\n  ' + markers(n, '`\\|`') + '\n  | --- |\n', 'list'],
   ['rows and resources in a long text range', n => (tableAndResource(16) + 'end [x](u)\n').repeat(n / 16)],
-  ['a heading with a shielded pipe after a table', n => '| h |\n| - |\n# [x|y](u)\n' + markers(n, '`|`') + '\n| --- |\n'],
+  ['a heading with a pipe in a label after a table', n => '| h |\n| - |\n# [x|y](u)\n' + markers(n, '`|`') + '\n| --- |\n'],
   ['a questioned row after a diagnosed row', n => ('| h |\n| - |\n| a | b |\n' + markers(16, '`|`') + '\n').repeat(n / 16)],
   ['a resource passed out of a failed fenced body', n => ':::\n<m video>[\n' + markers(n, '`|`') + '\n:::\n'],
 ];

@@ -4,6 +4,8 @@ import test from 'node:test';
 
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
 
+import manifest from '../fixtures/manifest.json' with { type: 'json' };
+
 interface FixtureCase {
   readonly id: string;
   readonly source: string;
@@ -21,7 +23,8 @@ const fixtures = [
   ...load('../fixtures/math/cases.json').filter((fixture) => fixture.id.startsWith('math.inline')),
 ];
 
-assert.equal(fixtures.length, 151, 'all 143 inline and eight inline-math fixtures are covered');
+assert.equal(fixtures.filter(fixture => fixture.id.startsWith('math.inline')).length,
+  manifest.files.find(file => file.group === 'math')?.inlineCases, 'all inline-math fixtures must run');
 
 for (const fixture of fixtures) {
   test(`Phase 2 conformance: ${fixture.id}`, () => {

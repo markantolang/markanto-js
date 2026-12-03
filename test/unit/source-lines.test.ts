@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { InternalRangeError } from '../../src/index.ts';
 import { LineReader } from '../../src/source/lines.ts';
 
 test('splits physical lines with offsets and terminator info', () => {
@@ -54,11 +55,11 @@ test('peek does not advance and is bounded', () => {
 
 test('peek rejects negative or non-integer lookahead', () => {
   const reader = new LineReader('1\n2\n');
-  assert.throws(() => reader.peek(-1), RangeError);
-  assert.throws(() => reader.peek(1.5), RangeError);
-  assert.throws(() => reader.peek(Number.NaN), RangeError);
+  assert.throws(() => reader.peek(-1), InternalRangeError);
+  assert.throws(() => reader.peek(1.5), InternalRangeError);
+  assert.throws(() => reader.peek(Number.NaN), InternalRangeError);
   reader.enterPrefix({ kind: 'line', line: reader.current!, blankIndent: 2, following: () => null });
-  assert.throws(() => reader.peek(2), /prefixed lookahead exceeds one logical line/u);
+  assert.throws(() => reader.peek(2), InternalRangeError);
 });
 
 test('whitespace-only detection distinguishes blank from spaces/tabs', () => {

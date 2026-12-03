@@ -6,6 +6,7 @@ export * from './semantic-equality.ts';
 export * from './shared/result.ts';
 export { parse, parseBlocks } from './parser/parse.ts';
 export * from './parser/check-canonical.ts';
-export { format, formatParsed } from './formatter/format.ts';
+export { format } from './formatter/format.ts';
 export { validate, isIdRequired, walkBlockScopes } from './validator/validate.ts';
 export { adoptDocument } from './validator/adopt.ts';
+export { InternalRangeError } from './shared/internal-range-error.ts';

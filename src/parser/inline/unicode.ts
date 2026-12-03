@@ -1,3 +1,4 @@
+import type { InlineText } from './text.ts';
 import classes from '../../../data/unicode-classes-v0.1.0.json' with { type: 'json' };
 
 export type CharacterClass = 'W' | 'P' | 'S';
@@ -32,7 +33,7 @@ function inRanges(code: number, ranges: readonly (readonly number[])[]): boolean
   return false;
 }
 
-export function codePointAt(text: string, offset: number, end: number): number {
+export function codePointAt(text: InlineText, offset: number, end: number): number {
   if (offset >= end) return -1;
   const high = text.charCodeAt(offset);
   if (high >= 0xd800 && high <= 0xdbff && offset + 1 < end) {
@@ -42,7 +43,7 @@ export function codePointAt(text: string, offset: number, end: number): number {
   return high;
 }
 
-export function codePointBefore(text: string, offset: number, start: number): number {
+export function codePointBefore(text: InlineText, offset: number, start: number): number {
   if (offset <= start) return -1;
   const low = text.charCodeAt(offset - 1);
   if (low >= 0xdc00 && low <= 0xdfff && offset - 2 >= start) {

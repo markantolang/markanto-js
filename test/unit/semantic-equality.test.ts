@@ -61,7 +61,7 @@ test('a data-range attribute is a compared semantic value, not ignored', () => {
       paragraph([
         {
           type: 'metadataSpan',
-          attrs: { dataAttrs: { range: value } },
+          attrs: { dataAttrs: { type: 'text', range: value } },
           children: [text('x')],
         },
       ] as never),

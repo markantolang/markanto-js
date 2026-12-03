@@ -1,22 +1,22 @@
 /**
  * Total, closed shape check for a semantic AST (spec §7.5, `docs/INVARIANTS.md`).
  *
- * `checkShape` walks the entire tree with an explicit work stack — a deep or
- * wide AST yields `resource`, never a host stack overflow — and rejects, as
- * `invalid`, any node whose `type` is unknown, whose key set is not exactly the
- * one its type declares, or whose field has the wrong primitive type or a
- * `null` / non-object where a child node belongs. The domain checks can then rely on these field types.
- *
- * It never throws for an arbitrary untrusted input.
+ * The explicit stack checks nodes and quote records. Arrays and attributes
+ * are checked with their owning fields. One visited set covers all of them,
+ * so a shared subtree is rejected before its contents are walked again.
+ * Malformed plain data returns an invalid result. The walk reports resource
+ * exhaustion at its node or frame bound without recursing on the host stack.
  */
 import { firstLoneSurrogate } from '../source/transport.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
-import { hasDocumentBlockType, hasInlineType, type ResourceBudget } from '../ast.ts';
-
-export const DEFAULT_VALIDATION_BUDGET = { maxNodes: 100_000, maxFrames: 5_000 } as const;
+import { DEFAULT_MAX_FRAMES, hasDocumentBlockType, hasInlineType, type Grid, type ResourceBudget } from '../ast.ts';
+import { cellLiteralProblem } from '../parser/inline/cell.ts';
+import { hasUnpairedBracket } from '../parser/inline/lexemes.ts';
+import { gridSlotCount } from '../parser/grid.ts';
 
 export type ShapeResult =
-  | { readonly status: 'ok'; readonly nodes: number; readonly surfaceUnits: number }
+  | { readonly status: 'ok'; readonly nodes: number; readonly surfaceUnits: number;
+      readonly maxGridSlots: number; readonly totalGridSlots: number; readonly inlineProblem?: string }
   | { readonly status: 'invalid'; readonly diagnostics: readonly Diagnostic[] }
   | { readonly status: 'resource'; readonly diagnostics: readonly Diagnostic[] };
 
@@ -106,25 +106,44 @@ function childFits(parent: string, field: string, child: unknown): boolean {
 }
 
 type Expect = 'node' | 'quoteBlock';
-interface Work { readonly value: unknown; readonly expect: Expect; readonly depth: number }
+interface Work { readonly value: unknown; readonly expect: Expect; readonly depth: number; readonly inLabel?: boolean; readonly inCell?: boolean }
+
+interface ShapeWalk {
+  readonly stack: Work[];
+  readonly visited: Set<object>;
+  stringUnits: number;
+}
+
+const REPEATED_NODE = 'a node appears twice in the document';
+
+function seenBefore(value: object, visited: Set<object>): boolean {
+  if (visited.has(value)) return true;
+  visited.add(value);
+  return false;
+}
 
 export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult {
-  const maxNodes = budget?.maxNodes ?? DEFAULT_VALIDATION_BUDGET.maxNodes;
-  const maxFrames = budget?.maxFrames ?? DEFAULT_VALIDATION_BUDGET.maxFrames;
+  const maxNodes = budget?.maxNodes ?? Infinity;
+  const maxFrames = budget?.maxFrames ?? DEFAULT_MAX_FRAMES;
 
   const stack: Work[] = [{ value: root, expect: 'node', depth: 0 }];
+  const walk: ShapeWalk = { stack, visited: new Set(), stringUnits: 0 };
   let nodes = 0;
-  const strings = { units: 0 };
+  let inlineProblem: string | undefined;
+  let totalGridSlots = 0;
+  let maxGridSlots = 0;
   const resource = (what: string): ShapeResult => ({ status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: `validation ${what} budget exceeded` })] });
   const fail = (message: string): ShapeResult => ({ status: 'invalid', diagnostics: [diagnostic('semantic', 'error', { message })] });
 
   while (stack.length > 0) {
-    const { value, expect, depth } = stack.pop()!;
+    const { value, expect, depth, inLabel, inCell } = stack.pop()!;
     nodes += 1;
-    if (nodes > maxNodes) return resource('node');
+    // The parser counts the document's contents, including helper records.
+    if (nodes - 1 > maxNodes) return resource('node');
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       return fail(`${expect === 'quoteBlock' ? 'quote block' : 'AST node'} must be an object`);
     }
+    if (seenBefore(value, walk.visited)) return fail(REPEATED_NODE);
     const record = value as Record<string, unknown>;
 
     if (expect === 'quoteBlock') {
@@ -132,7 +151,9 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       if (keys.length !== 2 || !('level' in record) || !('block' in record)) return fail('quote block must have exactly {level, block}');
       if (typeof record['level'] !== 'number' || !Number.isFinite(record['level'])) return fail('quote block level must be a number');
       if (!childFits('quoteBlock', 'block', record['block'])) return fail('invalid block in quote region');
-      stack.push({ value: record['block'], expect: 'node', depth });
+      const quoteDepth = depth + record['level'];
+      if (quoteDepth > maxFrames) return resource('frame');
+      stack.push({ value: record['block'], expect: 'node', depth: quoteDepth });
       continue;
     }
 
@@ -141,9 +162,8 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       return fail(`unknown AST node type ${JSON.stringify(type)}`);
     }
     const schema = SCHEMA[type]!;
-    // Count open block frames, independent of helper records such as ListItem.
-    // The inline planner budgets its own frames at the start of each inline slice.
-    const blockDepth = type === 'list' || type === 'quoteRegion' || type === 'container' ? depth + 1 : depth;
+    // Stop oversized structures before spelling them. The reader also bounds its own frames.
+    const blockDepth = type === 'list' || type === 'container' ? depth + 1 : depth;
     if (blockDepth > maxFrames) return resource('frame');
 
     for (const key of Object.keys(record)) {
@@ -156,20 +176,35 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
         if (field.optional) continue;
         return fail(`${type} is missing required property ${JSON.stringify(name)}`);
       }
-      const error = checkField(type, name, field.kind, record[name], stack, blockDepth, strings);
+      const error = checkField(type, name, field.kind, record[name], blockDepth, walk, inLabel === true, inCell === true);
       if (error !== null) return fail(error);
+    }
+    if (inLabel && (type === 'sup' || type === 'sub') && hasUnpairedBracket(record['value'] as string)) {
+      const kind = type === 'sup' ? 'superscript' : 'subscript';
+      inlineProblem ??= `a ${kind} containing an unpaired bracket has no spelling in a link label or image alt`;
+    }
+    if (inCell && typeof record['value'] === 'string') {
+      inlineProblem ??= cellLiteralProblem(type, record['value']) ?? undefined;
+    }
+    // A continuation slot has a spelling even though it has no AST node.
+    if (type === 'grid') {
+      const slots = Math.max(0, gridSlotCount(value as Grid));
+      maxGridSlots = Math.max(maxGridSlots, slots);
+      totalGridSlots += slots;
     }
   }
 
   // Budget the inline surfaces that the writer scans. A resource can add both
   // metadata tags, a carrier, a destination and title punctuation even with no
   // payload. Escaped text and protective code fences expand the string fields.
-  return { status: 'ok', nodes, surfaceUnits: 64 * nodes + 8 * strings.units };
+  const surfaceUnits = 64 * nodes + 8 * walk.stringUnits + totalGridSlots;
+  return { status: 'ok', nodes, surfaceUnits, maxGridSlots, totalGridSlots, ...(inlineProblem && { inlineProblem }) };
 }
 
-function checkField(type: string, name: string, kind: FieldKind, value: unknown, stack: Work[], depth: number, strings: { units: number }): string | null {
-  if (typeof value === 'string') strings.units += value.length;
+function checkField(type: string, name: string, kind: FieldKind, value: unknown, depth: number, walk: ShapeWalk, inLabel: boolean, inCell: boolean): string | null {
+  if (typeof value === 'string') walk.stringUnits += value.length;
   const where = `${type}.${name}`;
+  if (Array.isArray(value) && seenBefore(value, walk.visited)) return `${where} repeats an array`;
   if (typeof kind === 'object') {
     if ('enum' in kind) {
       return typeof value === 'string' && kind.enum.includes(value) ? null : `${where} must be one of ${kind.enum.join(' | ')}`;
@@ -187,22 +222,27 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
     case 'true': return value === true ? null : `${where} must be true when present`;
     case 'attrs':
       // Closed resource / metadata attribute record. Attribute contexts and values are checked separately (§4.6/§4.7).
-      return checkAttrs(where, value, strings);
+      return checkAttrs(where, value, walk);
     case 'node':
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
       if (!childFits(type, name, value)) return `invalid node in ${where}`;
-      stack.push({ value, expect: 'node', depth });
+      walk.stack.push({ value, expect: 'node', depth });
       return null;
-    case 'nodeArray':
+    case 'nodeArray': {
+      // The content of a wrapper is a sequence of its own (§10.5.1): no bracket of a label around it is open there. A
+      // metadata span is always written as one, and an emphasis that holds such a superscript or subscript takes its tags.
+      const label = type !== 'metadataSpan' && type !== 'em' && type !== 'strong' &&
+        (inLabel || name === 'alt' || name === 'label' || type === 'link' && name === 'children');
       if (!Array.isArray(value)) return `${where} must be an array`;
       for (const entry of value) {
         if (!childFits(type, name, entry)) return `invalid node in ${where}`;
-        stack.push({ value: entry, expect: 'node', depth });
+        walk.stack.push({ value: entry, expect: 'node', depth, inLabel: label, inCell: inCell || type === 'tableCell' });
       }
       return null;
+    }
     case 'quoteBlockArray':
       if (!Array.isArray(value)) return `${where} must be an array`;
-      for (const entry of value) stack.push({ value: entry, expect: 'quoteBlock', depth });
+      for (const entry of value) walk.stack.push({ value: entry, expect: 'quoteBlock', depth });
       return null;
     default:
       return `${where}: unhandled field kind`;
@@ -218,21 +258,23 @@ const ATTR_KEYS = new Set(['group', 'lang', 'preview', 'dataAttrs']);
  * `lang` / `preview` (strings) and `dataAttrs` (a non-null record of strings).
  * The attribute context determines which keys this node may carry.
  */
-function checkAttrs(where: string, value: unknown, strings: { units: number }): string | null {
+function checkAttrs(where: string, value: unknown, walk: ShapeWalk): string | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
+  if (seenBefore(value, walk.visited)) return `${where} repeats an attribute record`;
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
     if (!ATTR_KEYS.has(key)) return `${where} has an unexpected attribute ${JSON.stringify(key)}`;
     if (key === 'dataAttrs') {
       const data = record[key];
       if (data === null || typeof data !== 'object' || Array.isArray(data)) return `${where}.dataAttrs must be an object`;
+      if (seenBefore(data, walk.visited)) return `${where}.dataAttrs repeats an attribute record`;
       for (const [dataKey, dataValue] of Object.entries(data as Record<string, unknown>)) {
         if (typeof dataValue !== 'string' || firstLoneSurrogate(dataValue) >= 0) return `${where}.dataAttrs[${JSON.stringify(dataKey)}] must be a string`;
-        strings.units += 1 + dataKey.length + dataValue.length;
+        walk.stringUnits += 1 + dataKey.length + dataValue.length;
       }
     } else if (typeof record[key] !== 'string' || firstLoneSurrogate(record[key]) >= 0) {
       return `${where}.${key} must be a string`;
-    } else strings.units += key.length + record[key].length;
+    } else walk.stringUnits += key.length + record[key].length;
   }
   return null;
 }

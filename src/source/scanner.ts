@@ -22,6 +22,8 @@
  * `scanRun` and `startsWith` take ASCII arguments only.
  */
 
+import { InternalRangeError } from '../shared/internal-range-error.ts';
+
 const ASCII_MAX = 0x7f;
 
 export type CodePredicate = (code: number) => boolean;
@@ -34,7 +36,7 @@ export type CodePredicate = (code: number) => boolean;
  */
 function assertOffset(value: number, label: string): void {
   if (!Number.isInteger(value) || value < 0) {
-    throw new RangeError(`Scanner: ${label} must be a non-negative integer, got ${value}`);
+    throw new InternalRangeError(`Scanner: ${label} must be a non-negative integer, got ${value}`);
   }
 }
 
@@ -51,7 +53,7 @@ export class Scanner {
     assertOffset(start, 'start');
     assertOffset(end, 'end');
     if (end > text.length || start > end) {
-      throw new RangeError(`Scanner bounds out of range: [${start}, ${end}) of ${text.length}`);
+      throw new InternalRangeError(`Scanner bounds out of range: [${start}, ${end}) of ${text.length}`);
     }
     this.cursor = start;
   }
@@ -82,7 +84,7 @@ export class Scanner {
   consumedSince(from: number = this.start): string {
     assertOffset(from, 'consumedSince(from)');
     if (from > this.cursor) {
-      throw new RangeError(`Scanner.consumedSince: from ${from} is ahead of the cursor ${this.cursor}`);
+      throw new InternalRangeError(`Scanner.consumedSince: from ${from} is ahead of the cursor ${this.cursor}`);
     }
     return this.text.slice(from, this.cursor);
   }
@@ -133,13 +135,13 @@ export class Scanner {
    */
   startsWith(literal: string): boolean {
     if (literal.length === 0) {
-      throw new RangeError('Scanner.startsWith: empty literal');
+      throw new InternalRangeError('Scanner.startsWith: empty literal');
     }
     if (literal.length > this.remaining) return false;
     for (let i = 0; i < literal.length; i += 1) {
       const lit = literal.charCodeAt(i);
       if (lit > ASCII_MAX) {
-        throw new RangeError(`Scanner.startsWith expects an ASCII literal, got ${JSON.stringify(literal)}`);
+        throw new InternalRangeError(`Scanner.startsWith expects an ASCII literal, got ${JSON.stringify(literal)}`);
       }
       if (this.text.charCodeAt(this.cursor + i) !== lit) return false;
     }
@@ -165,7 +167,7 @@ export class Scanner {
   /** Consume the maximal run of the single ASCII character `ch`; return its length. */
   scanRun(ch: string): number {
     if (ch.length !== 1 || ch.charCodeAt(0) > ASCII_MAX) {
-      throw new RangeError(`Scanner.scanRun expects one ASCII character, got ${JSON.stringify(ch)}`);
+      throw new InternalRangeError(`Scanner.scanRun expects one ASCII character, got ${JSON.stringify(ch)}`);
     }
     const code = ch.charCodeAt(0);
     const from = this.cursor;
@@ -205,7 +207,7 @@ export class Scanner {
    */
   scanBalanced(open: number, close: number): boolean {
     if (open === close) {
-      throw new RangeError('Scanner.scanBalanced requires distinct open and close units');
+      throw new InternalRangeError('Scanner.scanBalanced requires distinct open and close units');
     }
     if (this.peekUnit() !== open) return false;
     let depth = 0;

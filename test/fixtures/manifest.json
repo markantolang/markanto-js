@@ -14,12 +14,12 @@
     {
       "path": "test/fixtures/footnotes/cases.json",
       "group": "footnotes",
-      "cases": 36
+      "cases": 41
     },
     {
       "path": "test/fixtures/inline/cases.json",
       "group": "inline",
-      "cases": 143
+      "cases": 188
     },
     {
       "path": "test/fixtures/lists/cases.json",
@@ -29,7 +29,8 @@
     {
       "path": "test/fixtures/math/cases.json",
       "group": "math",
-      "cases": 30
+      "cases": 30,
+      "inlineCases": 8
     },
     {
       "path": "test/fixtures/quotes/cases.json",
@@ -44,7 +45,7 @@
     {
       "path": "test/fixtures/tables/cases.json",
       "group": "tables",
-      "cases": 76
+      "cases": 100
     },
     {
       "path": "test/fixtures/transport/cases.json",
@@ -57,5 +58,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 784
+  "caseCount": 858
 }

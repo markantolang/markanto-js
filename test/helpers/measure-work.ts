@@ -1,3 +1,4 @@
+import { WrittenRun } from '../../src/formatter/run.ts';
 import { InlineWork, inlineWorkLimit } from '../../src/parser/inline/work.ts';
 import { LineCursor } from '../../src/source/lines.ts';
 
@@ -31,6 +32,30 @@ export function measureWork<T>(run: (work: { steps: number }) => T): { units: nu
         return fn.call(this, offset);
       });
     }
+    const buffer = WrittenRun.prototype;
+    const unitAt = buffer.charCodeAt;
+    wrap(buffer, 'startsWith', fn => function (this: WrittenRun, needle, position = 0) {
+      let probes = 1;
+      if (position >= 0 && position + needle.length <= this.length) {
+        probes = 0;
+        while (probes < needle.length) {
+          const index = probes++;
+          if (unitAt.call(this, position + index) !== char.call(needle, index)) break;
+        }
+      }
+      work.steps += probes;
+      return fn.call(this, needle, position);
+    });
+    for (const key of ['charCodeAt', 'codePointAt'] as const) {
+      wrap(buffer, key, fn => function (this: WrittenRun, offset) {
+        work.steps++;
+        return fn.call(this, offset);
+      });
+    }
+    wrap(buffer, 'slice', fn => function (this: WrittenRun, start = 0, end = this.length) {
+      work.steps += end - start;
+      return fn.call(this, start, end);
+    });
     wrap(strings, 'slice', fn => function (this: string, start, end) {
       const part = fn.call(this, start, end);
       work.steps += part.length;
@@ -53,6 +78,19 @@ export function measureWork<T>(run: (work: { steps: number }) => T): { units: nu
       const found = fn.call(this, needle, end);
       work.steps += Math.max(0, end - Math.max(0, found) + needle.length);
       return found;
+    });
+    // Array spread consumes its source iterator. Count the elements actually
+    // visited, including when a loop terminates early.
+    const iterator: ArrayIterator<unknown> = Object.getPrototypeOf([][Symbol.iterator]());
+    wrap(iterator, 'next', fn => function (this: ArrayIterator<unknown>) {
+      const next = fn.call(this);
+      if (!next.done) work.steps++;
+      return next;
+    });
+    wrap(Array.prototype, 'slice', fn => function (this: unknown[], start?: number, end?: number) {
+      const part = fn.call(this, start, end);
+      work.steps += part.length;
+      return part;
     });
     // Bulk selection over the anchors is just as much work as visiting their rows individually.
     wrap(Array.prototype, 'filter', fn => function (this: unknown[],

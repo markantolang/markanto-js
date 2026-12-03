@@ -35,7 +35,7 @@ test('a line after an image and a hard break keeps the escape that makes it no c
     '![a](u)\\\n\\* - *\n', '> ![a](u)\\\n> \\* c*\n', '- ![a](u)\\\n  \\* c*\n', '![a](u)\\\n\\*c*\n',
     '<m lang=en>![a](u)</m>\\\n\\* c*\n', '![a](u)\\\n\\* some *emphasis*\n',
   ]) assert.equal(written(source), source);
-  assert.equal(written('![a](u)\\\n\\*** x **\n'), '![a](u)\\\n\\*\\** x **\n');
+  assert.equal(written('![a](u)\\\n\\*** x **\n'), '![a](u)\\\n\\*** x **\n');
 });
 
 test('an image before a hard break and a line of asterisks has a surface: the asterisk is escaped', () => {
@@ -69,7 +69,7 @@ test('every inline kind that can follow an image and a hard break writes lines w
       const image: Inline = { type: 'inlineImage', src: 'u', alt: [{ type: 'text', value: 'a' }] };
       // A second image needs a neighbour on its own line to remain inline (§4.4).
       const document: Document = { type: 'document', children: [{ type: 'paragraph',
-        children: [image, { type: 'hardBreak' }, node, ...(node.type === 'inlineImage' ? [word] : [])] }],
+        children: [image, { type: 'hardBreak' }, node, ...(node.type === 'inlineImage' ? [{ ...word }] : [])] }],
         footnotes: node.type === 'footnoteReference' ? [{ type: 'footnoteDefinition', identifier: 'n', children: [{ type: 'text', value: 'n' }] }] : [] };
       const formatted = format(document);
       assert.equal(formatted.status, 'ok', JSON.stringify(document));
@@ -82,7 +82,7 @@ test('every inline kind that can follow an image and a hard break writes lines w
   }
 });
 
-test('fixed canonical documents of ccfa39b keep their trees and bytes', () => {
+test('the line guards preserve the trees and canonical spellings of adjacent blocks', () => {
   const text = (value: string): Text => ({ type: 'text', value });
   const paragraph = (...children: (Inline | string)[]) => ({
     type: 'paragraph' as const, children: children.map(node => typeof node === 'string' ? text(node) : node),
@@ -101,7 +101,7 @@ test('fixed canonical documents of ccfa39b keep their trees and bytes', () => {
     ['a | b\n\\--- | ---\n', [row]],
     ['a | b | c\n\n- | - | -\n', [paragraph('a | b | c'), list(paragraph('| - | -'))]],
     ['a | b\n\\--- | ---\n\\--- | ---\n', [paragraph('a | b', soft, '--- | ---', soft, '--- | ---')]],
-    ['| h | i |\n| --- | --- |\n\n\\|![a](u "t")`|`\n| - | - | - |\n', [
+    ['| h | i |\n| --- | --- |\n\n\\|![a](u "t")`|`\n\\| - | - | - |\n', [
       { type: 'table', alignments: ['default', 'default'], head: { type: 'tableRow',
         cells: ['h', 'i'].map(value => ({ type: 'tableCell', children: [text(value)] })) }, body: [] },
       paragraph('|', { ...image, title: 't' }, { type: 'inlineCode', value: '|' }, soft, '| - | - | - |'),
@@ -157,4 +157,29 @@ test('the writer asks the classifier the parser asks, and holds no list of block
     assert.doesNotMatch(guards, new RegExp(own, 'u'), own);
   }
   assert.doesNotMatch(readFileSync(join(root, 'parser/blocks.ts'), 'utf8'), /interruptsParagraph/u);
+});
+
+test('a continuation marker needs protection only when it fills a Grid cell', () => {
+  for (const marker of ['^', '<']) {
+    for (const [body, canonical] of [
+      [marker + '\na', marker + '\na'],
+      ['a\n' + marker, 'a\n' + marker],
+      [marker + '\n\na', marker + '\n\na'],
+      ['\\' + marker, '\\' + marker],
+    ]) {
+      const read = parse(':::\n' + body + '\n--\nb\n:::\n');
+      assert.equal(read.status, 'ok');
+      const written = format(read.document);
+      assert.equal(written.status, 'ok');
+      assert.equal(written.source, ':::\n' + canonical + '\n--\nb\n:::\n');
+    }
+  }
+});
+
+test('a marker followed by a tab is guarded according to its actual classification', () => {
+  for (const source of ['#\tt\n', '*\tt\n', '1\\.\tt\n']) {
+    const read = parse(source, { strict: true });
+    assert.equal(read.status, 'ok', source);
+    assert.deepEqual(read.document.children, [{ type: 'paragraph', children: [{ type: 'text', value: source.trimEnd().replace('\\', '') }] }]);
+  }
 });

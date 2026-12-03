@@ -1,3 +1,5 @@
+import type { InlineText } from './inline/text.ts';
+import { prefixUnits } from '../shared/line-prefixes.ts';
 import { isAsciiBlankCode } from './inline/unicode.ts';
 export { isAsciiBlankCode } from './inline/unicode.ts';
 import type { InlineWork } from './inline/work.ts';
@@ -10,7 +12,7 @@ import { commentCloseOnLine } from './literal-lines.ts';
 import { attachStandaloneId, splitSameLineId, trimAsciiBlankEnd } from './block-id.ts';
 import { blockResourceLine, hardBreakStart, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
 import { parseInline, readRun } from './inline/scanner.ts';
-import { GridCodeSpans } from './inline/atomic.ts';
+import { GridCodeSpans } from './inline/grid-code-spans.ts';
 import { findInSlice } from '../source/search.ts';
 import { readFencedContainer, readLinedContainer } from './containers.ts';
 import { readBlockResource, resourceLine, type ResourceClaim } from './resources.ts';
@@ -31,6 +33,8 @@ export interface BlockState extends LineMemo {
   annotations: SourceAnnotationBuilder;
   onAdvisory: Advisory;
   matrixLimit: number;
+  remainingSlots: number;
+  remainingPrefixes: number;
   frameLimit: number;
   containers?: ContainerIndex;
   /** The opener run of a fenced container whose body failed. Until its closer has passed, recovery reads
@@ -83,7 +87,7 @@ export interface SequenceRequest {
   lines: LineCursor;
   scope: LineScope;
   depth: number;
-  onBlock?: (node: DocumentBlock, start: number, end: number) => void;
+  onBlock?: (node: DocumentBlock, start: number, end: number) => string | void;
 }
 export type BlockFrame<T> = Generator<SequenceRequest, T, BlockSequenceResult>;
 
@@ -122,7 +126,7 @@ export function sequenceScope(state: BlockState, context: ContainerContext, end:
   return {
     context, memo: state, starts: new WeakMap(), work: state.inlineWork, ...end,
     // An inner lined closer immediately followed by its outer closer signals forbidden nesting.
-    nestedLined: header => state.containers?.doubleLined[header.number + 2] === true,
+    nestedLined: header => state.containers?.doubleLined[header.number + 2] === 1,
   };
 }
 
@@ -153,8 +157,15 @@ function* readBlock(lines: LineCursor, state: BlockState, scope: LineScope, dept
         ? { status: 'error', message: 'thematic break not permitted in list item', start: horizontalRule.start, safeEnd: horizontalRule.end, category: 'semantic' }
         : horizontalRule;
     }
-    case 'list': return yield* recognizeList(lines, state, start.marker, depth + 1, scope);
-    case 'quote': return yield* recognizeQuote(lines, state, depth, start, scope);
+    case 'list': case 'quote': {
+      const result = start.kind === 'list'
+        ? yield* recognizeList(lines, state, start.marker, depth + 1, scope)
+        : yield* recognizeQuote(lines, state, depth, start, scope);
+      if (result.status === 'ok' && context !== 'list-item' && context !== 'quote') {
+        state.remainingPrefixes -= prefixUnits(result.node, state.remainingPrefixes);
+      }
+      return result;
+    }
     case 'text': break;
     // The sequence that owns the line takes these itself, and a Setext underline exists only after a paragraph line.
     case 'blank': case 'attribution': case 'boundary': case 'suffix': case 'footnote': case 'setext':
@@ -288,7 +299,9 @@ function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, d
       }
     }
     annotations.set(result.node, result.start, blockEnd);
-    onBlock?.(result.node, result.start, blockEnd);
+    const problem = onBlock?.(result.node, result.start, blockEnd);
+    if (problem) return { status: 'error', message: problem, category: 'semantic', start: result.start,
+      safeEnd: blockEnd, from: result.start };
     if (slot?.hasId) slot.recordBlock(result, blockEnd);
     blocks.push(result.node);
     nodeCount += result.nodeCount;
@@ -391,7 +404,7 @@ function readHorizontalRule(lines: LineCursor, rule: Extract<LineStart, { kind: 
   return { status: 'ok', node, start: line.start, end: line.contentEnd, nodeCount: 1 };
 }
 
-export function closingHashes(text: string, start: number, end: number): number {
+export function closingHashes(text: InlineText, start: number, end: number): number {
   let run = end;
   while (run > start && text.charCodeAt(run - 1) === 0x23) run -= 1;
   return run === start || text.charCodeAt(run - 1) === 0x20 ? run : end;

@@ -5,8 +5,8 @@
  * `^` and `<` alone never trigger Grid mode.
  */
 import type { InlineWork } from './inline/work.ts';
-import type { DocumentBlock, FencedContainer, Grid, GridCell, GridRow, NonEmptyArray, ResourceBudget } from '../ast.ts';
-import { DEFAULT_MAX_MATRIX_SLOTS, HARD_MAX_MATRIX_SLOTS } from '../ast.ts';
+import type { DocumentBlock, FencedContainer, Grid, GridCell, GridRow, NonEmptyArray } from '../ast.ts';
+import { checkMatrixSlots } from '../shared/resource.ts';
 import type { InlineTables } from './inline/boundaries.ts';
 import { LineFacts } from './line-facts.ts';
 import { sequenceBoundary } from './line-start.ts';
@@ -33,57 +33,6 @@ export function gridSlotCount(grid: Grid): number {
     return Number.POSITIVE_INFINITY;
   }
   return columns * ((grid.header?.length ?? 0) + grid.rows.length);
-}
-
-/** Largest Grid occupancy matrix anywhere in the document (0 when there is none). */
-export function maxGridSlots(document: { children: readonly unknown[]; footnotes: readonly unknown[] }): number {
-  let maximum = 0;
-  const stack: unknown[] = [...document.children, ...document.footnotes];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (node === null || typeof node !== 'object') continue;
-    const record = node as Record<string, unknown>;
-    if (record['type'] === 'grid') {
-      const slots = gridSlotCount(record as unknown as Grid);
-      if (slots > maximum) maximum = slots;
-    }
-    for (const value of Object.values(record)) {
-      if (Array.isArray(value)) for (const child of value) if (child !== null && typeof child === 'object') stack.push(child);
-      else if (value !== null && typeof value === 'object') stack.push(value);
-    }
-  }
-  return maximum;
-}
-
-/**
- * The single matrix-budget gate shared by `parse`, `validate`, and `format` so
- * the three paths cannot drift to different effective limits (spec §7.5). True
- * when some Grid in `document` would need a larger occupancy matrix than the
- * caller may have. The result is resource exhaustion, never invalidity.
- *
- * Two limits, kept apart on purpose:
- *
- * - {@link HARD_MAX_MATRIX_SLOTS} is an implementation ceiling the caller cannot
- *   lift. A matrix past it — including one whose slot count is not a usable
- *   finite number — never reaches an `Array` allocation.
- * - {@link DEFAULT_MAX_MATRIX_SLOTS} is the normal policy. A caller's
- *   `maxMatrixSlots` may raise it (up to, never past, the hard ceiling) or lower
- *   it. An unusable budget value (NaN, Infinity, negative, non-number) is
- *   ignored — it falls back to the default, it never disables the gate.
- */
-export function exceedsGridMatrixBudget(
-  document: { children: readonly unknown[]; footnotes: readonly unknown[] },
-  budget: ResourceBudget | undefined,
-): boolean {
-  const slots = maxGridSlots(document);
-  return slots > matrixSlotLimit(budget);
-}
-
-export function matrixSlotLimit(budget: ResourceBudget | undefined): number {
-  const requested = budget?.maxMatrixSlots;
-  return typeof requested === 'number' && Number.isFinite(requested) && requested >= 0
-      ? Math.min(requested, HARD_MAX_MATRIX_SLOTS)
-      : DEFAULT_MAX_MATRIX_SLOTS;
 }
 
 export function gridSeparator(text: string, line: PhysicalLine, work?: InlineWork): GridSeparator | null {
@@ -239,7 +188,9 @@ function finishGrid(rows: Slot[][], divider: HeaderDivider, opener: PhysicalLine
       else if (!slot.blocks.length) return geometryError('empty grid cell', 'semantic');
     }
   }
-  if (columns * rows.length > state.matrixLimit) return { status: 'resource', message: 'grid matrix slot budget exceeded' };
+  const slots = columns * rows.length;
+  checkMatrixSlots(slots, slots, state.matrixLimit, state.remainingSlots);
+  state.remainingSlots -= slots;
   if (hasSpans) {
     const spanError = resolveRegion(rows, 0, headerRows, state.work) ?? resolveRegion(rows, headerRows, rows.length, state.work);
     if (spanError !== null) return geometryError(spanError, 'semantic');
