@@ -2,7 +2,7 @@
 
 *Markdown stays nice, and becomes reliable.*
 
-The reference implementation of **Markanto 0.3.0** — a parser, a semantic-AST
+The reference implementation of **Markanto 0.3.1** — a parser, a semantic-AST
 validator, and a canonical formatter for a Markdown variant.
 
 **Read tolerantly, model strictly, serialise canonically.** CommonMark
@@ -90,22 +90,32 @@ and on recovery results). See
   same node, child array or attribute record makes a tree invalid.
 - Reformat stored canonical source before checking it in strict mode. Language
   0.3.1 chooses canonical escapes for delimiter runs, backslashes, character
-  references and literal openers. The earlier spellings still parse in normal mode.
-- Recheck quote levels, adjacent lists and direct labels (0.3.1 changes 1–3).
+  references, literal openers and lines CommonMark would read as a link
+  reference definition (`[a\]: b`). The earlier spellings still parse in
+  normal mode.
+- Recheck quote levels and adjacent lists (0.3.1 changes 1 and 2).
   A blanks-only quote line is empty and can preserve the previous content level.
   An outer empty quote line or an intervening footnote definition cannot separate
   two lists of the same kind.
 - Compare the old and new trees of stored documents containing link or image
-  brackets. Backslash escapes, entities, code spans, inline math, bracketed
-  autolinks and MIB wrapper tags with their attributes protect their brackets.
-  For example, ``[a `]` b](u)`` now reads as a link. A label that formerly took
-  unescaped brackets into a superscript or subscript can expose a nested image
-  or a forbidden nested anchor. A wrapper that ends inside a token the label
-  search passed whole, including a superscript or subscript, now gives a syntax
-  error even when the opening bracket never commits to a link or image.
-  Reformatting alone can return identical bytes for a changed tree. In table
-  rows, a link such as `[^n](a|b)` now keeps pipes in its destination or
-  title inside one cell. [Link label boundaries](docs/PARSER.md#link-label-boundaries)
+  brackets (0.3.1 change 3). Brackets are read in one pass from the left with
+  a list of open brackets, as CommonMark's implementations do. Escapes,
+  entities, code spans, inline math, bracketed autolinks and MIB wrappers are
+  read whole first, and a wrapper's content is a sequence of its own.
+  ``[a `]` b](u)`` and `[a [b] c](u)` now read as links, and so does
+  `NewRegistry[T any, P PStringer[T]]()`, with an empty destination: write
+  `\]` before `(` to keep such text. While a bracket is open, a superscript or
+  subscript whose brackets do not pair within it is none, and a bare URL ends
+  before a bracket. Reformatting alone can return identical
+  bytes for a changed tree. [Link label boundaries](docs/PARSER.md#link-label-boundaries)
+- Check tables whose rows hold a pipe inside a code span, link, wrapper or
+  autolink (0.3.1 change 3). A row is cut into cells before inline syntax is
+  read: a backslash pairs with the character after it, and every other `|`
+  is a column delimiter. `` | `a|b` | `` now has two cells; write `\|` for a
+  pipe in a cell. In a cell, a code span, inline math, autolink, superscript
+  or subscript cannot hold a backslash directly before a pipe.
+- Recheck emphasis wrappers around a delimiter that never closes (0.3.1
+  change 4): `<i>a --b *c</i>` is now an error, as `<i>a *c</i>` was.
 - Set `maxNodes` explicitly if you relied on the former 100,000-node validation
   or formatting limit. Parsing and writing share document limits of 100,000
   Grid slots and 2,000,000 prefix units by default. Raising `maxMatrixSlots`

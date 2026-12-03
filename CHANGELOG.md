@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.5.0 — 2026-12-03
+
+`validate` and `format` now read back what they write: a source `format` returns parses to the tree it was given, in
+normal and strict mode, with the same bytes. That makes a canonical Markdown twin of a document safe to publish. The
+language is Markanto 0.3.1 ([changes from 0.3.0](https://github.com/markantolang/spec/blob/v0.3.1/spec.md#changes-from-030)).
+
+### Breaking
+
+- **Language 0.3.1.** `parse` reads the cases 0.3.0 left open as 0.3.1 decides them:
+  - A quote line of only spaces or tabs is an empty quote line: it may not open a deeper level (`> c`, `> >  `,
+    `> > > y` is an error), and where an empty quote line may stand it reads as one (`> a`, `> > b`, `>  `,
+    `> > > c` is valid now).
+  - Two lists of one kind with only an outer empty quote line or only a footnote definition between them are an
+    error that says where to put the line or the definition.
+  - Link brackets are read in one pass from the left with a list of open brackets, as CommonMark's implementations
+    do. Escapes, entities, code spans, inline math, bracketed autolinks and MIB wrappers are read whole first, and a
+    wrapper's content is a sequence of its own: ``[a `]` b](u)`` and `[a <i>b] c</i> d](u)` are links (were text),
+    ``[a `](u)` b`` is text holding a code span (was an error). A `]` not followed by `(` answers the last open
+    bracket only: `[a [b] c](u)` is a link whose text is `a [b] c` (was text), and so is
+    `NewRegistry[T any, P PStringer[T]]()`, with an empty destination; write `\]` before `(` to keep such text.
+  - A table row is cut into cells before any inline syntax is read: a backslash pairs with the character after it,
+    and every other `|` is a column delimiter. `` | `a|b` | `` and `| [a | b](u) |` have two cells (were one); write
+    `\|` for a pipe in a cell. `\\|` stays a backslash and a delimiter. In a cell, a code span, inline math,
+    autolink, superscript or subscript cannot hold a backslash directly before a pipe.
+  - An opener of the same kind inside an open emphasis is an error also behind a delimiter that never closes:
+    `<b>*<b>a</b></b>` and `<i>a --b *c</i>` are errors, as `<i>a *c</i>` was.
+- **Canonical spellings changed** (0.3.1, items 5 to 8). The writer escapes only where the reader needs it (`[\^n]^`,
+  not `\[\^n]^`), writes a literal backslash once unless escapable punctuation or a hard break follows (`\`, not
+  `\\`), uses the shortest entity name (`&lt;`, `&nbsp;`, decimal where no name exists), and escapes every literal
+  opener, also before inline code (`` \*`c` ``). Text that CommonMark would read as a link reference definition at
+  the start of a paragraph or a footnote is written `[a\]: b`, and the reader hints at such a line. Normal mode
+  reads every old spelling as the same tree; strict mode calls it `noncanonical`. Format stored canonical documents
+  again before a strict check.
+- **`validate` and `format` decide by reading back.** They write the tree, parse the written source and compare the
+  two trees. A tree whose written source failed to parse or read back as another tree was accepted by 0.4.1 and is
+  `invalid` now, with the rule that objects or with what the source reads back as. Examples: a strong emphasis that
+  is the only child of an emphasis and begins with `_` (0.4.1 wrote a source that read back as an emphasis around
+  plain text), a heading `a {#b {#c}` (0.4.1 wrote an invalid ID suffix). `checkCanonical` returns a canonical target only after the same reading.
+- **`formatParsed` is removed.** It had become another name for `format`; call `format`.
+- **A semantic tree is a tree.** A document that references one object twice, or contains a cycle, is `invalid` ("a
+  node appears twice in the document"). Code that builds trees with a shared constant node must create each node anew.
+- **Resource budgets are the parser's on every side.** `validate` and `format` allow 1,000 open structural frames by
+  default (was 5,000) and count each quote level, as `parse` does. There is no default node limit any more (was
+  100,000 for `validate` and `format`). Two new `ResourceBudget` fields bound expansion across the whole document, the
+  same for `parse`, `validate` and `format`: `maxTotalMatrixSlots` (100,000 Grid matrix slots; an explicit
+  `maxMatrixSlots` raises its default to at least that value) and `maxPrefixUnits` (2,000,000 units of list and
+  quote prefixes on written lines). A small tree that would write a huge source, such as many Grids with wide spans,
+  is `resource` instead of exhausting memory. `maxSourceBytes` stops the writer while it writes. The defaults are
+  exported beside `DEFAULT_MAX_MATRIX_SLOTS`: `DEFAULT_TOTAL_MATRIX_SLOTS`, `DEFAULT_PREFIX_UNITS` and
+  `DEFAULT_BLOCK_FRAMES`.
+- **A refusal of the engine is `resource`.** A `RangeError` of the engine (a string or allocation it refuses) is
+  `resource`; an assertion of the implementation is thrown, as in 0.4.1, and is still a `RangeError`.
+
+### Added
+
+- `parse(source, { readBack: true })` also writes the tree and reads it back, so an `ok` result is one `format`
+  writes. Strict mode always does this.
+
+### Fixed
+
+- Strict parsing returns `ok` for deep inline nesting that normal parsing accepts; the writer had its own ceiling of
+  5,000 inline frames.
+- A tree `parse` returns `ok` under its default budget is never `resource` in `validate` or `format` under theirs: a
+  dense 2 MiB document parsed `ok` and could not be formatted.
+- A failed reading keeps the document's advisories and the `identity: 'required'` diagnostics.
+
+### Performance
+
+- **0.5.0 is slower than 0.4.1.** On real documents, the realistic corpus and a large synthetic one, `parse` takes
+  1.6 to 2.2 times as long as in 0.4.1 under Bun and 1.1 to 1.3 times under Node. `format` reads back what it
+  writes and takes 3.2 to 3.8 times as long under Bun and 2.3 to 2.5 times under Node; `readBack` costs about as
+  much as `format`. Work stays linear in the input. 0.5.1 is a release for speed alone.
+
 ## 0.4.1 — 2026-12-01
 
 ### Performance
