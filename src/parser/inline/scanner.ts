@@ -84,7 +84,35 @@ export interface ParagraphBreak extends SoftBreak {
   /** The line after this break is a Grid separator that its paragraph took as code-span content (§2.7.7). */
   inCode?: boolean;
 }
-type FindSoftBreak = (start: number, end: number) => SoftBreak | undefined;
+
+/** Shared by all scopes in one paragraph run. Successive ranges start in nondecreasing source order. */
+class ForwardBreakCursor {
+  private readonly breaks: readonly ParagraphBreak[];
+  private index = 0;
+
+  constructor(breaks: readonly ParagraphBreak[]) { this.breaks = breaks; }
+
+  advance(start: number, end: number): ParagraphBreak | undefined {
+    while (this.index < this.breaks.length && this.breaks[this.index]!.position < start) this.index += 1;
+    const boundary = this.breaks[this.index];
+    return boundary && boundary.position < end ? boundary : undefined;
+  }
+}
+
+type TokenBreaks = ForwardBreakCursor | ReadonlyMap<number, number>;
+
+/** Advance the paragraph cursor, or scan the writer's current break positions for this token alone. */
+function advanceToBreak(breaks: TokenBreaks | undefined, start: number, end: number, work: InlineWork): SoftBreak | undefined {
+  if (breaks instanceof ForwardBreakCursor) return breaks.advance(start, end);
+  if (breaks?.size) {
+    for (let position = start; position < end; position += 1) {
+      work.step();
+      const next = breaks.get(position);
+      if (next !== undefined) return { position, next };
+    }
+  }
+  return undefined;
+}
 
 export interface InlineContext {
   /** Original positions when a paragraph reader strips outer line prefixes. */
@@ -152,14 +180,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
   rootContext: InlineContext, primary: Body | undefined, plain: number, breaks?: readonly ParagraphBreak[]): InlineResult {
   const { text, work } = tables;
   const visit = work.observeReader?.(rootContext.origin);
-  // The paragraph supplies its line endings in source order. All nested scopes
-  // and the tokens they consume advance the same cursor through that list.
-  let breakIndex = 0;
-  const findBreak = breaks?.length ? (from: number, to: number): ParagraphBreak | undefined => {
-    while (breakIndex < breaks.length && breaks[breakIndex]!.position < from) breakIndex += 1;
-    const boundary = breaks[breakIndex];
-    return boundary && boundary.position < to ? boundary : undefined;
-  } : undefined;
+  const breakCursor = breaks?.length ? new ForwardBreakCursor(breaks) : undefined;
   let current = scope({ from: start, start, end: primary?.after ?? end,
     after: end, context: rootContext, sequence: primary?.sequence ?? { start, end } }, false);
   const parents: (typeof current)[] = [];
@@ -265,7 +286,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
       cursor = after;
       continue;
     }
-    const softBreak = findBreak?.(cursor, end);
+    const softBreak = breakCursor?.advance(cursor, end);
     if (softBreak?.position === cursor) {
       visit?.(cursor);
       // The paragraph asked the code-span lookup of these tables. A reader that stands outside a span here has
@@ -300,7 +321,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     const code = text.charCodeAt(cursor);
     const begins = beginsAt(run, current, cursor);
     visit?.(cursor, begins.kind === 'open' ? begins.delimiter : undefined);
-    const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token, findBreak) : begins;
+    const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token, breakCursor) : begins;
     switch (found.kind) {
       case 'fault': return reportFault(found.fault, tables);
       case 'text':
@@ -469,20 +490,20 @@ export function beginsAt(run: ReaderRun, scope: ReaderScope, cursor: number): Be
 
 /** Read the token that `beginsAt` named at this position: its node and where it ends, or its fault. */
 export function readToken(run: ReaderRun, scope: ReaderScope, cursor: number, token: Extract<Lexeme, { kind: 'code' | 'math' | 'bare' }>,
-  findBreak?: FindSoftBreak): Beginning {
+  breaks?: TokenBreaks): Beginning {
   const { tables } = run;
   const { text } = tables;
   const { end, context } = scope;
   switch (token.kind) {
     case 'code': {
-      const result = codeSpan(tables, cursor, token, findBreak);
+      const result = codeSpan(tables, cursor, token, breaks);
       if (result.status === 'error') return { kind: 'fault', fault: result };
       return literalNode(tables, { type: 'inlineCode', value: result.value }, result.end);
     }
     case 'math': {
       const { close } = token;
       if (close < 0 || close + 2 > end) return unfinished(cursor, 'unclosed inline math');
-      if (findBreak?.(cursor + 2, close)) return fault('inline math cannot contain a soft break');
+      if (advanceToBreak(breaks, cursor + 2, close, tables.work)) return fault('inline math cannot contain a soft break');
       if (close === cursor + 2) return fault('empty inline math');
       return literalNode(tables, { type: 'inlineMath', value: text.slice(cursor + 2, close) }, close + 2);
     }
@@ -506,13 +527,15 @@ function literalNode(tables: InlineTables, node: Extract<Inline, { type: 'sup' |
 }
 
 function codeSpan(tables: InlineTables, start: number, span: Extract<Lexeme, { kind: 'code' }>,
-  findBreak?: FindSoftBreak): { status: 'ok'; value: string; end: number } | Fault {
+  breaks?: TokenBreaks): { status: 'ok'; value: string; end: number } | Fault {
   const { text, work } = tables;
   if (span.close < 0) return { ...error('unclosed inline code: write \\` for a literal backtick'), unfinished: start };
   const { close, length } = span;
   let segment = start + length;
   let value = '';
-  for (let boundary = findBreak?.(segment, close); boundary; boundary = findBreak?.(segment, close)) {
+  while (segment < close) {
+    const boundary = advanceToBreak(breaks, segment, close, work);
+    if (!boundary) break;
     value += text.slice(segment, boundary.position) + ' ';
     segment = boundary.next;
   }

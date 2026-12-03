@@ -192,14 +192,6 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
 
   // Break position to start of following content. An insertion can move either end in the written suffix.
   const softBreaks = new Map<number, number>();
-  const findBreak = (start: number, end: number) => {
-    for (let position = start; position < end; position += 1) {
-      work.step();
-      const next = softBreaks.get(position);
-      if (next !== undefined) return { position, next };
-    }
-    return undefined;
-  };
   const rootScope = (end: number): Scope => ({ end, after: end, context: {},
     frames: [ROOT], openCounts: new Map(), sequenceEnd: end });
   let scope = rootScope(capacity);
@@ -250,7 +242,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
     const state: ReaderScope = { start: first ? position : 0, end: scope.end, context: scope.context,
       sequence: { start: 0, end: scope.sequenceEnd }, frames: scope.frames, openCounts: scope.openCounts };
     const found = beginsAt(reader, state, position);
-    return whole && found.kind === 'token' ? readToken(reader, state, position, found.token, softBreaks.size ? findBreak : undefined) : found;
+    return whole && found.kind === 'token' ? readToken(reader, state, position, found.token, softBreaks) : found;
   };
   const ask = (position: number, first: boolean, whole = false): Beginning => {
     reader.underscoreEnd = 0;
