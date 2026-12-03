@@ -1,4 +1,4 @@
-# Markanto 0.1.0 — Implementation Contract
+# Markanto — Implementation Contract
 
 This is a compact engineering companion to the normative specification. The
 specification remains authoritative.

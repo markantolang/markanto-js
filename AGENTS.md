@@ -6,7 +6,7 @@ For most implementation tasks, read in this order:
 
 1. `docs/IMPLEMENTATION.md`
 2. `docs/INVARIANTS.md`
-3. the relevant section of the specification, `vendor/spec/0.2.0/spec.md` (a copy of `markantolang/spec`, see
+3. the relevant section of the newest specification in `vendor/spec/` (copies of `markantolang/spec`, see
    `vendor/spec/README.md`)
 4. `src/ast.ts`
 
