@@ -35,6 +35,9 @@ format(parse(S).document).source == S
 
 - every object in a document (including child arrays and attribute records)
   occurs at exactly one position in its tree
+- every record is plain (its prototype is `Object.prototype` or `null`) and
+  every array is plain (its prototype is `Array.prototype`), so no field or
+  entry comes from a prototype
 - valid semantic AST contains no `ErrorBlock`
 - explicit block IDs are unique document-wide
 - every referenced footnote identifier has exactly one definition
