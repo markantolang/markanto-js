@@ -24,7 +24,7 @@ disagree, the chapters win.
 
 ### Blocks
 
-| Construct | Markanto 0.3.1 | Spec | Harness |
+| Construct | Markanto 0.3.2 | Spec | Harness |
 |---|---|---|---|
 | Tabs | retained as ordinary literal / inline content; the CommonMark contextual tab-to-indentation expansion is narrowed — tabs are forbidden in Markanto list / container structural indentation, and the logical-line layer (§7.3) owns any remaining stripping; since 0.3.0 a tab in the leading whitespace of an ordinary paragraph's first line gets the indentation advisory of *Indented code blocks*, while a tab before a list marker stays error 9.5 | §2, §7.3, §7.4, §9.4 | `same` / `structural` / `import-only` / `reject` |
 | Backslash escapes | retained in ordinary inline content and in the delegated direct-link destination / title and fence-info fields; literal contexts (code, code blocks) keep the backslash; where the escaped source sits inside an excluded or changed outer construct the outer construct's row and precedence rules decide | §10.4, §10.5.1 | `same` / `structural` / `import-only` / `reject` |
@@ -70,7 +70,7 @@ disagree, the chapters win.
 
 ### GFM extensions
 
-| Construct | Markanto 0.3.1 | Spec | Harness |
+| Construct | Markanto 0.3.2 | Spec | Harness |
 |---|---|---|---|
 | Pipe tables | [Row boundaries](PARSER.md#table-row-boundaries) pair backslashes as micromark, marked and comrak do. cmark-gfm can retain the pipe after an even run. Every pipe within canonical cell content has an odd run of preceding backslashes. Markanto requires exact-width positional cells. A lone `^` or `<` in a cell is ordinary content. | §12 | `same` / `structural` |
 | Strikethrough `~~x~~` | retained as `Deletion` → `<del>`; may preserve a `SoftBreak` in multiline-capable block content, not a `HardBreak` (see the *Multiline CommonMark inline constructs* row) | §10.7, §10.11 | `same` / `structural` |
@@ -106,7 +106,7 @@ corresponds to them.
 
 ## Maintenance rule
 
-Every row here must correspond to a `| … | Markanto 0.3.1 |` row in spec §1.2
+Every row here must correspond to a `| … | Markanto 0.3.2 |` row in spec §1.2
 or to an explicit chapter statement. When §1.2 changes, this file changes in
 the same commit. The `test/compat/` harness loads this catalogue; a CommonMark
 testsuite section with no matching expectation is a harness failure, not a

@@ -8,6 +8,9 @@ and both the reader and the writer copy runs of ordinary text directly.
 `markanto format` reads a file once when it is already canonical: the tree is the reading of those bytes, so writing
 them again needs no second reading. It also reports an unused footnote definition once instead of twice.
 
+The language is Markanto 0.3.2 ([changes from 0.3.1](https://github.com/markantolang/spec/blob/v0.3.2/spec.md#changes-from-031)):
+two examples are corrected, and no document reads, validates or formats differently.
+
 ## 0.5.0 — 2026-12-03
 
 `validate` and `format` now read back what they write: a source `format` returns parses to the tree it was given, in

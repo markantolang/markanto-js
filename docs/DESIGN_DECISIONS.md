@@ -156,11 +156,6 @@ refusals:
 
 - A fence info token containing non-ASCII whitespace (NBSP, U+3000) parses `ok`
   but has no canonical surface.
-- `Strong(Text("a*"))` and other *trailing*-delimiter-in-ordinary-text emphasis
-  ASTs have no canonical surface (only a leading delimiter run is escaped).
-- The pre-parse structural-frame heuristic counts a `>` run inside fenced code
-  or an HTML comment toward nesting depth, so a code block with a 1000+ `>` line
-  is rejected `resource` under the default budget — a conservative over-count.
 
 The four-space-indentation advisory now uses the common paragraph path, including
 quotes, container bodies, Grid cells, and list items. It applies only to a new
