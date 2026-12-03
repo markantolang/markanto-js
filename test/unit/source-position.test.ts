@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { openSource } from '../../src/source/index.ts';
 import { codePointCount, LineMap } from '../../src/source/position.ts';
+import { measureWork } from '../helpers/measure-work.ts';
 
 test('maps offsets to 1-based line/column', () => {
   const map = new LineMap('ab\ncde\n\nf');
@@ -68,4 +70,14 @@ test('codePointCount handles surrogate pairs and lone surrogates', () => {
   assert.equal(codePointCount('😀', 0, 2), 1);
   // lone high surrogate counts as one scalar position
   assert.equal(codePointCount('\uD800x', 0, 2), 2);
+});
+
+test('the first sourceMap request builds the shared index', () => {
+  const source = openSource('one\r\ntwo\n');
+  const first = measureWork(() => source.sourceMap);
+  const again = measureWork(() => source.sourceMap);
+  const cached = measureWork(() => first.result);
+  assert.ok(first.units > cached.units);
+  assert.equal(again.units, cached.units);
+  assert.equal(again.result, first.result);
 });

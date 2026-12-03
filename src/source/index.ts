@@ -41,6 +41,7 @@ export interface Source {
   readonly text: string;
   readonly transport: TransportReport;
   readonly lines: LineReader;
+  /** Builds the line and column index in linear time on first access, then reuses it. */
   readonly sourceMap: LineMap;
   readonly toSourceOffset: (normalizedOffset: number) => number;
 }
