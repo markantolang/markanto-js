@@ -76,7 +76,7 @@ test('the importer has no failure variant across the complete vendored baseline'
   assert.equal(documentFallbacks, 0);
 });
 
-test('wide inline content imports without exceeding the argument limit of Node', () => {
+test('wide inline content imports without exceeding the argument limit of Node', { timeout: 120_000 }, () => {
   // 139,999 inline nodes, moved as a whole where a footnote is flattened or a multiline wrapper is removed.
   const wide = Array.from({ length: 70_000 }, () => '`c`').join(' ');
   for (const markdown of [`x[^n]\n\n[^n]: ${wide}\n`, `*${wide}\\\nz*\n`]) {

@@ -89,7 +89,7 @@ test('format keeps the advisories of the validator, with one reading or two', ()
   }
 });
 
-test('a wide paragraph before the fault does not stop the CLI from reporting it', () => {
+test('a wide paragraph before the fault does not stop the CLI from reporting it', { timeout: 120_000 }, () => {
   // 139,999 inline nodes in one paragraph, and attributes that spell an error block after it.
   const wide = Array.from({ length: 70_000 }, () => '`c`').join(' ');
   const source = `# \n\n${wide}\n\n<m data-type=errorBlock>x</m>\n`;
