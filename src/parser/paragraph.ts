@@ -4,9 +4,9 @@ import type { Inline, Paragraph } from '../ast.ts';
 import type { SourceAnnotationBuilder } from '../parser-contract.ts';
 import type { PhysicalLine } from '../source/index.ts';
 import type { Advisory } from './blocks.ts';
-import { parseInline, readRun, type InlineContext, type SoftBreakBoundary } from './inline/scanner.ts';
+import { readRun, type InlineContext, type ParagraphBreak } from './inline/scanner.ts';
 import { stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
-import type { InlineTables } from './inline/boundaries.ts';
+import { InlineTables } from './inline/boundaries.ts';
 import type { InlineText } from './inline/text.ts';
 
 export type ParagraphInlineResult = { status: 'ok'; children: Paragraph['children']; nodeCount: number } |
@@ -72,21 +72,19 @@ function readParagraph(text: string, lines: readonly ParagraphLine[], annotation
     if (!hard && hasNext) continue;
 
     const context: InlineContext = origin === undefined ? {} : { origin };
-    if (chunkStart < index) {
-      const softBreaks = new Map<number, SoftBreakBoundary>();
-      for (let inner = chunkStart; inner < index; inner += 1) {
-        const current = lines[inner]!;
-        const next = lines[inner + 1]!;
-        work.step();
-        softBreaks.set(current.inlineEnd, { next: next.inlineStart, sourceStart: current.contentEnd, sourceEnd: next.start,
-          ...(next.inCode && { inCode: true }) });
-      }
-      context.softBreaks = softBreaks;
+    const breaks: ParagraphBreak[] = [];
+    for (let inner = chunkStart; inner < index; inner += 1) {
+      const current = lines[inner]!;
+      const next = lines[inner + 1]!;
+      work.step();
+      breaks.push({ position: current.inlineEnd, next: next.inlineStart, sourceStart: current.contentEnd, sourceEnd: next.start,
+        ...(next.inCode && { inCode: true }) });
     }
     const firstStart = lines[chunkStart]!.inlineStart;
     if (onAdvisory !== undefined) context.onAdvisory = onAdvisory;
     // A run inside the text range block recognition asked about is a scope of that range's tables.
-    const parsed = tables && inlineEnd <= tables.end ? readRun(tables, firstStart, inlineEnd, annotations, context) : parseInline(text, firstStart, inlineEnd, annotations, context, work);
+    const run = tables && inlineEnd <= tables.end ? tables : new InlineTables(text, firstStart, inlineEnd, work);
+    const parsed = readRun(run, firstStart, inlineEnd, annotations, context, { breaks });
     if (parsed.status === 'error') return parsed;
     parsed.nodeCount -= stripTextEdges(parsed.nodes, work);
     if (!parsed.nodes.length || parsed.nodes[0]!.type === 'softBreak' || parsed.nodes.at(-1)!.type === 'softBreak') {

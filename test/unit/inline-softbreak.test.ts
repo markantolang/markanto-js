@@ -308,3 +308,18 @@ test('the validator recurses break-adjacency into nested spans but not their out
   ] }], footnotes: [] } as unknown as Document;
   assert.equal(validate(okLabel).status, 'ok');
 });
+
+test('the break cursor follows multiline code and resumes outside its wrapper', () => {
+  const source = 'p <i>a\nb `c\nd\ne` f\ng</i>\nz';
+  const parsed = parse(source);
+  assert.equal(parsed.status, 'ok');
+  const block = parsed.document.children[0];
+  assert.equal(block?.type, 'paragraph');
+  const em = block.children[1];
+  assert.equal(em?.type, 'em');
+  assert.deepEqual(em.children, [text('a'), soft, text('b '), { type: 'inlineCode', value: 'c d e' }, text(' f'), soft, text('g')]);
+  assert.deepEqual(block.children.slice(2), [soft, text('z')]);
+  const offsets = [em.children[1]!, em.children[5]!, block.children[2]!]
+    .map(node => parsed.annotations.forNode(node)!.range.start.offset);
+  assert.deepEqual(offsets, [source.indexOf('\nb'), source.indexOf('\ng'), source.indexOf('\nz')]);
+});

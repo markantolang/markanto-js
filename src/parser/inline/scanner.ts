@@ -78,17 +78,19 @@ const CROSSING_LABEL = '`](` inside a wrapper closes no bracket of the wrapper w
 const CLOSE: Beginning = { kind: 'close' };
 const OPEN: Readonly<Record<string, Beginning>> = Object.fromEntries(['*', '_', '**', '__', '~~', '--', '++', '=='].map(
   delimiter => [delimiter, { kind: 'open', delimiter, frame: delimiterKind(delimiter) }]));
-export interface SoftBreakBoundary {
-  next: number; sourceStart: number; sourceEnd: number;
+interface SoftBreak { position: number; next: number }
+export interface ParagraphBreak extends SoftBreak {
+  sourceStart: number; sourceEnd: number;
   /** The line after this break is a Grid separator that its paragraph took as code-span content (§2.7.7). */
   inCode?: boolean;
 }
+type FindSoftBreak = (start: number, end: number) => SoftBreak | undefined;
+
 export interface InlineContext {
   /** Original positions when a paragraph reader strips outer line prefixes. */
   origin?: Uint32Array;
   insideLink?: boolean;
   parentKind?: Kind;
-  softBreaks?: ReadonlyMap<number, SoftBreakBoundary>;
   /** Reports tag-like text (§10.4) of ordinary inline text (§7.8). */
   onAdvisory?: Advisory;
 }
@@ -129,10 +131,11 @@ export function parseInline(text: string, start: number, end: number,
 }
 
 export function readRun(tables: InlineTables, start: number, end: number, annotations: Pick<SourceAnnotationBuilder, 'set'>,
-  rootContext: InlineContext, primary?: Body): InlineResult {
+  rootContext: InlineContext, options?: { breaks?: readonly ParagraphBreak[]; primary?: Body }): InlineResult {
+  const primary = options?.primary;
   const { text, work } = tables;
   // Ordinary paragraphs and headings can return their one annotated slice before allocating frame state.
-  const plain = primary || rootContext.softBreaks ? start : ordinaryEnd(text, start, end, false);
+  const plain = primary || options?.breaks?.length ? start : ordinaryEnd(text, start, end, false);
   if (plain > start && plain === end) {
     work.step(end - start);
     const visit = work.observeReader?.(rootContext.origin);
@@ -142,16 +145,21 @@ export function readRun(tables: InlineTables, start: number, end: number, annota
     annotations.set(node, start, end);
     return { status: 'ok', nodes: [node], nodeCount: 1 };
   }
-  return readFrames(tables, start, end, annotations, rootContext, primary, plain);
+  return readFrames(tables, start, end, annotations, rootContext, primary, plain, options?.breaks);
 }
 
 function readFrames(tables: InlineTables, start: number, end: number, annotations: Pick<SourceAnnotationBuilder, 'set'>,
-  rootContext: InlineContext, primary: Body | undefined, plain: number): InlineResult {
+  rootContext: InlineContext, primary: Body | undefined, plain: number, breaks?: readonly ParagraphBreak[]): InlineResult {
   const { text, work } = tables;
   const visit = work.observeReader?.(rootContext.origin);
-  // All child scopes advance through the same paragraph breaks in source order.
-  const breaks = rootContext.softBreaks?.keys();
-  let nextBreak = breaks?.next().value ?? Infinity;
+  // The paragraph supplies its line endings in source order. All nested scopes
+  // and the tokens they consume advance the same cursor through that list.
+  let breakIndex = 0;
+  const findBreak = breaks?.length ? (from: number, to: number): ParagraphBreak | undefined => {
+    while (breakIndex < breaks.length && breaks[breakIndex]!.position < from) breakIndex += 1;
+    const boundary = breaks[breakIndex];
+    return boundary && boundary.position < to ? boundary : undefined;
+  } : undefined;
   let current = scope({ from: start, start, end: primary?.after ?? end,
     after: end, context: rootContext, sequence: primary?.sequence ?? { start, end } }, false);
   const parents: (typeof current)[] = [];
@@ -242,7 +250,6 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     work.step();
 
     const { start, end, frames, nodes, openCounts, context } = current;
-    const { softBreaks } = context;
     if (cursor >= end) {
       visit?.(cursor);
       work.step(frames.length - 1);
@@ -258,9 +265,8 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
       cursor = after;
       continue;
     }
-    while (nextBreak < cursor) nextBreak = breaks!.next().value ?? Infinity;
-    const softBreak = cursor === nextBreak ? softBreaks?.get(cursor) : undefined;
-    if (softBreak !== undefined) {
+    const softBreak = findBreak?.(cursor, end);
+    if (softBreak?.position === cursor) {
       visit?.(cursor);
       // The paragraph asked the code-span lookup of these tables. A reader that stands outside a span here has
       // read another token order than that lookup assumed, and the separator would become paragraph text.
@@ -281,7 +287,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
       cursor = softBreak.next;
       continue;
     }
-    const plainEnd = ordinaryEnd(text, cursor, Math.min(end, nextBreak), current.outerOpen);
+    const plainEnd = ordinaryEnd(text, cursor, softBreak?.position ?? end, current.outerOpen);
     if (plainEnd > cursor) {
       visit?.(cursor);
       // The loop step covers the first unit of this run.
@@ -294,7 +300,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     const code = text.charCodeAt(cursor);
     const begins = beginsAt(run, current, cursor);
     visit?.(cursor, begins.kind === 'open' ? begins.delimiter : undefined);
-    const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token) : begins;
+    const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token, findBreak) : begins;
     switch (found.kind) {
       case 'fault': return reportFault(found.fault, tables);
       case 'text':
@@ -462,21 +468,21 @@ export function beginsAt(run: ReaderRun, scope: ReaderScope, cursor: number): Be
 }
 
 /** Read the token that `beginsAt` named at this position: its node and where it ends, or its fault. */
-export function readToken(run: ReaderRun, scope: ReaderScope, cursor: number, token: Extract<Lexeme, { kind: 'code' | 'math' | 'bare' }>): Beginning {
+export function readToken(run: ReaderRun, scope: ReaderScope, cursor: number, token: Extract<Lexeme, { kind: 'code' | 'math' | 'bare' }>,
+  findBreak?: FindSoftBreak): Beginning {
   const { tables } = run;
-  const { text, work } = tables;
+  const { text } = tables;
   const { end, context } = scope;
-  const { softBreaks } = context;
   switch (token.kind) {
     case 'code': {
-      const result = codeSpan(tables, cursor, token, softBreaks);
+      const result = codeSpan(tables, cursor, token, findBreak);
       if (result.status === 'error') return { kind: 'fault', fault: result };
       return literalNode(tables, { type: 'inlineCode', value: result.value }, result.end);
     }
     case 'math': {
       const { close } = token;
       if (close < 0 || close + 2 > end) return unfinished(cursor, 'unclosed inline math');
-      if (hasSoftBreakBetween(softBreaks, cursor + 2, close, work)) return fault('inline math cannot contain a soft break');
+      if (findBreak?.(cursor + 2, close)) return fault('inline math cannot contain a soft break');
       if (close === cursor + 2) return fault('empty inline math');
       return literalNode(tables, { type: 'inlineMath', value: text.slice(cursor + 2, close) }, close + 2);
     }
@@ -500,22 +506,15 @@ function literalNode(tables: InlineTables, node: Extract<Inline, { type: 'sup' |
 }
 
 function codeSpan(tables: InlineTables, start: number, span: Extract<Lexeme, { kind: 'code' }>,
-  softBreaks: InlineContext['softBreaks']): { status: 'ok'; value: string; end: number } | Fault {
+  findBreak?: FindSoftBreak): { status: 'ok'; value: string; end: number } | Fault {
   const { text, work } = tables;
   if (span.close < 0) return { ...error('unclosed inline code: write \\` for a literal backtick'), unfinished: start };
   const { close, length } = span;
   let segment = start + length;
   let value = '';
-  if (softBreaks?.size) {
-    for (let p = segment; p < close; p += 1) {
-      work.step();
-      const boundary = softBreaks.get(p);
-      if (boundary) {
-        value += text.slice(segment, p) + ' ';
-        segment = boundary.next;
-        p = segment - 1;
-      }
-    }
+  for (let boundary = findBreak?.(segment, close); boundary; boundary = findBreak?.(segment, close)) {
+    value += text.slice(segment, boundary.position) + ' ';
+    segment = boundary.next;
   }
   value += text.slice(segment, close);
   let first = 0;
@@ -642,7 +641,7 @@ export function recognizeDirectResource(tables: InlineTables, from: number, end:
 /** Read the label of a recognised primary, once, with the tables that recognised it. */
 export function readDirectResource(tables: InlineTables, primary: DirectResource, annotations: Pick<SourceAnnotationBuilder, 'set'>, onAdvisory: Advisory):
   { status: 'ok'; node: InlineImage | Link; nested: number } | Fault {
-  const result = readRun(tables, primary.from, primary.after, annotations, {}, { ...primary, context: { ...primary.context, onAdvisory } });
+  const result = readRun(tables, primary.from, primary.after, annotations, {}, { primary: { ...primary, context: { ...primary.context, onAdvisory } } });
   if (result.status === 'error') return result;
   return { status: 'ok', node: result.nodes[0] as InlineImage | Link, nested: result.nodeCount - 1 };
 }
@@ -685,13 +684,6 @@ function literalUnderscoreRun(text: InlineText, start: number, end: number, work
   return { end: cursor, count, literal: count >= 3 && escaped };
 }
 
-function hasSoftBreakBetween(softBreaks: ReadonlyMap<number, SoftBreakBoundary> | undefined,
-  start: number, end: number, work: InlineWork): boolean {
-  if (!softBreaks?.size) return false;
-  work.step(end - start);
-  for (let position = start; position < end; position += 1) if (softBreaks.has(position)) return true;
-  return false;
-}
 /** Tag-like text from the `<` at `start` to the `>` at `close` (§10.4): reported, and still text. */
 function reportTagLike(text: InlineText, start: number, end: number, close: number, onAdvisory: Advisory, work: InlineWork): void {
   const nameEnd = tagNameEnd(text, start, end, work);

@@ -3,7 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format, parse, validate } from '../../src/index.ts';
-import { parseInline } from '../../src/parser/inline/scanner.ts';
+import { InlineTables } from '../../src/parser/inline/boundaries.ts';
+import { readRun } from '../../src/parser/inline/scanner.ts';
 import { assertFragmentClosure } from '../helpers/block-closure.ts';
 import { blockOutsideParent, separatorAsText } from '../helpers/block-ranges.ts';
 import { closerFragments, ownerFragments } from '../helpers/container-fragments.ts';
@@ -206,8 +207,10 @@ test('the inline reader refuses a separator that its paragraph took for code-spa
   // The paragraph asks the tables' code-span lookup before it takes a separator line. A reader that then stands
   // outside a span at that line has read another token order, and the separator would become text.
   const text = 'a\n--\nb';
-  const softBreaks = new Map([[1, { next: 2, sourceStart: 1, sourceEnd: 2, inCode: true }], [4, { next: 5, sourceStart: 4, sourceEnd: 5 }]]);
-  assert.throws(() => parseInline(text, 0, text.length, { set() {} }, { softBreaks }, workFor(text)),
+  const breaks = [{ position: 1, next: 2, sourceStart: 1, sourceEnd: 2, inCode: true },
+    { position: 4, next: 5, sourceStart: 4, sourceEnd: 5 }];
+  const tables = new InlineTables(text, 0, text.length, workFor(text));
+  assert.throws(() => readRun(tables, 0, text.length, { set() {} }, {}, { breaks }),
     /a Grid separator was taken into a paragraph outside inline code/u);
 });
 

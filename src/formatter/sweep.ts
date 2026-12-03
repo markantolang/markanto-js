@@ -5,7 +5,7 @@ import { InlineTables } from '../parser/inline/boundaries.ts';
 import type { InlineClosers } from '../parser/inline/brackets.ts';
 import { characterReference, longestReference } from '../parser/inline/entities.ts';
 import { GrowingFill } from '../parser/inline/markers.ts';
-import { beginsAt, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope, type SoftBreakBoundary } from '../parser/inline/scanner.ts';
+import { beginsAt, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope } from '../parser/inline/scanner.ts';
 import { delimiterAt, escapable, footnoteEnd, isInlineStart, mayBeginInline, literalDelimiterEscape, rawTagLength } from '../parser/inline/tokens.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { hardBreakStart } from '../parser/paragraph.ts';
@@ -64,8 +64,7 @@ function sameToken(found: Inline, planned: Inline): boolean {
 }
 
 function sameContext(found: InlineContext, planned: InlineContext): boolean {
-  return (found.insideLink === true) === (planned.insideLink === true) && found.parentKind === planned.parentKind &&
-    found.softBreaks === planned.softBreaks;
+  return (found.insideLink === true) === (planned.insideLink === true) && found.parentKind === planned.parentKind;
 }
 
 function asPlanned(found: Beginning, plan: Plan, position: number): boolean {
@@ -184,8 +183,17 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
   };
   const reader: ReaderRun = { tables, closers, underscoreEnd: 0 };
 
-  let softBreaks = new Map<number, SoftBreakBoundary>();
-  const rootScope = (end: number): Scope => ({ end, after: end, context: { softBreaks },
+  // Break position to start of following content. An insertion can move either end in the written suffix.
+  const softBreaks = new Map<number, number>();
+  const findBreak = (start: number, end: number) => {
+    for (let position = start; position < end; position += 1) {
+      work.step();
+      const next = softBreaks.get(position);
+      if (next !== undefined) return { position, next };
+    }
+    return undefined;
+  };
+  const rootScope = (end: number): Scope => ({ end, after: end, context: {},
     frames: [ROOT], openCounts: new Map(), sequenceEnd: end });
   let scope = rootScope(capacity);
   let contentEnd = capacity;
@@ -235,7 +243,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
     const state: ReaderScope = { start: first ? position : 0, end: scope.end, context: scope.context,
       sequence: { start: 0, end: scope.sequenceEnd }, frames: scope.frames, openCounts: scope.openCounts };
     const found = beginsAt(reader, state, position);
-    return whole && found.kind === 'token' ? readToken(reader, state, position, found.token) : found;
+    return whole && found.kind === 'token' ? readToken(reader, state, position, found.token, softBreaks.size ? findBreak : undefined) : found;
   };
   const ask = (position: number, first: boolean, whole = false): Beginning => {
     reader.underscoreEnd = 0;
@@ -755,7 +763,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
       case 'hard':
         // No inline construct crosses a hard break (§10.7): the reader reads the lines before it as a run of their own.
         if (outer.length > 0 || scope.frames.length > 1) return false;
-        softBreaks = new Map();
+        softBreaks.clear();
         scope = rootScope(position);
         lineEnd = { position, hard: true };
         return true;
@@ -763,7 +771,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
         if (piece.node !== undefined) return settle({ kind: 'node', node: piece.node, length: value.length }, at);
         // A line ending: the reader gives up the line-local frames there (§10.7), so the tree may have none open.
         if (scope.frames.length > 1 && ['obsolete', 'insert', 'mark'].includes(scope.frames[scope.frames.length - 1]!.kind)) return false;
-        softBreaks.set(position, { next: position + 1, sourceStart: position, sourceEnd: position + 1 });
+        softBreaks.set(position, position + 1);
         lineEnd = { position, hard: false };
         return true;
       case 'close': case 'open':
@@ -850,10 +858,10 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
         active = outer[i - 1]!;
       }
       if (lineStop < position) {
-        const boundary = softBreaks.get(lineStop);
-        if (boundary) {
+        const next = softBreaks.get(lineStop);
+        if (next !== undefined) {
           softBreaks.delete(lineStop);
-          softBreaks.set(lineStop - 1, { next: shift(boundary.next), sourceStart: shift(boundary.sourceStart), sourceEnd: shift(boundary.sourceEnd) });
+          softBreaks.set(lineStop - 1, shift(next));
         }
         lineStop--;
       }

@@ -14,9 +14,11 @@ Performance is a design constraint, not a license to obscure the code.
 
 The inline reader takes ordinary text up to the next possible token or paragraph
 break in one slice. A run consisting entirely of ordinary text needs no delimiter
-frames. The frame and bracket loops charge their first step when entering a run
-and charge the remaining ordinary units together. Inline runs build tables on
-first use. A shared bitmap records the positions of punctuation and controls in groups of 32 UTF-16 units. A closer table
+frames. Paragraphs supply their soft breaks in line order. One index follows
+them through nested scopes and multiline code. The frame and bracket loops
+charge the first unit on entering a run and charge the rest together.
+Inline runs build tables on first use. A shared bitmap records the positions
+of punctuation and controls in groups of 32 UTF-16 units. A closer table
 writes cells for its possible markers and keeps the suffix answer at each
 group boundary. Masking out the positions before a query finds its next cell
 in constant time. Bare destinations, blank runs and bare URL suffixes use
