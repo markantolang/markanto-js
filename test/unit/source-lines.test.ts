@@ -74,3 +74,16 @@ test('whitespace-only detection distinguishes blank from spaces/tabs', () => {
   const withText = reader.advance()!;
   assert.equal(reader.isWhitespaceOnly(withText), false);
 });
+
+test('a child region sees the projected records after the parent advances', () => {
+  const parent = new LineReader('> first\nsecond\n');
+  const first = parent.current!;
+  parent.strip(first, first.start + 2);
+  parent.advance();
+  const second = parent.current!;
+  parent.strip(second, second.start);
+  const projected = parent.advance();
+  const child = parent.region(1, 2);
+  assert.equal(child.contentOf(child.advance()!), 'first');
+  assert.equal(child.current, projected);
+});

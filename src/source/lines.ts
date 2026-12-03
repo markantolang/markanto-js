@@ -34,13 +34,14 @@ export interface PrefixedLine {
   following: (line: PhysicalLine, literal?: Literal) => PrefixMatch;
 }
 
-/** Dense input needs only an end offset per line. Materialize records for
- * active readers and lookahead; a reverse fence-index scan needs no cache. */
+/** Packed boundaries describe the physical lines. Active readers cache records until
+ * consumption. Prefix projections survive for child cursors that revisit the region. */
 class PhysicalLines {
   /** Line i occupies [offsets[i], offsets[i+1]), including its LF when terminated. */
   private readonly offsets: Uint32Array;
   private readonly terminatedLines: number;
-  private readonly records = new Map<number, PhysicalLine>();
+  private readonly active = new Map<number, PhysicalLine>();
+  private readonly projected = new Map<number, PhysicalLine>();
 
   constructor(text: string) {
     let count = 0;
@@ -59,19 +60,18 @@ class PhysicalLines {
   get(index: number, cache: boolean): PhysicalLine | null {
     const end = this.offsets[index + 1];
     if (index < 0 || end === undefined) return null;
-    const known = this.records.get(index);
+    const known = this.projected.get(index) ?? this.active.get(index);
     if (known) return known;
     const terminated = index < this.terminatedLines;
     const line = { number: index + 1, start: this.offsets[index]!, contentEnd: end - Number(terminated), end, terminated };
-    if (cache) this.records.set(index, line);
+    if (cache) this.active.set(index, line);
     return line;
   }
 
-  strip(index: number, line: PhysicalLine): void { this.records.set(index, line); }
+  strip(index: number, line: PhysicalLine): void { this.projected.set(index, line); }
 
   consumed(index: number): void {
-    // A quote region revisits the projected line after its parent consumes it.
-    if (this.records.get(index)?.start === this.offsets[index]) this.records.delete(index);
+    this.active.delete(index);
   }
 }
 
