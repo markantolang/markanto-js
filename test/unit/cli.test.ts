@@ -80,10 +80,13 @@ test('format reads a canonical file once and reads a rewritten one back', () => 
   }
 });
 
-test('format reports an unused footnote definition once', () => {
-  const formatted = runFormat('a\n\n[^x]: y\n');
-  assert.equal(formatted.exitCode, 0);
-  assert.equal(formatted.output, '3:1: warning[advisory]: unused footnote definition [^x]');
+test('format with one reading keeps the advisories of the validator', () => {
+  // Only the validator resolves anchors; sparing the second reading must not spare it.
+  for (const source of ['[x](#missing)\n', '[_x_](#missing)\n']) {
+    const formatted = runFormat(source);
+    assert.equal(formatted.exitCode, 0);
+    assert.equal(formatted.output, 'warning[advisory]: link to unresolved document anchor #missing');
+  }
 });
 
 test('invalid input reports a shared line-and-column diagnostic', () => {

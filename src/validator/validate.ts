@@ -22,8 +22,9 @@ export function validate(document: Document, options: ValidationOptions = {}): V
 }
 
 /** Bound the tree, write it, and compare the normal reading. A caller that just
- * parsed identical bytes supplies that reading as the witness. Relations add
- * advisories and profile errors; domain rules explain failed spellings. */
+ * parsed identical bytes supplies them as the witness, which only spares the
+ * second reading. Relations add advisories and profile errors; domain rules
+ * explain failed spellings. */
 export function checkSpelling(document: Document, options: ValidationOptions, parsedSource?: string): CanonicalFormatResult {
   try {
     const budget = options.resourceBudget;
@@ -44,7 +45,7 @@ export function checkSpelling(document: Document, options: ValidationOptions, pa
     const written = writeDocument(document, work, budget);
     const spelling = written.status === 'ok' && written.source !== parsedSource
       ? readSpelling(document, written, budget) : written;
-    if (spelling.status === 'resource' || parsedSource !== undefined && spelling.status === 'ok') return spelling;
+    if (spelling.status === 'resource') return spelling;
 
     const diagnostics: Diagnostic[] = [];
     const explained = documentRelations(document, options, work, diagnostics, spelling.status === 'invalid');
