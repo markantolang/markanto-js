@@ -1,11 +1,11 @@
 # Markanto — Specification
 
-> **Version 0.3.2** · frozen · English (normative edition)
+> **Pilot draft on version 0.3.2** · not a release · English
 >
-> The normative specification for Markanto 0.3.2. It does not change; later
-> versions may evolve the language, and there is no 1.0 compatibility freeze
-> yet. Markanto 0.3.1 keeps its own specification,
-> [`v0.3.1`](https://github.com/markantolang/spec/blob/v0.3.1/spec.md).
+> A working draft that restructures the text of Markanto 0.3.2 and changes no
+> reading, spelling or error of it: executable examples (1.5, 10.5.1). The
+> normative specification for Markanto 0.3.2 is
+> [`v0.3.2`](https://github.com/markantolang/spec/blob/v0.3.2/spec.md).
 
 ---
 
@@ -195,6 +195,35 @@ tildeFence    = "~~~", { "~" };
 
 Both productions mean at least three, followed by any number of further
 identical fence characters.
+
+### 1.5 Executable examples
+
+A fenced block with the info string `markanto-example` is an example that a
+conformance runner executes. Its first line is the example's stable id. The
+lines after it, up to a line that holds only `.`, are the source, and the line
+after the `.` states what both modes do with that source:
+
+- `canonical` — normal and strict mode accept the source, and the formatter
+  writes it as it stands;
+- `normal mode only, written:` — normal mode accepts the source and the
+  formatter writes the lines that follow; strict mode rejects the source as
+  `noncanonical`/`error` (7.8);
+- a category and `error`, as in `syntax error` — both modes reject the source
+  with that diagnostic (7.8).
+
+````text
+```markanto-example
+inline.label.wrapper-hides-close
+[a <i>b] c</i> d](u)
+.
+normal mode only, written:
+[a *b\] c* d](u)
+```
+````
+
+Every source line and every written line ends in one LF. An accepted source
+also satisfies the laws of 7.2, and its semantic AST is the one the
+conformance corpus holds under the example's id.
 
 ## 2. Block elements
 
@@ -3119,26 +3148,175 @@ bracket before the wrapper. A `](` in a wrapper's content while no bracket of
 the content is open and one is open around it is a syntax error (10.12, error
 10.2): the label would cross the wrapper.
 
-| Source | Reading | Rule |
-| --- | --- | --- |
-| ``[a `]` b](u)`` | a link whose text holds the code span `` `]` `` | 1 |
-| ``[a `](u)` b`` | text holding the code span `` `](u)` `` | 1 |
-| `[a <https://x/]> b](u)` | a syntax error: a label holds no autolink | 1 |
-| `[a [b] c](u)` | a link whose text is `a [b] c` | 3, 4 |
-| `[a [b](u)` | text `[a `, then a link whose text is `b` | 4 |
-| `[![alt](src)](href)` | a link around an image | 4 |
-| `[x^2](a),[x^3](b)` | two links: `2](a),[x` holds brackets that do not pair | 5 |
-| `[x^[n]^](u)` | a link whose text holds the superscript `[n]` | 5 |
-| `[x^\[1\]^](u)` | a link whose text holds the superscript `\[1\]` | 5 |
-| `a^b[c](u)^` | the superscript `b[c](u)`: no bracket is open | 5 |
-| ``[x ^a`b^ c](u) `d` `` | a link whose text holds the superscript ``a`b``, then a code span | 5 |
-| `![^[^n]&](u)` | a syntax error: the alt holds the footnote reference `[^n]` | 5, 2 |
-| `[see https://x.org/a]` | text, the bare URL `https://x.org/a`, text | 6 |
-| `[a <i>x~2</i>~ b](u)` | a link: the first `~` has no partner in the wrapper | wrapper |
-| ``[a <i>~x</i>`~`](u) `y` z](v)`` | a link to `u`, then text, a code span and text | wrapper |
-| `[<i>[</i>](u) b](v)` | a link to `u` whose text is the emphasis `[`, then text | wrapper |
-| `[a <i>b] c</i> d](u)` | a link to `u`; the `]` in the wrapper is text | wrapper |
-| `[a <i>b](u) c</i>` | a syntax error: the label would cross the wrapper | wrapper |
+Each example below is executable (1.5); the line before it gives its reading
+and the rule that decides it.
+
+A link whose text holds the code span `` `]` `` (rule 1):
+
+```markanto-example
+inline.label.code-close
+[a `]` b](u)
+.
+canonical
+```
+
+Text holding the code span `` `](u)` `` (rule 1):
+
+```markanto-example
+inline.label.destination-in-code
+[a `](u)` b
+.
+canonical
+```
+
+A syntax error: a label holds no autolink (rule 1):
+
+```markanto-example
+inline.label.autolink-bracket
+[a <https://x/]> b](u)
+.
+syntax error
+```
+
+A link whose text is `a [b] c` (rules 3 and 4):
+
+```markanto-example
+inline.label.plain-bracket-pair
+[a [b] c](u)
+.
+canonical
+```
+
+Text `[a `, then a link whose text is `b` (rule 4):
+
+```markanto-example
+inline.label.last-opener-commits
+[a [b](u)
+.
+canonical
+```
+
+A link around an image (rule 4):
+
+```markanto-example
+inline.label.complete-nested-image
+[![alt](src)](href)
+.
+canonical
+```
+
+Two links: `2](a),[x` holds brackets that do not pair (rule 5):
+
+```markanto-example
+inline.label.carets-in-links
+[x^2](a),[x^3](b)
+.
+canonical
+```
+
+A link whose text holds the superscript `[n]` (rule 5):
+
+```markanto-example
+inline.label.paired-script-brackets
+[x^[n]^](u)
+.
+canonical
+```
+
+A link whose text holds the superscript `\[1\]` (rule 5):
+
+```markanto-example
+inline.label.escaped-superscript-brackets
+[x^\[1\]^](u)
+.
+canonical
+```
+
+The superscript `b[c](u)`: no bracket is open (rule 5):
+
+```markanto-example
+inline.label.script-outside
+a^b[c](u)^
+.
+canonical
+```
+
+A link whose text holds the superscript ``a`b``, then a code span (rule 5):
+
+```markanto-example
+inline.label.superscript-literal-backtick
+[x ^a`b^ c](u) `d`
+.
+canonical
+```
+
+A syntax error: the alt holds the footnote reference `[^n]` (rules 5 and 2):
+
+```markanto-example
+inline.label.script-and-reference
+![^[^n]&](u)
+.
+syntax error
+```
+
+Text, the bare URL `https://x.org/a`, text (rule 6):
+
+```markanto-example
+inline.label.bare-url-stop
+[see https://x.org/a]
+.
+normal mode only, written:
+[see <https://x.org/a>]
+```
+
+A link: the first `~` has no partner in the wrapper (a wrapper's content):
+
+```markanto-example
+inline.label.wrapper-bounds-tilde
+[a <i>x~2</i>~ b](u)
+.
+normal mode only, written:
+[a *x\~2*~ b](u)
+```
+
+A link to `u`, then text, a code span and text (a wrapper's content):
+
+```markanto-example
+inline.label.wrapper-bounds-subscript
+[a <i>~x</i>`~`](u) `y` z](v)
+.
+normal mode only, written:
+[a *\~x*`~`](u) `y` z](v)
+```
+
+A link to `u` whose text is the emphasis `[`, then text (a wrapper's content):
+
+```markanto-example
+inline.label.wrapper-bounds-opener
+[<i>[</i>](u) b](v)
+.
+normal mode only, written:
+[*\[*](u) b](v)
+```
+
+A link to `u`; the `]` in the wrapper is text (a wrapper's content):
+
+```markanto-example
+inline.label.wrapper-hides-close
+[a <i>b] c</i> d](u)
+.
+normal mode only, written:
+[a *b\] c* d](u)
+```
+
+A syntax error: the label would cross the wrapper (a wrapper's content):
+
+```markanto-example
+inline.label.wrapper-crossing
+[a <i>b](u) c</i>
+.
+syntax error
+```
 
 ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
 
