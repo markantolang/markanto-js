@@ -4,6 +4,7 @@ import { WrittenRun, OWNER } from '../../src/formatter/run.ts';
 import { InlineTables } from '../../src/parser/inline/boundaries.ts';
 import { GrowingFill } from '../../src/parser/inline/markers.ts';
 import { beginsAt, inlineStartCharacters, readToken, type Beginning, type ReaderRun, type ReaderScope } from '../../src/parser/inline/scanner.ts';
+import { mayBeginInline, urlSchemes } from '../../src/parser/inline/tokens.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { mulberry32 } from '../helpers/generate-ast.ts';
 import { hostileLine } from '../helpers/inline-pieces.ts';
@@ -17,6 +18,15 @@ function answer(tables: InlineTables, position: number, end: number, start = 0, 
   const found = beginsAt(run, scope, position);
   return found.kind === 'token' ? readToken(run, scope, position, found.token) : found;
 }
+
+test('ordinary text stops at every supported bare URL scheme', () => {
+  for (const scheme of urlSchemes) {
+    const source = 'see ' + scheme + 'example.org';
+    assert.ok(mayBeginInline(source, 4), scheme);
+    assert.equal(answer(new InlineTables(source, 0, source.length, work()), 4, source.length).kind, 'node', scheme);
+  }
+  assert.equal(mayBeginInline('graph', 4), false);
+});
 
 test('dispatch distinguishes literal text, planned structure and faults in the active scope', () => {
   function dispatch(source: string, position = 0, insideEm = false): Beginning {

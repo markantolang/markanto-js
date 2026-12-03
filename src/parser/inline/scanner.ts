@@ -132,7 +132,7 @@ export function readRun(tables: InlineTables, start: number, end: number, annota
   rootContext: InlineContext, primary?: Body): InlineResult {
   const { text, work } = tables;
   // Ordinary paragraphs and headings can return their one annotated slice before allocating frame state.
-  const plain = primary || rootContext.softBreaks ? start : ordinaryEnd(text, start, end);
+  const plain = primary || rootContext.softBreaks ? start : ordinaryEnd(text, start, end, false);
   if (plain > start && plain === end) {
     work.step(end - start);
     const visit = work.observeReader?.(rootContext.origin);

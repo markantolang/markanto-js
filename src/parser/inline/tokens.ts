@@ -3,11 +3,8 @@ import type { InlineWork } from './work.ts';
 import type { InlineText } from './text.ts';
 import { asciiAlnum, characterClass, codePointAt, codePointBefore, isUnicodeWhitespace } from './unicode.ts';
 
-/**
- * ASCII characters that can begin an inline construct or close an open frame.
- * The scanner consumes ordinary text in bulk and the writer uses the same set
- * to decide where to probe for constructs.
- */
+/** First characters of inline tokens and frame closers. The reader and writer
+ * narrow these candidates with mayBeginInline when copying ordinary text. */
 export const inlineStartCharacters = '\\`$![<&*_~+-=^h';
 const INLINE_SIGNIFICANT = (() => {
   const table = new Uint8Array(128);
@@ -18,20 +15,19 @@ export function isInlineStart(code: number): boolean {
   return code < 0x80 && INLINE_SIGNIFICANT[code] === 1;
 }
 
-/** An h inside ordinary prose needs no dispatch. At a piece boundary the writer
- * leaves it to the reader, which can see the rest of the scheme. */
-export function mayBeginInline(text: InlineText, position: number, end: number, code: number): boolean {
-  return isInlineStart(code) && (code !== 0x68 || position + 1 === end || text.charCodeAt(position + 1) === 0x74);
+/** Only a bare URL can start at an h. Both HTTP schemes start with ht. */
+export function mayBeginInline(text: InlineText, position: number): boolean {
+  const code = text.charCodeAt(position);
+  return code === 0x68 ? text.startsWith('ht', position) : isInlineStart(code);
 }
 
-export function ordinaryEnd(text: InlineText, start: number, end: number, stopAtClose = false): number {
-  let p = start;
-  while (p < end) {
-    const code = text.charCodeAt(p);
-    if (mayBeginInline(text, p, end, code) || stopAtClose && code === 0x5d) break;
-    p++;
+export function ordinaryEnd(text: InlineText, start: number, end: number, stopAtClose: boolean): number {
+  let position = start;
+  while (position < end && !mayBeginInline(text, position)) {
+    if (stopAtClose && text.charCodeAt(position) === 0x5d) break;
+    position += 1;
   }
-  return p;
+  return position;
 }
 
 export function at(text: InlineText, start: number, end: number, value: string): boolean {
@@ -86,8 +82,11 @@ export function startsInlineMath(text: InlineText, start: number, end: number): 
   return at(text, start, end, '$`');
 }
 
+export const urlSchemes = ['https://', 'http://'] as const;
+
 export function urlSchemeLength(text: InlineText, start: number, end: number): number {
-  return at(text, start, end, 'https://') ? 8 : at(text, start, end, 'http://') ? 7 : 0;
+  for (const scheme of urlSchemes) if (at(text, start, end, scheme)) return scheme.length;
+  return 0;
 }
 
 /** Tail punctuation is shared by every scheme that reaches this boundary,

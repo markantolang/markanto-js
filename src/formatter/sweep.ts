@@ -99,7 +99,7 @@ function ordinaryStart(value: string, end: number, least: number, table: boolean
   let from = end;
   while (from > least) {
     const code = value.charCodeAt(from - 1);
-    if (mayBeginInline(value, from - 1, value.length, code) ||
+    if (mayBeginInline(value, from - 1) ||
         code === 0x5d || table && code === 0x7c || heading && (code === 0x23 || code === 0x7b)) break;
     from--;
   }
