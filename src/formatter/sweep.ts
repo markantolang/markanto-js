@@ -105,6 +105,17 @@ function ordinaryStart(value: string, end: number, least: number, table: boolean
   return from;
 }
 
+/** Number of ordinary Text units to emit directly, or null when the sweep must decide the spelling. */
+function ordinaryUnits(pieces: readonly Piece[], table: boolean, heading: boolean): number | null {
+  let units = 0;
+  for (const piece of pieces) {
+    if (piece.kind === 'boundary') continue;
+    if (piece.kind !== 'text' || ordinaryStart(piece.value, piece.value.length, 0, table, heading) !== 0) return null;
+    units += piece.value.length;
+  }
+  return units;
+}
+
 /**
  * Write a run from its last piece to its first, and decide every character of Text by asking the reader what begins
  * there (`beginsAt`), in the scope and with the frames the pieces give, over the text already written after it
@@ -115,15 +126,11 @@ function ordinaryStart(value: string, end: number, least: number, table: boolean
  */
 export function sweepPieces(pieces: readonly Piece[], table: boolean, work: InlineWork, options: SweepOptions = {}): string | null {
   const first = pieces[0];
-  // Fixed block boundaries (e.g. the heading marker) and ordinary Text already have their final spelling.
-  if (!options.initialReference && !(options.documentStart && first?.value.charCodeAt(0) === 0xfeff) &&
-      pieces.every(piece => {
-        if (piece.kind === 'boundary') return true;
-        if (piece.kind !== 'text') return false;
-        const from = ordinaryStart(piece.value, piece.value.length, 0, table, !!options.heading);
-        work.step(piece.value.length - from);
-        return from === 0;
-      })) {
+  if (options.documentStart && first?.value.charCodeAt(0) === 0xfeff) options = { ...options, initialReference: true };
+  const units = options.initialReference ? null : ordinaryUnits(pieces, table, !!options.heading);
+  if (units !== null) {
+    // The full sweep charges its own Text. Charge here only when this path writes it.
+    work.step(units);
     const value = pieces.length === 1 ? first!.value : pieces.map(piece => piece.value).join('');
     if (!options.paragraph) return value;
     // Paragraphs have no block-boundary pieces. The line guards can still escape their Text.
@@ -146,7 +153,7 @@ interface SweepOptions {
 
 function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork, options: SweepOptions,
   brackets: BracketPlan, guard?: Set<number>): string | null | BracketPlan {
-  const { paragraph, heading, documentStart } = options;
+  const { paragraph, heading } = options;
   const hidden = entityEscapes(pieces, work, table);
   const openers = scopeOpeners(pieces);
   if (hidden === null || openers === null) return null;
@@ -346,7 +353,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
       const note = footnoteEnd(run, before - 2, scope.sequenceEnd, work);
       escape = note >= 0 && (note === scope.sequenceEnd || run.charCodeAt(note) !== 0x28);
     }
-    const spellings: readonly Spelling[] = index === 0 && beforeOffset === 0 && (options.initialReference || documentStart && code === 0xfeff) || hide ? ['reference']
+    const spellings: readonly Spelling[] = index === 0 && beforeOffset === 0 && options.initialReference || hide ? ['reference']
       : table && code === 0x7c || escape ? ['escape']
         : escapable(code) ? ['plain', 'escape', 'reference'] : ['plain', 'reference'];
     let moved = false;
@@ -824,7 +831,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
     // The first character is asked about with the piece before it (`pieceBeforeHolds`).
     const before = index > 0 ? pieces[index - 1]! : undefined;
     const least = before !== undefined && (before.kind === 'open' || before.kind === 'close' || before.kind === 'raw' && before.node !== undefined) ? 1 : 0;
-    const protectFirst = index === 0 && (options.initialReference || documentStart && value.charCodeAt(0) === 0xfeff);
+    const protectFirst = index === 0 && options.initialReference;
     const from = ordinaryStart(value, offset, protectFirst ? 1 : least, table, !!heading);
     if (from === offset) return false;
     write(value.slice(from, offset), OWNER.text);

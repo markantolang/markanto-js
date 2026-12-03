@@ -4,6 +4,7 @@ import type { Document, Em, Inline, FootnoteDefinition, ResourceBudget } from '.
 import { format, parse, validate, InternalRangeError, DEFAULT_MAX_FRAMES, DEFAULT_MAX_PREFIX_UNITS, DEFAULT_MAX_TOTAL_MATRIX_SLOTS } from '../../src/index.ts';
 import { LineCursor } from '../../src/source/lines.ts';
 import { WrittenRun } from '../../src/formatter/run.ts';
+import { sweepPieces } from '../../src/formatter/sweep.ts';
 import { writeDocument } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { checkShape } from '../../src/validator/shape.ts';
@@ -407,4 +408,15 @@ test('the reference before an obsolete opener ends the preceding hyphen run', ()
     assert.deepEqual(format(tree), { status: 'ok', source, diagnostics: [] });
     assert.deepEqual(parse(source, { strict: true }).document, tree);
   }
+});
+
+test('ordinary Text beside a marker costs the same per added unit on either side', () => {
+  function steps(size: number, before: boolean): number {
+    const plain = 'a'.repeat(size);
+    const value = before ? plain + ' *' : '* ' + plain;
+    const work = new InlineWork(Infinity);
+    assert.equal(sweepPieces([{ kind: 'text', value }], false, work), value);
+    return work.steps;
+  }
+  assert.equal(steps(100, false) - steps(10, false), steps(100, true) - steps(10, true));
 });

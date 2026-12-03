@@ -74,7 +74,8 @@ marginal steps per written unit at increasing sizes, including lists
 and quotes whose prefixes grow with depth.
 
 An inline sequence of ordinary Text and fixed block punctuation goes directly
-to the line guards or output. Other sequences use the growing run.
+to the line guards or output. The path that writes the Text charges its units.
+Other sequences use the growing run.
 The bracket plan takes at most two linear walks of the pieces and uses space
 linear in their length. The definition-label scan advances alongside the bracket
 plan and stops at the 999-character label limit. The sweep checks the prefix
