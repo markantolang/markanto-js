@@ -72,9 +72,10 @@ export function adoptDocument(doc: Document, createId: IdGenerator, budget?: Res
 function cloneDocument(doc: Document, used: Set<string>): Document {
   const document = { ...doc };
   const ancestors = new Set<object>();
-  const pending: { source: object; copy?: object }[] = [{ source: doc, copy: document }];
+  // `attrs` and everything below it hold the author's strings: `<m data-id=x>` reserves no block ID.
+  const pending: { source: object; copy?: object; attrs?: boolean }[] = [{ source: doc, copy: document }];
   while (pending.length > 0) {
-    const { source, copy } = pending.pop()!;
+    const { source, copy, attrs = false } = pending.pop()!;
     if (copy === undefined) {
       ancestors.delete(source);
       continue;
@@ -84,11 +85,11 @@ function cloneDocument(doc: Document, used: Set<string>): Document {
     pending.push({ source }); // leave this path after copying its children
     const record = copy as Record<string, unknown>;
     for (const [key, value] of Object.entries(record)) {
-      if (key === 'id' && typeof value === 'string') used.add(value);
+      if (!attrs && key === 'id' && typeof value === 'string') used.add(value);
       if (value === null || typeof value !== 'object') continue;
       const child = Array.isArray(value) ? value.slice() : { ...value };
       record[key] = child;
-      pending.push({ source: value, copy: child });
+      pending.push({ source: value, copy: child, attrs: attrs || key === 'attrs' });
     }
   }
   return document;

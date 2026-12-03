@@ -8,12 +8,13 @@ and both the reader and the writer copy runs of ordinary text directly.
 `markanto format` reads a file once when it is already canonical: the tree is the reading of those bytes, so writing
 them again needs no second reading.
 
-`validate` and `markanto format` no longer warn about an unresolved anchor for a metadata span whose attributes spell
-a link, such as `<m data-type=link data-href=#x>`: attributes are the author's strings, not links.
+Attributes are the author's strings: `validate` and `markanto format` no longer warn about an unresolved anchor for a
+metadata span whose attributes spell a link, such as `<m data-type=link data-href=#x>`, and `adoptDocument` no longer
+treats `<m data-id=x>` as a block ID that is taken.
 
 `validate` and `format` take a tree as data, as JSON gives it: a class instance, or a record or array with a
-prototype of its own, is invalid, so every check reads the same fields. Trees from `parse`, from `JSON.parse` and from
-`structuredClone` are data; getters, non-enumerable fields and own iterators are outside the contract
+prototype of its own, is invalid. Trees from `parse` and `JSON.parse`, and a `structuredClone` of such a tree, are
+data; getters, non-enumerable fields and own iterators are outside the contract
 ([invariants](docs/INVARIANTS.md#document)).
 
 The language is Markanto 0.3.2 ([changes from 0.3.1](https://github.com/markantolang/spec/blob/v0.3.2/spec.md#changes-from-031)):

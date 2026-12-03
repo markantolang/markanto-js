@@ -90,6 +90,12 @@ test('adoptDocument never overwrites an explicit id and is idempotent', () => {
   );
 });
 
+test('an id in the author\'s attributes reserves no block id', () => {
+  const { document, addedIds } = adoptDocument(documentOf('<m data-id=g1>x</m>\n'), counter());
+  assert.equal(addedIds, 1);
+  assert.equal((document.children[0] as { id?: string }).id, 'g1');
+});
+
 test('adoptDocument does not collide with an existing id', () => {
   const base: Document = {
     type: 'document',

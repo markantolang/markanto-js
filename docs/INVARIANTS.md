@@ -40,7 +40,8 @@ format(parse(S).document).source == S
   `Object.prototype` or `null` and an array whose prototype is not
   `Array.prototype`, before it reads any of their fields. Getters,
   non-enumerable fields, symbol keys and own iterators lie outside this
-  contract; what validation and formatting do with them is unspecified
+  contract, and so does a realm whose standard prototypes were changed; what
+  validation and formatting do with them is unspecified
 - valid semantic AST contains no `ErrorBlock`
 - explicit block IDs are unique document-wide
 - every referenced footnote identifier has exactly one definition
