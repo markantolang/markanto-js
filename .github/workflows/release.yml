@@ -132,7 +132,8 @@ jobs:
           path: package
       - run: |
           (cd package && sha256sum --check --strict SHA256SUMS)
-          archive=(package/*.tgz)
+          # A path without ./ is read by npm as a GitHub shorthand (user/repo).
+          archive=(./package/*.tgz)
           if [[ "$PRERELEASE" == true ]]; then
             npm stage publish "${archive[0]}" --ignore-scripts --tag next
           else
