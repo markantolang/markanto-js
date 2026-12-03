@@ -22,10 +22,12 @@ function answer(tables: InlineTables, position: number, end: number, start = 0, 
 test('ordinary text stops at every supported bare URL scheme', () => {
   for (const scheme of urlSchemes) {
     const source = 'see ' + scheme + 'example.org';
-    assert.ok(mayBeginInline(source, 4), scheme);
+    assert.ok(mayBeginInline(source, 4, source.length), scheme);
     assert.equal(answer(new InlineTables(source, 0, source.length, work()), 4, source.length).kind, 'node', scheme);
   }
-  assert.equal(mayBeginInline('graph', 4), false);
+  assert.equal(mayBeginInline('graph', 4, 5), false);
+  assert.equal(mayBeginInline('http://x', 0, 1), false);
+  assert.equal(mayBeginInline('*', 0, 0), false);
 });
 
 test('dispatch distinguishes literal text, planned structure and faults in the active scope', () => {

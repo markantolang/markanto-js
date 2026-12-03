@@ -16,14 +16,15 @@ export function isInlineStart(code: number): boolean {
 }
 
 /** Only a bare URL can start at an h. Both HTTP schemes start with ht. */
-export function mayBeginInline(text: InlineText, position: number): boolean {
+export function mayBeginInline(text: InlineText, position: number, end: number): boolean {
+  if (position >= end) return false;
   const code = text.charCodeAt(position);
-  return code === 0x68 ? text.startsWith('ht', position) : isInlineStart(code);
+  return code === 0x68 ? at(text, position, end, 'ht') : isInlineStart(code);
 }
 
 export function ordinaryEnd(text: InlineText, start: number, end: number, stopAtClose: boolean): number {
   let position = start;
-  while (position < end && !mayBeginInline(text, position)) {
+  while (position < end && !mayBeginInline(text, position, end)) {
     if (stopAtClose && text.charCodeAt(position) === 0x5d) break;
     position += 1;
   }
