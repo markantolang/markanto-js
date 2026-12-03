@@ -17,6 +17,9 @@ prototype of its own, is invalid. Trees from `parse` and `JSON.parse`, and a `st
 data; getters, non-enumerable fields and own iterators are outside the contract
 ([invariants](docs/INVARIANTS.md#document)).
 
+`importCommonMark` and the `markanto` commands no longer throw `RangeError` under Node on very wide inline content,
+such as tens of thousands of code spans in one footnote, wrapper or paragraph.
+
 The language is Markanto 0.3.2 ([changes from 0.3.1](https://github.com/markantolang/spec/blob/v0.3.2/spec.md#changes-from-031)):
 two examples are corrected, and no document reads, validates or formats differently.
 

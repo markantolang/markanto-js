@@ -72,7 +72,7 @@ function mergeAdjacentLists(blocks: DocumentBlock[]): DocumentBlock[] {
         const actual = block.start ?? 1;
         if (actual !== expected) block.items[0]!.value = actual;
       }
-      previous.items.push(...block.items);
+      for (const item of block.items) previous.items.push(item);
     } else output.push(block);
   }
   return output;
@@ -265,7 +265,7 @@ function appendWrapper(type: 'em' | 'strong' | 'deletion', node: MdNode, output:
   }
   if (children.some((child) => child.type === 'softBreak' || child.type === 'hardBreak' || child.type === type)) {
     context.diagnostics.add('semantic-degradation', `multiline or directly nested ${type} wrapper was removed while preserving its content`, node.position);
-    output.push(...children);
+    for (const child of children) output.push(child);
     return;
   }
   output.push({ type, children: asNonEmpty(children) });
@@ -331,7 +331,7 @@ function convertFootnotes(context: Context): FootnoteDefinition[] {
     for (let index = 0; index < blockChildren.length; index += 1) {
       if (index > 0) flattened.push({ type: 'text', value: ' ' });
       const block = blockChildren[index]!;
-      if (block.type === 'paragraph' || block.type === 'heading') flattened.push(...inlineChildren(block, context, false));
+      if (block.type === 'paragraph' || block.type === 'heading') for (const child of inlineChildren(block, context, false)) flattened.push(child);
       else flattened.push({ type: 'text', value: sourceSlice(block, context.source).replace(/\s+/gu, ' ').trim() });
     }
     if (blockChildren.length !== 1 || blockChildren[0]?.type !== 'paragraph') context.diagnostics.add('source-structure-loss', `block content in footnote [^${identifier}] was flattened to inline content`, node.position);
