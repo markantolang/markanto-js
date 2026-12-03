@@ -209,6 +209,22 @@ test('the shape walk counts shared arrays, quote entries and attribute records a
     { type: 'imageBlock', src: 'b', alt: [], attrs: { ...attrs } }]), /imageBlock.attrs.dataAttrs repeats/u);
 });
 
+test('the shape walk takes only plain records and arrays, so no later walk reads a field it did not check', () => {
+  // A quote entry whose prototype spells a link: its own fields are a valid entry.
+  const entry = Object.assign(Object.create({ type: 'link', href: '#phantom' }), quoteBlock(1, paragraph([text('x')])));
+  rejected(doc([quoteRegion([entry])]), /quote block must be a plain object/u);
+  class Node { type = 'text'; value = 'x'; }
+  rejected(doc([paragraph([new Node() as Inline])]), /AST node must be a plain object/u);
+  class Blocks extends Array<unknown> {}
+  rejected(doc(Blocks.from([paragraph([text('x')])]) as Document['children']), /document.children must be a plain array/u);
+  rejected(doc([{ type: 'imageBlock', src: 'a', alt: [], attrs: Object.create({ lang: 'en' }) }]),
+    /imageBlock.attrs must be a plain object/u);
+  rejected(doc([{ type: 'imageBlock', src: 'a', alt: [], attrs: { dataAttrs: Object.create({ key: 'v' }) } }]),
+    /imageBlock.attrs.dataAttrs must be a plain object/u);
+  // A record without any prototype is plain data too.
+  assert.equal(validate(doc([Object.assign(Object.create(null), paragraph([text('x')]))])).status, 'ok');
+});
+
 test('both sides count the prefixes of written lines at the exact limit', () => {
   for (const [source, units] of [
     ['>a\n># b\n', 5], // The canonical blank line between the blocks carries ">".

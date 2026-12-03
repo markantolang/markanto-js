@@ -11,6 +11,10 @@ them again needs no second reading.
 `validate` and `markanto format` no longer warn about an unresolved anchor for a metadata span whose attributes spell
 a link, such as `<m data-type=link data-href=#x>`: attributes are the author's strings, not links.
 
+`validate` and `format` take a tree only of plain records and arrays: a class instance, or a record or array with a
+prototype of its own, is invalid, so every check reads the same fields. Trees from `parse`, from JSON or copied with a
+spread are plain.
+
 The language is Markanto 0.3.2 ([changes from 0.3.1](https://github.com/markantolang/spec/blob/v0.3.2/spec.md#changes-from-031)):
 two examples are corrected, and no document reads, validates or formats differently.
 

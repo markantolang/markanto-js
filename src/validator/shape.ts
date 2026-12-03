@@ -116,6 +116,13 @@ interface ShapeWalk {
 
 const REPEATED_NODE = 'a node appears twice in the document';
 
+/** A tree is data. A record or array with a prototype of its own could answer a walk with fields this check never
+ * saw (an inherited `type`, an overridden iterator), so every walk after it reads only what it checked. */
+function inherits(value: object): boolean {
+  const prototype = Object.getPrototypeOf(value);
+  return Array.isArray(value) ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null;
+}
+
 function seenBefore(value: object, visited: Set<object>): boolean {
   if (visited.has(value)) return true;
   visited.add(value);
@@ -143,6 +150,7 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       return fail(`${expect === 'quoteBlock' ? 'quote block' : 'AST node'} must be an object`);
     }
+    if (inherits(value)) return fail(`${expect === 'quoteBlock' ? 'quote block' : 'AST node'} must be a plain object`);
     if (seenBefore(value, walk.visited)) return fail(REPEATED_NODE);
     const record = value as Record<string, unknown>;
 
@@ -234,6 +242,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
       const label = type !== 'metadataSpan' && type !== 'em' && type !== 'strong' &&
         (inLabel || name === 'alt' || name === 'label' || type === 'link' && name === 'children');
       if (!Array.isArray(value)) return `${where} must be an array`;
+      if (inherits(value)) return `${where} must be a plain array`;
       for (const entry of value) {
         if (!childFits(type, name, entry)) return `invalid node in ${where}`;
         walk.stack.push({ value: entry, expect: 'node', depth, inLabel: label, inCell: inCell || type === 'tableCell' });
@@ -242,6 +251,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
     }
     case 'quoteBlockArray':
       if (!Array.isArray(value)) return `${where} must be an array`;
+      if (inherits(value)) return `${where} must be a plain array`;
       for (const entry of value) walk.stack.push({ value: entry, expect: 'quoteBlock', depth });
       return null;
     default:
@@ -260,6 +270,7 @@ const ATTR_KEYS = new Set(['group', 'lang', 'preview', 'dataAttrs']);
  */
 function checkAttrs(where: string, value: unknown, walk: ShapeWalk): string | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
+  if (inherits(value)) return `${where} must be a plain object`;
   if (seenBefore(value, walk.visited)) return `${where} repeats an attribute record`;
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
@@ -267,6 +278,7 @@ function checkAttrs(where: string, value: unknown, walk: ShapeWalk): string | nu
     if (key === 'dataAttrs') {
       const data = record[key];
       if (data === null || typeof data !== 'object' || Array.isArray(data)) return `${where}.dataAttrs must be an object`;
+      if (inherits(data)) return `${where}.dataAttrs must be a plain object`;
       if (seenBefore(data, walk.visited)) return `${where}.dataAttrs repeats an attribute record`;
       for (const [dataKey, dataValue] of Object.entries(data as Record<string, unknown>)) {
         if (typeof dataValue !== 'string' || firstLoneSurrogate(dataValue) >= 0) return `${where}.dataAttrs[${JSON.stringify(dataKey)}] must be a string`;
