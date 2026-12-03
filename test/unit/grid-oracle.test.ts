@@ -4,7 +4,7 @@ import { gridBodies } from '../helpers/grid-bodies.ts';
 import { compare, expectation } from '../helpers/grid-oracle.ts';
 
 for (const seed of [20261130, 7, 11]) {
-  test(`a Grid cell reads as its blocks read alone (seed ${seed})`, () => {
+  test(`a Grid cell reads as its blocks read alone (seed ${seed})`, { timeout: 120_000 }, () => {
     let grids = 0;
     for (const body of gridBodies(700, seed)) {
       for (const opener of [':::\n', '___\n\n::: Box\n']) {

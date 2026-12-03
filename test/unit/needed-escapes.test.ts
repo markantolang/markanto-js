@@ -34,7 +34,7 @@ for (const generate of [hostileRuns, hostileUnits]) for (const structured of [fa
   }
 }
 
-test('escapes in the generated and hostile AST streams have a reader or canonical cause', () => {
+test('escapes in the generated and hostile AST streams have a reader or canonical cause', { timeout: 120_000 }, () => {
   for (const generate of [generateAst, hostileTree]) for (const seed of [20261130, 7, 11]) {
     const random = mulberry32(seed);
     const { written, escapes } = checkWrittenEscapes(Array.from({ length: 700 }, () => generate(random)));

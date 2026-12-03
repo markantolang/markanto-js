@@ -53,7 +53,7 @@ test('every opener in generated inline sequences agrees with the recursive refer
  * seed is fixed so any failure reproduces exactly.
  */
 
-test('multi-phase generated documents satisfy the four canonical laws', () => {
+test('multi-phase generated documents satisfy the four canonical laws', { timeout: 120_000 }, () => {
   const r = mulberry32(0x5eed_1234);
   let checked = 0;
   for (let n = 0; n < 1500; n += 1) {

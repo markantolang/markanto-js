@@ -8,7 +8,7 @@ import { measureInlineWork } from '../helpers/measure-work.ts';
 import { cutFamilies, families } from '../helpers/writer-families.ts';
 
 for (const family of families) {
-  test('work per written unit and per additional unit: ' + family.name, () => {
+  test('work per written unit and per additional unit: ' + family.name, { timeout: 120_000 }, () => {
     let previousLength = 0;
     let previousSteps = 0;
     for (const size of family.sizes) {

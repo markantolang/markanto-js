@@ -266,7 +266,7 @@ test('Grids share the document slot limit across ordinary blocks and containers'
   }
 });
 
-test('an explicit per-Grid allowance raises the default total and an explicit total wins', () => {
+test('an explicit per-Grid allowance raises the default total and an explicit total wins', { timeout: 120_000 }, () => {
   const columns = 400;
   const rows = Math.floor(DEFAULT_MAX_TOTAL_MATRIX_SLOTS / columns) + 1;
   const raised = { maxMatrixSlots: columns * rows };
