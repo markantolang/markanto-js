@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 — unreleased
+## 0.5.1 — 2026-12-03
 
 Parsing and formatting ordinary prose take less work. The reader indexes line and column positions on demand,
 and both the reader and the writer copy runs of ordinary text directly.
