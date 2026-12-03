@@ -127,12 +127,13 @@ function ordinaryUnits(pieces: readonly Piece[], table: boolean, heading: boolea
  */
 export function sweepPieces(pieces: readonly Piece[], table: boolean, work: InlineWork, options: SweepOptions = {}): string | null {
   const first = pieces[0];
-  if (options.documentStart && first?.value.charCodeAt(0) === 0xfeff) options = { ...options, initialReference: true };
-  const units = options.initialReference ? null : ordinaryUnits(pieces, table, !!options.heading);
+  const writeOptions = options.documentStart && first?.value.charCodeAt(0) === 0xfeff
+    ? { ...options, initialReference: true } : options;
+  const units = writeOptions.initialReference ? null : ordinaryUnits(pieces, table, !!options.heading);
   if (units !== null) {
     // The full sweep charges its own Text. Charge here only when this path writes it.
     work.step(units);
-    const value = pieces.length === 1 ? first!.value : pieces.map(piece => piece.value).join('');
+    const value = first && pieces.length === 1 ? first.value : pieces.map(piece => piece.value).join('');
     if (!options.paragraph) return value;
     // Paragraphs have no block-boundary pieces. The line guards can still escape their Text.
     return options.paragraph.prepend({ value, text: new Uint8Array(value.length).fill(1) }, true) ? '' : null;
@@ -140,7 +141,7 @@ export function sweepPieces(pieces: readonly Piece[], table: boolean, work: Inli
   const guard = (options.paragraph || options.footnote) && first?.value.startsWith('[') ? new Set<number>() : undefined;
   let brackets = planBrackets(pieces, work);
   while (brackets) {
-    const written = writePieces(pieces, table, work, options, brackets, guard);
+    const written = writePieces(pieces, table, work, writeOptions, brackets, guard);
     if (typeof written === 'string' || written === null) return written;
     options.paragraph?.reset();
     brackets = written;
