@@ -3,9 +3,9 @@
 > **Pilot draft on version 0.3.2** · not a release · English
 >
 > A working draft that restructures the text of Markanto 0.3.2 and changes no
-> reading, spelling or error of it: executable examples (1.5, 10.5.1). The
-> normative specification for Markanto 0.3.2 is
-> [`v0.3.2`](https://github.com/markantolang/spec/blob/v0.3.2/spec.md).
+> reading, spelling or error of it: one precedence table (7.3.1) and
+> executable examples (1.5, 10.5.1). The normative specification for Markanto
+> 0.3.2 is [`v0.3.2`](https://github.com/markantolang/spec/blob/v0.3.2/spec.md).
 
 ---
 
@@ -2044,6 +2044,35 @@ before its ordinary block/cell slices are deeply parsed. That one deferred
 classification is part of fenced-container recognition and is not permission for
 general parser rewind/backtracking.
 
+#### 7.3.1 Precedence
+
+Where two readings compete for the same characters, one rule decides, and
+this table says which. It is a lookup, not a second statement of the rules: a
+row states a priority only where the order of the steps above is the rule,
+and otherwise names the condition the decision turns on and the section that
+makes it. That section is the controlling text.
+
+| Scope or phase | Competing constructs | Deciding condition | Decided by |
+| --- | --- | --- | --- |
+| Lines, steps 2 to 4 | the quote prefix or list indentation of an open context, and any other reading of the same characters | whether the line carries the prefix or indentation of that context | steps 2 to 4 come before step 5, which sees the logical line only (3.9 for quotes, 9.4 and 9.8 for lists) |
+| Blocks, step 5 | two block constructs on one logical line | which step of the block order applies first | 15.1 |
+| Blocks, step 5 | a line of only `=`, or of only three or more `-`: Setext error, thematic break, list marker or paragraph text | whether it directly follows a line of a paragraph being read | 2.1 |
+| Blocks, step 5 | a typed lined header or a table header row, and the reading the line has on its own | the one next logical line | 2.7.1 and 12.3; 15.1 where that line is an active closer |
+| Blocks, step 5 | a `::`, `--` or `==` line in a fenced container: Grid marker or ordinary content | whether the line stands outside every literal region | 2.7.7 |
+| Blocks and inlines, steps 5 and 6 | a block construct and an inline token that begin with the same characters, as a `~~~` run at the start of a line | whether block recognition claims the logical line | step 5 comes before step 6, which reads only the inline content of the block found (10.11 for `~~~`) |
+| Blocks and inlines, steps 5 and 6 | a structural marker run, and the same characters as text | an escaped character in the run | 10.8 |
+| Inlines, step 6: sequences | a `\|` in a table row: column delimiter or part of an inline token | whether it is the second character of a backslash pair | 12.3 |
+| Inlines, step 6: sequences | a token or bracket in the content of an MIB wrapper, and one outside it | on which side of the wrapper's tags each stands | 10.5.1, a wrapper's content |
+| Inlines, step 6: one position | two tokens that can begin at the same position | their priority classes | 10.4 |
+| Inlines, step 6: one position | the closer of an open delimiter and a longer delimiter, as in `***x***` | whether the position can close the delimiter on top of the stack | 10.4 |
+| Inlines, step 6: across positions | a `]`: which `[` it answers, and whether the two enclose a label or are text | the last open bracket, and a `(` directly after the `]` | 10.5.1, rules 3 and 4 |
+| Inlines, step 6: across positions | a `[` or `]`, and an escape, entity, code span, inline math, bracketed autolink or MIB wrapper | whether the bracket stands inside that token | 10.5.1, rule 1 |
+| Inlines, step 6: across positions | `[^identifier]`: footnote reference, or the label of a link or image | whether `(` follows it directly | 10.5.1, rule 2 |
+| Inlines, step 6: across positions | `^` or `~` before a `[` or `]`: superscript or subscript, or text | whether a bracket is open, and whether the brackets of the content pair within it | 10.5.1, rule 5 |
+| Inlines, step 6: across positions | `http://` or `https://` before a `[` or `]`: where the bare URL ends | whether a bracket is open | 10.5.1, rule 6 |
+| Inlines, step 6: across positions | a paired delimiter and the label of a link or image | on which side of the label's brackets its opener and its closer stand | 10.5 |
+| Inlines, step 6: decoding | the character an entity decodes to, and the markup that character would begin or end | whether the character is written or decoded | 10.8.1 |
+
 ### 7.4 File format and whitespace
 
 - UTF-8 without BOM is canonical. Normal mode accepts one initial UTF-8 BOM
@@ -3003,7 +3032,7 @@ closer is consumed before considering a longer competing delimiter at the same
 position. This preserves proper nesting without backtracking. For example,
 `***x***` opens `Strong` then `Em`, and closes `Em` then `Strong`; it yields
 `Strong(Em("x"))`. The analogous mid-line `~~~q~~~` path closes the atomic `Sub`
-before `Deletion` (a line-start `~~~` run is a block fence instead — see 10.11).
+before `Deletion` (for a `~~~` run at the start of a line, see 7.3.1).
 A candidate closer may never close through an unmatched inner node.
 
 Relevant priority classes include:
@@ -3017,7 +3046,9 @@ Relevant priority classes include:
 7. ordinary text.
 
 The list orders the candidates at one position; which tokens bind more tightly
-than link brackets wherever they begin is stated in 10.5.1.
+than link brackets wherever they begin is stated in 10.5.1. For a competition
+that is decided otherwise — between positions, or between a block and an
+inline reading — 7.3.1 names the rule.
 
 MIB tag names and closers are exact lowercase. `<i>` and `<b>` accept no
 attributes. `<m>` uses the grammar in 4.7. Unknown `<...>` constructs are not
@@ -4247,7 +4278,9 @@ code block.
 ## 15. Summary block grammar
 
 This chapter collects recognition rules already defined normatively in the
-preceding chapters. It does not introduce additional semantics.
+preceding chapters. It does not introduce additional semantics, with one
+exception: the order of 15.1 is the controlling rule for block dispatch
+(7.3.1).
 
 ### 15.1 Block recognition priority
 
@@ -4268,11 +4301,11 @@ blocks before falling back to paragraph text. The relevant order is:
 11. standalone block resource;
 12. paragraph.
 
-Escapes are accounted for before a candidate marker run is accepted as a
-container fence. A paragraph in progress checks a Setext underline (2.1) before
-it lets a thematic break (step 8) or a list marker (step 9) end it. Table and
-typed-lined confirmation each use at most one logical line of lookahead. A later table separator never retroactively overrides
-a structural opener recognised at step 8. A line that is the active closer for the current
+Three decisions qualify this order, and each is made in the section 7.3.1
+names for it: an escaped character in a candidate marker run (10.8), a Setext
+underline after a line of a paragraph in progress (2.1), and the one logical
+line of lookahead that confirms a typed lined header (2.7.1) or a table
+(12.3). A line that is the active closer for the current
 container/literal context cannot simultaneously serve as lookahead confirmation
 for a nested typed lined container or any competing opener.
 

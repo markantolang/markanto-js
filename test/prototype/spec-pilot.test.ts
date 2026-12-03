@@ -86,6 +86,34 @@ test('the draft keeps the reading of each row of the table, with its rule', () =
   assert.deepEqual(readings, tableRows.map(([, reading, rule]) => `${reading![0]!.toUpperCase()}${reading!.slice(1)} (${rules[rule!]}):`));
 });
 
+// The precedence table is a lookup: what it and the sections around it point to has to exist.
+
+test('the precedence table names sections of the draft, and 10.4 and 15.1 point back to it', () => {
+  const draftLines = draft.split('\n');
+  const headings = new Map<string, number>();
+  for (const [index, line] of draftLines.entries()) {
+    const number = /^#{2,6} (\d+(?:\.\d+)*[a-z]?)\.?\s/.exec(line)?.[1];
+    if (number !== undefined) headings.set(number, index);
+  }
+  const start = headings.get('7.3.1');
+  assert.ok(start !== undefined, 'the draft holds section 7.3.1');
+  const rows = draftLines.slice(start, headings.get('7.4')).filter((line) => line.startsWith('| ')).slice(2);
+  assert.ok(rows.length >= 10, 'the table has its rows');
+  for (const row of rows) {
+    const cells = row.slice(2, -2).split(' | ');
+    assert.equal(cells.length, 4, row);
+    const named = cells[3]!.match(/\d+(?:\.\d+)+/g) ?? [];
+    // A row either names its section or states the order of two steps of 7.3.
+    assert.ok(named.length > 0 || /^steps? \d/.test(cells[3]!), `the row names no rule: ${row}`);
+    for (const section of named) assert.ok(headings.has(section), `the table names ${section}, which is no section`);
+  }
+  for (const section of ['10.4', '15.1']) {
+    const from = headings.get(section)!;
+    const to = draftLines.findIndex((line, index) => index > from && /^#{2,6} /.test(line));
+    assert.ok(draftLines.slice(from, to).join('\n').includes('7.3.1'), `${section} points to 7.3.1`);
+  }
+});
+
 // A change by hand of one example's expectation fails that example, and the report says where and what.
 
 test('dot form: an outcome changed by hand fails its example with id, section, lines, mode, expected and actual', () => {
