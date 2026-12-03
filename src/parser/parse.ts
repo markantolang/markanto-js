@@ -293,17 +293,12 @@ function checkBlockIdUniqueness(
   const seen = new Set<string>();
   let ok = true;
   const register = (id: string, node: object): void => {
+    const valid = isIdentifier(id);
+    if (valid && !seen.has(id)) { seen.add(id); return; }
+    const message = valid ? `duplicate block id {#${id}}` : `invalid block id {#${id}}`;
     const range = annotations.forNode(node)?.range;
-    const rangeInit = range === undefined ? {} : { range };
-    if (!isIdentifier(id)) {
-      diagnostics.semanticError({ message: `invalid block id {#${id}}`, ...rangeInit });
-      ok = false;
-    } else if (seen.has(id)) {
-      diagnostics.semanticError({ message: `duplicate block id {#${id}}`, ...rangeInit });
-      ok = false;
-    } else {
-      seen.add(id);
-    }
+    diagnostics.semanticError({ message, ...(range && { range }) });
+    ok = false;
   };
   const walk = (block: DocumentBlock): void => {
     if ('id' in block && block.id !== undefined) register(block.id, block);

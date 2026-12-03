@@ -48,11 +48,12 @@ export interface Source {
 export function openSource(raw: string): Source {
   const { text, report } = normalizeTransport(raw);
   const publicSource = report.hadBom ? raw.slice(1) : raw;
+  let map: LineMap | undefined;
   return {
     text,
     transport: report,
     lines: new LineReader(text),
-    sourceMap: new LineMap(publicSource),
+    get sourceMap() { return map ??= new LineMap(publicSource); },
     toSourceOffset: rawOffsetProjector(report, text),
   };
 }

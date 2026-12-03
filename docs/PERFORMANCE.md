@@ -101,6 +101,9 @@ with room for literal content. In measurements on a 2 GB host, 32 such Grids too
 about 1 GB before the total limit, and 64 exhausted the heap. At quote level
 1,000, each extra literal line adds about 2,000 output units.
 
+Source ranges retain their offsets. The first request for a line and column builds
+the public source position index, shared by diagnostics and annotations.
+
 The parser keeps physical line ends and the container fence indexes in packed
 arrays. It materializes line records for active readers and prefix projections.
 The writer emits expanded Grid slots and prefixed lines through an explicit
