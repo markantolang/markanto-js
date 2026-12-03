@@ -246,8 +246,9 @@ function collectAnchorReferences(root: unknown, work: InlineWork): string[] {
         if (isIdentifier(identifier)) out.push(identifier);
       }
     }
-    for (const value of Object.values(record)) {
-      if (value !== null && typeof value === 'object') stack.push(value);
+    // Attributes hold the author's strings, never nodes: `<m data-type=link data-href=#x>` is no link.
+    for (const [key, value] of Object.entries(record)) {
+      if (key !== 'attrs' && value !== null && typeof value === 'object') stack.push(value);
     }
   }
   return out;

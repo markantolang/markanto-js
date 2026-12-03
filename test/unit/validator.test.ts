@@ -157,6 +157,15 @@ test('a link to an unresolved document anchor is an advisory warning', () => {
   assert.ok(result.diagnostics.some((entry) => entry.category === 'advisory' && /unresolved document anchor #nowhere/.test(entry.message ?? '')));
 });
 
+test('attributes that spell a link are no link to an anchor', () => {
+  const parsed = parse('<m data-type=link data-href=#nowhere>x</m> [y](#nowhere)\n');
+  assert.equal(parsed.status, 'ok');
+  if (parsed.status !== 'ok') return;
+  const anchors = validate(parsed.document).diagnostics.filter((entry) => /document anchor/.test(entry.message ?? ''));
+  // The real link reports once; the metadata span with the same strings adds nothing.
+  assert.deepEqual(anchors.map((entry) => entry.message), ['link to unresolved document anchor #nowhere']);
+});
+
 test('identity: required flags a document-level block without an id', () => {
   const document: Document = { type: 'document', children: [heading('A', 'has-id'), heading('B')], footnotes: [] };
   assert.equal(validate(document).status, 'ok');

@@ -80,7 +80,7 @@ test('format reads a canonical file once and reads a rewritten one back', () => 
   }
 });
 
-test('format with one reading keeps the advisories of the validator', () => {
+test('format keeps the advisories of the validator, with one reading or two', () => {
   // Only the validator resolves anchors; sparing the second reading must not spare it.
   for (const source of ['[x](#missing)\n', '[_x_](#missing)\n']) {
     const formatted = runFormat(source);
