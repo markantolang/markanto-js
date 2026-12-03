@@ -335,7 +335,9 @@ test('implementation range assertions escape the reader and writer resource hand
       this.rewind(0);
       prepend.call(this, value, owner, open);
     };
-    assert.throws(() => format(doc([paragraph([text('x')])])), InternalRangeError);
+    // Ordinary Text needs no growing run. A literal opener still needs the sweep.
+    assert.deepEqual(format(doc([paragraph([text('x')])])), { status: 'ok', source: 'x\n', diagnostics: [] });
+    assert.throws(() => format(doc([paragraph([text('*x')])])), InternalRangeError);
   } finally {
     WrittenRun.prototype.prepend = prepend;
   }

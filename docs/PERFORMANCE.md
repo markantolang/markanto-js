@@ -12,7 +12,9 @@ Performance is a design constraint, not a license to obscure the code.
 - no recursive regex behavior
 - no speculative full-branch parsing
 
-Inline runs build tables on first use. A shared bitmap records the positions
+The inline reader takes ordinary text up to the next possible token or paragraph
+break in one slice. A run consisting entirely of ordinary text needs no delimiter
+frames. Inline runs build tables on first use. A shared bitmap records the positions
 of punctuation and controls in groups of 32 UTF-16 units. A closer table
 writes cells for its possible markers and keeps the suffix answer at each
 group boundary. Masking out the positions before a query finds its next cell
@@ -68,6 +70,8 @@ by the shape walk and the reader. The writer family tests bound total and
 marginal steps per written unit at increasing sizes, including lists
 and quotes whose prefixes grow with depth.
 
+An inline sequence of ordinary Text and fixed block punctuation goes directly
+to the line guards or output. Other sequences use the growing run.
 The bracket plan takes at most two linear walks of the pieces and uses space
 linear in their length. The definition-label scan advances alongside the bracket
 plan and stops at the 999-character label limit. The sweep checks the prefix

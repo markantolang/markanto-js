@@ -1,7 +1,7 @@
 import type { InlineTables } from './boundaries.ts';
 import type { Target } from './destinations.ts';
 import { tokenAt, type Lexeme } from './lexemes.ts';
-import { footnoteEnd, isInlineStart } from './tokens.ts';
+import { footnoteEnd, ordinaryEnd } from './tokens.ts';
 import { characterClass, codePointBefore } from './unicode.ts';
 
 /**
@@ -146,13 +146,8 @@ class BracketPass {
       return;
     }
     const code = text.charCodeAt(position);
-    if (!isInlineStart(code)) {
-      let plain = position + 1;
-      while (plain < end) {
-        const next = text.charCodeAt(plain);
-        if (next === 0x5d || isInlineStart(next)) break;
-        plain += 1;
-      }
+    const plain = ordinaryEnd(text, position, end, true);
+    if (plain > position) {
       work.step(plain - position);
       this.cursor = plain;
       return;

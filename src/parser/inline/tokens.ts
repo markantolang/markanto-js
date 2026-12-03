@@ -18,6 +18,22 @@ export function isInlineStart(code: number): boolean {
   return code < 0x80 && INLINE_SIGNIFICANT[code] === 1;
 }
 
+/** An h inside ordinary prose needs no dispatch. At a piece boundary the writer
+ * leaves it to the reader, which can see the rest of the scheme. */
+export function mayBeginInline(text: InlineText, position: number, end: number, code: number): boolean {
+  return isInlineStart(code) && (code !== 0x68 || position + 1 === end || text.charCodeAt(position + 1) === 0x74);
+}
+
+export function ordinaryEnd(text: InlineText, start: number, end: number, stopAtClose = false): number {
+  let p = start;
+  while (p < end) {
+    const code = text.charCodeAt(p);
+    if (mayBeginInline(text, p, end, code) || stopAtClose && code === 0x5d) break;
+    p++;
+  }
+  return p;
+}
+
 export function at(text: InlineText, start: number, end: number, value: string): boolean {
   return start >= 0 && start + value.length <= end && text.startsWith(value, start);
 }

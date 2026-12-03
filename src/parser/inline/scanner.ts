@@ -9,7 +9,7 @@ import { cutDestinationMessage, type CutDestination, type LinkTarget } from './d
 import type { InlineWork } from './work.ts';
 import { InlineTables } from './boundaries.ts';
 import { passOf, type InlineClosers, type Sequence } from './brackets.ts';
-import { at, isInlineStart, literalDelimiterEscape, delimiterAt, canOpen, canClose, escapable } from './tokens.ts';
+import { at, isInlineStart, ordinaryEnd, literalDelimiterEscape, delimiterAt, canOpen, canClose, escapable } from './tokens.ts';
 import { trimText } from './text-edges.ts';
 import { scanEntity } from './entities.ts';
 import { asciiAlnum, isAsciiBlankCode, characterClass, codePointAt, codePointBefore, isUnicodeWhitespace } from './unicode.ts';
@@ -131,11 +131,31 @@ export function parseInline(text: string, start: number, end: number,
 export function readRun(tables: InlineTables, start: number, end: number, annotations: Pick<SourceAnnotationBuilder, 'set'>,
   rootContext: InlineContext, primary?: Body): InlineResult {
   const { text, work } = tables;
+  // A line of ordinary text needs neither delimiter frames nor a coalescing buffer.
+  const plain = primary || rootContext.softBreaks ? start : ordinaryEnd(text, start, end);
+  if (plain > start && plain === end) {
+    work.step(end - start + 2);
+    const visit = work.observeReader?.(rootContext.origin);
+    visit?.(start);
+    visit?.(end);
+    const node: Text = { type: 'text', value: text.slice(start, end) };
+    annotations.set(node, start, end);
+    return { status: 'ok', nodes: [node], nodeCount: 1 };
+  }
+  return readFrames(tables, start, end, annotations, rootContext, primary, plain);
+}
+
+function readFrames(tables: InlineTables, start: number, end: number, annotations: Pick<SourceAnnotationBuilder, 'set'>,
+  rootContext: InlineContext, primary: Body | undefined, plain: number): InlineResult {
+  const { text, work } = tables;
   const visit = work.observeReader?.(rootContext.origin);
+  // All child scopes advance through the same paragraph breaks in source order.
+  const breaks = rootContext.softBreaks?.keys();
+  let nextBreak = breaks?.next().value ?? Infinity;
   let current = scope({ from: start, start, end: primary?.after ?? end,
     after: end, context: rootContext, sequence: primary?.sequence ?? { start, end } }, false);
   const parents: (typeof current)[] = [];
-  let cursor = start;
+  let cursor = plain;
   const enter = (body: Body): void => {
     // A label reads the brackets of the sequence it stands in; a wrapper's content is a sequence of its own.
     const outerOpen = body.sequence === current.sequence ? current.outerOpen
@@ -168,6 +188,11 @@ export function readRun(tables: InlineTables, start: number, end: number, annota
     if (node.type === 'text' || frames.length > 1) spans.set(node, { start: from, end: to });
     nodes.push(node); annotations.set(node, from, to); nodeCount += 1;
   };
+  if (plain > start) {
+    work.step(plain - start);
+    visit?.(start);
+    append({ type: 'text', value: text.slice(start, plain) }, start, plain);
+  }
   const popFrame = (): Frame => {
     const { frames, openCounts } = current;
     const frame = frames.pop()!;
@@ -233,7 +258,8 @@ export function readRun(tables: InlineTables, start: number, end: number, annota
       cursor = after;
       continue;
     }
-    const softBreak = softBreaks?.get(cursor);
+    while (nextBreak < cursor) nextBreak = breaks!.next().value ?? Infinity;
+    const softBreak = cursor === nextBreak ? softBreaks?.get(cursor) : undefined;
     if (softBreak !== undefined) {
       visit?.(cursor);
       // The paragraph asked the code-span lookup of these tables. A reader that stands outside a span here has
@@ -255,25 +281,16 @@ export function readRun(tables: InlineTables, start: number, end: number, annota
       cursor = softBreak.next;
       continue;
     }
-    const code = text.charCodeAt(cursor);
-
-    // Consume a run of ordinary text in one slice: nothing begins at these characters, and no delimiter starts with one.
-    // Only where a bracket is open around a wrapper does a `]` need a look.
-    const { outerOpen } = current;
-    if (!isInlineStart(code) && !(outerOpen && code === 0x5d)) {
+    const plainEnd = ordinaryEnd(text, cursor, Math.min(end, nextBreak), current.outerOpen);
+    if (plainEnd > cursor) {
       visit?.(cursor);
-      let run = cursor + 1;
-      while (run < end) {
-        work.step();
-        const c = text.charCodeAt(run);
-        if (softBreaks?.has(run) === true || isInlineStart(c) || outerOpen && c === 0x5d) break;
-        run += 1;
-      }
-      append({ type: 'text', value: text.slice(cursor, run) }, cursor, run);
-      cursor = run;
+      work.step(plainEnd - cursor);
+      append({ type: 'text', value: text.slice(cursor, plainEnd) }, cursor, plainEnd);
+      cursor = plainEnd;
       continue;
     }
 
+    const code = text.charCodeAt(cursor);
     const begins = beginsAt(run, current, cursor);
     visit?.(cursor, begins.kind === 'open' ? begins.delimiter : undefined);
     const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token) : begins;

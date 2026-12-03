@@ -6,7 +6,7 @@ import type { InlineClosers } from '../parser/inline/brackets.ts';
 import { characterReference, longestReference } from '../parser/inline/entities.ts';
 import { GrowingFill } from '../parser/inline/markers.ts';
 import { beginsAt, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope, type SoftBreakBoundary } from '../parser/inline/scanner.ts';
-import { delimiterAt, escapable, footnoteEnd, isInlineStart, literalDelimiterEscape, rawTagLength } from '../parser/inline/tokens.ts';
+import { delimiterAt, escapable, footnoteEnd, isInlineStart, mayBeginInline, literalDelimiterEscape, rawTagLength } from '../parser/inline/tokens.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { hardBreakStart } from '../parser/paragraph.ts';
 import { guardDefinition, planBrackets, type BracketPlan } from './bracket-plan.ts';
@@ -94,6 +94,18 @@ function scopeOpeners(pieces: readonly Piece[]): Map<number, number> | null {
   return open.length === 0 ? openers : null;
 }
 
+/** First unit of the suffix that can be copied without asking the inline reader. */
+function ordinaryStart(value: string, end: number, least: number, table: boolean, heading: boolean): number {
+  let from = end;
+  while (from > least) {
+    const code = value.charCodeAt(from - 1);
+    if (mayBeginInline(value, from - 1, value.length, code) ||
+        code === 0x5d || table && code === 0x7c || heading && (code === 0x23 || code === 0x7b)) break;
+    from--;
+  }
+  return from;
+}
+
 /**
  * Write a run from its last piece to its first, and decide every character of Text by asking the reader what begins
  * there (`beginsAt`), in the scope and with the frames the pieces give, over the text already written after it
@@ -104,6 +116,20 @@ function scopeOpeners(pieces: readonly Piece[]): Map<number, number> | null {
  */
 export function sweepPieces(pieces: readonly Piece[], table: boolean, work: InlineWork, options: SweepOptions = {}): string | null {
   const first = pieces[0];
+  // Fixed block boundaries (e.g. the heading marker) and ordinary Text already have their final spelling.
+  if (!options.initialReference && !(options.documentStart && first?.value.charCodeAt(0) === 0xfeff) &&
+      pieces.every(piece => {
+        if (piece.kind === 'boundary') return true;
+        if (piece.kind !== 'text') return false;
+        const from = ordinaryStart(piece.value, piece.value.length, 0, table, !!options.heading);
+        work.step(piece.value.length - from);
+        return from === 0;
+      })) {
+    const value = pieces.length === 1 ? first!.value : pieces.map(piece => piece.value).join('');
+    if (!options.paragraph) return value;
+    // Paragraphs have no block-boundary pieces. The line guards can still escape their Text.
+    return options.paragraph.prepend({ value, text: new Uint8Array(value.length).fill(1) }, true) ? '' : null;
+  }
   const guard = (options.paragraph || options.footnote) && first?.value.startsWith('[') ? new Set<number>() : undefined;
   let brackets = planBrackets(pieces, work);
   while (brackets) {
@@ -790,14 +816,8 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
     // The first character is asked about with the piece before it (`pieceBeforeHolds`).
     const before = index > 0 ? pieces[index - 1]! : undefined;
     const least = before !== undefined && (before.kind === 'open' || before.kind === 'close' || before.kind === 'raw' && before.node !== undefined) ? 1 : 0;
-    let from = offset;
-    while (from > least) {
-      const code = value.charCodeAt(from - 1);
-      const initial = index === 0 && from === 1 && (options.initialReference || documentStart && code === 0xfeff);
-      if (initial || isInlineStart(code) || code === 0x5d ||
-          table && code === 0x7c || heading && (code === 0x23 || code === 0x7b)) break;
-      from -= 1;
-    }
+    const protectFirst = index === 0 && (options.initialReference || documentStart && value.charCodeAt(0) === 0xfeff);
+    const from = ordinaryStart(value, offset, protectFirst ? 1 : least, table, !!heading);
     if (from === offset) return false;
     write(value.slice(from, offset), OWNER.text);
     lineEnd = null;
