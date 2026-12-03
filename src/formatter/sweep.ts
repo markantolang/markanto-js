@@ -5,7 +5,7 @@ import { InlineTables } from '../parser/inline/boundaries.ts';
 import type { InlineClosers } from '../parser/inline/brackets.ts';
 import { characterReference, longestReference } from '../parser/inline/entities.ts';
 import { GrowingFill } from '../parser/inline/markers.ts';
-import { beginsAt, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope } from '../parser/inline/scanner.ts';
+import { beginsAt, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope, type TokenBreaks } from '../parser/inline/scanner.ts';
 import { delimiterAt, escapable, footnoteEnd, isInlineStart, mayBeginInline, literalDelimiterEscape, rawTagLength } from '../parser/inline/tokens.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { hardBreakStart } from '../parser/paragraph.ts';
@@ -98,7 +98,8 @@ function ordinaryStart(value: string, end: number, least: number, table: boolean
   let from = end;
   while (from > least) {
     const code = value.charCodeAt(from - 1);
-    // A scheme can continue into the suffix already written from this piece.
+    // A scheme can continue into the suffix already written from this piece. An h in the piece's last unit is
+    // ordinary: adjacent Text nodes are an invalid sequence, and no other piece begins with t.
     if (mayBeginInline(value, from - 1, value.length) ||
         code === 0x5d || table && code === 0x7c || heading && (code === 0x23 || code === 0x7b)) break;
     from--;
@@ -194,6 +195,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
 
   // Break position to start of following content. An insertion can move either end in the written suffix.
   const softBreaks = new Map<number, number>();
+  const writtenBreaks: TokenBreaks = { kind: 'written', positions: softBreaks };
   const rootScope = (end: number): Scope => ({ end, after: end, context: {},
     frames: [ROOT], openCounts: new Map(), sequenceEnd: end });
   let scope = rootScope(capacity);
@@ -244,7 +246,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
     const state: ReaderScope = { start: first ? position : 0, end: scope.end, context: scope.context,
       sequence: { start: 0, end: scope.sequenceEnd }, frames: scope.frames, openCounts: scope.openCounts };
     const found = beginsAt(reader, state, position);
-    return whole && found.kind === 'token' ? readToken(reader, state, position, found.token, softBreaks) : found;
+    return whole && found.kind === 'token' ? readToken(reader, state, position, found.token, writtenBreaks) : found;
   };
   const ask = (position: number, first: boolean, whole = false): Beginning => {
     reader.underscoreEnd = 0;

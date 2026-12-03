@@ -7,6 +7,7 @@ import { hasAttrs, validateAttributeContext, type MOpenResult } from '../resourc
 import type { Advisory } from '../blocks.ts';
 import { cutDestinationMessage, type CutDestination, type LinkTarget } from './destinations.ts';
 import type { InlineWork } from './work.ts';
+import { InternalRangeError } from '../../shared/internal-range-error.ts';
 import { InlineTables } from './boundaries.ts';
 import { passOf, type InlineClosers, type Sequence } from './brackets.ts';
 import { at, isInlineStart, ordinaryEnd, literalDelimiterEscape, delimiterAt, canOpen, canClose, escapable } from './tokens.ts';
@@ -89,29 +90,41 @@ export interface ParagraphBreak extends SoftBreak {
 class ForwardBreakCursor {
   private readonly breaks: readonly ParagraphBreak[];
   private index = 0;
+  private lastStart = 0;
 
   constructor(breaks: readonly ParagraphBreak[]) { this.breaks = breaks; }
 
   advance(start: number, end: number): ParagraphBreak | undefined {
+    // A backward request would silently skip a break; fail loudly instead.
+    if (start < this.lastStart) throw new InternalRangeError(`paragraph breaks asked from ${start} after ${this.lastStart}`);
+    this.lastStart = start;
     while (this.index < this.breaks.length && this.breaks[this.index]!.position < start) this.index += 1;
     const boundary = this.breaks[this.index];
     return boundary && boundary.position < end ? boundary : undefined;
   }
 }
 
-type TokenBreaks = ForwardBreakCursor | ReadonlyMap<number, number>;
+/** The breaks a token may cross: the paragraph's forward cursor when reading, the written positions when writing. */
+export type TokenBreaks =
+  | { readonly kind: 'paragraph'; readonly cursor: ForwardBreakCursor }
+  | { readonly kind: 'written'; readonly positions: ReadonlyMap<number, number> };
 
-/** Advance the paragraph cursor, or scan the writer's current break positions for this token alone. */
+/** The first break in [start, end). The paragraph paid for its cursor when it built the breaks; a written scan pays per unit. */
 function advanceToBreak(breaks: TokenBreaks | undefined, start: number, end: number, work: InlineWork): SoftBreak | undefined {
-  if (breaks instanceof ForwardBreakCursor) return breaks.advance(start, end);
-  if (breaks?.size) {
-    for (let position = start; position < end; position += 1) {
-      work.step();
-      const next = breaks.get(position);
-      if (next !== undefined) return { position, next };
-    }
+  switch (breaks?.kind) {
+    case 'paragraph':
+      return breaks.cursor.advance(start, end);
+    case 'written':
+      if (breaks.positions.size === 0) return undefined;
+      for (let position = start; position < end; position += 1) {
+        work.step();
+        const next = breaks.positions.get(position);
+        if (next !== undefined) return { position, next };
+      }
+      return undefined;
+    default:
+      return undefined;
   }
-  return undefined;
 }
 
 export interface InlineContext {
@@ -181,6 +194,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
   const { text, work } = tables;
   const visit = work.observeReader?.(rootContext.origin);
   const breakCursor = breaks?.length ? new ForwardBreakCursor(breaks) : undefined;
+  const tokenBreaks: TokenBreaks | undefined = breakCursor && { kind: 'paragraph', cursor: breakCursor };
   let current = scope({ from: start, start, end: primary?.after ?? end,
     after: end, context: rootContext, sequence: primary?.sequence ?? { start, end } }, false);
   const parents: (typeof current)[] = [];
@@ -321,7 +335,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     const code = text.charCodeAt(cursor);
     const begins = beginsAt(run, current, cursor);
     visit?.(cursor, begins.kind === 'open' ? begins.delimiter : undefined);
-    const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token, breakCursor) : begins;
+    const found = begins.kind === 'token' ? readToken(run, current, cursor, begins.token, tokenBreaks) : begins;
     switch (found.kind) {
       case 'fault': return reportFault(found.fault, tables);
       case 'text':
