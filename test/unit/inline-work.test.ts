@@ -38,6 +38,7 @@ test('a wholly ordinary inline run spends one step per source unit', () => {
   const work = new InlineWork(value.length);
   const result = parseInline(value, 0, value.length, { set() {} }, {}, work);
   assert.deepEqual(result, { status: 'ok', nodes: [{ type: 'text', value }], nodeCount: 1 });
+  assert.equal(work.steps, value.length);
 });
 
 test('inline readers bound the work spent finding token boundaries', () => {
