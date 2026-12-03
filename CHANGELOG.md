@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — unreleased
+
+Parsing and formatting ordinary prose take less work. The reader indexes line and column positions on demand,
+and both the reader and the writer copy runs of ordinary text directly.
+
 ## 0.5.0 — 2026-12-03
 
 `validate` and `format` now read back what they write: a source `format` returns parses to the tree it was given, in

@@ -37,36 +37,42 @@ export interface PrefixedLine {
 /** Dense input needs only an end offset per line. Materialize records for
  * active readers and lookahead; a reverse fence-index scan needs no cache. */
 class PhysicalLines {
-  private readonly ends: Uint32Array;
-  private readonly projected = new Map<number, PhysicalLine>();
-  private readonly active = new Map<number, PhysicalLine>();
-  private readonly text: string;
+  /** Line i occupies [offsets[i], offsets[i+1]), including its LF when terminated. */
+  private readonly offsets: Uint32Array;
+  private readonly terminatedLines: number;
+  private readonly records = new Map<number, PhysicalLine>();
 
   constructor(text: string) {
-    this.text = text;
-    let count = text.length > 0 && !text.endsWith('\n') ? 1 : 0;
-    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) count++;
-    this.ends = new Uint32Array(count);
-    let line = 0;
-    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) this.ends[line++] = i + 1;
-    if (line < count) this.ends[line] = text.length;
+    let count = 0;
+    for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) count++;
+    this.terminatedLines = count;
+    if (text.length && !text.endsWith('\n')) count++;
+    this.offsets = new Uint32Array(count + 1);
+    for (let line = 1; line < count; line++) {
+      this.offsets[line] = text.indexOf('\n', this.offsets[line - 1]!) + 1;
+    }
+    this.offsets[count] = text.length;
   }
 
-  get length(): number { return this.ends.length; }
+  get length(): number { return this.offsets.length - 1; }
 
   get(index: number, cache: boolean): PhysicalLine | null {
-    const end = this.ends[index];
-    if (end === undefined) return null;
-    const known = this.projected.get(index) ?? this.active.get(index);
+    const end = this.offsets[index + 1];
+    if (index < 0 || end === undefined) return null;
+    const known = this.records.get(index);
     if (known) return known;
-    const terminated = this.text.charCodeAt(end - 1) === 10;
-    const line = { number: index + 1, start: this.ends[index - 1] ?? 0, contentEnd: end - Number(terminated), end, terminated };
-    if (cache) this.active.set(index, line);
+    const terminated = index < this.terminatedLines;
+    const line = { number: index + 1, start: this.offsets[index]!, contentEnd: end - Number(terminated), end, terminated };
+    if (cache) this.records.set(index, line);
     return line;
   }
 
-  strip(index: number, line: PhysicalLine): void { this.projected.set(index, line); }
-  consumed(index: number): void { this.active.delete(index); }
+  strip(index: number, line: PhysicalLine): void { this.records.set(index, line); }
+
+  consumed(index: number): void {
+    // A quote region revisits the projected line after its parent consumes it.
+    if (this.records.get(index)?.start === this.offsets[index]) this.records.delete(index);
+  }
 }
 
 /** Cursors over half-open ranges of one line table. Once an owning frame consumes a

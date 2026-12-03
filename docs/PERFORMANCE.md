@@ -108,8 +108,10 @@ about 1 GB before the total limit, and 64 exhausted the heap. At quote level
 Source ranges retain their offsets. The first request for a line and column builds
 the public source position index, shared by diagnostics and annotations.
 
-The parser keeps physical line ends and the container fence indexes in packed
-arrays. It materializes line records for active readers and prefix projections.
+The parser keeps physical line boundaries and the container fence indexes in packed
+arrays. Adjacent boundaries and the number of LF-terminated lines give the range
+of each line. Readers materialize records on demand and retain prefix projections
+for child cursors.
 The writer emits expanded Grid slots and prefixed lines through an explicit
 stack and checks the output budget before retaining each chunk.
 
