@@ -33,6 +33,13 @@ function countedText(value: string): string {
   return new CountedText(value) as unknown as string;
 }
 
+test('a wholly ordinary inline run spends one step per source unit', () => {
+  const value = 'ordinary prose';
+  const work = new InlineWork(value.length);
+  const result = parseInline(value, 0, value.length, { set() {} }, {}, work);
+  assert.deepEqual(result, { status: 'ok', nodes: [{ type: 'text', value }], nodeCount: 1 });
+});
+
 test('inline readers bound the work spent finding token boundaries', () => {
   const nested = 128;
   const cases = [

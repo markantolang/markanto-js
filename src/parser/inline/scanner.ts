@@ -131,10 +131,10 @@ export function parseInline(text: string, start: number, end: number,
 export function readRun(tables: InlineTables, start: number, end: number, annotations: Pick<SourceAnnotationBuilder, 'set'>,
   rootContext: InlineContext, primary?: Body): InlineResult {
   const { text, work } = tables;
-  // A line of ordinary text needs neither delimiter frames nor a coalescing buffer.
+  // Ordinary paragraphs and headings can return their one annotated slice before allocating frame state.
   const plain = primary || rootContext.softBreaks ? start : ordinaryEnd(text, start, end);
   if (plain > start && plain === end) {
-    work.step(end - start + 2);
+    work.step(end - start);
     const visit = work.observeReader?.(rootContext.origin);
     visit?.(start);
     visit?.(end);
@@ -284,7 +284,8 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     const plainEnd = ordinaryEnd(text, cursor, Math.min(end, nextBreak), current.outerOpen);
     if (plainEnd > cursor) {
       visit?.(cursor);
-      work.step(plainEnd - cursor);
+      // The loop step covers the first unit of this run.
+      work.step(plainEnd - cursor - 1);
       append({ type: 'text', value: text.slice(cursor, plainEnd) }, cursor, plainEnd);
       cursor = plainEnd;
       continue;

@@ -148,7 +148,7 @@ class BracketPass {
     const code = text.charCodeAt(position);
     const plain = ordinaryEnd(text, position, end, true);
     if (plain > position) {
-      work.step(plain - position);
+      work.step(plain - position - 1);
       this.cursor = plain;
       return;
     }
