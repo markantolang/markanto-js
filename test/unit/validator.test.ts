@@ -158,11 +158,11 @@ test('a link to an unresolved document anchor is an advisory warning', () => {
 });
 
 test('attributes that spell a link are no link to an anchor', () => {
-  const parsed = parse('<m data-type=link data-href=#nowhere>x</m> [y](#nowhere)\n');
+  const parsed = parse('<m data-type=link data-href=#spelled>x</m> [y](#nowhere)\n');
   assert.equal(parsed.status, 'ok');
   if (parsed.status !== 'ok') return;
   const anchors = validate(parsed.document).diagnostics.filter((entry) => /document anchor/.test(entry.message ?? ''));
-  // The real link reports once; the metadata span with the same strings adds nothing.
+  // The real link reports its anchor; the metadata span that spells another adds nothing.
   assert.deepEqual(anchors.map((entry) => entry.message), ['link to unresolved document anchor #nowhere']);
 });
 

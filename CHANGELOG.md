@@ -8,8 +8,8 @@ and both the reader and the writer copy runs of ordinary text directly.
 `markanto format` reads a file once when it is already canonical: the tree is the reading of those bytes, so writing
 them again needs no second reading.
 
-`validate` and `format` no longer warn about an unresolved anchor for a metadata span whose attributes spell a link,
-such as `<m data-type=link data-href=#x>`: attributes are the author's strings, not links.
+`validate` and `markanto format` no longer warn about an unresolved anchor for a metadata span whose attributes spell
+a link, such as `<m data-type=link data-href=#x>`: attributes are the author's strings, not links.
 
 The language is Markanto 0.3.2 ([changes from 0.3.1](https://github.com/markantolang/spec/blob/v0.3.2/spec.md#changes-from-031)):
 two examples are corrected, and no document reads, validates or formats differently.
