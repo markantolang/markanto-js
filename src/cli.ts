@@ -58,7 +58,8 @@ export function runFormat(source: string, options: FormatOptions = {}): CommandR
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
-  const formatted = checkSpelling(parsed.document, {});
+  // The tree is the reading of `source`, so writing those bytes again needs no second reading.
+  const formatted = checkSpelling(parsed.document, {}, source);
   output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 

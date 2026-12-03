@@ -7,6 +7,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { runAdopt, runCheck, runFormat } from '../../src/cli.ts';
+import { LineCursor } from '../../src/source/lines.ts';
 
 const cli = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 
@@ -57,6 +58,32 @@ test('format canonicalises while --check reports a would-be change', () => {
   assert.equal(checked.exitCode, 1);
   assert.match(checked.output, /error\[noncanonical\]/u);
   assert.equal(checked.newContent, undefined);
+});
+
+test('format reads a canonical file once and reads a rewritten one back', () => {
+  // Each reading of a source opens its own physical line table.
+  const advance = LineCursor.prototype.advance;
+  const tables = new Set<unknown>();
+  LineCursor.prototype.advance = function (this: LineCursor, ...args: Parameters<LineCursor['advance']>) {
+    tables.add((this as unknown as { lines: unknown }).lines);
+    return advance.apply(this, args);
+  };
+  const readings = (source: string): { newContent: string | undefined; readings: number } => {
+    tables.clear();
+    return { newContent: runFormat(source).newContent, readings: tables.size };
+  };
+  try {
+    assert.deepEqual(readings('# Title\n\nText *a*.\n'), { newContent: '# Title\n\nText *a*.\n', readings: 1 });
+    assert.deepEqual(readings('# Title\n\nText _a_.\n'), { newContent: '# Title\n\nText *a*.\n', readings: 2 });
+  } finally {
+    LineCursor.prototype.advance = advance;
+  }
+});
+
+test('format reports an unused footnote definition once', () => {
+  const formatted = runFormat('a\n\n[^x]: y\n');
+  assert.equal(formatted.exitCode, 0);
+  assert.equal(formatted.output, '3:1: warning[advisory]: unused footnote definition [^x]');
 });
 
 test('invalid input reports a shared line-and-column diagnostic', () => {
