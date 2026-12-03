@@ -158,7 +158,9 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       const keys = Object.keys(record);
       if (keys.length !== 2 || !('level' in record) || !('block' in record)) return fail('quote block must have exactly {level, block}');
       if (typeof record['level'] !== 'number' || !Number.isFinite(record['level'])) return fail('quote block level must be a number');
-      if (!childFits('quoteBlock', 'block', record['block'])) return fail('invalid block in quote region');
+      const block = record['block'];
+      if (block !== null && typeof block === 'object' && inherits(block)) return fail('quote block entries must be plain');
+      if (!childFits('quoteBlock', 'block', block)) return fail('invalid block in quote region');
       const quoteDepth = depth + record['level'];
       if (quoteDepth > maxFrames) return resource('frame');
       stack.push({ value: record['block'], expect: 'node', depth: quoteDepth });
@@ -218,6 +220,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
       return typeof value === 'string' && kind.enum.includes(value) ? null : `${where} must be one of ${kind.enum.join(' | ')}`;
     }
     if (!Array.isArray(value)) return `${where} must be an array`;
+    if (inherits(value)) return `${where} must be a plain array`;
     for (const entry of value) if (typeof entry !== 'string' || !kind.items.includes(entry)) return `${where} entries must be one of ${kind.items.join(' | ')}`;
     return null;
   }
@@ -233,6 +236,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
       return checkAttrs(where, value, walk);
     case 'node':
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
+      if (inherits(value)) return `${where} must be a plain object`;
       if (!childFits(type, name, value)) return `invalid node in ${where}`;
       walk.stack.push({ value, expect: 'node', depth });
       return null;
@@ -244,6 +248,8 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
       if (!Array.isArray(value)) return `${where} must be an array`;
       if (inherits(value)) return `${where} must be a plain array`;
       for (const entry of value) {
+        // childFits reads the entry's type, so the entry must be plain data first.
+        if (entry !== null && typeof entry === 'object' && inherits(entry)) return `${where} entries must be plain`;
         if (!childFits(type, name, entry)) return `invalid node in ${where}`;
         walk.stack.push({ value: entry, expect: 'node', depth, inLabel: label, inCell: inCell || type === 'tableCell' });
       }

@@ -214,7 +214,18 @@ test('the shape walk takes only plain records and arrays, so no later walk reads
   const entry = Object.assign(Object.create({ type: 'link', href: '#phantom' }), quoteBlock(1, paragraph([text('x')])));
   rejected(doc([quoteRegion([entry])]), /quote block must be a plain object/u);
   class Node { type = 'text'; value = 'x'; }
-  rejected(doc([paragraph([new Node() as Inline])]), /AST node must be a plain object/u);
+  rejected(doc([paragraph([new Node() as Inline])]), /paragraph.children entries must be plain/u);
+  // No field of a child is read before the child is known to be plain: an inherited getter never runs.
+  const trap = Object.create({ get type(): string { throw new Error('read before the check'); } }) as Inline;
+  rejected(doc([paragraph([trap])]), /paragraph.children entries must be plain/u);
+  rejected(doc([quoteRegion([quoteBlock(1, trap as never)])]), /quote block entries must be plain/u);
+  const table = parse('| a |\n| - |\n');
+  assert.equal(table.status, 'ok');
+  if (table.status !== 'ok') return;
+  class Alignments extends Array<unknown> {}
+  const tree = structuredClone(table.document) as unknown as { children: [{ alignments: unknown[] }] };
+  tree.children[0].alignments = Alignments.from(tree.children[0].alignments);
+  rejected(tree as unknown as Document, /table.alignments must be a plain array/u);
   class Blocks extends Array<unknown> {}
   rejected(doc(Blocks.from([paragraph([text('x')])]) as Document['children']), /document.children must be a plain array/u);
   rejected(doc([{ type: 'imageBlock', src: 'a', alt: [], attrs: Object.create({ lang: 'en' }) }]),

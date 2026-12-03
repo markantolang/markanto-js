@@ -35,9 +35,12 @@ format(parse(S).document).source == S
 
 - every object in a document (including child arrays and attribute records)
   occurs at exactly one position in its tree
-- every record is plain (its prototype is `Object.prototype` or `null`) and
-  every array is plain (its prototype is `Array.prototype`), so no field or
-  entry comes from a prototype
+- a document is data as JSON gives it: records with own, enumerable data
+  fields and dense arrays. Validation rejects a record whose prototype is not
+  `Object.prototype` or `null` and an array whose prototype is not
+  `Array.prototype`, before it reads any of their fields. Getters,
+  non-enumerable fields, symbol keys and own iterators lie outside this
+  contract; what validation and formatting do with them is unspecified
 - valid semantic AST contains no `ErrorBlock`
 - explicit block IDs are unique document-wide
 - every referenced footnote identifier has exactly one definition
