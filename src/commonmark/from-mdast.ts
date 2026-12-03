@@ -435,8 +435,10 @@ function containsFootnoteReference(value: unknown): boolean {
     if (typeof current !== 'object' || current === null) continue;
     const record = current as Record<string, unknown>;
     if (record['type'] === 'footnoteReference') return true;
-    for (const child of Object.values(record)) {
-      if (Array.isArray(child)) stack.push(...child);
+    // Attributes hold strings, not nodes; push one entry at a time, as a spread can exceed the argument limit.
+    for (const [key, child] of Object.entries(record)) {
+      if (key === 'attrs') continue;
+      if (Array.isArray(child)) for (const entry of child) stack.push(entry);
       else if (typeof child === 'object' && child !== null) stack.push(child);
     }
   }
@@ -448,7 +450,7 @@ function containsAnchor(children: readonly Inline[]): boolean {
   while (stack.length > 0) {
     const child = stack.pop()!;
     if (child.type === 'link' || child.type === 'autolink' || child.type === 'footnoteReference') return true;
-    if ('children' in child && Array.isArray(child.children)) stack.push(...child.children);
+    if ('children' in child && Array.isArray(child.children)) for (const entry of child.children) stack.push(entry);
   }
   return false;
 }

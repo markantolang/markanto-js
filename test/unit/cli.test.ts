@@ -89,6 +89,16 @@ test('format keeps the advisories of the validator, with one reading or two', ()
   }
 });
 
+test('a wide paragraph before the fault does not stop the CLI from reporting it', () => {
+  // 139,999 inline nodes in one paragraph, and attributes that spell an error block after it.
+  const wide = Array.from({ length: 70_000 }, () => '`c`').join(' ');
+  const source = `# \n\n${wide}\n\n<m data-type=errorBlock>x</m>\n`;
+  for (const result of [runCheck(source), runFormat(source)]) {
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.output, '1:1: error[syntax]: empty heading');
+  }
+});
+
 test('invalid input reports a shared line-and-column diagnostic', () => {
   const checked = runCheck('# \n');
   assert.equal(checked.exitCode, 1);

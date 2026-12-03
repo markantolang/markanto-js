@@ -118,7 +118,8 @@ function recoveryStart(result: ParseResult): AnnotatedPoint | undefined {
     // Attributes hold the author's strings: `<m data-type=errorBlock>` is no error block.
     for (const [key, child] of Object.entries(record)) {
       if (key === 'attrs') continue;
-      if (Array.isArray(child)) stack.push(...child);
+      // One entry at a time: a spread of a wide paragraph exceeds the argument limit of Node.
+      if (Array.isArray(child)) for (const entry of child) stack.push(entry);
       else if (typeof child === 'object' && child !== null) stack.push(child);
     }
   }
