@@ -115,7 +115,9 @@ function recoveryStart(result: ParseResult): AnnotatedPoint | undefined {
     if (typeof value !== 'object' || value === null) continue;
     const record = value as Record<string, unknown>;
     if (record['type'] === 'errorBlock') return result.annotations.forNode(value)?.range.start;
-    for (const child of Object.values(record)) {
+    // Attributes hold the author's strings: `<m data-type=errorBlock>` is no error block.
+    for (const [key, child] of Object.entries(record)) {
+      if (key === 'attrs') continue;
       if (Array.isArray(child)) stack.push(...child);
       else if (typeof child === 'object' && child !== null) stack.push(child);
     }
