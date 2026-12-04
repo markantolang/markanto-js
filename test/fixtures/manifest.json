@@ -9,7 +9,7 @@
     {
       "path": "test/fixtures/containers/cases.json",
       "group": "containers",
-      "cases": 98
+      "cases": 99
     },
     {
       "path": "test/fixtures/footnotes/cases.json",
@@ -19,7 +19,7 @@
     {
       "path": "test/fixtures/inline/cases.json",
       "group": "inline",
-      "cases": 188
+      "cases": 196
     },
     {
       "path": "test/fixtures/lists/cases.json",
@@ -45,12 +45,12 @@
     {
       "path": "test/fixtures/tables/cases.json",
       "group": "tables",
-      "cases": 100
+      "cases": 101
     },
     {
       "path": "test/fixtures/transport/cases.json",
       "group": "transport",
-      "cases": 14
+      "cases": 15
     },
     {
       "path": "test/fixtures/tolerance/cases.json",
@@ -58,5 +58,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 858
+  "caseCount": 869
 }

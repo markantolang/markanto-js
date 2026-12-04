@@ -203,13 +203,11 @@ function main(): void {
   try { source = readSource(file); }
   catch (error) { fail(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`); }
 
-  const result = typeof source !== 'string'
-    ? { output: formatDiagnostic(source), exitCode: 1 }
-    : command === 'check'
-    ? runCheck(source, { strict })
-    : command === 'format'
-      ? runFormat(source, { check, stdout, strict })
-      : runAdopt(source, { check, stdout });
+  let result: CommandResult;
+  if (typeof source !== 'string') result = { output: formatDiagnostic(source), exitCode: 1 };
+  else if (command === 'check') result = runCheck(source, { strict });
+  else if (command === 'format') result = runFormat(source, { check, stdout, strict });
+  else result = runAdopt(source, { check, stdout });
 
   if (result.output.length > 0) {
     writeErr(`${result.output.split('\n').map((line) => `${file}: ${line}`).join('\n')}\n`);

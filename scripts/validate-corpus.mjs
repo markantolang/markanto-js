@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isUtf8 } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
 import { validateSemanticAstSnapshot } from './validate-semantic-ast.mjs';
 
@@ -49,7 +50,12 @@ for (const entry of manifest.files) {
     ids.add(item.id);
     assert.equal(typeof item.spec, 'string', `${item.id}.spec missing`);
     assert.notEqual(item.spec.length, 0, `${item.id}.spec empty`);
-    assert.equal(typeof item.source, 'string', `${item.id}.source missing`);
+    if (isTransport && Array.isArray(item.source)) {
+      assert.ok(item.source.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255), `${item.id}.source must contain bytes`);
+      assert.ok(!isUtf8(Buffer.from(item.source)), `${item.id}: use a string for UTF-8 text`);
+    } else {
+      assert.equal(typeof item.source, 'string', `${item.id}.source missing`);
+    }
     if (!isTransport) {
       assertLfOnly(item.source, `${item.id}.source`);
       assert.equal(item.source.endsWith('\n'), true, `${item.id}.source must end in LF`);

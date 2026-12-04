@@ -47,9 +47,10 @@ LF-only and end in exactly one LF.
 Coverage: single / absent / doubled / tripled terminal LF, the empty document
 and the lone `\n`, a stripped BOM (with content and empty), CRLF normalisation
 (with and without a blank line), a lone CR (mid-line and trailing — invalid in
-both modes), and a lone UTF-16 surrogate (invalid). Byte-level malformed UTF-8
-beyond a lone surrogate has no distinct entry point while `parse()` takes a
-JS string; it awaits a `parseBytes` boundary and is out of scope here.
+both modes), and a lone UTF-16 surrogate (invalid). A transport case whose
+input is ill-formed UTF-8 uses a JSON array of byte values (0 through 255) for
+`source`. Such cases exercise the CLI's decoding boundary. A string containing a lone surrogate exercises the
+JavaScript string API and has no corresponding UTF-8 file.
 
 `test/conformance/transport.test.ts` runs the group under `bun test` and under
 Node, both part of `bun run verify`: parse in both modes against

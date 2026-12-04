@@ -127,6 +127,15 @@
         "normal": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error" }] },
         "strict": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error" }] }
       }
+    },
+    {
+      "id": "transport.utf8.encoded-surrogate",
+      "spec": "7.4",
+      "source": [237, 160, 128, 10],
+      "expect": {
+        "normal": {"valid": false, "diagnostics": [{"category": "syntax", "severity": "error"}]},
+        "strict": {"valid": false, "diagnostics": [{"category": "syntax", "severity": "error"}]}
+      }
     }
   ]
 }

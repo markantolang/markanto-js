@@ -3407,6 +3407,63 @@
         "footnotes": []
       },
       "notes": "Inside a fenced-container body a `` ```+ `` line whose remainder holds a backtick is not a code fence (§2.4) — it opens an inline code span in a body paragraph. Exercises the `codeFenceOpener` recogniser used for container-body fence detection."
+    },
+    {
+      "id": "container.fenced.grid-marker-in-list",
+      "spec": "2.7.7",
+      "source": "::: Box\n- first\n  --\n  second\n:::\n",
+      "expect": {
+        "normal": {"valid": true, "canonical": "::: Box\n- first\n  --\n  second\n:::\n"},
+        "strict": {"valid": true, "canonical": "::: Box\n- first\n  --\n  second\n:::\n"}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": "Box",
+            "title": null,
+            "children": [
+              {
+                "type": "list",
+                "kind": "unordered",
+                "items": [
+                  {
+                    "type": "listItem",
+                    "children": [
+                      {
+                        "type": "paragraph",
+                        "children": [
+                          {
+                            "type": "text",
+                            "value": "first"
+                          },
+                          {
+                            "type": "softBreak"
+                          },
+                          {
+                            "type": "text",
+                            "value": "--"
+                          },
+                          {
+                            "type": "softBreak"
+                          },
+                          {
+                            "type": "text",
+                            "value": "second"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
     }
 
   ]

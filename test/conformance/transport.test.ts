@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { decodeSource } from '../../src/cli.ts';
 import { format, parse } from '../../src/index.ts';
 
 /**
@@ -13,7 +14,7 @@ import { format, parse } from '../../src/index.ts';
  */
 interface FixtureCase {
   readonly id: string;
-  readonly source: string;
+  readonly source: string | readonly number[];
   readonly expect: { readonly normal: Expectation; readonly strict: Expectation };
 }
 interface Expectation {
@@ -26,8 +27,6 @@ const fixtures = (JSON.parse(
   readFileSync(new URL('../fixtures/transport/cases.json', import.meta.url), 'utf8'),
 ) as { readonly cases: FixtureCase[] }).cases;
 
-assert.equal(fixtures.length, 14, 'all transport fixtures are covered');
-
 for (const fixture of fixtures) {
   test(`transport conformance: ${fixture.id}`, () => {
     checkMode(fixture, false);
@@ -37,7 +36,13 @@ for (const fixture of fixtures) {
 
 function checkMode(fixture: FixtureCase, strict: boolean): void {
   const expected = strict ? fixture.expect.strict : fixture.expect.normal;
-  const result = parse(fixture.source, strict ? { strict: true } : {});
+  const source = typeof fixture.source === 'string' ? fixture.source : decodeSource(Buffer.from(fixture.source));
+  if (typeof source !== 'string') {
+    assert.equal(expected.valid, false);
+    assert.deepEqual([{ category: source.category, severity: source.severity }], expected.diagnostics);
+    return;
+  }
+  const result = parse(source, { strict });
   assert.equal(result.status === 'ok', expected.valid, `${strict ? 'strict' : 'normal'} validity: ${describe(result)}`);
 
   if (result.status === 'ok') {

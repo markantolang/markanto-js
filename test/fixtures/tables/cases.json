@@ -4732,6 +4732,50 @@
         ],
         "footnotes": []
       }
+    },
+    {
+      "id": "table.confirmation.list-before-alignment",
+      "spec": "12.3",
+      "source": "- Left | Right\n--- | :---\n",
+      "expect": {
+        "normal": {"valid": true, "canonical": "- Left | Right\n\n--- | :---\n"},
+        "strict": {"valid": false, "diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "Left | Right"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "--- | :---"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
     }
   ]
 }

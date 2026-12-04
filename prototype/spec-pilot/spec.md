@@ -2,10 +2,9 @@
 
 > **Pilot draft on version 0.3.2** · not a release · English
 >
-> A working draft that restructures the text of Markanto 0.3.2 and changes no
-> reading, spelling or error of it: one precedence table (7.3.1) and
-> executable examples (1.5, 10.5.1). The normative specification for Markanto
-> 0.3.2 is [`v0.3.2`](https://github.com/markantolang/spec/blob/v0.3.2/spec.md).
+> A working draft based on [Markanto 0.3.2](https://github.com/markantolang/spec/blob/v0.3.2/spec.md).
+> It adds executable examples (1.5), an index of collisions (7.3.1) and the
+> file-level error for ill-formed UTF-8 (7.4).
 
 ---
 
@@ -198,32 +197,74 @@ identical fence characters.
 
 ### 1.5 Executable examples
 
-A fenced block with the info string `markanto-example` is an example that a
-conformance runner executes. Its first line is the example's stable id. The
-lines after it, up to a line that holds only `.`, are the source, and the line
-after the `.` states what both modes do with that source:
+Parse the specification as Markanto. Every `CodeBlock` whose language token is
+`markanto-example` is an example, wherever the block occurs in the document.
+Read the lines of its literal value (2.4) in order, as in the source and
+expectation form of CommonMark's examples.
 
-- `canonical` — normal and strict mode accept the source, and the formatter
-  writes it as it stands;
-- `normal mode only, written:` — normal mode accepts the source and the
-  formatter writes the lines that follow; strict mode rejects the source as
-  `noncanonical`/`error` (7.8);
-- a category and `error`, as in `syntax error` — both modes reject the source
-  with that diagnostic (7.8).
+1. The first line holds the stable corpus id. It matches
+  `[A-Za-z0-9][A-Za-z0-9._-]*` in full and occurs as an example id exactly once
+  in the specification.
+2. Zero or more source lines follow, then a line containing only `.`.
+3. One outcome line follows. Only an outcome ending in `, written:` takes
+  further lines. It requires one or more written lines. The dot separator
+  occurs exactly once in the block.
 
-````text
+Read source and written lines alike. An ordinary line contributes its UTF-8
+bytes followed by one LF, with each `→` standing for a tab (U+0009). A line starting
+with `⟨` has the form `⟨HH HH …⟩`, with one or more bytes, each two
+uppercase hexadecimal digits, separated by single ASCII spaces. It
+contributes exactly those bytes, with no added LF. Concatenate the results
+before decoding. Thus `⟨EF BB BF⟩` contributes a BOM, `⟨0D⟩` a CR,
+and `⟨61⟩` states the one-byte source `a` without a final LF. Zero source
+lines state the empty source. A blank ordinary line contributes one LF.
+
+Use a byte line for a literal stand-in. For example, `⟨E2 86 92 0A⟩`
+states an arrow and LF, `⟨E2 9F A8 0A⟩` a left angle bracket and LF, and
+`⟨2E 0A⟩` a line containing just a period in the source or the written text.
+
+Each outcome asserts validity and the **whole ordered list** of diagnostic
+category and severity pairs (7.8) in each mode. A warning list is one or
+more pairs written as the category, one ASCII space and `warning`. Separate
+adjacent pairs with a comma and one ASCII space. Repeated pairs count separately. The outcome forms
+use exactly the spacing and case shown below.
+
+- `canonical` accepts in both modes with empty lists. Formatting either tree reproduces
+  the source bytes. In `canonical with W`, W is the warning list in both modes.
+- `normal mode only, written:` accepts in normal mode with an empty list.
+  In `normal mode only with W, written:`, W is the normal-mode warning list.
+  In both forms the subsequent lines state the formatter bytes and strict
+  mode rejects with exactly one `noncanonical`/`error`.
+- `syntax error` and `semantic error` reject in both modes with exactly
+  the named category and severity as their sole diagnostic.
+
+These forms describe the examples that use them. Other sources may produce
+other lists. Resource limits are implementation policy (7.5).
+
 ```markanto-example
-inline.label.wrapper-hides-close
-[a <i>b] c</i> d](u)
+inline.tag-like.warns
+A <br> break.
 .
-normal mode only, written:
-[a *b\] c* d](u)
+canonical with advisory warning
 ```
-````
 
-Every source line and every written line ends in one LF. An accepted source
-also satisfies the laws of 7.2, and its semantic AST is the one the
-conformance corpus holds under the example's id.
+```markanto-example
+tolerance.tab.paragraph-advisory
+→Prose.
+.
+normal mode only with advisory warning, written:
+Prose.
+```
+
+Compare each example's id, input bytes and outcomes with the corpus record of
+that id. An omitted diagnostic list in the corpus is empty. For each accepting
+mode, compare the parsed semantic AST with the record's required
+`semanticAst`, format it and compare the bytes. Parse those formatter bytes in
+strict mode, compare the tree with the same snapshot and format again for byte
+stability (7.2). For each rejecting mode, compare the rejection and its
+diagnostics. Unknown forms and missing records are errors in the examples.
+Report failures with the id, preceding section heading, one-based opening and
+closing fence lines, applicable mode or modes, and expected and actual results.
 
 ## 2. Block elements
 
@@ -2046,35 +2087,316 @@ general parser rewind/backtracking.
 
 #### 7.3.1 Precedence
 
-Where two readings compete for the same characters, one rule decides, and
-this table says which. It is a lookup, not a second statement of the rules: a
-row states a priority only where the order of the steps above is the rule,
-and otherwise names the condition the decision turns on and the section that
-makes it. That section is the controlling text.
-
-| Scope or phase | Competing constructs | Deciding condition | Decided by |
+| Scope or phase | Competing readings | Deciding sections | Examples |
 | --- | --- | --- | --- |
-| Lines, steps 2 to 4 | the quote prefix or list indentation of an open context, and any other reading of the same characters | whether the line carries the prefix or indentation of that context | steps 2 to 4 come before step 5, which sees the logical line only (3.9 for quotes, 9.4 and 9.8 for lists) |
-| Blocks, step 5 | two block constructs on one logical line | which step of the block order applies first | 15.1 |
-| Blocks, step 5 | a line of only `=`, or of only three or more `-`: Setext error, thematic break, list marker or paragraph text | whether it directly follows a line of a paragraph being read | 2.1 |
-| Blocks, step 5 | a typed lined header or a table header row, and the reading the line has on its own | the one next logical line | 2.7.1 and 12.3; 15.1 where that line is an active closer |
-| Blocks, step 5 | a `::`, `--` or `==` line in a fenced container: Grid marker or ordinary content | whether the line stands outside every literal region | 2.7.7 |
-| Blocks and inlines, steps 5 and 6 | a block construct and an inline token that begin with the same characters, as a `~~~` run at the start of a line | whether block recognition claims the logical line | step 5 comes before step 6, which reads only the inline content of the block found (10.11 for `~~~`) |
-| Blocks and inlines, steps 5 and 6 | a structural marker run, and the same characters as text | an escaped character in the run | 10.8 |
-| Inlines, step 6: sequences | a `\|` in a table row: column delimiter or part of an inline token | whether it is the second character of a backslash pair | 12.3 |
-| Inlines, step 6: sequences | a token or bracket in the content of an MIB wrapper, and one outside it | on which side of the wrapper's tags each stands | 10.5.1, a wrapper's content |
-| Inlines, step 6: one position | two tokens that can begin at the same position | their priority classes | 10.4 |
-| Inlines, step 6: one position | the closer of an open delimiter and a longer delimiter, as in `***x***` | whether the position can close the delimiter on top of the stack | 10.4 |
-| Inlines, step 6: across positions | a `]`: which `[` it answers, and whether the two enclose a label or are text | the last open bracket, and a `(` directly after the `]` | 10.5.1, rules 3 and 4 |
-| Inlines, step 6: across positions | a `[` or `]`, and an escape, entity, code span, inline math, bracketed autolink or MIB wrapper | whether the bracket stands inside that token | 10.5.1, rule 1 |
-| Inlines, step 6: across positions | `[^identifier]`: footnote reference, or the label of a link or image | whether `(` follows it directly | 10.5.1, rule 2 |
-| Inlines, step 6: across positions | `^` or `~` before a `[` or `]`: superscript or subscript, or text | whether a bracket is open, and whether the brackets of the content pair within it | 10.5.1, rule 5 |
-| Inlines, step 6: across positions | `http://` or `https://` before a `[` or `]`: where the bare URL ends | whether a bracket is open | 10.5.1, rule 6 |
-| Inlines, step 6: across positions | a paired delimiter and the label of a link or image | on which side of the label's brackets its opener and its closer stand | 10.5 |
-| Inlines, step 6: decoding | the character an entity decodes to, and the markup that character would begin or end | whether the character is written or decoded | 10.8.1 |
+| Logical lines | Quote prefixes, list indentation and the enclosed block | 7.3, 3.9, 3.10.1, 9.4, 9.6, 9.8 | `quotes.heading-inside`, `tables.context.list-table` |
+| Block dispatch | Lined closer and typed lined opener | 15.1, 2.7.1 | `container.lined.body-last-line-adjacent-to-closer` |
+| Postfix | Attribution, caption or block ID and an ordinary block | 15.1, 3.17, 4.5, 5.3 | `quotes.lazy.attribution-no-warning` |
+| Paragraph continuation | Setext underline, thematic break and paragraph text | 2.1 | `block.setext.dash-long-indented-invalid` |
+| Block dispatch | Thematic break and list item | 2.2, 15.1 | `block.setext.spaced-dashes-are-break` |
+| Lined header | Typed header and ATX heading | 2.7.1 | `containers.lined.typed-header-collision-heading` |
+| Table header | Header row and list opener | 12.3, 15.1 | `table.confirmation.list-before-alignment` |
+| Fenced body | Grid separator, list content and literal content | 2.7.7 | `container.fenced.grid-marker-in-list`, `containers.fenced.grid-marker-in-code-literal` |
+| Grid cell | Grid continuation and ordinary fenced content | 2.7.7 | `container.fenced.grid.rowspan-first-row-invalid`, `containers.fenced.grid-caret-only-no-trigger` |
+| Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
+| Block and inline | Tilde fence, deletion and subscript | 7.3, 10.11 | `inline.deletion-sub.line-start-is-fence` |
+| Container fence | Underscore fence and escaped text | 2.7.3, 10.8 | `containers.lined.escaped-first-underscore-literal` |
+| Inline delimiters | Escaped star and emphasis opener | 10.8 | `inline.escape.star-before-emphasis` |
+| Row tokenisation | Column delimiter and literal pipe | 12.3 | `table.delimiter.before-label-pairing`, `tables.delimiter.escaped-pipe-in-code` |
+| Wrapper content | Bracket in a wrapper and surrounding label | 10.5.1 | `inline.label.bracket-in-strong-wrapper` |
+| Inline opening | Strong and emphasis openers | 10.4 | `inline.strong-em.stack-aware` |
+| Inline closing | Subscript and deletion closers | 10.4, 10.11 | `inline.deletion-sub.stack-aware` |
+| Inline nesting | Outer closer and unmatched inner delimiter | 10.4, 10.12 | `inline.em.overlapping-invalid` |
+| Label or alt | Inner and outer opening brackets | 10.5.1 | `inline.link.linked-image` |
+| Link destination | Malformed destination and literal bracket text | 10.5.1 | `inline.link.committed-space` |
+| Label or alt | Label brackets and structured tokens (escapes, code, math, bracketed autolinks, wrappers) | 10.5.1 | `inline.link.label-bracket-escaped` |
+| Label or alt | Footnote reference and direct label | 10.5.1, 11.4 | `inline.label.note-shaped-link` |
+| Label or alt | Script content and label brackets | 10.5.1, 10.11 | `inline.label.script-escaped-close` |
+| Bare URL | URL endpoint, punctuation and label brackets | 10.5.1, 13.2a | `inline.label.url-before-punctuation` |
+| Delimiter scope | Emphasis span and link label | 10.5, 10.10 | `inline.label.emphasis-across-close` |
+| Entity decoding | Decoded brackets and source brackets | 10.8.1, 10.5.1 | `inline.label.decoded-bracket-pair` |
+
+```markanto-example
+quotes.heading-inside
+> # Heading
+.
+canonical
+```
+
+```markanto-example
+tables.context.list-table
+- Data:
+
+  | A | B |
+  | --- | --- |
+  | 1 | 2 |
+.
+canonical
+```
+
+```markanto-example
+container.lined.body-last-line-adjacent-to-closer
+note
+___
+
+First line
+second line
+third line
+___
+.
+canonical
+```
+
+```markanto-example
+quotes.lazy.attribution-no-warning
+> Quote.
+-- Author
+.
+canonical
+```
+
+The underline in the next example has three spaces on each side of its four
+hyphens.
+
+```markanto-example
+block.setext.dash-long-indented-invalid
+Para.
+⟨20 20 20 2D 2D 2D 2D 20 20 20 0A⟩
+.
+syntax error
+```
+
+```markanto-example
+block.setext.spaced-dashes-are-break
+Para.
+- - -
+.
+normal mode only, written:
+Para.
+
+---
+```
+
+```markanto-example
+containers.lined.typed-header-collision-heading
+# Header
+___
+
+Content
+___
+.
+normal mode only, written:
+# Header
+
+___
+
+Content
+___
+```
+
+```markanto-example
+table.confirmation.list-before-alignment
+- Left | Right
+--- | :---
+.
+normal mode only, written:
+- Left | Right
+
+--- | :---
+```
+
+```markanto-example
+container.fenced.grid-marker-in-list
+::: Box
+- first
+  --
+  second
+:::
+.
+canonical
+```
+
+````markanto-example
+containers.fenced.grid-marker-in-code-literal
+::: X
+```
+::
+--
+```
+:::
+.
+canonical
+````
+
+```markanto-example
+container.fenced.grid.rowspan-first-row-invalid
+::: Vergleich
+^
+--
+B
+:::
+.
+semantic error
+```
+
+```markanto-example
+containers.fenced.grid-caret-only-no-trigger
+::: X
+A
+^
+:::
+.
+canonical
+```
+
+```markanto-example
+inline.tag-like.image-block-alt
+![<br>](u)
+.
+canonical with advisory warning
+```
+
+```markanto-example
+inline.tag-like.image-paragraph-once
+![<br>](u) tail
+.
+canonical with advisory warning
+```
+
+```markanto-example
+inline.deletion-sub.line-start-is-fence
+~~~x~~~
+.
+syntax error
+```
+
+```markanto-example
+containers.lined.escaped-first-underscore-literal
+\___
+
+Content
+___
+.
+syntax error
+```
+
+```markanto-example
+inline.escape.star-before-emphasis
+One \**two*
+.
+canonical
+```
+
+```markanto-example
+table.delimiter.before-label-pairing
+| [a | b](u) |
+| --- | --- |
+.
+canonical
+```
+
+```markanto-example
+tables.delimiter.escaped-pipe-in-code
+| A | B |
+| --- | --- |
+| `a\|b` | z |
+.
+canonical
+```
+
+```markanto-example
+inline.label.bracket-in-strong-wrapper
+[<b>left ] right</b>](page)
+.
+normal mode only, written:
+[**left \] right**](page)
+```
+
+```markanto-example
+inline.strong-em.stack-aware
+***x***
+.
+canonical
+```
+
+```markanto-example
+inline.deletion-sub.stack-aware
+p ~~~q~~~ r
+.
+canonical
+```
+
+```markanto-example
+inline.em.overlapping-invalid
+**a *b** c*
+.
+syntax error
+```
+
+```markanto-example
+inline.link.linked-image
+[![alt](img.png)](https://example.org)
+.
+canonical
+```
+
+```markanto-example
+inline.link.committed-space
+[pair](left right)
+.
+syntax error
+```
+
+```markanto-example
+inline.link.label-bracket-escaped
+[a\]b](y)
+.
+canonical
+```
+
+```markanto-example
+inline.label.note-shaped-link
+[^part](notes)
+.
+canonical
+```
+
+```markanto-example
+inline.label.script-escaped-close
+[cm^x\]y^](unit)
+.
+canonical
+```
+
+```markanto-example
+inline.label.url-before-punctuation
+[https://example.org/end.,]
+.
+normal mode only, written:
+[<https://example.org/end>.,]
+```
+
+```markanto-example
+inline.label.emphasis-across-close
+[*open](page)*
+.
+normal mode only, written:
+[\*open](page)*
+```
+
+```markanto-example
+inline.label.decoded-bracket-pair
+[&#91;name&#93;](page)
+.
+normal mode only, written:
+[[name]](page)
+```
 
 ### 7.4 File format and whitespace
 
+- A Markanto document is encoded in UTF-8. Ill-formed UTF-8, including a
+  byte sequence encoding a surrogate, is invalid in both modes
+  (`syntax`/`error`).
 - UTF-8 without BOM is canonical. Normal mode accepts one initial UTF-8 BOM
   and removes it before parsing; strict mode rejects a BOM as
   `noncanonical`/`error`.
@@ -2097,6 +2419,13 @@ makes it. That section is the controlling text.
   semantic AST node.
 - Trailing structural whitespace is removed except where it would change
   semantics; canonical hard breaks use a trailing `\`, not trailing spaces.
+
+```markanto-example
+transport.utf8.encoded-surrogate
+⟨ED A0 80 0A⟩
+.
+syntax error
+```
 
 ### 7.5 Error recovery and resource limits
 
@@ -3032,7 +3361,7 @@ closer is consumed before considering a longer competing delimiter at the same
 position. This preserves proper nesting without backtracking. For example,
 `***x***` opens `Strong` then `Em`, and closes `Em` then `Strong`; it yields
 `Strong(Em("x"))`. The analogous mid-line `~~~q~~~` path closes the atomic `Sub`
-before `Deletion` (for a `~~~` run at the start of a line, see 7.3.1).
+before `Deletion` (a line-start `~~~` run is a block fence instead — see 10.11).
 A candidate closer may never close through an unmatched inner node.
 
 Relevant priority classes include:
@@ -3046,9 +3375,8 @@ Relevant priority classes include:
 7. ordinary text.
 
 The list orders the candidates at one position; which tokens bind more tightly
-than link brackets wherever they begin is stated in 10.5.1. For a competition
-that is decided otherwise — between positions, or between a block and an
-inline reading — 7.3.1 names the rule.
+than link brackets wherever they begin is stated in 10.5.1. See 7.3.1 for
+examples of competing readings.
 
 MIB tag names and closers are exact lowercase. `<i>` and `<b>` accept no
 attributes. `<m>` uses the grammar in 4.7. Unknown `<...>` constructs are not
@@ -3350,6 +3678,24 @@ syntax error
 ```
 
 ``[`[^n]` syntax](u)`` stays a link whose text is a code span.
+
+```markanto-example
+inline.label.code-with-reference
+[`[^n]` syntax](u)
+.
+canonical
+```
+
+The caret in the emphasis has no partner in that wrapper's content. The
+following code span belongs to the link label.
+
+```markanto-example
+inline.label.wrapper-bounds-caret
+[a <i>^x</i>`^ b] c` d](u)
+.
+normal mode only, written:
+[a *\^x*`^ b] c` d](u)
+```
 
 A label bracket immediately followed by `(` **commits** to direct link / image
 recognition: from a `](` (or `![…](`) on, the parenthesised group must be a
@@ -3762,7 +4108,7 @@ content rule as caret and its value contains no `~`: `H~2~O` becomes subscript, 
 stay literal. `~~deleted~~` by contrast stays fully within the general
 word-character flanking and unmatched-delimiter fallback rule. The scanner rule "longest
 match wins" still checks `~~` first at a position with at least two tildes.
-Block recognition wins over inline (15.1): a line whose logical content **begins**
+Block recognition wins over inline (7.3.1): a line whose logical content **begins**
 with a run of three or more tildes is a block code/math fence (2.4) — with or
 without a following language token, and an unclosed one is a syntax error, never
 an inline fallback. The inline `~~~q~~~` path applies only **within** paragraph
@@ -4278,9 +4624,7 @@ code block.
 ## 15. Summary block grammar
 
 This chapter collects recognition rules already defined normatively in the
-preceding chapters. It does not introduce additional semantics, with one
-exception: the order of 15.1 is the controlling rule for block dispatch
-(7.3.1).
+preceding chapters. It does not introduce additional semantics.
 
 ### 15.1 Block recognition priority
 
@@ -4301,13 +4645,10 @@ blocks before falling back to paragraph text. The relevant order is:
 11. standalone block resource;
 12. paragraph.
 
-Three decisions qualify this order, and each is made in the section 7.3.1
-names for it: an escaped character in a candidate marker run (10.8), a Setext
-underline after a line of a paragraph in progress (2.1), and the one logical
-line of lookahead that confirms a typed lined header (2.7.1) or a table
-(12.3). A line that is the active closer for the current
-container/literal context cannot simultaneously serve as lookahead confirmation
-for a nested typed lined container or any competing opener.
+See 7.3.1 for the collisions in this order. A line that is the active closer
+for the current container/literal context cannot simultaneously serve as
+lookahead confirmation for a nested typed lined container or any competing
+opener.
 
 ### 15.2 Container summary
 

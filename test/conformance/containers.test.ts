@@ -18,8 +18,6 @@ interface Expectation {
 
 const fixtures = load('../fixtures/containers/cases.json');
 
-assert.equal(fixtures.length, 98, 'all 98 container fixtures are covered');
-
 for (const fixture of fixtures) {
   test(`Phase 3 conformance: ${fixture.id}`, () => {
     checkMode(fixture, false);
