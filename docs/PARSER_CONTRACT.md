@@ -9,6 +9,13 @@ The semantic AST (`src/ast.ts`) carries no source locations by design
 source-addressable blocks get them from the **source-annotation sidecar**
 returned with the document.
 
+## Reading bytes
+
+`parse` takes decoded text. A host that reads bytes must decode them strictly
+as UTF-8. If decoding fails, report `syntax`/`error` in both modes (§7.4).
+Preserve an initial BOM in the decoded text so the parser can apply the
+normal and strict transport rules.
+
 ## Coordinate space
 
 Every offset, line, and column the sidecar reports is in **one** space:

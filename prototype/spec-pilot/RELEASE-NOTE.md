@@ -2,16 +2,30 @@
 
 A Markanto document is UTF-8. Section 7.4 assigns ill-formed input, including a
 byte sequence encoding a surrogate, one language-level classification in both
-modes, `syntax`/`error`. This is the language change to announce.
+modes, `syntax`/`error`. This is the language change to announce. Section 1.2
+and the CommonMark divergence catalogue record the encoding difference.
+The parser contract tells byte-reading hosts to decode strictly before
+calling `parse`. The CLI and conformance tests share that decoder.
 
-Section 1.5 specifies the example format. Publish the matching conformance
-records with the specification, or identify their immutable revision in the
-release. The ids refer to records under `test/fixtures/` in markanto-js. Each
-accepted example depends on the record's semantic AST. The malformed UTF-8
-record uses an array of octets for its source. Markanto-js maintains the
-executable runner and its tests.
+Section 1.5 specifies a top-level fence that a physical-line scanner can
+read before an implementation has a Markanto parser. Each example states
+mode validity, formatter bytes for accepted input and any required diagnostic
+pairs. Warning assertions apply in normal mode. The normal-only outcome
+requires strict rejection. Additional diagnostics and their order are free.
+Each accepted reading round-trips through strict parsing and formatting.
+
+Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
+keeps exact diagnostic lists and semantic snapshots, with the runner's checks
+and failure reports documented in `docs/CONFORMANCE.md`. The examples stand
+alone for other implementations. For readers who also want the reference
+snapshots, publish the matching records or identify their immutable revision.
 
 Section 7.3.1 indexes collisions and ties each row to local examples by id.
+Its opening sentence assigns decisions to the cited sections. The postfix
+row cites §5.1 for block-ID placement, and the tilde row cites §§2.4 and 15.1
+for the fence and its priority. Section 10.5.1 supplies the token list for
+the label-bracket row. Section 2.1 keeps the Setext check beside its paragraph
+rule and cites §2.5 for the exception to the usual thematic-break boundary.
 Section 10.5.1 presents the 18 source, reading and rule triples from 0.3.2 in
 order, with the five normalisations written out. Two further examples cover
 the code span containing a reference spelling and the caret inside a wrapper.

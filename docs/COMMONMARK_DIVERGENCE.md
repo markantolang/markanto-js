@@ -22,6 +22,12 @@ disagree, the chapters win.
 
 ## Catalogue
 
+### File encoding
+
+| Construct | Markanto draft | Spec | Harness |
+|---|---|---|---|
+| Character encoding | CommonMark 0.31.2 specifies no encoding. Markanto requires UTF-8 and rejects ill-formed input in both modes, so authors learn of encoding errors when a file is read. | §7.4 | `n/a` (CommonMark examples are character sequences). The Markanto transport corpus checks the input bytes. |
+
 ### Blocks
 
 | Construct | Markanto 0.3.2 | Spec | Harness |

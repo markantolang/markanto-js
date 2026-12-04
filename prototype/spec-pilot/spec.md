@@ -116,6 +116,7 @@ table.
 
 | Baseline construct | Markanto 0.3.2 |
 | --- | --- |
+| character encoding | CommonMark specifies no encoding. Markanto requires UTF-8 and rejects ill-formed input in both modes (7.4), so authors learn of encoding errors when a file is read. |
 | tabs | retained as literal / inline content; the CommonMark contextual tab expansion is narrowed — tabs are not permitted in list / container structural indentation |
 | backslash escapes | retained in ordinary inline content and in the delegated direct-link destination / title and fence-info fields; literal contexts keep the backslash (see 10.4, 10.5.1) |
 | ATX headings | retained; Markanto canonical rules apply; an empty heading is a syntax error |
@@ -197,12 +198,17 @@ identical fence characters.
 
 ### 1.5 Executable examples
 
-Parse the specification as Markanto. Every `CodeBlock` whose language token is
-`markanto-example` is an example, wherever the block occurs in the document.
-Read the lines of its literal value (2.4) in order, as in the source and
-expectation form of CommonMark's examples.
+Read the specification one physical line at a time. An example opens in
+column one with a run of three or more backticks immediately followed by
+`markanto-example` and the end of the line. The next line consisting of
+exactly the same backtick run closes it. These opening lines are reserved
+for examples at the top level of the specification. Section 2.4 determines
+the canonical fence length. To show an opening line inside an example's
+source or written output, use a byte line.
 
-1. The first line holds the stable corpus id. It matches
+Read the lines between the fences in order, preserving whitespace.
+
+1. The first line holds the stable example id. It matches
   `[A-Za-z0-9][A-Za-z0-9._-]*` in full and occurs as an example id exactly once
   in the specification.
 2. Zero or more source lines follow, then a line containing only `.`.
@@ -211,8 +217,8 @@ expectation form of CommonMark's examples.
   occurs exactly once in the block.
 
 Read source and written lines alike. An ordinary line contributes its UTF-8
-bytes followed by one LF, with each `→` standing for a tab (U+0009). A line starting
-with `⟨` has the form `⟨HH HH …⟩`, with one or more bytes, each two
+bytes followed by one LF, with each `→` standing for a tab (U+0009). A line
+starting with `⟨` has the form `⟨HH HH …⟩`, with one or more bytes, each two
 uppercase hexadecimal digits, separated by single ASCII spaces. It
 contributes exactly those bytes, with no added LF. Concatenate the results
 before decoding. Thus `⟨EF BB BF⟩` contributes a BOM, `⟨0D⟩` a CR,
@@ -223,23 +229,28 @@ Use a byte line for a literal stand-in. For example, `⟨E2 86 92 0A⟩`
 states an arrow and LF, `⟨E2 9F A8 0A⟩` a left angle bracket and LF, and
 `⟨2E 0A⟩` a line containing just a period in the source or the written text.
 
-Each outcome asserts validity and the **whole ordered list** of diagnostic
-category and severity pairs (7.8) in each mode. A warning list is one or
-more pairs written as the category, one ASCII space and `warning`. Separate
-adjacent pairs with a comma and one ASCII space. Repeated pairs count separately. The outcome forms
-use exactly the spacing and case shown below.
+The outcome forms use exactly the spacing and case shown here.
 
-- `canonical` accepts in both modes with empty lists. Formatting either tree reproduces
-  the source bytes. In `canonical with W`, W is the warning list in both modes.
-- `normal mode only, written:` accepts in normal mode with an empty list.
-  In `normal mode only with W, written:`, W is the normal-mode warning list.
-  In both forms the subsequent lines state the formatter bytes and strict
-  mode rejects with exactly one `noncanonical`/`error`.
-- `syntax error` and `semantic error` reject in both modes with exactly
-  the named category and severity as their sole diagnostic.
+- `canonical` and `canonical with W` mean both modes accept. Formatting
+  the document parsed in either mode gives exactly the source bytes.
+- `normal mode only, written:` and `normal mode only with W, written:` mean
+  normal mode accepts and strict mode rejects. Formatting the document
+  parsed in normal mode gives exactly the bytes of the written lines.
+- `syntax error` and `semantic error` mean both modes reject. Each mode's
+  diagnostics include the named category with severity `error`.
 
-These forms describe the examples that use them. Other sources may produce
-other lists. Resource limits are implementation policy (7.5).
+In either accepting form, W lists one or more category and severity pairs.
+Write the category (`syntax`, `semantic`, `resource`, `noncanonical` or
+`advisory`), one ASCII space and `warning`. Separate pairs with a comma and
+one ASCII space. Check each listed pair for presence in normal mode's
+diagnostics only. Diagnostics may occur in any order. All outcomes permit
+additional diagnostics in any number, including warnings when W is omitted
+(7.8).
+
+For each mode that accepts, parse the formatter's output in strict mode.
+It must have the same semantic AST as the original parse and format again
+to the same bytes (7.2). These checks assume operations complete within their
+resource budgets (7.5).
 
 ```markanto-example
 inline.tag-like.warns
@@ -255,16 +266,6 @@ tolerance.tab.paragraph-advisory
 normal mode only with advisory warning, written:
 Prose.
 ```
-
-Compare each example's id, input bytes and outcomes with the corpus record of
-that id. An omitted diagnostic list in the corpus is empty. For each accepting
-mode, compare the parsed semantic AST with the record's required
-`semanticAst`, format it and compare the bytes. Parse those formatter bytes in
-strict mode, compare the tree with the same snapshot and format again for byte
-stability (7.2). For each rejecting mode, compare the rejection and its
-diagnostics. Unknown forms and missing records are errors in the examples.
-Report failures with the id, preceding section heading, one-based opening and
-closing fence lines, applicable mode or modes, and expected and actual results.
 
 ## 2. Block elements
 
@@ -298,7 +299,7 @@ a line of the paragraph being read is a syntax error, "setext heading not
 permitted", in both modes — the author most likely meant a heading, and a
 silent paragraph with a thematic break would hide that. The paragraph makes
 this check where it decides whether a line continues it, before the line is
-tried as a thematic break or list marker (2.5, 15.1). The rule is not
+tried as a thematic break (see the exception in 2.5) or list marker. The rule is not
 CommonMark's: `x` over `--` stays a two-line paragraph (`--` is also the Grid
 column separator, 2.7.7), and a first line indented four or more spaces is a
 paragraph line here, not indented code. Standalone (including after a blank
@@ -2087,11 +2088,14 @@ general parser rewind/backtracking.
 
 #### 7.3.1 Precedence
 
+Each row of this index names the competing readings in a collision, the
+sections that decide it and examples, without adding a rule of its own.
+
 | Scope or phase | Competing readings | Deciding sections | Examples |
 | --- | --- | --- | --- |
 | Logical lines | Quote prefixes, list indentation and the enclosed block | 7.3, 3.9, 3.10.1, 9.4, 9.6, 9.8 | `quotes.heading-inside`, `tables.context.list-table` |
 | Block dispatch | Lined closer and typed lined opener | 15.1, 2.7.1 | `container.lined.body-last-line-adjacent-to-closer` |
-| Postfix | Attribution, caption or block ID and an ordinary block | 15.1, 3.17, 4.5, 5.3 | `quotes.lazy.attribution-no-warning` |
+| Postfix | Attribution, caption or block ID and an ordinary block | 15.1, 3.17, 4.5, 5.1 | `quotes.lazy.attribution-no-warning` |
 | Paragraph continuation | Setext underline, thematic break and paragraph text | 2.1 | `block.setext.dash-long-indented-invalid` |
 | Block dispatch | Thematic break and list item | 2.2, 15.1 | `block.setext.spaced-dashes-are-break` |
 | Lined header | Typed header and ATX heading | 2.7.1 | `containers.lined.typed-header-collision-heading` |
@@ -2099,7 +2103,7 @@ general parser rewind/backtracking.
 | Fenced body | Grid separator, list content and literal content | 2.7.7 | `container.fenced.grid-marker-in-list`, `containers.fenced.grid-marker-in-code-literal` |
 | Grid cell | Grid continuation and ordinary fenced content | 2.7.7 | `container.fenced.grid.rowspan-first-row-invalid`, `containers.fenced.grid-caret-only-no-trigger` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
-| Block and inline | Tilde fence, deletion and subscript | 7.3, 10.11 | `inline.deletion-sub.line-start-is-fence` |
+| Block and inline | Tilde fence, deletion and subscript | 2.4, 15.1 | `inline.deletion-sub.line-start-is-fence` |
 | Container fence | Underscore fence and escaped text | 2.7.3, 10.8 | `containers.lined.escaped-first-underscore-literal` |
 | Inline delimiters | Escaped star and emphasis opener | 10.8 | `inline.escape.star-before-emphasis` |
 | Row tokenisation | Column delimiter and literal pipe | 12.3 | `table.delimiter.before-label-pairing`, `tables.delimiter.escaped-pipe-in-code` |
@@ -2109,7 +2113,7 @@ general parser rewind/backtracking.
 | Inline nesting | Outer closer and unmatched inner delimiter | 10.4, 10.12 | `inline.em.overlapping-invalid` |
 | Label or alt | Inner and outer opening brackets | 10.5.1 | `inline.link.linked-image` |
 | Link destination | Malformed destination and literal bracket text | 10.5.1 | `inline.link.committed-space` |
-| Label or alt | Label brackets and structured tokens (escapes, code, math, bracketed autolinks, wrappers) | 10.5.1 | `inline.link.label-bracket-escaped` |
+| Label or alt | Label brackets and structured tokens | 10.5.1 | `inline.link.label-bracket-escaped` |
 | Label or alt | Footnote reference and direct label | 10.5.1, 11.4 | `inline.label.note-shaped-link` |
 | Label or alt | Script content and label brackets | 10.5.1, 10.11 | `inline.label.script-escaped-close` |
 | Bare URL | URL endpoint, punctuation and label brackets | 10.5.1, 13.2a | `inline.label.url-before-punctuation` |

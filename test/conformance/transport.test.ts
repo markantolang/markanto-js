@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { decodeSource } from '../../src/cli.ts';
+import { decodeSource } from '../../src/source/decode.ts';
 import { format, parse } from '../../src/index.ts';
 
 /**

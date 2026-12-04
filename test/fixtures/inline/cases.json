@@ -1804,7 +1804,7 @@
     },
     {
       "id": "inline.deletion-sub.line-start-is-fence",
-      "spec": "10.11",
+      "spec": "2.4, 10.11, 15.1",
       "source": "~~~x~~~\n",
       "expect": {
         "normal": {

@@ -49,8 +49,9 @@ and the lone `\n`, a stripped BOM (with content and empty), CRLF normalisation
 (with and without a blank line), a lone CR (mid-line and trailing — invalid in
 both modes), and a lone UTF-16 surrogate (invalid). A transport case whose
 input is ill-formed UTF-8 uses a JSON array of byte values (0 through 255) for
-`source`. Such cases exercise the CLI's decoding boundary. A string containing a lone surrogate exercises the
-JavaScript string API and has no corresponding UTF-8 file.
+`source`. These cases exercise the strict UTF-8 decoder shared with the CLI.
+A string containing a lone surrogate exercises the JavaScript string API
+and has no corresponding UTF-8 file.
 
 `test/conformance/transport.test.ts` runs the group under `bun test` and under
 Node, both part of `bun run verify`: parse in both modes against
@@ -61,6 +62,25 @@ as for every other conformance group.
 
 Fixture IDs/names should remain stable across the TypeScript and Rust runners.
 
+## Executable specification examples
+
+Section 1.5 defines how to read an example and check its outcome. The
+markanto-js runner also looks up the corpus record with the example's id.
+The source bytes, validity in each mode and canonical output must agree.
+Each diagnostic pair required by the example must occur in the record for
+that mode. For the reference implementation, the record gives the exact
+ordered list of category and severity pairs. An omitted list is empty.
+
+An accepting example requires a `semanticAst` in its record. Compare the
+document from each accepting mode with that snapshot. Check the strict
+reparse and byte stability against the document and bytes from that mode.
+Report a failed comparison with the id, preceding section heading, one-based
+opening and closing fence lines, applicable mode or modes, and expected and
+actual results. A malformed record is an error at its fence.
+
+The publication check compares the line scanner's ids, fence lines and
+literal bodies with the draft's top-level example blocks. It also checks
+the placement and spelling of marked fences and the example ids in §7.3.1.
 
 ## Semantic AST snapshot requirements
 
