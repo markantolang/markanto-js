@@ -22,18 +22,18 @@ function runOnFile(t: TestContext, bytes: Buffer, command: string, ...flags: str
   return { file, ...result };
 }
 
-for (const [command, flags, bytes, offset] of [
-  ['check', [], [0x61, 0xff, 0x62, 0x0a], 1],
-  ['check', ['--strict'], [...Buffer.from('😀\ufffd'), 0xed, 0xa0, 0x80], 7],
-  ['format', [], [0x61, 0xff, 0x62, 0x0a], 1],
-  ['format', ['--stdout'], [0xc3, 0xa9, 0xe2, 0x82], 2],
-  ['adopt', [], [0xef, 0xbb, 0xbf, 0xf0, 0x9f, 0x28], 3],
+for (const [command, flags, bytes, offset, position] of [
+  ['check', [], [0x61, 0xff, 0x62, 0x0a], 1, '1:2'],
+  ['check', ['--strict'], [...Buffer.from('x\r\n😀\ufffd'), 0xed, 0xa0, 0x80], 10, '2:3'],
+  ['format', [], [0x61, 0xff, 0x62, 0x0a], 1, '1:2'],
+  ['format', ['--stdout'], [0xc3, 0xa9, 0xe2, 0x82], 2, '1:2'],
+  ['adopt', [], [0xef, 0xbb, 0xbf, 0xf0, 0x9f, 0x28], 3, '1:1'],
 ] as const) {
   test(`${[command, ...flags].join(' ')} reports the first malformed UTF-8 sequence and preserves the file`, t => {
     const result = runOnFile(t, Buffer.from(bytes), command, ...flags);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
-    assert.ok(result.stderr.endsWith(`${result.file}: invalid UTF-8 at byte offset ${offset}\n`), result.stderr);
+    assert.equal(result.stderr, `${result.file}: ${position}: error[syntax]: invalid UTF-8 at byte offset ${offset}\n`);
   });
 }
 

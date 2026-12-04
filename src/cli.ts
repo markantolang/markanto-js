@@ -6,7 +6,8 @@ import { chmodSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type { Diagnostic } from './diagnostics.ts';
+import { diagnostic, type Diagnostic } from './diagnostics.ts';
+import { LineMap } from './source/position.ts';
 import { compareCanonical } from './parser/canonical.ts';
 import { parse } from './parser/parse.ts';
 import type { IdGenerator } from './ast.ts';
@@ -128,8 +129,7 @@ function recoveryStart(result: ParseResult): AnnotatedPoint | undefined {
 
 function createId(): string { return randomUUID().replaceAll('-', ''); }
 
-function readSource(file: string): string {
-  const bytes = readFileSync(file);
+export function decodeSource(bytes: Buffer): string | Diagnostic {
   try {
     // Leave a leading BOM for the parser's normal and strict transport rules.
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -140,12 +140,20 @@ function readSource(file: string): string {
     let offset = 0;
     for (const char of bytes.toString('utf8')) {
       if (char === '\ufffd' && !bytes.subarray(offset, offset + replacement.length).equals(replacement)) {
-        throw new Error(`invalid UTF-8 at byte offset ${offset}`);
+        const prefix = bytes.toString('utf8', 0, offset).replace(/^\uFEFF/u, '');
+        return diagnostic('syntax', 'error', {
+          message: `invalid UTF-8 at byte offset ${offset}`,
+          range: new LineMap(prefix).spanAt(prefix.length, prefix.length),
+        });
       }
       offset += Buffer.byteLength(char);
     }
     throw error;
   }
+}
+
+function readSource(file: string): string | Diagnostic {
+  return decodeSource(readFileSync(file));
 }
 
 function replaceFile(file: string, content: string): void {
@@ -191,11 +199,13 @@ function main(): void {
   if (command === 'check' && (check || stdout)) fail('check accepts only --strict');
   if (command === 'adopt' && strict) fail('adopt does not accept --strict');
 
-  let source: string;
+  let source: string | Diagnostic;
   try { source = readSource(file); }
   catch (error) { fail(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`); }
 
-  const result = command === 'check'
+  const result = typeof source !== 'string'
+    ? { output: formatDiagnostic(source), exitCode: 1 }
+    : command === 'check'
     ? runCheck(source, { strict })
     : command === 'format'
       ? runFormat(source, { check, stdout, strict })
