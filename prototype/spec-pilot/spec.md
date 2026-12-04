@@ -4108,7 +4108,7 @@ content rule as caret and its value contains no `~`: `H~2~O` becomes subscript, 
 stay literal. `~~deleted~~` by contrast stays fully within the general
 word-character flanking and unmatched-delimiter fallback rule. The scanner rule "longest
 match wins" still checks `~~` first at a position with at least two tildes.
-Block recognition wins over inline (7.3.1): a line whose logical content **begins**
+Block recognition wins over inline (15.1): a line whose logical content **begins**
 with a run of three or more tildes is a block code/math fence (2.4) — with or
 without a following language token, and an unclosed one is a syntax error, never
 an inline fallback. The inline `~~~q~~~` path applies only **within** paragraph

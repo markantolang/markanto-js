@@ -29,9 +29,9 @@ The following four sentences leave the paragraph after the list in §15.1.
 
 The following sentence on active closers stays in §15.1, alongside the block
 order. Chapter 15 retains its description as a summary. Section 10.4 keeps
-its direct reference to §10.11. In §10.11 the sentence beginning “Block
-recognition wins over inline” changes its reference from §15.1 to §7.3.1.
-The remainder of that sentence is unchanged.
+its direct reference to §10.11, and §10.11 keeps its reference to §15.1 for
+the rule that block recognition wins over inline: §7.3.1 is an index and
+decides nothing of its own.
 
 Section 10.5.1 retains the sentence describing the label in
 ``[`[^n]` syntax](u)`` as “a link whose text is a code span”. Its snapshot
