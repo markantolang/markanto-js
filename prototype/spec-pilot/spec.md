@@ -198,11 +198,14 @@ identical fence characters.
 
 ### 1.5 Executable examples
 
-Read the specification one physical line at a time. An example opens in
-column one with a run of three or more backticks immediately followed by
+The specification is UTF-8. Read it one physical line at a time, ending
+each line at LF. An example opens in column one with a run of three or
+more backticks immediately followed by
 `markanto-example` and the end of the line. The next line consisting of
 exactly the same backtick run closes it. These opening lines are reserved
-for examples at the top level of the specification. Section 2.4 determines
+for examples at the top level of the specification. A fence language in
+this specification beginning with `markanto-` in any letter case must be
+spelled exactly `markanto-example`. Section 2.4 determines
 the canonical fence length. To show an opening line inside an example's
 source or written output, use a byte line.
 
@@ -216,12 +219,18 @@ Read the lines between the fences in order, preserving whitespace.
   further lines. It requires one or more written lines. The dot separator
   occurs exactly once in the block.
 
+Report every unreadable block as an error in the specification, never
+skipping a block that is unclosed, contains another example opener, lacks
+the dot separator, has an unknown outcome or malformed byte line, or repeats
+an id.
+
 Read source and written lines alike. An ordinary line contributes its UTF-8
 bytes followed by one LF, with each `→` standing for a tab (U+0009). A line
 starting with `⟨` has the form `⟨HH HH …⟩`, with one or more bytes, each two
 uppercase hexadecimal digits, separated by single ASCII spaces. It
 contributes exactly those bytes, with no added LF. Concatenate the results
-before decoding. Thus `⟨EF BB BF⟩` contributes a BOM, `⟨0D⟩` a CR,
+before decoding. Written output must be valid UTF-8.
+For example, `⟨EF BB BF⟩` contributes a BOM, `⟨0D⟩` a CR,
 and `⟨61⟩` states the one-byte source `a` without a final LF. Zero source
 lines state the empty source. A blank ordinary line contributes one LF.
 
@@ -231,21 +240,20 @@ states an arrow and LF, `⟨E2 9F A8 0A⟩` a left angle bracket and LF, and
 
 The outcome forms use exactly the spacing and case shown here.
 
-- `canonical` and `canonical with W` mean both modes accept. Formatting
-  the document parsed in either mode gives exactly the source bytes.
-- `normal mode only, written:` and `normal mode only with W, written:` mean
-  normal mode accepts and strict mode rejects. Formatting the document
+- `canonical` and `canonical with advisory warning` mean both modes accept.
+  Formatting the document parsed in either mode gives exactly the source bytes.
+- `normal mode only, written:` and `normal mode only with advisory warning, written:`
+  mean normal mode accepts and strict mode rejects. Formatting the document
   parsed in normal mode gives exactly the bytes of the written lines.
 - `syntax error` and `semantic error` mean both modes reject. Each mode's
   diagnostics include the named category with severity `error`.
 
-In either accepting form, W lists one or more category and severity pairs.
-Write the category (`syntax`, `semantic`, `resource`, `noncanonical` or
-`advisory`), one ASCII space and `warning`. Separate pairs with a comma and
-one ASCII space. Check each listed pair for presence in normal mode's
-diagnostics only. Diagnostics may occur in any order. All outcomes permit
-additional diagnostics in any number, including warnings when W is omitted
-(7.8).
+`with advisory warning` requires normal mode's diagnostics
+to include category `advisory` with severity `warning`. A mode that accepts
+reports only warnings, since severity `error` means the operation cannot
+accept or complete the input (7.8). A mode that rejects may report any
+further diagnostics. Subject to the required pairs, all outcomes leave the
+number and order of diagnostics free.
 
 For each mode that accepts, parse the formatter's output in strict mode.
 It must have the same semantic AST as the original parse and format again
@@ -2103,7 +2111,7 @@ sections that decide it and examples, without adding a rule of its own.
 | Fenced body | Grid separator, list content and literal content | 2.7.7 | `container.fenced.grid-marker-in-list`, `containers.fenced.grid-marker-in-code-literal` |
 | Grid cell | Grid continuation and ordinary fenced content | 2.7.7 | `container.fenced.grid.rowspan-first-row-invalid`, `containers.fenced.grid-caret-only-no-trigger` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
-| Block and inline | Tilde fence, deletion and subscript | 2.4, 15.1 | `inline.deletion-sub.line-start-is-fence` |
+| Block and inline | Tilde fence, deletion and subscript | 2.4, 10.11, 15.1 | `inline.deletion-sub.line-start-is-fence` |
 | Container fence | Underscore fence and escaped text | 2.7.3, 10.8 | `containers.lined.escaped-first-underscore-literal` |
 | Inline delimiters | Escaped star and emphasis opener | 10.8 | `inline.escape.star-before-emphasis` |
 | Row tokenisation | Column delimiter and literal pipe | 12.3 | `table.delimiter.before-label-pairing`, `tables.delimiter.escaped-pipe-in-code` |

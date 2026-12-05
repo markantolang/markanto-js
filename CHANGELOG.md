@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+`markanto check`, `format` and `adopt` report the first ill-formed UTF-8
+sequence with its file, line and column, for example
+`input.md: 2:3: error[syntax]: invalid UTF-8 at byte offset 10`. The location
+identifies where to repair the file, and tools can read the same diagnostic
+form as for other syntax errors. The repository's import and migration
+commands also report the fault and exit before writing output.
+
 ## 0.5.1 — 2026-12-03
 
 Parsing and formatting ordinary prose take less work. The reader indexes line and column positions on demand,

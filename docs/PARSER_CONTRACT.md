@@ -12,9 +12,12 @@ returned with the document.
 ## Reading bytes
 
 `parse` takes decoded text. A host that reads bytes must decode them strictly
-as UTF-8. If decoding fails, report `syntax`/`error` in both modes (§7.4).
-Preserve an initial BOM in the decoded text so the parser can apply the
-normal and strict transport rules.
+as UTF-8. Section 7.4 of the draft specification classifies ill-formed UTF-8
+as `syntax`/`error` in both modes. Preserve an initial BOM so strict mode
+can reject it. In JavaScript, use `new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`.
+Pass CR and CRLF to `parse` untouched, with no newline translation.
+If the supplied string contains a lone surrogate, `parse` rejects it as
+`syntax`/`error` in both modes.
 
 ## Coordinate space
 

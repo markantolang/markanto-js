@@ -1,14 +1,7 @@
-import { readFileSync } from 'node:fs';
-
 import { migrateV053 } from '../tools/migrate/index.ts';
+import { readSourceArgument } from './read-source.ts';
 
-const file = process.argv[2];
-if (file === undefined) {
-  process.stderr.write('usage: bun run migrate <file>\n');
-  process.exit(1);
-}
-
-const raw = readFileSync(file, 'utf8');
+const raw = readSourceArgument('migrate');
 
 // A leading YAML / LIMA frontmatter block (`---` … `---`, optionally HTML-comment
 // wrapped as `<!---` … `--->`) is not Markanto — pass it through untouched and

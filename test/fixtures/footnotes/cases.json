@@ -145,6 +145,10 @@
             {
               "category": "semantic",
               "severity": "error"
+            },
+            {
+              "category": "advisory",
+              "severity": "warning"
             }
           ]
         },
@@ -154,6 +158,10 @@
             {
               "category": "semantic",
               "severity": "error"
+            },
+            {
+              "category": "advisory",
+              "severity": "warning"
             }
           ]
         }

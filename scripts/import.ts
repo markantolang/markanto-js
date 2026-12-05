@@ -1,14 +1,7 @@
-import { readFileSync } from 'node:fs';
-
 import { importCommonMark } from '../src/commonmark/index.ts';
+import { readSourceArgument } from './read-source.ts';
 
-const file = process.argv[2];
-if (file === undefined) {
-  process.stderr.write('usage: bun run import <file>\n');
-  process.exit(1);
-}
-
-const result = importCommonMark(readFileSync(file, 'utf8'));
+const result = importCommonMark(readSourceArgument('import'));
 for (const diagnostic of result.diagnostics) {
   process.stderr.write(`${diagnostic.location.line}:${diagnostic.location.column}: ${diagnostic.category}: ${diagnostic.message}\n`);
 }

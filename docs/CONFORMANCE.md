@@ -67,20 +67,28 @@ Fixture IDs/names should remain stable across the TypeScript and Rust runners.
 Section 1.5 defines how to read an example and check its outcome. The
 markanto-js runner also looks up the corpus record with the example's id.
 The source bytes, validity in each mode and canonical output must agree.
-Each diagnostic pair required by the example must occur in the record for
-that mode. For the reference implementation, the record gives the exact
-ordered list of category and severity pairs. An omitted list is empty.
+The runner checks each diagnostic pair named by the example for presence
+in the parser's result for the applicable mode. An accepted parse,
+including the strict reparse, may report only warnings.
+
+`test/unit/corpus-law-sweep.test.ts` compares the parser's ordered list of
+category and severity pairs exactly with the record in both modes, for
+every corpus case. An omitted list is empty. A byte-array source that
+fails UTF-8 decoding contributes the decoder's diagnostic.
 
 An accepting example requires a `semanticAst` in its record. Compare the
 document from each accepting mode with that snapshot. Check the strict
 reparse and byte stability against the document and bytes from that mode.
 Report a failed comparison with the id, preceding section heading, one-based
 opening and closing fence lines, applicable mode or modes, and expected and
-actual results. A malformed record is an error at its fence.
+actual results. A missing record reports `fixture id` with actual value
+`null`. A missing `expect` or mode reports `fixture expectation` at the
+same fence for each missing mode.
 
-The publication check compares the line scanner's ids, fence lines and
-literal bodies with the draft's top-level example blocks. It also checks
-the placement and spelling of marked fences and the example ids in §7.3.1.
+The publication check compares the line scanner's ids and fence lines with
+the draft's top-level example blocks. Any code fence whose language token
+starts with `markanto-` regardless of case must use the exact token
+`markanto-example`. The check also matches the example ids in §7.3.1 to its index.
 
 ## Semantic AST snapshot requirements
 

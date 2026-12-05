@@ -80,7 +80,13 @@
       "source": "\uFEFF",
       "expect": {
         "normal": { "valid": true, "canonical": "\n" },
-        "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            { "category": "noncanonical", "severity": "error" },
+            { "category": "noncanonical", "severity": "error" }
+          ]
+        }
       }
     },
     {

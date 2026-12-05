@@ -5,13 +5,15 @@ byte sequence encoding a surrogate, one language-level classification in both
 modes, `syntax`/`error`. This is the language change to announce. Section 1.2
 and the CommonMark divergence catalogue record the encoding difference.
 The parser contract tells byte-reading hosts to decode strictly before
-calling `parse`. The CLI and conformance tests share that decoder.
+calling `parse`. The CLI, import and migration scripts, and conformance
+tests share that decoder.
 
 Section 1.5 specifies a top-level fence that a physical-line scanner can
 read before an implementation has a Markanto parser. Each example states
 mode validity, formatter bytes for accepted input and any required diagnostic
-pairs. Warning assertions apply in normal mode. The normal-only outcome
-requires strict rejection. Additional diagnostics and their order are free.
+pairs. An example can require an advisory warning in normal mode. An accepting
+mode may report only warnings. The normal-only outcome requires strict rejection.
+Further diagnostics in a rejecting mode and the order in every mode are free.
 Each accepted reading round-trips through strict parsing and formatting.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
@@ -22,10 +24,11 @@ snapshots, publish the matching records or identify their immutable revision.
 
 Section 7.3.1 indexes collisions and ties each row to local examples by id.
 Its opening sentence assigns decisions to the cited sections. The postfix
-row cites §5.1 for block-ID placement, and the tilde row cites §§2.4 and 15.1
-for the fence and its priority. Section 10.5.1 supplies the token list for
-the label-bracket row. Section 2.1 keeps the Setext check beside its paragraph
-rule and cites §2.5 for the exception to the usual thematic-break boundary.
+row cites §5.1 for block-ID placement, and the tilde row cites §§2.4, 10.11
+and 15.1 for fence recognition, the unclosed-fence error and block priority.
+Section 10.5.1 supplies the token list for the label-bracket row. Section 2.1
+keeps the Setext check beside its paragraph rule and cites §2.5 for the
+exception to the usual thematic-break boundary.
 Section 10.5.1 presents the 18 source, reading and rule triples from 0.3.2 in
 order, with the five normalisations written out. Two further examples cover
 the code span containing a reference spelling and the caret inside a wrapper.
@@ -58,6 +61,14 @@ English (normative edition)” and the three sentences “The normative
 specification for Markanto 0.3.2.”, “It does not change; later versions may
 evolve the language, and there is no 1.0 compatibility freeze yet.” and
 “Markanto 0.3.1 keeps its own specification, `v0.3.1`.”
+
+Update these version references in `spec.md` at publication.
+
+- Line 16 calls the document “normative for Markanto 0.3.2”. Name the release version.
+- Qualify “The language does not change” on line 21 as a statement about 0.3.2.
+  Add a “Changes from 0.3.2” entry for the §7.4 rule on ill-formed UTF-8.
+- Line 117 labels the §1.2 column “Markanto 0.3.2”. Use the release version above
+  the encoding row.
 
 In markanto-js, set the runner's `specification` URL in
 `test/helpers/run-examples.ts` to the released vendored file before removing

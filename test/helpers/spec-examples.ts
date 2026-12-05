@@ -11,7 +11,6 @@ export interface SpecExample {
   id: string;
   source: string | readonly number[];
   expect: { normal: Expectation; strict: Expectation };
-  body: string;
   firstLine: number;
   lastLine: number;
 }
@@ -20,7 +19,7 @@ const opener = /^(`{3,})markanto-example$/u;
 const written = ', written:';
 
 export function extractExamples(specification: string): SpecExample[] {
-  const lines = specification.split(/\r?\n/u);
+  const lines = specification.split('\n');
   const examples = new Map<string, SpecExample>();
   for (let index = 0; index < lines.length; index += 1) {
     const match = opener.exec(lines[index]!);
@@ -43,7 +42,7 @@ export function extractExamples(specification: string): SpecExample[] {
       if (dot < 0 || body.indexOf('.', dot + 1) >= 0) throw new Error('expected exactly one dot separator');
       const source = readLines(body.slice(1, dot));
       const expect = readOutcome(body[dot + 1] ?? '', source, body.slice(dot + 2));
-      examples.set(id, { id, firstLine, lastLine, body: body.join('\n'), source, expect });
+      examples.set(id, { id, firstLine, lastLine, source, expect });
     } catch (error) {
       throw new Error(`${place}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -70,13 +69,10 @@ function readOutcome(line: string, source: SpecExample['source'], following: str
     return { normal: rejected, strict: rejected };
   }
   const outcome = normalOnly ? line.slice(0, -written.length) : line;
-  const [name, warnings, extra] = outcome.split(' with ');
-  if (name !== (normalOnly ? 'normal mode only' : 'canonical') || extra !== undefined) throw new Error(`unknown outcome ${line}`);
-  const diagnostics = (warnings?.split(', ') ?? []).map((pair): DiagnosticKind => {
-    const match = /^(advisory|syntax|semantic|resource|noncanonical) warning$/u.exec(pair);
-    if (!match) throw new Error(`unknown warning ${pair}`);
-    return { category: match[1] as DiagnosticKind['category'], severity: 'warning' };
-  });
+  const name = normalOnly ? 'normal mode only' : 'canonical';
+  const diagnostics: DiagnosticKind[] = [];
+  if (outcome === name + ' with advisory warning') diagnostics.push({ category: 'advisory', severity: 'warning' });
+  else if (outcome !== name) throw new Error(`unknown outcome ${line}`);
   const canonical = normalOnly ? readLines(following) : source;
   if (typeof canonical !== 'string') throw new Error('canonical output must be UTF-8');
   const normal: Expectation = { valid: true, canonical, diagnostics };

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { decodeSource } from '../../src/source/decode.ts';
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
-import type { Document } from '../../src/index.ts';
+import type { Diagnostic, Document, ParseResult } from '../../src/index.ts';
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 
 export const specification = new URL('../../prototype/spec-pilot/spec.md', import.meta.url);
@@ -22,6 +22,13 @@ export function loadFixtures(): Map<string, Fixture> {
     for (const fixture of group.cases) fixtures.set(fixture.id, fixture);
   }
   return fixtures;
+}
+
+export function parseSource(source: Fixture['source'], strict: boolean, read = parse):
+  ParseResult | { status: 'invalid'; diagnostics: Diagnostic[] } {
+  const text = typeof source === 'string' ? source : decodeSource(Buffer.from(source));
+  if (typeof text === 'string') return read(text, { strict });
+  return { status: 'invalid', diagnostics: [text] };
 }
 
 /** Check the fixture and the implementation independently, including the laws of §7.2 on every accepted surface. */
@@ -46,22 +53,26 @@ export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, F
     else if (!equality.equal) compare(mode, what, expected, actual);
   };
 
-  const source = typeof example.source === 'string' ? example.source : decodeSource(Buffer.from(example.source));
+  const checkAccepted = (mode: string, check: string, diagnostics: readonly DiagnosticKind[]): void => {
+    compare(mode, check, [], diagnostics.filter(d => d.severity === 'error'));
+  };
   for (const mode of ['normal', 'strict'] as const) {
     const { diagnostics: required = [], ...expected } = example.expect[mode];
-    const { diagnostics: recorded = [], ...record } = fixture.expect[mode];
-    compare(mode, 'fixture expectation', expected, record);
-    const result = typeof source === 'string' ? read(source, { strict: mode === 'strict' }) : { status: 'invalid' as const, diagnostics: [source] };
+    const recorded = fixture.expect?.[mode];
+    if (recorded) {
+      const { diagnostics: _, ...outcome } = recorded;
+      compare(mode, 'fixture expectation', expected, outcome);
+    } else compare(mode, 'fixture expectation', expected, null);
+    const result = parseSource(example.source, mode === 'strict', read);
     compare(mode, 'parse status', expected.valid ? 'ok' : 'invalid', result.status);
     const diagnostics = result.diagnostics.map(({ category, severity }) => ({ category, severity }));
     for (const pair of required) {
       const matches = (d: DiagnosticKind) => d.category === pair.category && d.severity === pair.severity;
-      if (!recorded.some(matches)) compare(mode, 'required fixture diagnostic', pair, recorded);
       if (!diagnostics.some(matches)) compare(mode, 'required parse diagnostic', pair, diagnostics);
     }
-    compare(mode, 'corpus diagnostics', recorded, diagnostics);
     if (!expected.valid || result.status !== 'ok') continue;
 
+    checkAccepted(mode, 'errors on accepted input', diagnostics);
     if (tree !== undefined) checkTree(mode, 'source AST', tree, result.document);
     const formatted = format(result.document);
     compare(mode, 'formatter status', 'ok', formatted.status);
@@ -71,6 +82,7 @@ export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, F
     const reparsed = read(formatted.source, { strict: true });
     compare(mode, 'strict reparse', 'ok', reparsed.status);
     if (reparsed.status !== 'ok') continue;
+    checkAccepted(mode, 'errors on strict reparse', reparsed.diagnostics);
     checkTree(mode, 'canonical AST', result.document, reparsed.document);
     const again = format(reparsed.document);
     compare(mode, 'byte stability', formatted.source, again.status === 'ok' ? again.source : again.status);

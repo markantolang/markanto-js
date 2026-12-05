@@ -11,12 +11,12 @@ import { LineCursor } from '../../src/source/lines.ts';
 
 const cli = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 
-function runOnFile(t: TestContext, bytes: Buffer, command: string, ...flags: string[]) {
+function runOnFile(t: TestContext, bytes: Buffer, command: readonly string[], ...flags: string[]) {
   const directory = mkdtempSync(join(tmpdir(), 'markanto-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const file = join(directory, 'input.md');
   writeFileSync(file, bytes);
-  const result = spawnSync(process.execPath, [cli, command, file, ...flags], { encoding: 'utf8', timeout: 30_000 });
+  const result = spawnSync(process.execPath, [...command, file, ...flags], { encoding: 'utf8', timeout: 30_000 });
   assert.ifError(result.error);
   assert.deepEqual(readFileSync(file), bytes);
   return { file, ...result };
@@ -30,19 +30,41 @@ for (const [command, flags, bytes, offset, position] of [
   ['adopt', [], [0xef, 0xbb, 0xbf, 0xf0, 0x9f, 0x28], 3, '1:1'],
 ] as const) {
   test(`${[command, ...flags].join(' ')} reports the first malformed UTF-8 sequence and preserves the file`, t => {
-    const result = runOnFile(t, Buffer.from(bytes), command, ...flags);
+    const result = runOnFile(t, Buffer.from(bytes), [cli, command], ...flags);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
     assert.equal(result.stderr, `${result.file}: ${position}: error[syntax]: invalid UTF-8 at byte offset ${offset}\n`);
   });
 }
 
-test('the CLI leaves a valid BOM for the parser to check in strict mode', t => {
-  const bytes = Buffer.from('\ufeffText\ufffd.\n');
-  assert.equal(runOnFile(t, bytes, 'check').status, 0);
-  const strict = runOnFile(t, bytes, 'check', '--strict');
+for (const name of ['import', 'migrate']) {
+  test(`${name} reports malformed UTF-8 before writing any output`, t => {
+    const script = fileURLToPath(new URL(`../../scripts/${name}.ts`, import.meta.url));
+    const text = 'Café \ufffd.\n';
+    const valid = runOnFile(t, Buffer.from(text), [script]);
+    assert.equal(valid.status, 0);
+    assert.equal(valid.stdout, text);
+    assert.equal(valid.stderr, '');
+
+    const bytes = Buffer.concat([Buffer.from('first\r\n😀'), Buffer.from([0xff])]);
+    const result = runOnFile(t, bytes, [script]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, `${result.file}: 2:2: error[syntax]: invalid UTF-8 at byte offset 11\n`);
+  });
+}
+
+test('the CLI preserves a BOM, CRLF and lone CR for the parser', t => {
+  const bytes = Buffer.from('\ufeffText\ufffd.\r\n');
+  assert.equal(runOnFile(t, bytes, [cli, 'check']).status, 0);
+  const strict = runOnFile(t, bytes, [cli, 'check'], '--strict');
   assert.equal(strict.status, 1);
   assert.match(strict.stderr, /error\[noncanonical\]: input has a UTF-8 BOM/u);
+  assert.match(strict.stderr, /error\[noncanonical\]: input uses CRLF line endings/u);
+
+  const loneCR = runOnFile(t, Buffer.from('x\ry\n'), [cli, 'check']);
+  assert.equal(loneCR.status, 1);
+  assert.match(loneCR.stderr, /1:2: error\[syntax\]: lone CR/u);
 });
 
 test('check accepts a clean document', () => {
