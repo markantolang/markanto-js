@@ -169,11 +169,13 @@ function convertBlocks(nodes: readonly MdNode[], context: Context, parent: Block
     for (let index = firstAdded; index < blocks.length; index += 1) {
       const block = blocks[index]!;
       if (blockIsStable(block) || containsFootnoteReference(block)) continue;
-      context.diagnostics.add('unrepresentable', `${node.type} has no direct byte-stable Markanto surface and was preserved as literal code`, node.position);
-      const literal = sourceSlice(node, context.source).replace(/\n+$/u, '');
-      blocks[index] = parent !== 'document' && block.type === 'paragraph'
-        ? { type: 'paragraph', children: [{ type: 'inlineCode', value: singleLineLiteral(literal) }] }
-        : { type: 'codeBlock', value: literal };
+      const message = `${node.type} has no direct byte-stable Markanto surface`;
+      if (parent !== 'document' && block.type === 'paragraph') {
+        blocks[index] = literalParagraph(node, context, `${message} and was preserved as a literal paragraph`);
+      } else {
+        context.diagnostics.add('unrepresentable', `${message} and was preserved as literal code`, node.position);
+        blocks[index] = { type: 'codeBlock', value: sourceSlice(node, context.source).replace(/\n+$/u, '') };
+      }
     }
   }
   return mergeAdjacentLists(blocks);
@@ -401,18 +403,11 @@ function literalInline(node: MdNode, output: Inline[], context: Context, message
 function literalParagraph(node: MdNode, context: Context, message: string): Paragraph {
   context.diagnostics.add('unrepresentable', message, node.position);
   const source = sourceSlice(node, context.source);
-  // A paragraph has no empty physical lines. A quoted string keeps such source reversible in one paragraph.
-  if (source.split('\n').includes('')) {
-    return { type: 'paragraph', children: [{ type: 'inlineCode', value: JSON.stringify(source) }] };
+  if (source.length > 0 && !source.endsWith('\n')) {
+    const paragraph: Paragraph = { type: 'paragraph', children: asNonEmpty(textValueToInlines(source)) };
+    if (blockIsStable(paragraph)) return paragraph;
   }
-  const children = textValueToInlines(source);
-  const paragraph: Paragraph = { type: 'paragraph', children: asNonEmpty(children) };
-  if (blockIsStable(paragraph)) return paragraph;
-  // Code spans preserve spaces that the paragraph reader would trim at line edges.
-  for (const [i, child] of children.entries()) {
-    if (child.type === 'text') children[i] = { type: 'inlineCode', value: child.value };
-  }
-  return paragraph;
+  return { type: 'paragraph', children: [{ type: 'inlineCode', value: source.replace(/\n/gu, ' ') || ' ' }] };
 }
 
 function unrepresentableBlock(node: MdNode, context: Context, output: DocumentBlock[], message: string): void {
@@ -501,11 +496,6 @@ function containsAnchor(children: readonly Inline[]): boolean {
     if ('children' in child && Array.isArray(child.children)) for (const entry of child.children) stack.push(entry);
   }
   return false;
-}
-
-function singleLineLiteral(value: string): string {
-  const flattened = value.replace(/\n/gu, ' ');
-  return flattened.length === 0 ? ' ' : flattened;
 }
 
 function normalizeReference(value: string): string { return value.trim().replace(/\s+/gu, ' ').toLowerCase(); }

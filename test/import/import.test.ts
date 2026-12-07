@@ -19,6 +19,7 @@ const cases: readonly ImportCase[] = [
   { name: 'resolved reference', source: '[text][key]\n\n[key]: https://example.test "Title"\n', expected: '[text](https://example.test "Title")\n', categories: ['resolved'] },
   { name: 'unresolved reference', source: '[text][missing]\n', categories: [] },
   { name: 'nested lazy quote', source: '> outer\nlazy\n> > inner\n', expected: '> outer\n> lazy\n> > inner\n' },
+  { name: 'an unstable quoted paragraph recovers as readable source text', source: '> x&#32;\n', expected: '> x\\&#32;\n', categories: ['unrepresentable'] },
   { name: 'Setext heading', source: 'Heading\n=======\n', expected: '# Heading\n', categories: ['normalised'] },
   { name: 'indented code', source: '    literal\n', expected: '```\nliteral\n```\n' },
   { name: 'underscore thematic break', source: '_ _ _\n', expected: '---\n' },
@@ -85,9 +86,9 @@ test('a block in the introductory paragraph position keeps only its own source',
   assertStable(imported.markanto);
 });
 
-test('a misplaced Setext heading keeps whitespace on each source line', () => {
+test('a misplaced Setext heading with unstable whitespace fits in one code span', () => {
   const imported = importCommonMark('- intro\n\n  title  \n  line\n  =====  \n');
-  assert.equal(imported.markanto, '- intro\n\n  `title  `\n  `  line`\n  `  =====  `\n');
+  assert.equal(imported.markanto, '- intro\n\n  `title     line   =====  `\n');
   assert.deepEqual(imported.diagnostics.map(({ category }) => category), ['unrepresentable']);
   assertStable(imported.markanto);
 });
@@ -100,7 +101,7 @@ test('a misplaced block with a blank source line fits in one literal paragraph',
   const list = parsed.document.children[0];
   assert.equal(list?.type, 'list');
   assert.deepEqual(list.items[0].children, [
-    { type: 'paragraph', children: [{ type: 'inlineCode', value: JSON.stringify(source.slice(2, -1)) }] },
+    { type: 'paragraph', children: [{ type: 'inlineCode', value: '```   a    b   ```' }] },
   ]);
   assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]),
     [['unrepresentable', { line: 1, column: 3, offset: 2 }]]);

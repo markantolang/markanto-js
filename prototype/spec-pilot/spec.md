@@ -5552,8 +5552,7 @@ strict mode must succeed and must be byte-stable under the formatter.
 When a Markanto parent cannot hold a converted block at its position, the
 importer keeps the block's source text as a literal paragraph there. It reports
 `unrepresentable` at the block's input position and names the block type and
-parent in the message. If the source contains an empty physical line, a code
-span holds its JSON string spelling so the line breaks survive in one paragraph.
+parent in the message.
 
 Where the construct fits, the following transforms apply.
 
