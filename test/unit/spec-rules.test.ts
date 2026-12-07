@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { readSpecRules } from '../helpers/spec-rules.ts';
+
+test('removing an excluded table leaves a stale classification', () => {
+  const draft = readFileSync(new URL('../../prototype/spec-pilot/spec.md', import.meta.url), 'utf8');
+  const start = draft.indexOf('\n|', draft.indexOf('### 13.4 '));
+  const end = draft.indexOf('\n\n', start);
+  assert.throws(() => readSpecRules(draft.slice(0, start) + draft.slice(end)),
+    { message: 'unused classification: 13.4/table (empty header)' });
+});
 
 test('rules use original wording and skip overviews and sample fences', () => {
   const source = [
@@ -13,15 +22,17 @@ test('rules use original wording and skip overviews and sample fences', () => {
     '````markanto-example', 'id', '## 4.7 Grammar', '```ebnf', 'fake = "sample"', '```', '.', 'canonical', '````', '',
     '## Appendix', '',
   ].join('\n');
-  assert.deepEqual(readSpecRules('\uFEFF' + source.replaceAll('\n', '\r\n')), readSpecRules(source));
-  assert.deepEqual([...readSpecRules(source).rules], ['7.8/surface-1/a-code-span-here', '12.3.1/step-1/read-one-more-ascii']);
+  const forms = ['1.4/ebnf', '7.3/list', '7.8/table Category', '7.8/table Surface', '12.3.1/list'];
+  const scanned = readSpecRules(source, forms);
+  assert.deepEqual(readSpecRules('\uFEFF' + source.replaceAll('\n', '\r\n'), forms), scanned);
+  assert.deepEqual([...scanned.rules], ['7.8/surface-1/a-code-span-here', '12.3.1/step-1/read-one-more-ascii']);
 });
 
 test('each numbered group needs distinct nonempty openings and each production a unique name', () => {
   const section = '### 4.7 Attribute grammar\n\n';
   assert.throws(() => readSpecRules(section + '1. The first FOUR words differ.\n2. The first four words repeat.\n'),
     /duplicate rule opening 4\.7\/step\/the-first-four-words/u);
-  assert.deepEqual([...readSpecRules(section + '2. First.\n5. Last.\n').rules], ['4.7/step-2/first', '4.7/step-5/last']);
+  assert.deepEqual([...readSpecRules(section + '2. First.\n5. Last.\n', ['4.7/list']).rules], ['4.7/step-2/first', '4.7/step-5/last']);
   assert.throws(() => readSpecRules(section + '2. Second.\n1. First.\n'), /step 1 is out of order/u);
   assert.throws(() => readSpecRules(section + '1. `+`\n'), /4\.7\/step-1: empty rule opening/u);
   assert.throws(() => readSpecRules(section + '```ebnf\nname = a\nname = b\n```\n'), /duplicate rule 4\.7\/name/u);

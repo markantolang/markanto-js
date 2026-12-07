@@ -3072,7 +3072,10 @@
     },
     {
       "id": "list.structured.unindented-fence-closer",
-      "section": "9.8, 2.4",
+      "section": "9.8, 2.4, 9.13",
+      "rules": [
+        "9.13/no.-6/non-indented-block-element"
+      ],
       "notes": "The item ends before the flush-left line. Its code block therefore lacks a closer.",
       "input": "- item\n\n  ```\n  body\n```\n",
       "expect": {
@@ -3123,85 +3126,6 @@
           ]
         }
       }
-    },
-    {
-      "id": "list.structured.quote-at-base-and-outside",
-      "section": "9.8, 9.9, 9.13",
-      "rules": [
-        "9.13/no.-6/non-indented-block-element"
-      ],
-      "input": "- item\n\n  > inner\n\n> outer\n",
-      "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "- item\n\n  > inner\n\n> outer\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "- item\n\n  > inner\n\n> outer\n"
-        }
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "list",
-            "kind": "unordered",
-            "items": [
-              {
-                "type": "listItem",
-                "children": [
-                  {
-                    "type": "paragraph",
-                    "children": [
-                      {
-                        "type": "text",
-                        "value": "item"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "quoteRegion",
-                    "children": [
-                      {
-                        "level": 1,
-                        "block": {
-                          "type": "paragraph",
-                          "children": [
-                            {
-                              "type": "text",
-                              "value": "inner"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "type": "quoteRegion",
-            "children": [
-              {
-                "level": 1,
-                "block": {
-                  "type": "paragraph",
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "outer"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ],
-        "footnotes": []
-      },
-      "notes": "Only the indented quote belongs to the item. The flush-left quote is a document sibling."
     }
   ]
 }

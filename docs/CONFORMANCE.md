@@ -51,8 +51,7 @@ modes must omit it.
 ## Rule identifiers
 
 Either record form may cite a nonempty array of unique `rules`. Cite a rule
-when its decision changes an observable outcome of the case. Each rule's
-section must appear in `section`, and every rule needs a citing case.
+when its decision changes an observable outcome of the case.
 
 The [physical-line reader](../test/helpers/spec-rules.ts) classifies each
 procedure, EBNF fence and table in the draft. A production uses
@@ -77,18 +76,19 @@ A runner in any language can implement the procedure used by the
 3. For each supplement, take `input` from the example with the same id.
    For each mode, take `valid` and any `canonical` bytes from its outcome,
    and take the exact diagnostic list from the supplement. Keep the
-   supplement's section, citations, snapshot and notes.
+   supplement's `section`, `rules`, `semanticAst` and `notes`.
    Validate the joined case against the complete-record schema.
 4. Reject a repeated family record id, a complete record with an example,
    a supplement without an example, an example without a record, or an
    accepting example without a snapshot. Check manifest groups, versions
    and counts. The section audit checks each citation against the numbered
    headings in the same specification draft that supplied the examples.
-5. Derive the rule identifiers from that draft. Reject any case citing an
-   unknown rule and any rule without a citing case. When adding a rule,
-   reuse an existing case that exercises its decision or add a case with the
-   expected outcome. For a new accepting case, write its semantic snapshot
-   from the rule.
+5. Derive the rule identifiers from that draft. Every form must match a
+   classification entry and every entry must match a form. Each cited rule
+   must exist and its section must appear in the case's `section` field.
+   Reject any rule without a citing case. When adding a rule, reuse a case
+   that exercises its decision or add one with the expected outcome. For a
+   new accepting case, write its semantic snapshot from the rule.
 
 Section 1.5 constrains diagnostic *presence*. The example runner checks
 each required pair against the implementation and checks that accepted

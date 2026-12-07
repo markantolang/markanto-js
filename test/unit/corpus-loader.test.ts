@@ -19,8 +19,8 @@ const accepted = { valid: true, canonical: '\n' };
 const complete = { id, section, input: '\n', expect: { normal: accepted, strict: accepted } };
 const draft = ['```markanto-example', id, '', '.', 'canonical with advisory warning', '```', ''].join('\n');
 
-function readSample(t: TestContext, cases: unknown[], specification: string) {
-  return loadCorpus(sampleCorpus(t, cases, specification));
+function readSample(t: TestContext, cases: unknown[], specification: string, expectedForms: string[] = []) {
+  return loadCorpus(sampleCorpus(t, cases, specification), expectedForms);
 }
 
 test('the join preserves family order, exact lists, snapshots and notes', t => {
@@ -254,36 +254,38 @@ test('the draft scanner and record validator use the schema from the corpus root
   assert.throws(() => loadCorpus(root), /invalid example id/u);
   const properties = { ...schema.properties, id: { type: 'string', pattern: '^two words$' } };
   writeFileSync(new URL(caseSchemaPath, root), JSON.stringify({ ...schema, properties }));
-  assert.ok(loadCorpus(root).fixtures.has(otherId));
+  assert.ok(loadCorpus(root, []).fixtures.has(otherId));
 });
 
 test('both record forms retain their rule citations and swapping procedure steps breaks rule coverage', t => {
   const section = '12.3.1';
   const first = `${section}/step-1/read-the-first-line`;
   const second = `${section}/step-2/check-the-next-line`;
+  const forms = ['12.3.1/list'];
   const header = '#### 12.3.1 Recognition and extent\n\n';
   const procedure = '1. Read the first line.\n2. Check the next line.\n';
   const records = [{ ...complete, id: 'other', section, rules: [first] }, { ...supplement, section, rules: [second] }];
   const source = header + procedure + '\n' + draft;
-  const { fixtures } = readSample(t, records, source);
+  const { fixtures } = readSample(t, records, source, forms);
   assert.deepEqual(fixtures.get('other')?.rules, [first]);
   assert.deepEqual(fixtures.get(id)?.rules, [second]);
 
   const swapped = '1. Check the next line.\n2. Read the first line.\n';
-  assert.throws(() => readSample(t, records, source.replace(procedure, swapped)),
+  assert.throws(() => readSample(t, records, source.replace(procedure, swapped), forms),
     { message: 'other: unknown specification rule ' + first });
-  assert.throws(() => readSample(t, [records[0], { ...supplement, section }], source),
+  assert.throws(() => readSample(t, [records[0], { ...supplement, section }], source, forms),
     { message: `${second}: no citing case` });
 });
 
 test('a numeric table row binds its description to the case and its section', t => {
   const section = '10.12';
   const rule = '10.12/no.-1/overlapping-tokens';
+  const forms = ['10.12/table No.'];
   const record = { ...complete, section, rules: [rule] };
-  const source = '### 10.12 Errors\n\n| No. | Description |\n| --- | --- |\n| 10.2 | Overlapping tokens |\n';
-  readSample(t, [record], source);
-  assert.throws(() => readSample(t, [record], source.replace('Overlapping tokens', 'Empty table cells')),
+  const source = '### 10.12 Errors\n\n| No. | Example | Description |\n| --- | --- | --- |\n| 10.2 | A sample | Overlapping tokens |\n';
+  readSample(t, [record], source, forms);
+  assert.throws(() => readSample(t, [record], source.replace('Overlapping tokens', 'Empty table cells'), forms),
     { message: `${id}: unknown specification rule ${rule}` });
-  assert.throws(() => readSample(t, [{ ...record, section: '10' }], source),
+  assert.throws(() => readSample(t, [{ ...record, section: '10' }], source, forms),
     { message: `${id}: cited rule ${rule} requires section ${section}` });
 });

@@ -7,10 +7,14 @@ import { pathToFileURL } from 'node:url';
 import { caseSchemaPath } from './case-schema.ts';
 import { manifestPath } from './corpus.ts';
 
-export function sampleCorpus(t: TestContext, cases: unknown[], draft: string | Buffer, group = 'sample'): URL {
+export function temporaryCorpusRoot(t: TestContext): URL {
   const directory = mkdtempSync(join(tmpdir(), 'markanto-corpus-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const root = pathToFileURL(directory + '/');
+  return pathToFileURL(directory + '/');
+}
+
+export function sampleCorpus(t: TestContext, cases: unknown[], draft: string | Buffer, group = 'sample'): URL {
+  const root = temporaryCorpusRoot(t);
   const path = `test/fixtures/${group}/cases.json`;
   mkdirSync(new URL(`test/fixtures/${group}/`, root), { recursive: true });
   mkdirSync(new URL('prototype/spec-pilot/', root), { recursive: true });

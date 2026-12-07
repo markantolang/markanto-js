@@ -4,8 +4,8 @@ import { parse } from '../src/index.ts';
 import { loadCorpus } from '../test/helpers/corpus.ts';
 import { sectionNumbers, specificationHeadings } from '../test/helpers/spec-sections.ts';
 
-export function auditCorpus(root) {
-  const { draft, fixtures } = loadCorpus(root);
+export function auditCorpus(root, expectedForms) {
+  const { draft, fixtures } = loadCorpus(root, expectedForms);
   const parsed = parse(draft, { strict: true });
   assert.equal(parsed.status, 'ok', JSON.stringify(parsed.diagnostics));
   const headings = new Map();

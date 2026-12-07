@@ -74,7 +74,7 @@ export function countInlineMath(cases: readonly Fixture[]): number {
   return cases.filter(record => record.id.startsWith('math.inline')).length;
 }
 
-export function loadCorpus(root = repository) {
+export function loadCorpus(root = repository, expectedForms?: readonly string[]) {
   const draft = decodeSource(readFileSync(new URL('prototype/spec-pilot/spec.md', root)));
   if (typeof draft !== 'string') throw new Error(draft.message);
   const { validateRecord, validId } = readCaseSchema(root);
@@ -105,7 +105,7 @@ export function loadCorpus(root = repository) {
     throw new Error(`${example.id} (lines ${example.firstLine}-${example.lastLine}): specification example without a record`);
   }
   assert.equal(fixtures.size, manifest.caseCount, 'manifest caseCount mismatch');
-  const { rules } = readSpecRules(draft);
+  const { rules } = readSpecRules(draft, expectedForms);
   const covered = new Set<string>();
   for (const fixture of fixtures.values()) {
     for (const rule of fixture.rules ?? []) {

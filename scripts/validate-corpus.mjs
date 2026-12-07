@@ -9,9 +9,9 @@ function checkLines(text, label) {
   assert.ok(text.endsWith('\n'), `${label} must end in LF`);
 }
 
-export function validateCorpus(root) {
+export function validateCorpus(root, expectedForms) {
   // Loading checks each authored record against case.schema.json before the join.
-  const corpus = loadCorpus(root);
+  const corpus = loadCorpus(root, expectedForms);
   for (const [group, cases] of corpus.families) {
     for (const item of cases) {
       if (Array.isArray(item.input)) {

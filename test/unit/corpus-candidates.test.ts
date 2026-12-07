@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { loadCorpus, manifestPath, readManifest } from '../helpers/corpus.ts';
-import { sampleCorpus } from '../helpers/sample-corpus.ts';
+import { loadCorpus } from '../helpers/corpus.ts';
+import { temporaryCorpusRoot } from '../helpers/sample-corpus.ts';
 
 const repo = new URL('../../', import.meta.url);
 
@@ -22,17 +22,14 @@ test('authored candidates and triage records carry section and input', () => {
 });
 
 test('triage and promotion carry the same section and input into the family', t => {
-  const root = sampleCorpus(t, [], '', 'math');
-  const manifest = readManifest(root);
-  manifest.files[0]!.inlineCases = 0;
-  writeFileSync(new URL(manifestPath, root), JSON.stringify(manifest));
+  const root = temporaryCorpusRoot(t);
+  // Triage writes beside its own source tree. Run it on a disposable candidate pool.
+  const triage = 'scripts/triage-candidates.ts';
+  for (const path of [triage, 'src/', 'data/', 'test/fixtures/', 'prototype/spec-pilot/spec.md']) {
+    cpSync(new URL(path, repo), new URL(path, root), { recursive: true });
+  }
   const directory = new URL('test/corpus-candidates/', root);
   mkdirSync(directory);
-  // Triage writes beside its own source tree. Run it on a disposable candidate pool.
-  mkdirSync(new URL('scripts/', root));
-  const triage = 'scripts/triage-candidates.ts';
-  copyFileSync(new URL(triage, repo), new URL(triage, root));
-  for (const path of ['src/', 'data/']) cpSync(new URL(path, repo), new URL(path, root), { recursive: true });
 
   const areas = ['inline', 'block', 'boundary'];
   const candidates = Array.from({ length: 20 }, (_, i) => ({

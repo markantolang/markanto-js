@@ -63,19 +63,34 @@ test('the rule reader locates every ordered item, table row and EBNF fence in th
   assert.deepEqual(readSpecRules(draft).forms, expected.sort((a, b) => a.line - b.line));
 });
 
+function checkBracketLabel(id: string, reading: string): void {
+  if (reading.endsWith(" (a wrapper's content):")) return;
+  // These two examples have prose readings without a parenthesized label.
+  if ((id === 'inline.label.code-with-reference' || id === 'inline.label.wrapper-bounds-caret') &&
+      reading.endsWith('.') && !reading.includes(' (')) return;
+  const steps = /\(rules? (\d+(?: and \d+)*)\):$/u.exec(reading);
+  if (!steps) throw new Error(`${id}: unreadable example label: ${reading}`);
+  for (const step of steps[1]!.split(' and ')) {
+    assert.ok(fixtures.get(id)?.rules?.some(rule => rule.startsWith(`10.5.1/step-${step}/`)),
+      `${id}: missing citation for labelled step ${step}`);
+  }
+}
+
 test('each labelled bracket example cites the steps named in the draft', () => {
   const lines = draft.split('\n');
-  let labelled = 0;
   for (const example of examples.filter(example => sectionOf(example) === '10.5.1')) {
-    const steps = /\(rules? (\d+(?: and \d+)*)\):$/u.exec(lines[example.firstLine - 3]!);
-    if (!steps) continue;
-    labelled++;
-    for (const step of steps[1]!.split(' and ')) {
-      assert.ok(fixtures.get(example.id)?.rules?.some(rule => rule.startsWith(`10.5.1/step-${step}/`)),
-        `${example.id}: missing citation for labelled step ${step}`);
-    }
+    checkBracketLabel(example.id, lines[example.firstLine - 3]!);
   }
-  assert.equal(labelled, 13);
+});
+
+test('a new bracket example with an unreadable label fails by name', () => {
+  for (const [id, reading] of [
+    ['inline.label.new', 'A link (step five):'],
+    ['inline.label.new', 'Decided by step five.'],
+    ['inline.label.wrapper-bounds-caret', 'A link (step five).'],
+  ] as const) {
+    assert.throws(() => checkBracketLabel(id, reading), { message: `${id}: unreadable example label: ${reading}` });
+  }
 });
 
 test('the specification is strict-valid and formats byte-identically', () => {
