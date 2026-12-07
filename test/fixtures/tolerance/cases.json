@@ -2437,6 +2437,9 @@
     {
       "id": "tolerance.child.ordered-5-invalid",
       "section": "9.4, 9.13",
+      "rules": [
+        "9.13/no.-3/9-3"
+      ],
       "input": "1. A\n     - B\n",
       "expect": {
         "normal": {
@@ -3810,6 +3813,9 @@
     {
       "id": "tolerance.base.ordered.child-3.text-2",
       "section": "9.8, 9.9",
+      "rules": [
+        "9.8/after-1/text-two-spaces"
+      ],
       "input": "1. A\n   - B\n\n  text\n",
       "expect": {
         "normal": {
@@ -3886,6 +3892,9 @@
     {
       "id": "tolerance.base.ordered.child-3.text-3",
       "section": "9.8, 9.9",
+      "rules": [
+        "9.8/after-2/text-three"
+      ],
       "input": "1. A\n   - B\n\n   text\n",
       "expect": {
         "normal": {
@@ -4038,6 +4047,9 @@
     {
       "id": "tolerance.base.ordered.child-3.text-5",
       "section": "9.8, 9.9",
+      "rules": [
+        "9.8/after-3/text-five"
+      ],
       "input": "1. A\n   - B\n\n     text\n",
       "expect": {
         "normal": {
@@ -6800,6 +6812,9 @@
     {
       "id": "tolerance.tab.paragraph-advisory",
       "section": "7.4, 1.2",
+      "rules": [
+        "7.8/surface-1/an-ordinary-paragraph-s"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -6970,6 +6985,9 @@
     {
       "id": "tolerance.tab.list-marker-invalid",
       "section": "7.4, 9.13",
+      "rules": [
+        "9.13/no.-5/9-5"
+      ],
       "input": "\t- item\n",
       "expect": {
         "normal": {

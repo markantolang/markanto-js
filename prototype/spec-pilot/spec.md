@@ -260,7 +260,9 @@ number and order of diagnostics free.
 For each mode that accepts, parse the formatter's output in strict mode.
 It must have the same semantic AST as the original parse and format again
 to the same bytes (7.2). These checks assume operations complete within their
-resource budgets (7.5).
+resource budgets (7.5). The corpus supplement supplies the deciding sections,
+any rule identifiers, the exact diagnostics in each mode and, for an
+accepting example, its semantic AST.
 
 ```markanto-example
 inline.tag-like.warns
@@ -3282,17 +3284,17 @@ Character classes:
 
 **Opener** — delimiter `D` at position `i` is a valid opener if:
 
-1. The character *after* `D` is not S (no whitespace, not line end).
-2. The character *before* `D` is S or P — **not** W. (Prevents `mc**2` as a
+- The character *after* `D` is not S (no whitespace, not line end).
+- The character *before* `D` is S or P — **not** W. (Prevents `mc**2` as a
   strong opener.)
 
 **Closer** — delimiter `D` at position `i` is a valid closer if:
 
-1. The character *before* `D` is not S (no whitespace, not line start).
-2. The character *after* `D` is S or P — **not** W. (Prevents `mc**2` as a
+- The character *before* `D` is not S (no whitespace, not line start).
+- The character *after* `D` is S or P — **not** W. (Prevents `mc**2` as a
   strong closer.)
-3. A matching opener exists.
-4. The content between opener and closer is not empty.
+- A matching opener exists.
+- The content between opener and closer is not empty.
 
 Formally:
 
@@ -3840,8 +3842,8 @@ open brackets of 10.5.1; a table cell is such a sequence (12.3).
 1. The opening bracket of a link or image of the tree is added to the list;
   its `](` takes it out.
 2. A `[` of Text is added to the list.
-3. A `]` of Text is written `\]` where, written plain, it would answer a
-  bracket that it does not answer in the tree: where the last bracket of the
+3. Write the closing bracket `]` of Text as `\]` where, written plain, it would
+  answer a bracket that it does not answer in the tree: where the last bracket of the
   list is the opening bracket of a link or image of the tree; and directly
   before `(` while a bracket is open in its sequence, or in a wrapper's
   content in one around it. Where the content of a paragraph or of a

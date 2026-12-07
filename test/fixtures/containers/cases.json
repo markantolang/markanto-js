@@ -43,6 +43,9 @@
     {
       "id": "container.fenced.titled",
       "section": "2.7",
+      "rules": [
+        "15.2/fencedOpen"
+      ],
       "input": "::: Warning Read this\nContent.\n:::\n",
       "expect": {
         "normal": {
@@ -111,6 +114,9 @@
     {
       "id": "container.lined.titled",
       "section": "2.7",
+      "rules": [
+        "15.2/linedHead"
+      ],
       "input": "Exkurs Es geht um Sprache\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
@@ -294,6 +300,10 @@
     {
       "id": "container.fenced.long-normalizes",
       "section": "2.7.3",
+      "rules": [
+        "2.7.3/fencedFence",
+        "15.2/fencedFence"
+      ],
       "input": ":::: Warning\nContent.\n::::\n",
       "expect": {
         "normal": {
@@ -314,6 +324,10 @@
     {
       "id": "container.lined.long-normalizes",
       "section": "2.7.3",
+      "rules": [
+        "2.7.3/linedFence",
+        "15.2/linedFence"
+      ],
       "input": "Exkurs\n____\n\nContent.\n____\n",
       "expect": {
         "normal": {
@@ -2774,6 +2788,9 @@
     {
       "id": "containers.fenced.grid-marker-in-multiline-inline-code-literal",
       "section": "2.7.7",
+      "rules": [
+        "10.9/codeChar"
+      ],
       "input": "::: X\n`a\n--\nb`\n:::\n",
       "expect": {
         "normal": { "valid": true, "canonical": "::: X\n`a -- b`\n:::\n" },
@@ -3331,6 +3348,9 @@
     {
       "id": "container.lined.body-last-line-adjacent-to-closer",
       "section": "2.7",
+      "rules": [
+        "15.1/step-1/active-literal-fenced-closer"
+      ],
       "expect": {
         "normal": {},
         "strict": {}

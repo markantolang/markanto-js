@@ -235,6 +235,10 @@
     {
       "id": "resource.kind.case-invalid",
       "section": "4.4",
+      "rules": [
+        "4.1/mKind",
+        "15.3/mKind"
+      ],
       "input": "<m Video>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
@@ -311,6 +315,9 @@
     {
       "id": "resource.attr.unknown-invalid",
       "section": "4.6",
+      "rules": [
+        "4.7/key"
+      ],
       "input": "<m video width=640>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
@@ -413,6 +420,9 @@
     {
       "id": "resource.attr.download-group-invalid",
       "section": "4.6",
+      "rules": [
+        "4.6/context-4/download"
+      ],
       "input": "<m download group=docs>[File](file.zip)</m>\n",
       "expect": {
         "normal": {
@@ -438,6 +448,9 @@
     {
       "id": "resource.attr.order-normalizes",
       "section": "4.7",
+      "rules": [
+        "4.7/step-2/bare-core-attributes-sorted"
+      ],
       "input": "<m video preview=poster.jpg group=trip lang=DE>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
@@ -458,6 +471,10 @@
     {
       "id": "resource.attr.quote-removal",
       "section": "4.7",
+      "rules": [
+        "4.7/value",
+        "15.4/value"
+      ],
       "input": "<m data-label=\"simple\">Text</m>\n",
       "expect": {
         "normal": {
@@ -478,6 +495,9 @@
     {
       "id": "resource.metadata.data-underscore-key",
       "section": "4.7",
+      "rules": [
+        "4.7/name"
+      ],
       "input": "<m data-role_name=term>Text</m>\n",
       "expect": {
         "normal": {
@@ -493,6 +513,9 @@
     {
       "id": "resource.metadata.data-digit-after-start",
       "section": "4.7",
+      "rules": [
+        "4.7/nameChar"
+      ],
       "input": "<m data-x2=v>Text</m>\n",
       "expect": {
         "normal": {
@@ -508,6 +531,9 @@
     {
       "id": "resource.metadata.data-digit-start-invalid",
       "section": "4.7",
+      "rules": [
+        "4.7/nameStart"
+      ],
       "input": "<m data-2x=v>Text</m>\n",
       "expect": {
         "normal": {
@@ -533,6 +559,9 @@
     {
       "id": "resource.attr.empty-quoted",
       "section": "4.7",
+      "rules": [
+        "4.7/quotedValue"
+      ],
       "input": "<m data-note=\"\">Text</m>\n",
       "expect": {
         "normal": {
@@ -548,6 +577,9 @@
     {
       "id": "resource.attr.quoted-quote-escape",
       "section": "4.7",
+      "rules": [
+        "4.7/escape"
+      ],
       "input": "<m data-label=\"a\\\"b\">Text</m>\n",
       "expect": {
         "normal": {
@@ -563,6 +595,9 @@
     {
       "id": "resource.attr.quoted-backslash-escape",
       "section": "4.7",
+      "rules": [
+        "15.4/quotedValue"
+      ],
       "input": "<m data-path=\"a\\\\b\">Text</m>\n",
       "expect": {
         "normal": {
@@ -638,6 +673,9 @@
     {
       "id": "resource.attr.image-preview-invalid",
       "section": "4.6",
+      "rules": [
+        "4.6/context-2/image-in-kindless-m"
+      ],
       "input": "<m preview=poster.jpg>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
@@ -663,6 +701,9 @@
     {
       "id": "resource.attr.generic-group-invalid",
       "section": "4.6",
+      "rules": [
+        "4.6/context-1/generic-kindless-m"
+      ],
       "input": "<m group=x>Text</m>\n",
       "expect": {
         "normal": {
@@ -738,6 +779,11 @@
     {
       "id": "resource.video.all-attrs-canonical",
       "section": "4.6",
+      "rules": [
+        "4.1/mOpen",
+        "4.7/coreKey",
+        "15.3/mOpen"
+      ],
       "input": "<m video group=trip lang=de preview=poster.jpg data-role=hero>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
@@ -1226,6 +1272,9 @@
     {
       "id": "resources.attr.data-order-normalizes",
       "section": "4.7",
+      "rules": [
+        "4.7/step-3/data-attributes-sorted-by"
+      ],
       "input": "<m data-z=1 data-a=2>Text</m>\n",
       "expect": {
         "normal": {
@@ -1520,6 +1569,9 @@
     {
       "id": "resources.attr.bare-value-equals",
       "section": "4.7",
+      "rules": [
+        "4.7/bareChar"
+      ],
       "input": "<m data-x=a=b>Text</m>\n",
       "expect": {
         "normal": {
@@ -1600,6 +1652,9 @@
     {
       "id": "resources.attr.lang-data-mix",
       "section": "4.2",
+      "rules": [
+        "4.7/dataKey"
+      ],
       "input": "<m lang=en data-role=term>Text</m>\n",
       "expect": {
         "normal": {
@@ -1641,6 +1696,10 @@
     {
       "id": "resources.attr.preview-quoted-space",
       "section": "4.6",
+      "rules": [
+        "4.6/context-3/video-audio-embed",
+        "4.7/quotedChar"
+      ],
       "input": "<m video preview=\"poster image.jpg\">[V](v.mp4)</m>\n",
       "expect": {
         "normal": {
@@ -1716,6 +1775,119 @@
         }
       },
       "notes": "A kindless <m> around an image must carry at least one attribute (§4.2, §4.3); an attribute-free wrapper adds no semantics."
+    },
+    {
+      "id": "resource.attr.tab-separator",
+      "section": "4.1",
+      "rules": [
+        "4.1/S"
+      ],
+      "input": "<m lang=\"en\"\tdata-x=1>x</m>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "resource.kind.after-attribute-invalid",
+      "section": "4.1, 4.7",
+      "rules": [
+        "4.7/step-1/mkind-if-present"
+      ],
+      "input": "<m lang=en video>[V](v)</m>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "resource.attr.missing-equals",
+      "section": "4.7, 15.4",
+      "rules": [
+        "4.7/attribute",
+        "15.4/attribute"
+      ],
+      "input": "<m lang \"en\">x</m>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "resource.attr.empty-bare-invalid",
+      "section": "4.7",
+      "rules": [
+        "4.7/bareValue"
+      ],
+      "input": "<m data-x=>x</m>\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -65,6 +65,9 @@
     {
       "id": "footnote.missing-definition-invalid",
       "section": "11.3",
+      "rules": [
+        "7.3/step-7/validate-semantics-separately-from"
+      ],
       "input": "Text.[^missing]\n",
       "expect": {
         "normal": {
@@ -90,6 +93,9 @@
     {
       "id": "footnote.unused-definition-warning",
       "section": "11.3",
+      "rules": [
+        "7.8/surface-5/a-footnote-definition-that"
+      ],
       "input": "Text.\n\n[^unused]: Note.\n",
       "expect": {
         "normal": {
@@ -300,6 +306,9 @@
     {
       "id": "footnote.unused-ascii-order-normalizes",
       "section": "11.7",
+      "rules": [
+        "11.7/step-2/unreferenced-definitions-ascending-lexicographic"
+      ],
       "input": "Text.\n\n[^a]: lower.\n[^_]: underscore.\n[^A]: upper.\n[^0]: digit.\n[^-]: dash.\n",
       "expect": {
         "normal": {
@@ -1083,6 +1092,9 @@
     {
       "id": "footnotes.order.referenced-first",
       "section": "11.7",
+      "rules": [
+        "11.7/step-1/referenced-definitions-in-order"
+      ],
       "input": "B[^b] A[^a]\n\n[^a]: A.\n[^b]: B.\n",
       "expect": {
         "normal": {
@@ -1562,6 +1574,10 @@
     {
       "id": "footnotes.reference.after-exclamation",
       "section": "10.5.1",
+      "rules": [
+        "10.4/step-4/footnote-references-and-other",
+        "10.5.1/step-2/identifier-not-directly-followed"
+      ],
       "input": "x ![^n] y\n\n[^n]: note\n",
       "expect": {
         "normal": {

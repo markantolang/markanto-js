@@ -89,7 +89,7 @@ function rejectingKeywords(root: unknown): Set<string> {
           constraints.add(at);
           break;
         case 'type': case 'required': case 'minLength': case 'pattern': case 'minimum': case 'maximum':
-        case 'const': case 'enum': case 'not': constraints.add(at); break;
+        case 'minItems': case 'uniqueItems': case 'const': case 'enum': case 'not': constraints.add(at); break;
         default: throw new Error('unclassified schema keyword ' + at);
       }
     }
@@ -111,6 +111,11 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/properties/section/type': { ...complete, section: 1 },
     '#/properties/section/minLength': { ...complete, section: '' },
     '#/properties/section/pattern': { ...complete, section: 'two' },
+    '#/properties/rules/type': { ...complete, rules: '4.1/mOpen' },
+    '#/properties/rules/minItems': { ...supplement, rules: [] },
+    '#/properties/rules/uniqueItems': { ...complete, rules: ['4.1/mOpen', '4.1/mOpen'] },
+    '#/properties/rules/items/type': { ...supplement, rules: [42] },
+    '#/properties/rules/items/pattern': { ...complete, rules: ['4.1'] },
     '#/properties/input/oneOf': { ...complete, input: false },
     '#/properties/input/oneOf/0/type': { ...complete, input: 42 },
     '#/properties/input/oneOf/1/type': { ...complete, input: {} },
@@ -250,4 +255,23 @@ test('the draft scanner and record validator use the schema from the corpus root
   const properties = { ...schema.properties, id: { type: 'string', pattern: '^two words$' } };
   writeFileSync(new URL(caseSchemaPath, root), JSON.stringify({ ...schema, properties }));
   assert.ok(loadCorpus(root).fixtures.has(otherId));
+});
+
+test('both record forms retain their rule citations and swapping procedure steps breaks rule coverage', t => {
+  const section = '12.3.1';
+  const first = `${section}/step-1/read-the-first-line`;
+  const second = `${section}/step-2/check-the-next-line`;
+  const header = '#### 12.3.1 Recognition and extent\n\n';
+  const procedure = '1. Read the first line.\n2. Check the next line.\n';
+  const records = [{ ...complete, id: 'other', section, rules: [first] }, { ...supplement, section, rules: [second] }];
+  const source = header + procedure + '\n' + draft;
+  const { fixtures } = readSample(t, records, source);
+  assert.deepEqual(fixtures.get('other')?.rules, [first]);
+  assert.deepEqual(fixtures.get(id)?.rules, [second]);
+
+  const swapped = '1. Check the next line.\n2. Read the first line.\n';
+  assert.throws(() => readSample(t, records, source.replace(procedure, swapped)),
+    { message: 'other: unknown specification rule ' + first });
+  assert.throws(() => readSample(t, [records[0], { ...supplement, section }], source),
+    { message: `${second}: no citing case (cases citing section ${section}: other, ${id})` });
 });

@@ -622,6 +622,9 @@
     {
       "id": "block.code.final-blank-line-preserved",
       "section": "2.4",
+      "rules": [
+        "7.3/step-1/read-the-physical-line"
+      ],
       "input": "```\nline\n\n```\n",
       "expect": {
         "normal": {
@@ -967,6 +970,9 @@
     {
       "id": "block.priority.block-id-after-list",
       "section": "5.1",
+      "rules": [
+        "15.1/step-3/a-legal-context-dependent"
+      ],
       "input": "- item\n{#list-id}\n",
       "expect": {
         "normal": {
@@ -1642,6 +1648,9 @@
     {
       "id": "block.setext.dash-after-blank-is-break",
       "section": "2.1, 2.2",
+      "rules": [
+        "15.1/step-2/blank-line"
+      ],
       "input": "Para.\n\n---\n",
       "expect": {
         "normal": {
@@ -1766,6 +1775,9 @@
     {
       "id": "block.priority.hr-vs-list-item",
       "section": "15.1",
+      "rules": [
+        "15.1/step-8/thematic-break"
+      ],
       "input": "- ---\n",
       "expect": {
         "normal": {

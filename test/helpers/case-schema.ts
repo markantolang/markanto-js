@@ -8,6 +8,7 @@ import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 interface CaseFields {
   id: string;
   section: string;
+  rules?: string[];
   semanticAst?: Document;
   notes?: string;
 }
@@ -115,6 +116,18 @@ function compile(root: Record<string, unknown>) {
           });
           break;
         }
+        case 'minItems':
+          assert.ok(typeof operand === 'number' && Number.isInteger(operand) && operand >= 0, key);
+          checks.push(rule(value => !Array.isArray(value) || value.length >= operand, `requires at least ${operand} items [${at}]`));
+          break;
+        case 'uniqueItems':
+          assert.equal(typeof operand, 'boolean', key);
+          checks.push(rule(value => {
+            if (!operand || !Array.isArray(value)) return true;
+            if (value.every(item => typeof item === 'string')) return new Set(value).size === value.length;
+            return value.every((item, index) => value.findIndex(other => isDeepStrictEqual(item, other)) === index);
+          }, `requires unique items [${at}]`));
+          break;
         case 'items': {
           const check = build(operand, at);
           checks.push((value, path) => {

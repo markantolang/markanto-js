@@ -177,6 +177,9 @@
     {
       "id": "table.align-left",
       "section": "12.4",
+      "rules": [
+        "12.3.1/colons-2/left"
+      ],
       "input": "| A |\n| :--- |\n| x |\n",
       "expect": {
         "normal": {
@@ -192,6 +195,9 @@
     {
       "id": "table.align-center",
       "section": "12.4",
+      "rules": [
+        "12.3.1/colons-4/both"
+      ],
       "input": "| A |\n| :---: |\n| x |\n",
       "expect": {
         "normal": {
@@ -207,6 +213,9 @@
     {
       "id": "table.align-right",
       "section": "12.4",
+      "rules": [
+        "12.3.1/colons-3/right"
+      ],
       "input": "| A |\n| ---: |\n| x |\n",
       "expect": {
         "normal": {
@@ -2619,6 +2628,9 @@
     {
       "id": "tables.cell.escaped-pipe-in-bare-attribute",
       "section": "12.4",
+      "rules": [
+        "12.3.2/carrier-3/bare-mib-attribute"
+      ],
       "input": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n",
       "expect": {
         "normal": {
@@ -3926,6 +3938,9 @@
     {
       "id": "table.delimiter.cut-code-in-header",
       "section": "12.3",
+      "rules": [
+        "12.3.2/step-4/end-all-inline-state"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -4262,6 +4277,9 @@
     {
       "id": "table.delimiter.paired-backslashes",
       "section": "12.3",
+      "rules": [
+        "12.3.2/step-2/cut-at-each-exposed"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -4543,6 +4561,9 @@
     {
       "id": "table.cell.paired-backslash-in-link-text",
       "section": "12.3",
+      "rules": [
+        "12.3.2/carrier-1/text-including-labels-and"
+      ],
       "input": "| a\\\\\\|b | [a\\\\\\|b](u) |\n| --- | --- |\n",
       "expect": {
         "normal": {
@@ -4601,6 +4622,10 @@
     {
       "id": "table.cell.paired-backslash-in-target-and-title",
       "section": "12.3",
+      "rules": [
+        "12.3.2/step-5/to-write-first-spell",
+        "12.3.2/carrier-2/direct-destination-and-title"
+      ],
       "input": "| [x](a\\\\\\|b \"c\\\\\\|d\") |\n| --- |\n",
       "expect": {
         "normal": {
@@ -4687,6 +4712,9 @@
     {
       "id": "table.confirmation.list-before-alignment",
       "section": "12.3",
+      "rules": [
+        "15.1/step-9/quote-list-footnote-structural"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -4737,6 +4765,10 @@
     {
       "id": "table.owner.quote-level",
       "section": "3.10.4, 12.3.1",
+      "rules": [
+        "7.3/step-2/determine-current-container-list",
+        "12.3.1/step-1/establish-the-owner-and"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4975,6 +5007,9 @@
     {
       "id": "table.confirmation.lined-title",
       "section": "2.7.5, 12.3.1",
+      "rules": [
+        "15.1/step-4/confirmed-lined-container-anonymous"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -5060,6 +5095,9 @@
     {
       "id": "table.confirmation.resource",
       "section": "4.3, 12.3.1",
+      "rules": [
+        "15.1/step-10/confirmed-table-only-when"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -5112,6 +5150,9 @@
     {
       "id": "table.confirmation.pipe-free-header",
       "section": "12.3.1",
+      "rules": [
+        "15.1/step-12/paragraph"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -5194,6 +5235,9 @@
     {
       "id": "table.confirmation.empty-header",
       "section": "12.3.1, 12.3.2",
+      "rules": [
+        "12.3.1/colons-1/neither"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -5459,6 +5503,9 @@
     {
       "id": "table.confirmation.list-like-separator",
       "section": "9.3, 12.3.1",
+      "rules": [
+        "12.3.1/step-3/inspect-only-the-next"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -5511,6 +5558,9 @@
     {
       "id": "table.confirmation.malformed-marker",
       "section": "12.3.1",
+      "rules": [
+        "12.3.1/step-4/if-either-line-fails"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -5937,6 +5987,9 @@
     {
       "id": "table.body.container",
       "section": "2.7.2, 12.3.1",
+      "rules": [
+        "15.1/step-5/fenced-container"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -5996,6 +6049,9 @@
     {
       "id": "table.body.resource",
       "section": "4.3, 12.3.1",
+      "rules": [
+        "15.1/step-11/standalone-block-resource"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -6621,6 +6677,9 @@
     {
       "id": "table.body.separator-as-data",
       "section": "12.3.1",
+      "rules": [
+        "12.3.1/step-5/for-each-further-line"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -6678,6 +6737,9 @@
     {
       "id": "table.owner.attribution",
       "section": "3.17, 12.3.1",
+      "rules": [
+        "12.3.1/step-6/leave-the-first-declined"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -6902,6 +6964,9 @@
     {
       "id": "table.cell.entities",
       "section": "10.8.1, 12.3.2",
+      "rules": [
+        "12.3.2/step-3/trim-unicode-edge-whitespace"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -6964,6 +7029,9 @@
     {
       "id": "table.cell.backslash-before-pipe-code",
       "section": "12.3.2",
+      "rules": [
+        "12.3.2/carrier-4/code-inline-math-url"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -7094,6 +7162,10 @@
     {
       "id": "table.confirmation.heading",
       "section": "2.1, 12.3.1",
+      "rules": [
+        "12.3.1/step-2/apply-steps-1-through",
+        "15.1/step-7/atx-heading"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -7134,6 +7206,9 @@
     {
       "id": "table.indent.four-spaces",
       "section": "12.3.2",
+      "rules": [
+        "12.3.2/step-1/discard-trailing-ascii-spaces"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [

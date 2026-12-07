@@ -11,7 +11,7 @@ import { sectionNumbers, specificationHeadings } from '../helpers/spec-sections.
 const { validId } = readCaseSchema(new URL('../../', import.meta.url));
 const extractExamples = (source: string) => scan(source, validId);
 
-const { draft, examples, fixtures } = loadCorpus();
+const { draft, examples, fixtures, rules } = loadCorpus();
 
 function runExample(example: SpecExample, section: string, read = parse): string[] {
   return compareExample(example, fixtures.get(example.id)!.semanticAst, section, read);
@@ -31,6 +31,16 @@ function sectionOf(example: SpecExample): string {
   const heading = headings.find(heading => heading.line < example.firstLine);
   return heading ? heading.section ?? `heading on line ${heading.line}` : 'preamble';
 }
+
+test('the draft supplies the reviewed count of each rule form', () => {
+  const counts = { steps: 0, productions: 0, rows: 0 };
+  for (const id of rules) {
+    if (id.includes('/step-')) counts.steps += 1;
+    else if (id.split('/').length === 2) counts.productions += 1;
+    else counts.rows += 1;
+  }
+  assert.deepEqual(counts, { steps: 64, productions: 36, rows: 46 });
+});
 
 test('the specification is strict-valid and formats byte-identically', () => {
   const formatted = format(parsed.document);

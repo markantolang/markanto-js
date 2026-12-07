@@ -110,6 +110,9 @@
     {
       "id": "inline.code.backtick-content",
       "section": "10.9",
+      "rules": [
+        "10.9/backtickRun"
+      ],
       "input": "``code with ` backtick``\n",
       "expect": {
         "normal": {
@@ -206,6 +209,9 @@
     {
       "id": "inline.escape.unknown-backslash-literal",
       "section": "10.8",
+      "rules": [
+        "10.12/no.-5/10-5"
+      ],
       "input": "\\q\n",
       "expect": {
         "normal": {
@@ -637,6 +643,9 @@
     {
       "id": "inline.unclosed-em-literal",
       "section": "10.10",
+      "rules": [
+        "10.12/no.-1/10-1"
+      ],
       "input": "*no end\n",
       "expect": {
         "normal": {
@@ -704,6 +713,9 @@
     {
       "id": "inline.unclosed.insert-preincrement-literal",
       "section": "10.10",
+      "rules": [
+        "10.12/no.-8/10-9"
+      ],
       "input": "++i is preincrement\n",
       "expect": {
         "normal": { "valid": true, "canonical": "\\++i is preincrement\n" },
@@ -718,6 +730,9 @@
     {
       "id": "inline.underscore-intraword-literal",
       "section": "10.11",
+      "rules": [
+        "10.4/step-7/ordinary-text"
+      ],
       "input": "x_y_z mid-word\n",
       "expect": {
         "normal": { "valid": true, "canonical": "x_y_z mid-word\n" },
@@ -732,6 +747,9 @@
     {
       "id": "inline.unclosed-code-invalid",
       "section": "10.9",
+      "rules": [
+        "10.12/no.-4/10-4"
+      ],
       "input": "`no end\n",
       "expect": {
         "normal": {
@@ -1078,6 +1096,9 @@
     {
       "id": "inline.same-kind-direct-nesting-invalid",
       "section": "10.12",
+      "rules": [
+        "10.12/no.-7/10-7"
+      ],
       "input": "**a **b** c**\n",
       "expect": {
         "normal": {
@@ -1133,6 +1154,9 @@
     {
       "id": "inline.autolink.bare-trailing-dot",
       "section": "13.2a",
+      "rules": [
+        "13.2a/step-1/trailing-punctuation-repeatedly-split"
+      ],
       "input": "See https://example.org.\n",
       "expect": {
         "normal": {
@@ -1173,6 +1197,9 @@
     {
       "id": "inline.autolink.bare-extra-paren",
       "section": "13.2a",
+      "rules": [
+        "13.2a/step-2/parentheses-if-the-remaining"
+      ],
       "input": "https://example.org/a(b))\n",
       "expect": {
         "normal": {
@@ -1303,6 +1330,9 @@
     {
       "id": "inline.definition-like.warns",
       "section": "10.5",
+      "rules": [
+        "7.8/surface-4/a-paragraph-that-begins"
+      ],
       "input": "[docs]: https://example.org\n",
       "expect": {
         "normal": {
@@ -1680,6 +1710,9 @@
     {
       "id": "inline.autolink.bare-entitylike-semicolon",
       "section": "13.2a",
+      "rules": [
+        "13.2a/step-3/entity-like-semicolon-if"
+      ],
       "input": "See https://example.org/x&hl;\n",
       "expect": {
         "normal": {
@@ -1754,6 +1787,9 @@
     {
       "id": "inline.deletion-sub.stack-aware",
       "section": "10.4",
+      "rules": [
+        "10.4/step-5/defined-multi-character-inline"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -1791,6 +1827,9 @@
     {
       "id": "inline.deletion-sub.line-start-is-fence",
       "section": "2.4, 10.11, 15.1",
+      "rules": [
+        "15.1/step-6/code-math-fence-or"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -2539,6 +2578,9 @@
     {
       "id": "inline.link.empty-label-invalid",
       "section": "10.5.1",
+      "rules": [
+        "10.12/no.-3/10-3"
+      ],
       "input": "[](https://example.org)\n",
       "expect": {
         "normal": {
@@ -2895,6 +2937,10 @@
     {
       "id": "inline.code.priority-over-em",
       "section": "10.4",
+      "rules": [
+        "10.4/step-1/escapes-and-code-spans",
+        "10.9/inlineCode"
+      ],
       "input": "`*not em*`\n",
       "expect": {
         "normal": {
@@ -3486,6 +3532,9 @@
     {
       "id": "inline.tag-like.warns",
       "section": "10.4",
+      "rules": [
+        "7.8/surface-3/tag-like-spelling-in"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -3872,6 +3921,9 @@
     {
       "id": "inline.code.double-empty-invalid",
       "section": "10.9",
+      "rules": [
+        "10.9/codeContent"
+      ],
       "input": "`` ``\n",
       "expect": {
         "normal": {
@@ -3975,6 +4027,9 @@
     {
       "id": "inline.em.overlapping-invalid",
       "section": "10.12",
+      "rules": [
+        "10.12/no.-2/10-2"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -4329,6 +4384,9 @@
     {
       "id": "inline.label.code-close",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-1/a-token-that-binds"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4474,6 +4532,9 @@
     {
       "id": "inline.label.carets-in-links",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-5/or-begins-a-superscript"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4517,6 +4578,9 @@
     {
       "id": "inline.label.script-outside",
       "section": "10.5.1",
+      "rules": [
+        "10.4/step-6/single-character-emphasis-sup"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4544,6 +4608,9 @@
     {
       "id": "inline.label.complete-nested-image",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-3/or-whose-does-not"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4845,6 +4912,9 @@
     {
       "id": "inline.label.last-opener-commits",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-4/if-the-list-is"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4911,6 +4981,9 @@
     {
       "id": "inline.label.bare-url-stop",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-6/http-or-https-begins"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -4999,6 +5072,9 @@
     {
       "id": "inline.label.wrapper-hides-close",
       "section": "10.5.1",
+      "rules": [
+        "10.4/step-3/mib-wrappers-m-i"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -5070,6 +5146,9 @@
     {
       "id": "inline.escape.one-close",
       "section": "10.8",
+      "rules": [
+        "10.8/step-3/write-the-closing-bracket"
+      ],
       "input": "x [a] \\[b](u)\n",
       "expect": {
         "normal": {
@@ -5105,6 +5184,9 @@
     {
       "id": "inline.escape.several-openers",
       "section": "10.8",
+      "rules": [
+        "10.8/step-2/a-of-text-is"
+      ],
       "input": "\\[\\[\\[](\n",
       "expect": {
         "normal": {
@@ -5276,6 +5358,9 @@
     {
       "id": "inline.escape.before-unpaired-script",
       "section": "10.8",
+      "rules": [
+        "10.8/step-4/a-of-text-that"
+      ],
       "input": "\\[x](u)^]^\n",
       "expect": {
         "normal": {
@@ -5310,6 +5395,9 @@
     {
       "id": "inline.escape.footnote-caret",
       "section": "10.8",
+      "rules": [
+        "10.8/step-5/a-identifier-of-text"
+      ],
       "input": "\\[^n]\n",
       "expect": {
         "normal": {
@@ -6002,6 +6090,9 @@
     {
       "id": "inline.label.bracket-in-strong-wrapper",
       "section": "10.5.1",
+      "rules": [
+        "10.8/step-1/the-opening-bracket-of"
+      ],
       "expect": {
         "normal": {},
         "strict": {
@@ -6043,6 +6134,9 @@
     {
       "id": "inline.label.note-shaped-link",
       "section": "10.5.1, 11.4",
+      "rules": [
+        "10.4/step-2/complete-markdown-links-images"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -6144,6 +6238,9 @@
     {
       "id": "inline.label.emphasis-across-close",
       "section": "10.5, 10.10",
+      "rules": [
+        "10.5.1/step-7/anything-else-is-read"
+      ],
       "expect": {
         "normal": {},
         "strict": {

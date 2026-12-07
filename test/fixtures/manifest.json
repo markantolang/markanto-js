@@ -24,7 +24,7 @@
     {
       "path": "test/fixtures/lists/cases.json",
       "group": "lists",
-      "cases": 84
+      "cases": 86
     },
     {
       "path": "test/fixtures/math/cases.json",
@@ -35,12 +35,12 @@
     {
       "path": "test/fixtures/quotes/cases.json",
       "group": "quotes",
-      "cases": 52
+      "cases": 54
     },
     {
       "path": "test/fixtures/resources/cases.json",
       "group": "resources",
-      "cases": 64
+      "cases": 68
     },
     {
       "path": "test/fixtures/tables/cases.json",
@@ -58,5 +58,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 913
+  "caseCount": 921
 }
