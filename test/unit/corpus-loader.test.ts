@@ -102,6 +102,7 @@ test('every rejecting keyword in the case schema has a record failing at that ke
   const mode = (normal: unknown) => ({ ...complete, expect: { normal, strict: accepted } });
   const diagnostics = (values: unknown) => mode({ ...accepted, diagnostics: values });
   const rejected = { valid: false };
+  const sourceStart = { node: '#/children/0', line: 1, column: 3 };
   const witnesses: Record<string, unknown> = {
     '#/type': null,
     '#/additionalProperties': { ...complete, unexpected: 1 },
@@ -123,6 +124,14 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/$defs/byte/minimum': { ...complete, input: [-1] },
     '#/$defs/byte/maximum': { ...complete, input: [256] },
     '#/properties/semanticAst/type': { ...complete, semanticAst: [] },
+    '#/properties/sourceStart/type': { ...complete, sourceStart: [] },
+    '#/properties/sourceStart/required': { ...complete, sourceStart: { line: 1, column: 1 } },
+    '#/properties/sourceStart/additionalProperties': { ...complete, sourceStart: { ...sourceStart, offset: 0 } },
+    '#/properties/sourceStart/properties/node/type': { ...complete, sourceStart: { ...sourceStart, node: 1 } },
+    '#/properties/sourceStart/properties/node/pattern': { ...complete, sourceStart: { ...sourceStart, node: 'first' } },
+    '#/$defs/coordinate/type': { ...complete, sourceStart: { ...sourceStart, line: 1.5 } },
+    '#/$defs/coordinate/minimum': { ...complete, sourceStart: { ...sourceStart, column: 0 } },
+    '#/then/then/properties/sourceStart': { ...complete, sourceStart, expect: { normal: rejected, strict: rejected } },
     '#/properties/notes/type': { ...complete, notes: false },
     '#/then/then/not': { ...complete, semanticAst, expect: { normal: rejected, strict: rejected } },
     '#/$defs/complete/type': { ...complete, expect: null },
@@ -273,5 +282,17 @@ test('both record forms retain their rule citations and swapping procedure steps
   assert.throws(() => readSample(t, records, source.replace(procedure, swapped)),
     { message: 'other: unknown specification rule ' + first });
   assert.throws(() => readSample(t, [records[0], { ...supplement, section }], source),
-    { message: `${second}: no citing case (cases citing section ${section}: other, ${id})` });
+    { message: `${second}: no citing case` });
+});
+
+test('a numeric table row binds its description to the case and its section', t => {
+  const section = '10.12';
+  const rule = '10.12/no.-1/overlapping-tokens';
+  const record = { ...complete, section, rules: [rule] };
+  const source = '### 10.12 Errors\n\n| No. | Description |\n| --- | --- |\n| 10.2 | Overlapping tokens |\n';
+  readSample(t, [record], source);
+  assert.throws(() => readSample(t, [record], source.replace('Overlapping tokens', 'Empty table cells')),
+    { message: `${id}: unknown specification rule ${rule}` });
+  assert.throws(() => readSample(t, [{ ...record, section: '10' }], source),
+    { message: `${id}: cited rule ${rule} requires section ${section}` });
 });

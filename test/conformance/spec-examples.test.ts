@@ -6,6 +6,7 @@ import { readCaseSchema } from '../helpers/case-schema.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
 import { runExample as compareExample } from '../helpers/run-examples.ts';
 import { extractExamples as scan, type DiagnosticKind, type SpecExample } from '../helpers/spec-examples.ts';
+import { readSpecRules } from '../helpers/spec-rules.ts';
 import { sectionNumbers, specificationHeadings } from '../helpers/spec-sections.ts';
 
 const { validId } = readCaseSchema(new URL('../../', import.meta.url));
@@ -39,7 +40,42 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 64, productions: 36, rows: 46 });
+  assert.deepEqual(counts, { steps: 57, productions: 29, rows: 41 });
+});
+
+test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {
+  const physicalLine = (node: object) => {
+    const range = parsed.annotations.forNode(node)?.range;
+    assert.ok(range);
+    return range.start.line;
+  };
+  const expected: { kind: string; line: number; members: number[] }[] = [];
+  walkBlockScopes(parsed.document, block => {
+    const line = physicalLine(block);
+    if (block.type === 'list' && block.kind === 'ordered') {
+      expected.push({ kind: 'list', line, members: block.items.map(physicalLine) });
+    } else if (block.type === 'table') {
+      expected.push({ kind: 'table', line, members: block.body.map(physicalLine) });
+    } else if (block.type === 'codeBlock' && block.lang === 'ebnf') {
+      expected.push({ kind: 'ebnf', line, members: [] });
+    }
+  });
+  assert.deepEqual(readSpecRules(draft).forms, expected.sort((a, b) => a.line - b.line));
+});
+
+test('each labelled bracket example cites the steps named in the draft', () => {
+  const lines = draft.split('\n');
+  let labelled = 0;
+  for (const example of examples.filter(example => sectionOf(example) === '10.5.1')) {
+    const steps = /\(rules? (\d+(?: and \d+)*)\):$/u.exec(lines[example.firstLine - 3]!);
+    if (!steps) continue;
+    labelled++;
+    for (const step of steps[1]!.split(' and ')) {
+      assert.ok(fixtures.get(example.id)?.rules?.some(rule => rule.startsWith(`10.5.1/step-${step}/`)),
+        `${example.id}: missing citation for labelled step ${step}`);
+    }
+  }
+  assert.equal(labelled, 13);
 });
 
 test('the specification is strict-valid and formats byte-identically', () => {

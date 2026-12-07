@@ -23,6 +23,13 @@
     },
     "expect": {},
     "semanticAst": { "type": "object", "description": "A semantic document snapshot, checked by the AST validator." },
+    "sourceStart": {
+      "type": "object", "required": ["node", "line", "column"], "additionalProperties": false,
+      "properties": {
+        "node": { "type": "string", "pattern": "^#(?:/[A-Za-z0-9]+)*$" },
+        "line": { "$ref": "#/$defs/coordinate" }, "column": { "$ref": "#/$defs/coordinate" }
+      }
+    },
     "notes": { "type": "string" }
   },
   "if": { "required": ["input"] },
@@ -38,10 +45,11 @@
         }
       }
     },
-    "then": { "not": { "required": ["semanticAst"] } }
+    "then": { "not": { "required": ["semanticAst"] }, "properties": { "sourceStart": false } }
   },
   "else": { "properties": { "expect": { "$ref": "#/$defs/supplement" } } },
   "$defs": {
+    "coordinate": { "type": "integer", "minimum": 1 },
     "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
     "complete": {
       "type": "object",

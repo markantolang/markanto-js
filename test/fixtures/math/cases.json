@@ -123,9 +123,6 @@
     {
       "id": "math.inline.cross-line-invalid",
       "section": "14.2",
-      "rules": [
-        "10.12/no.-6/10-6"
-      ],
       "input": "The value is $`a\nb`$.\n",
       "expect": {
         "normal": {

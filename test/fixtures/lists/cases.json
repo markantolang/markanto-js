@@ -139,9 +139,9 @@
     },
     {
       "id": "list.level-jump-invalid",
-      "section": "9.4, 9.5",
+      "section": "9.4, 9.5, 9.13",
       "rules": [
-        "9.13/no.-4/9-4"
+        "9.13/no.-4/upward-level-jump-by"
       ],
       "input": "- One\n      - Too deep\n",
       "expect": {
@@ -394,9 +394,9 @@
     },
     {
       "id": "list.container-child-invalid",
-      "section": "9.8",
+      "section": "9.8, 9.13",
       "rules": [
-        "9.13/no.-7/9-7"
+        "9.13/no.-7/lined-or-fenced-container"
       ],
       "input": "- Intro\n\n  ::: Warning\n  Content.\n  :::\n",
       "expect": {
@@ -649,7 +649,7 @@
     },
     {
       "id": "list.structured.quote",
-      "section": "9.8",
+      "section": "9.8, 3.3",
       "rules": [
         "3.3/quoteLine"
       ],
@@ -998,7 +998,7 @@
       "id": "list.multi-space.only-spaces-invalid",
       "section": "9.3, 9.13",
       "rules": [
-        "9.13/no.-2/9-2"
+        "9.13/no.-2/empty-list-item-a"
       ],
       "input": "-   \n",
       "expect": {
@@ -1026,7 +1026,7 @@
       "id": "list.multi-space.no-space-invalid",
       "section": "9.3, 9.13",
       "rules": [
-        "9.13/no.-1/9-1"
+        "9.13/no.-1/no-space-after-the"
       ],
       "input": "-A\n",
       "expect": {
@@ -1077,9 +1077,9 @@
     },
     {
       "id": "list.definition.kind-switch",
-      "section": "9.18.3",
+      "section": "9.18.3, 9.18.5",
       "rules": [
-        "9.18.5/no.-2/9-18-2"
+        "9.18.5/no.-2/marker-kind-change-n"
       ],
       "input": ": Term\n- Item\n",
       "expect": {
@@ -3072,10 +3072,8 @@
     },
     {
       "id": "list.structured.unindented-fence-closer",
-      "section": "9.8, 9.13",
-      "rules": [
-        "9.13/no.-6/9-6"
-      ],
+      "section": "9.8, 2.4",
+      "notes": "The item ends before the flush-left line. Its code block therefore lacks a closer.",
       "input": "- item\n\n  ```\n  body\n```\n",
       "expect": {
         "normal": {
@@ -3102,7 +3100,7 @@
       "id": "list.definition.missing-space-invalid",
       "section": "9.18.5",
       "rules": [
-        "9.18.5/no.-1/9-18-1"
+        "9.18.5/no.-1/no-space-after"
       ],
       "input": ":Term\n",
       "expect": {
@@ -3125,6 +3123,85 @@
           ]
         }
       }
+    },
+    {
+      "id": "list.structured.quote-at-base-and-outside",
+      "section": "9.8, 9.9, 9.13",
+      "rules": [
+        "9.13/no.-6/non-indented-block-element"
+      ],
+      "input": "- item\n\n  > inner\n\n> outer\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "- item\n\n  > inner\n\n> outer\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "- item\n\n  > inner\n\n> outer\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "item"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "quoteRegion",
+                    "children": [
+                      {
+                        "level": 1,
+                        "block": {
+                          "type": "paragraph",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "inner"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "quoteRegion",
+            "children": [
+              {
+                "level": 1,
+                "block": {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "outer"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "Only the indented quote belongs to the item. The flush-left quote is a document sibling."
     }
   ]
 }

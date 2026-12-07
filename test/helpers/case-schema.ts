@@ -10,6 +10,7 @@ interface CaseFields {
   section: string;
   rules?: string[];
   semanticAst?: Document;
+  sourceStart?: { node: string; line: number; column: number };
   notes?: string;
 }
 
@@ -124,7 +125,6 @@ function compile(root: Record<string, unknown>) {
           assert.equal(typeof operand, 'boolean', key);
           checks.push(rule(value => {
             if (!operand || !Array.isArray(value)) return true;
-            if (value.every(item => typeof item === 'string')) return new Set(value).size === value.length;
             return value.every((item, index) => value.findIndex(other => isDeepStrictEqual(item, other)) === index);
           }, `requires unique items [${at}]`));
           break;

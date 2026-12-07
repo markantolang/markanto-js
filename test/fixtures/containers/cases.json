@@ -42,7 +42,7 @@
     },
     {
       "id": "container.fenced.titled",
-      "section": "2.7",
+      "section": "2.7, 15.2",
       "rules": [
         "15.2/fencedOpen"
       ],
@@ -113,7 +113,7 @@
     },
     {
       "id": "container.lined.titled",
-      "section": "2.7",
+      "section": "2.7, 15.2",
       "rules": [
         "15.2/linedHead"
       ],
@@ -301,8 +301,7 @@
       "id": "container.fenced.long-normalizes",
       "section": "2.7.3",
       "rules": [
-        "2.7.3/fencedFence",
-        "15.2/fencedFence"
+        "2.7.3/fencedFence"
       ],
       "input": ":::: Warning\nContent.\n::::\n",
       "expect": {
@@ -325,8 +324,7 @@
       "id": "container.lined.long-normalizes",
       "section": "2.7.3",
       "rules": [
-        "2.7.3/linedFence",
-        "15.2/linedFence"
+        "2.7.3/linedFence"
       ],
       "input": "Exkurs\n____\n\nContent.\n____\n",
       "expect": {
@@ -2787,7 +2785,7 @@
     },
     {
       "id": "containers.fenced.grid-marker-in-multiline-inline-code-literal",
-      "section": "2.7.7",
+      "section": "2.7.7, 10.9",
       "rules": [
         "10.9/codeChar"
       ],
@@ -3347,7 +3345,7 @@
     },
     {
       "id": "container.lined.body-last-line-adjacent-to-closer",
-      "section": "2.7",
+      "section": "2.7, 15.1",
       "rules": [
         "15.1/step-1/active-literal-fenced-closer"
       ],

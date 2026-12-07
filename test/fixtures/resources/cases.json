@@ -234,10 +234,9 @@
     },
     {
       "id": "resource.kind.case-invalid",
-      "section": "4.4",
+      "section": "4.4, 4.1",
       "rules": [
-        "4.1/mKind",
-        "15.3/mKind"
+        "4.1/mKind"
       ],
       "input": "<m Video>[Video](film.mp4)</m>\n",
       "expect": {
@@ -314,7 +313,7 @@
     },
     {
       "id": "resource.attr.unknown-invalid",
-      "section": "4.6",
+      "section": "4.6, 4.7",
       "rules": [
         "4.7/key"
       ],
@@ -449,8 +448,10 @@
       "id": "resource.attr.order-normalizes",
       "section": "4.7",
       "rules": [
+        "4.7/step-1/mkind-if-present",
         "4.7/step-2/bare-core-attributes-sorted"
       ],
+      "notes": "The canonical opener puts video before group, lang and preview, and sorts those Core keys.",
       "input": "<m video preview=poster.jpg group=trip lang=DE>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
@@ -472,8 +473,7 @@
       "id": "resource.attr.quote-removal",
       "section": "4.7",
       "rules": [
-        "4.7/value",
-        "15.4/value"
+        "4.7/value"
       ],
       "input": "<m data-label=\"simple\">Text</m>\n",
       "expect": {
@@ -596,7 +596,7 @@
       "id": "resource.attr.quoted-backslash-escape",
       "section": "4.7",
       "rules": [
-        "15.4/quotedValue"
+        "4.7/quotedValue"
       ],
       "input": "<m data-path=\"a\\\\b\">Text</m>\n",
       "expect": {
@@ -778,11 +778,10 @@
     },
     {
       "id": "resource.video.all-attrs-canonical",
-      "section": "4.6",
+      "section": "4.6, 4.1, 4.7",
       "rules": [
         "4.1/mOpen",
-        "4.7/coreKey",
-        "15.3/mOpen"
+        "4.7/coreKey"
       ],
       "input": "<m video group=trip lang=de preview=poster.jpg data-role=hero>[Video](film.mp4)</m>\n",
       "expect": {
@@ -1651,7 +1650,7 @@
     },
     {
       "id": "resources.attr.lang-data-mix",
-      "section": "4.2",
+      "section": "4.2, 4.7",
       "rules": [
         "4.7/dataKey"
       ],
@@ -1695,7 +1694,7 @@
     },
     {
       "id": "resources.attr.preview-quoted-space",
-      "section": "4.6",
+      "section": "4.6, 4.7",
       "rules": [
         "4.6/context-3/video-audio-embed",
         "4.7/quotedChar"
@@ -1806,9 +1805,9 @@
     },
     {
       "id": "resource.kind.after-attribute-invalid",
-      "section": "4.1, 4.7",
+      "section": "4.1",
       "rules": [
-        "4.7/step-1/mkind-if-present"
+        "4.1/mOpen"
       ],
       "input": "<m lang=en video>[V](v)</m>\n",
       "expect": {
@@ -1834,10 +1833,9 @@
     },
     {
       "id": "resource.attr.missing-equals",
-      "section": "4.7, 15.4",
+      "section": "4.7",
       "rules": [
-        "4.7/attribute",
-        "15.4/attribute"
+        "4.7/attribute"
       ],
       "input": "<m lang \"en\">x</m>\n",
       "expect": {

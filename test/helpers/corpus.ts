@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { decodeSource } from '../../src/source/decode.ts';
 import { readCaseSchema, type Fixture, type Supplement } from './case-schema.ts';
 import { extractExamples, type Expectation, type SpecExample } from './spec-examples.ts';
-import { specificationRules } from './spec-rules.ts';
+import { readSpecRules } from './spec-rules.ts';
 import { sectionNumbers } from './spec-sections.ts';
 
 export type { Fixture } from './case-schema.ts';
@@ -105,19 +105,18 @@ export function loadCorpus(root = repository) {
     throw new Error(`${example.id} (lines ${example.firstLine}-${example.lastLine}): specification example without a record`);
   }
   assert.equal(fixtures.size, manifest.caseCount, 'manifest caseCount mismatch');
-  const rules = specificationRules(draft);
+  const { rules } = readSpecRules(draft);
   const covered = new Set<string>();
   for (const fixture of fixtures.values()) {
     for (const rule of fixture.rules ?? []) {
       assert.ok(rules.has(rule), `${fixture.id}: unknown specification rule ${rule}`);
+      const section = rule.split('/', 1)[0]!;
+      assert.ok(sectionNumbers(fixture.section).includes(section), `${fixture.id}: cited rule ${rule} requires section ${section}`);
       covered.add(rule);
     }
   }
   for (const rule of rules) {
-    if (covered.has(rule)) continue;
-    const section = rule.split('/', 1)[0]!;
-    const nearby = [...fixtures.values()].filter(fixture => sectionNumbers(fixture.section).includes(section));
-    throw new Error(`${rule}: no citing case (cases citing section ${section}: ${nearby.map(fixture => fixture.id).join(', ') || 'none'})`);
+    assert.ok(covered.has(rule), `${rule}: no citing case`);
   }
   return { draft, examples, rules, fixtures, families };
 }

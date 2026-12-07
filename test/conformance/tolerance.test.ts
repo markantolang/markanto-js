@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parse } from '../../src/index.ts';
 
-// Physical source ranges and annotations are outside the semantic corpus sweep.
 test('nested indentation advisories project through list/quote prefixes and CRLF', () => {
   const source = '\uFEFF- 😀\r\n\r\n  >     prose\r\n';
   const parsed = parse(source);

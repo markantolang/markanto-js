@@ -209,9 +209,6 @@
     {
       "id": "inline.escape.unknown-backslash-literal",
       "section": "10.8",
-      "rules": [
-        "10.12/no.-5/10-5"
-      ],
       "input": "\\q\n",
       "expect": {
         "normal": {
@@ -642,9 +639,9 @@
     },
     {
       "id": "inline.unclosed-em-literal",
-      "section": "10.10",
+      "section": "10.10, 10.12",
       "rules": [
-        "10.12/no.-1/10-1"
+        "10.12/no.-1/unclosed-committed-non-delimiter"
       ],
       "input": "*no end\n",
       "expect": {
@@ -712,9 +709,9 @@
     },
     {
       "id": "inline.unclosed.insert-preincrement-literal",
-      "section": "10.10",
+      "section": "10.10, 10.12",
       "rules": [
-        "10.12/no.-8/10-9"
+        "10.12/no.-1/unclosed-committed-non-delimiter"
       ],
       "input": "++i is preincrement\n",
       "expect": {
@@ -729,7 +726,7 @@
     },
     {
       "id": "inline.underscore-intraword-literal",
-      "section": "10.11",
+      "section": "10.11, 10.4",
       "rules": [
         "10.4/step-7/ordinary-text"
       ],
@@ -746,9 +743,9 @@
     },
     {
       "id": "inline.unclosed-code-invalid",
-      "section": "10.9",
+      "section": "10.9, 10.12",
       "rules": [
-        "10.12/no.-4/10-4"
+        "10.12/no.-4/inline-code-without-a"
       ],
       "input": "`no end\n",
       "expect": {
@@ -874,7 +871,11 @@
     },
     {
       "id": "inline.em.wrapper-normalizes",
-      "section": "10.6",
+      "section": "10.6, 10.4",
+      "rules": [
+        "10.4/step-3/mib-wrappers-m-i"
+      ],
+      "notes": "At the opening angle bracket the i wrapper takes precedence over ordinary tag-like text, yielding canonical emphasis.",
       "input": "<i>em</i>\n",
       "expect": {
         "normal": {
@@ -1097,7 +1098,7 @@
       "id": "inline.same-kind-direct-nesting-invalid",
       "section": "10.12",
       "rules": [
-        "10.12/no.-7/10-7"
+        "10.12/no.-7/same-kind-direct-nesting"
       ],
       "input": "**a **b** c**\n",
       "expect": {
@@ -1329,7 +1330,7 @@
     },
     {
       "id": "inline.definition-like.warns",
-      "section": "10.5",
+      "section": "10.5, 7.8",
       "rules": [
         "7.8/surface-4/a-paragraph-that-begins"
       ],
@@ -1753,6 +1754,9 @@
     {
       "id": "inline.strong-em.stack-aware",
       "section": "10.4",
+      "rules": [
+        "10.4/step-6/single-character-emphasis-sup"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -1782,7 +1786,7 @@
         ],
         "footnotes": []
       },
-      "notes": "Closer recognition is stack-aware: inner Em closes before outer Strong."
+      "notes": "After the strong opener, the third star opens Em before ordinary text can consume it. Inner Em closes before outer Strong."
     },
     {
       "id": "inline.deletion-sub.stack-aware",
@@ -2577,9 +2581,9 @@
     },
     {
       "id": "inline.link.empty-label-invalid",
-      "section": "10.5.1",
+      "section": "10.5.1, 10.12",
       "rules": [
-        "10.12/no.-3/10-3"
+        "10.12/no.-3/empty-token-content"
       ],
       "input": "[](https://example.org)\n",
       "expect": {
@@ -2936,7 +2940,7 @@
     },
     {
       "id": "inline.code.priority-over-em",
-      "section": "10.4",
+      "section": "10.4, 10.9",
       "rules": [
         "10.4/step-1/escapes-and-code-spans",
         "10.9/inlineCode"
@@ -3531,7 +3535,7 @@
     },
     {
       "id": "inline.tag-like.warns",
-      "section": "10.4",
+      "section": "10.4, 7.8",
       "rules": [
         "7.8/surface-3/tag-like-spelling-in"
       ],
@@ -4028,7 +4032,7 @@
       "id": "inline.em.overlapping-invalid",
       "section": "10.12",
       "rules": [
-        "10.12/no.-2/10-2"
+        "10.12/no.-2/overlapping-tokens"
       ],
       "expect": {
         "normal": {
@@ -4424,6 +4428,9 @@
     {
       "id": "inline.label.destination-in-code",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-1/a-token-that-binds"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4488,6 +4495,9 @@
     {
       "id": "inline.label.autolink-bracket",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-1/a-token-that-binds"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -4510,6 +4520,11 @@
     {
       "id": "inline.label.script-and-reference",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-5/a-caret-or-tilde",
+        "10.5.1/step-2/identifier-not-directly-followed"
+      ],
+      "notes": "The unpaired caret stays text. The following footnote reference is forbidden in image alt.",
       "expect": {
         "normal": {
           "diagnostics": [
@@ -4533,7 +4548,7 @@
       "id": "inline.label.carets-in-links",
       "section": "10.5.1",
       "rules": [
-        "10.5.1/step-5/or-begins-a-superscript"
+        "10.5.1/step-5/a-caret-or-tilde"
       ],
       "expect": {
         "normal": {},
@@ -4579,8 +4594,9 @@
       "id": "inline.label.script-outside",
       "section": "10.5.1",
       "rules": [
-        "10.4/step-6/single-character-emphasis-sup"
+        "10.5.1/step-5/a-caret-or-tilde"
       ],
+      "notes": "With no pending bracket, the caret opens a script whose literal content includes the link-shaped text.",
       "expect": {
         "normal": {},
         "strict": {}
@@ -4609,7 +4625,8 @@
       "id": "inline.label.complete-nested-image",
       "section": "10.5.1",
       "rules": [
-        "10.5.1/step-3/or-whose-does-not"
+        "10.5.1/step-3/an-opening-square-bracket",
+        "10.5.1/step-4/a-closing-square-bracket"
       ],
       "expect": {
         "normal": {},
@@ -4646,6 +4663,9 @@
     {
       "id": "inline.label.escaped-superscript-brackets",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-5/a-caret-or-tilde"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4679,6 +4699,9 @@
     {
       "id": "inline.label.superscript-literal-backtick",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-5/a-caret-or-tilde"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4883,6 +4906,10 @@
     {
       "id": "inline.label.plain-bracket-pair",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-3/an-opening-square-bracket",
+        "10.5.1/step-4/a-closing-square-bracket"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -4913,7 +4940,7 @@
       "id": "inline.label.last-opener-commits",
       "section": "10.5.1",
       "rules": [
-        "10.5.1/step-4/if-the-list-is"
+        "10.5.1/step-4/a-closing-square-bracket"
       ],
       "expect": {
         "normal": {},
@@ -4948,6 +4975,9 @@
     {
       "id": "inline.label.paired-script-brackets",
       "section": "10.5.1",
+      "rules": [
+        "10.5.1/step-5/a-caret-or-tilde"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -5073,8 +5103,9 @@
       "id": "inline.label.wrapper-hides-close",
       "section": "10.5.1",
       "rules": [
-        "10.4/step-3/mib-wrappers-m-i"
+        "10.5.1/step-1/a-token-that-binds"
       ],
+      "notes": "The wrapper reads its own brackets, so its closing square bracket cannot close the outer label.",
       "expect": {
         "normal": {},
         "strict": {
@@ -5147,7 +5178,7 @@
       "id": "inline.escape.one-close",
       "section": "10.8",
       "rules": [
-        "10.8/step-3/write-the-closing-bracket"
+        "10.8/step-3/a-closing-square-bracket"
       ],
       "input": "x [a] \\[b](u)\n",
       "expect": {
@@ -5185,7 +5216,7 @@
       "id": "inline.escape.several-openers",
       "section": "10.8",
       "rules": [
-        "10.8/step-2/a-of-text-is"
+        "10.8/step-2/each-opening-square-bracket"
       ],
       "input": "\\[\\[\\[](\n",
       "expect": {
@@ -5359,7 +5390,7 @@
       "id": "inline.escape.before-unpaired-script",
       "section": "10.8",
       "rules": [
-        "10.8/step-4/a-of-text-that"
+        "10.8/step-4/a-pending-opening-bracket"
       ],
       "input": "\\[x](u)^]^\n",
       "expect": {
@@ -6089,7 +6120,7 @@
     },
     {
       "id": "inline.label.bracket-in-strong-wrapper",
-      "section": "10.5.1",
+      "section": "10.5.1, 10.8",
       "rules": [
         "10.8/step-1/the-opening-bracket-of"
       ],
@@ -6133,7 +6164,7 @@
     },
     {
       "id": "inline.label.note-shaped-link",
-      "section": "10.5.1, 11.4",
+      "section": "10.5.1, 11.4, 10.4",
       "rules": [
         "10.4/step-2/complete-markdown-links-images"
       ],
@@ -6237,7 +6268,7 @@
     },
     {
       "id": "inline.label.emphasis-across-close",
-      "section": "10.5, 10.10",
+      "section": "10.5, 10.10, 10.5.1",
       "rules": [
         "10.5.1/step-7/anything-else-is-read"
       ],
@@ -6335,6 +6366,55 @@
         ],
         "footnotes": []
       }
+    },
+    {
+      "id": "inline.em.heading-boundary",
+      "section": "10.12, 10.10, 2.1",
+      "rules": [
+        "10.12/no.-6/token-crosses-a-forbidden"
+      ],
+      "input": "# *Line 1\nLine 2*\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "# \\*Line 1\n\nLine 2*\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "heading",
+            "level": 1,
+            "children": [
+              {
+                "type": "text",
+                "value": "*Line 1"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Line 2*"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "The emphasis opener reaches the end of the heading. The next paragraph cannot close it."
     }
   ]
 }

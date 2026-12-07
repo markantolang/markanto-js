@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { specificationRules } from '../helpers/spec-rules.ts';
+import { readSpecRules } from '../helpers/spec-rules.ts';
 
 test('rules use original wording and ignore other fences, headings and tables', () => {
   const source = [
@@ -10,18 +10,37 @@ test('rules use original wording and ignore other fences, headings and tables', 
     '| Surface | Section |', '| --- | --- |', '| A `code\\|span` here | 10 |', '',
     '#### 12.3.1 Recognition and extent', '', '1. Read *one*', '  more ASCII word.', '',
     '````markanto-example', 'id', '## 4.7 Grammar', '```ebnf', 'fake = "sample"', '```', '.', 'canonical', '````', '',
-    '## Appendix', '', '1. Some other list.', '',
+    '## Appendix', '',
   ].join('\n');
-  assert.deepEqual([...specificationRules(source)], ['7.8/surface-1/a-code-span-here', '12.3.1/step-1/read-one-more-ascii']);
+  assert.deepEqual(readSpecRules('\uFEFF' + source.replaceAll('\n', '\r\n')), readSpecRules(source));
+  assert.deepEqual([...readSpecRules(source).rules], ['7.8/surface-1/a-code-span-here', '12.3.1/step-1/read-one-more-ascii']);
 });
 
 test('each numbered group needs distinct nonempty openings and each production a unique name', () => {
   const section = '### 4.7 Attribute grammar\n\n';
-  assert.throws(() => specificationRules(section + '1. The first FOUR words differ.\n2. The first four words repeat.\n'),
+  assert.throws(() => readSpecRules(section + '1. The first FOUR words differ.\n2. The first four words repeat.\n'),
     /duplicate rule opening 4\.7\/step\/the-first-four-words/u);
-  assert.deepEqual([...specificationRules(section + '2. First.\n5. Last.\n')], ['4.7/step-2/first', '4.7/step-5/last']);
-  assert.throws(() => specificationRules(section + '2. Second.\n1. First.\n'), /step 1 is out of order/u);
-  assert.throws(() => specificationRules(section + '1. `+`\n'), /4\.7\/step-1: empty rule opening/u);
-  assert.throws(() => specificationRules(section + '```ebnf\nname = a\nname = b\n```\n'), /duplicate rule 4\.7\/name/u);
-  assert.throws(() => specificationRules(section + '```ebnf\nname := a\n```\n'), /expected EBNF production/u);
+  assert.deepEqual([...readSpecRules(section + '2. First.\n5. Last.\n').rules], ['4.7/step-2/first', '4.7/step-5/last']);
+  assert.throws(() => readSpecRules(section + '2. Second.\n1. First.\n'), /step 1 is out of order/u);
+  assert.throws(() => readSpecRules(section + '1. `+`\n'), /4\.7\/step-1: empty rule opening/u);
+  assert.throws(() => readSpecRules(section + '```ebnf\nname = a\nname = b\n```\n'), /duplicate rule 4\.7\/name/u);
+  assert.throws(() => readSpecRules(section + '```ebnf\nname := a\n```\n'), /expected EBNF production/u);
+});
+
+test('every physical form outside sample fences needs its own classification', () => {
+  const table = '| No. | Description |\n| --- | --- |\n| 1 | Something happens |\n';
+  for (const [section, body, name] of [
+    ['2.4', '1. Decide this.\n', '2.4/list'],
+    ['2.4', '```ebnf\nnewRule = x\n```\n', '2.4/ebnf'],
+    ['2.4', table, '2.4/table No.'],
+    ['7.8', '| Surface | Result |\n| --- | --- |\n| Test | Warn |\n\n' + table, '7.8/table No.'],
+    ['3.16', table + '\n' + table, '3.16/table No. (2)'],
+    ['3.17', '1. A condition.\n  1. Another step.\n', '3.17/indented 2 list'],
+    ['3.17', '1. A condition.\n  A | B\n  --- | ---\n', '3.17/indented 2 table A'],
+    ['7.3', '> 1. A quoted step.\n', '7.3/quoted list'],
+    ['7.3', '1. Read.\n\nAnother procedure.\n\n1. Read again.\n', '7.3/list (2)'],
+  ]) {
+    assert.throws(() => readSpecRules(`### ${section} Section\n\n${body}`),
+      (error: Error) => error.message.includes('unclassified ' + name));
+  }
 });

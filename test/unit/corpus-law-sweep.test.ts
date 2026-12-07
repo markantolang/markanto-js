@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
+import { resolveReference } from '../helpers/case-schema.ts';
 import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
 import { parseInput } from '../helpers/run-examples.ts';
 
@@ -18,15 +19,23 @@ import { parseInput } from '../helpers/run-examples.ts';
 const { families, fixtures } = loadCorpus();
 assert.ok(fixtures.size > 300, `expected the full corpus, found ${fixtures.size}`);
 
-function checkFixture(fixture: Fixture, group: string): void {
+function checkFixture(fixture: Fixture, group: string, read = parse): void {
   for (const mode of ['normal', 'strict'] as const) {
     const expected = fixture.expect[mode];
     if (typeof fixture.input !== 'string') assert.equal(expected.valid, false, 'byte array must be rejected');
-    const first = parseInput(fixture.input, mode === 'strict');
+    const first = parseInput(fixture.input, mode === 'strict', read);
     assert.equal(first.status, expected.valid ? 'ok' : 'invalid', `${mode} parse: ${describe(first)}`);
     assert.deepEqual(first.diagnostics.map(({ category, severity }) => ({ category, severity })), expected.diagnostics ?? [],
       `${mode} diagnostics: ${first.diagnostics.map((diagnostic) => diagnostic.message).join(' | ')}`);
     if (!expected.valid || first.status !== 'ok') continue;
+
+    if (fixture.sourceStart) {
+      const { node, line, column } = fixture.sourceStart;
+      const target = resolveReference(first.document, node);
+      assert.ok(target && typeof target === 'object', `${fixture.id}: expected a node at ${node}`);
+      const start = first.annotations.forNode(target)?.range.start;
+      assert.deepEqual(start && [start.line, start.column], [line, column], `${fixture.id}: source start of ${node}`);
+    }
 
     const formatted = format(first.document);
     assert.equal(formatted.status, 'ok', `${mode} format: ${describe(formatted)}`);
@@ -79,3 +88,15 @@ function describe(result: { status: string; diagnostics?: readonly { message?: s
   const first = result.diagnostics?.[0];
   return first === undefined ? result.status : `${result.status} ${first.category ?? ''} ${first.message ?? ''}`.trim();
 }
+
+test('the physical start of a quoted heading survives prefix removal', () => {
+  const fixture = fixtures.get('quote.physical-line.heading-start')!;
+  assert.throws(() => checkFixture(fixture, 'quotes', (source, options) => {
+    const result = parse(source, options);
+    if (result.status !== 'ok') return result;
+    const origin = result.annotations.forNode(result.document);
+    return { ...result, annotations: { ...result.annotations, forNode: () => origin } };
+  }), /quote\.physical-line\.heading-start: source start/u);
+  assert.throws(() => checkFixture(fixture, 'quotes', (source, options) =>
+    parse(source.replaceAll('\u2028', '\n'), options)), /normal (parse|diagnostics|canonical output)/u);
+});
