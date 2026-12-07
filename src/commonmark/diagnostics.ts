@@ -3,6 +3,7 @@ export type ImportDiagnosticCategory =
   | 'resolved'
   | 'source-structure-loss'
   | 'semantic-degradation'
+  | 'dropped'
   | 'content-dropped'
   | 'unrepresentable';
 

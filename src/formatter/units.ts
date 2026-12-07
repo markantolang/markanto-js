@@ -1,5 +1,4 @@
 import type { AudioBlock, DownloadBlock, EmbedBlock, Heading, ImageBlock, TableRow, VideoBlock } from '../ast.ts';
-import { cellAlignment } from '../parser/tables.ts';
 import { hasAttrs, isBlockOnlyKind } from '../parser/resources.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { inlinePieces, type InlinePlanner } from './inline.ts';
@@ -16,16 +15,13 @@ export function writeHeading(block: Heading, work: InlineWork): string | null {
   return sweepPieces(pieces, false, work, { heading: { hasId: block.id !== undefined } });
 }
 
-export function writeRow(row: TableRow, plan: InlinePlanner, work: InlineWork, couldConfirmHeader = false): string | null {
-  let separator = couldConfirmHeader;
+export function writeRow(row: TableRow, plan: InlinePlanner): string | null {
   const cells: string[] = [];
   for (const cell of row.cells) {
     const value = cell.children.length ? plan(cell.children, { table: true, edges: true }) : '';
     if (value === null) return null;
-    if (separator && cellAlignment(value, 0, value.length, work) === null) separator = false;
     cells.push(value);
   }
-  if (separator) cells[0] = '\\' + cells[0];
   return '| ' + cells.join(' | ') + ' |';
 }
 

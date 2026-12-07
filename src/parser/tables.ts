@@ -40,6 +40,7 @@ function cellSpans(text: string, start: number, end: number, pipes: readonly num
   let last = pipes.length;
   if (first) start = pipes[0]! + 1;
   if (pipes[last - 1] === end - 1) { end -= 1; last -= 1; }
+  // A lone outer pipe has already consumed both edges: first is past last.
   const spans: CellSpan[] = [];
   for (; first <= last; first += 1) {
     work.step();
@@ -51,8 +52,8 @@ function cellSpans(text: string, start: number, end: number, pipes: readonly num
   return spans;
 }
 
-/** One trimmed separator cell, also the writer's test for marker-shaped data. */
-export function cellAlignment(text: string, start: number, end: number, work: InlineWork): CellAlignment | null {
+/** One trimmed separator cell. */
+function cellAlignment(text: string, start: number, end: number, work: InlineWork): CellAlignment | null {
   let cursor = start;
   const left = text.charCodeAt(cursor) === 0x3a;
   if (left) cursor += 1;

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+A pipe-bearing block opener, including a document footnote definition or a
+standalone resource, ends an open table. Malformed openers and apparent
+header/separator pairs in the body keep their data-row reading. The formatter
+writes alignment-shaped data cells directly. Up to three spaces can indent
+an outer pipe. A lone pipe supplies zero cells.
+
+The GFM importer pads short rows to the header width and reports each discarded
+cell of a long row with a `dropped` diagnostic at that cell's input location.
+
 `markanto check`, `format` and `adopt` report the first ill-formed UTF-8
 sequence with its file, line and column, for example
 `input.md: 2:3: error[syntax]: invalid UTF-8 at byte offset 10`. The location

@@ -102,7 +102,7 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
       if (!block.alignments.length) return 'empty table alignment';
       for (const row of [block.head, ...block.body]) {
         if (row.cells.length !== block.alignments.length) return 'table width mismatch';
-        if (writeRow(row, plan, work) === null) return 'invalid table cell';
+        if (writeRow(row, plan) === null) return 'invalid table cell';
       }
       return null;
     case 'imageBlock': case 'audioBlock': case 'videoBlock': case 'embedBlock': case 'downloadBlock': {

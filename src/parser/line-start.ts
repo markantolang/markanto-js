@@ -1,6 +1,6 @@
 import { wholeLine, type PhysicalLine } from '../source/lines.ts';
 import { containerHeader, parseTypeTitle, type HeaderParse } from './containers.ts';
-import { parseStandaloneSuffix, splitSameLineId, type SameLineIdResult } from './block-id.ts';
+import { parseStandaloneSuffix, splitSameLineId, trimAsciiBlankEnd, type SameLineIdResult } from './block-id.ts';
 import { isAsciiBlankCode, leadingSpaces, onlyAsciiBlank, runLength, type ContainerContext } from './blocks.ts';
 import { fencedCloserRun, linedFenceRun } from './container-index.ts';
 import { footnoteDefinitionContentStart } from './footnotes.ts';
@@ -38,10 +38,10 @@ export type LineStart =
   | { readonly kind: 'attribution'; readonly contentStart: number }
   | { readonly kind: 'footnote'; readonly identifier: string; readonly contentStart: number }
   | { readonly kind: 'lined'; readonly header?: HeaderParse; readonly fence: PhysicalLine; readonly run: number }
-  | { readonly kind: 'fenced'; readonly run: number; readonly missingSpace: boolean }
+  | { readonly kind: 'fenced'; readonly run: number; readonly header: HeaderParse }
   | { readonly kind: 'comment'; readonly contentStart: number }
-  | { readonly kind: 'fence'; readonly char: number; readonly length: number; readonly after: number }
-  | { readonly kind: 'heading'; readonly level: number; readonly afterMarker: number }
+  | { readonly kind: 'fence'; readonly char: number; readonly length: number; readonly info: string | null }
+  | { readonly kind: 'heading'; readonly level: number; readonly afterMarker: number; readonly suffix: SameLineIdResult }
   | { readonly kind: 'thematicBreak'; readonly suffix: SameLineIdResult; readonly mixed: boolean; readonly underline: boolean }
   | { readonly kind: 'quote'; readonly prefix: NonNullable<ReturnType<typeof scanQuotePrefix>> }
   | { readonly kind: 'list'; readonly marker: ScannedMarker };
@@ -131,7 +131,13 @@ function markerStart(text: string, line: PhysicalLine, indent: number, first: nu
   switch (first) {
     case 0x3a: {
       const run = indent === 0 ? runLength(text, marker, first, end, work) : 0;
-      if (run >= 3) return { kind: 'fenced', run, missingSpace: marker + run < end && !isAsciiBlankCode(text.charCodeAt(marker + run)) };
+      if (run >= 3) {
+        const after = marker + run;
+        const header: HeaderParse = after < end && !isAsciiBlankCode(text.charCodeAt(after))
+          ? { kind: 'error', message: "a fenced container's name follows its fence after a space" }
+          : parseTypeTitle(text, after, end);
+        return { kind: 'fenced', run, header };
+      }
       break;
     }
     case 0x3c: {
@@ -140,13 +146,22 @@ function markerStart(text: string, line: PhysicalLine, indent: number, first: nu
     }
     case 0x60: case 0x7e: {
       const fence = codeFenceOpener(text, line, work);
-      return fence ? { kind: 'fence', ...fence, after: marker + fence.length } : TEXT;
+      if (!fence) return TEXT;
+      let from = marker + fence.length;
+      while (from < end && isAsciiBlankCode(text.charCodeAt(from))) from++;
+      const to = trimAsciiBlankEnd(text, from, end);
+      work?.step(end - marker);
+      for (let i = from; i < to; i++) {
+        if (isAsciiBlankCode(text.charCodeAt(i))) return { kind: 'fence', ...fence, info: null };
+      }
+      return { kind: 'fence', ...fence, info: text.slice(from, to) };
     }
     case 0x23: {
       if (indent > 3) return TEXT;
       const level = runLength(text, marker, first, end, work);
       const afterMarker = marker + level;
-      return level <= 6 && (afterMarker === end || text.charCodeAt(afterMarker) === 0x20) ? { kind: 'heading', level, afterMarker } : TEXT;
+      return level <= 6 && (afterMarker === end || text.charCodeAt(afterMarker) === 0x20)
+        ? { kind: 'heading', level, afterMarker, suffix: splitSameLineId(text, line.start, end, work) } : TEXT;
     }
     case 0x3d: {
       if (indent > 3) return TEXT;

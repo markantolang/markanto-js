@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse } from '../../src/index.ts';
-import { importCommonMark, type ImportOptions } from '../../src/commonmark/index.ts';
+import { importCommonMark, type ImportDiagnosticCategory, type ImportOptions } from '../../src/commonmark/index.ts';
 import { runCompatibility } from '../compat/harness.ts';
 
 interface ImportCase {
@@ -51,8 +51,8 @@ test('GFM pads short rows and reports the input location of each discarded cell'
   const imported = importCommonMark('| a | b |\n| - | - |\n| c |\n| d | e | f | g |\n');
   assert.equal(imported.markanto, '| a | b |\n| --- | --- |\n| c |  |\n| d | e |\n');
   assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]), [
-    ['content-dropped', { line: 4, column: 9, offset: 34 }],
-    ['content-dropped', { line: 4, column: 13, offset: 38 }],
+    ['dropped', { line: 4, column: 9, offset: 34 }],
+    ['dropped', { line: 4, column: 13, offset: 38 }],
   ]);
   assertStable(imported.markanto);
 });
@@ -119,8 +119,9 @@ test('unrepresentable wrappers and leading committed tokens recover locally', ()
   assertStable(fenced.markanto);
 });
 
-test('the six import diagnostic levels each have a live trigger', () => {
-  const triggers: Readonly<Record<string, readonly [string, ImportOptions?]>> = {
+test('the import diagnostic categories each have a live trigger', () => {
+  const triggers: Readonly<Record<ImportDiagnosticCategory, readonly [string, ImportOptions?]>> = {
+    dropped: ['a|b\n-|-\nc|d|e\n'],
     normalised: ['Heading\n=======\n'],
     resolved: ['[text][key]\n\n[key]: https://example.test\n'],
     'source-structure-loss': ['note[^n]\n\n[^n]: first\n\n    second\n'],

@@ -4,7 +4,7 @@ import { taskState } from '../parser/lists.ts';
 import { LineFacts, type LineSpan } from '../parser/line-facts.ts';
 import { lineStart, type LineScope, type LineStart } from '../parser/line-start.ts';
 import { resourceLine } from '../parser/resources.ts';
-import { rowAlignments, tableHeader } from '../parser/tables.ts';
+import { tableHeader } from '../parser/tables.ts';
 import { wholeLine } from '../source/lines.ts';
 import { insertBackslashes, type Surface } from './pieces.ts';
 
@@ -90,7 +90,7 @@ function defuse(surface: Surface, start: LineStart, work: InlineWork): Surface |
  * another line as text to be parsed; the one look at the next planned line is the canonical escape of the release
  * line for a pipe that leads a line above separator characters.
  */
-function guardLine(surface: Surface, first: boolean, last: boolean, plannedNext: string, context: LineContext, work: InlineWork): Surface | null {
+function guardLine(surface: PlannedLine, first: boolean, last: boolean, plannedNext: string, context: LineContext, work: InlineWork): Surface | null {
   const { value } = surface;
   // The classifier inspects a fixed number of passes over this line.
   work.step(value.length);
@@ -102,7 +102,10 @@ function guardLine(surface: Surface, first: boolean, last: boolean, plannedNext:
   }
   if (first && context.bullet && writtenStart('- ' + value, null, true, context).kind === 'thematicBreak') return escapeRule(surface, work);
   if (first && context.untasked && taskState(value, 0, value.length)) return insertBackslashes(surface, [0], work);
-  if (value.length > 1 && value.startsWith('|') && rowAlignments(plannedNext, 0, plannedNext.length, work) !== null) return insertBackslashes(surface, [0], work);
+  if (value.startsWith('|') && plannedNext.length) {
+    const next = { text: plannedNext, start: 0, end: plannedNext.length };
+    if (tableHeader(surface.facts, next)) return insertBackslashes(surface, [0], work);
+  }
   return surface;
 }
 
@@ -169,10 +172,11 @@ export class ParagraphLines {
   }
 
   prepend(surface: Surface, first: boolean): boolean {
-    const guarded = guardLine(surface, first, this.lines.length === 0, this.nextBeforeGuard, this.context, this.work);
+    const planned = plannedLine(surface, this.work);
+    const guarded = guardLine(planned, first, this.lines.length === 0, this.nextBeforeGuard, this.context, this.work);
     if (!guarded) return false;
     this.nextBeforeGuard = surface.value;
-    const pair = settleLine(plannedLine(guarded, this.work), this.lines.at(-1),
+    const pair = settleLine(guarded === planned ? planned : plannedLine(guarded, this.work), this.lines.at(-1),
       { kind: 'paragraph', first, context: this.context }, this.work);
     if (!pair) return false;
     if (pair.next) this.lines[this.lines.length - 1] = pair.next;

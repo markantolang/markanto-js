@@ -73,25 +73,13 @@ export function readFencedContainer(
   if (context === 'fenced-body' || context === 'grid-cell' || context === 'quote' || context === 'list-item') {
     return { status: 'error', message: 'forbidden container nesting', start: opener.start, safeEnd: opener.contentEnd, category: 'semantic' };
   }
-  if (start.missingSpace) {
+  const { header } = start;
+  if (header.kind === 'error') {
     lines.advance();
-    return { status: 'error', message: "a fenced container's name follows its fence after a space", start: opener.start, safeEnd: opener.contentEnd };
+    return { status: 'error', message: header.message, start: opener.start, safeEnd: opener.contentEnd };
   }
-  const headerStart = opener.start + start.run;
-  let containerType: string | null = null;
-  let title: string | null = null;
-  if (headerStart < opener.contentEnd) {
-    const header = parseTypeTitle(text, headerStart, opener.contentEnd);
-    if (header.kind === 'error') {
-      // past the opener: recovery goes on after it, not at it again (review 2026-11-09: an endless loop)
-      lines.advance();
-      return { status: 'error', message: header.message, start: opener.start, safeEnd: opener.contentEnd, category: 'syntax' };
-    }
-    if (header.kind === 'typed') {
-      containerType = header.type;
-      title = header.title;
-    }
-  }
+  const containerType = header.kind === 'typed' ? header.type : null;
+  const title = header.kind === 'typed' ? header.title : null;
   if (depth > state.frameLimit) return frameLimitExceeded;
   const index = state.containers ??= new ContainerIndex(lines, state);
   lines.advance();

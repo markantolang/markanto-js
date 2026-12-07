@@ -68,3 +68,31 @@ export function* carrierCases() {
   const url = { type: 'autolink', kind: 'url', value: 'https://x.org/a' };
   yield { row: '| <https://x.org/a|b> |', width: 2, cells: [[text('<'), url], [text('b>')]] };
 }
+
+// Vary one row at a time so an opening failure cannot hide a body-row cut.
+export function* edgeCases() {
+  for (const indent of ['', ' ', '  ', '   ', '    ', '\t']) {
+    for (const trailing of ['', ' ', '\t', ' \t']) {
+      for (const position of ['head', 'separator', 'body']) {
+        const shapes = position === 'separator' ? [[], [''], [':--:'], [':--:', ':--:']] : [[], [''], ['a'], ['a', 'b']];
+        for (const fields of shapes) {
+          const line = indent + '|' + fields.map(value => value + '|').join('') + trailing;
+          const cut = cutRow(line);
+          const width = Math.max(1, cut.length);
+          const header = '|h'.repeat(width) + '|';
+          const separator = '|-'.repeat(width) + '|';
+          if (position === 'separator') {
+            const confirms = cut.length > 0 && cut.every(field => field === ':--:');
+            yield { lines: [header, line], blocks: [confirms ? 'table' : 'paragraph'],
+              ...(confirms && { alignments: cut.map(() => 'center') }) };
+          } else if (position === 'head') {
+            yield { lines: [line, separator], blocks: [cut.length ? 'table' : 'paragraph'], head: textCells(cut) };
+          } else {
+            yield { lines: [header, separator, line], blocks: cut.length ? ['table'] : ['table', 'paragraph'],
+              body: cut.length ? [textCells(cut)] : [] };
+          }
+        }
+      }
+    }
+  }
+}

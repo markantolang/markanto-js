@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { format, parse } from '../../src/index.ts';
-import { carrierCases, cutRow, textCells } from '../helpers/table-row.mjs';
+import { carrierCases, cutRow, edgeCases, textCells } from '../helpers/table-row.mjs';
 
 function check(row, width, expected, checkWriting = false, pipeEscape) {
   const input = row + '\n' + '|-'.repeat(width) + '|\n';
@@ -42,4 +42,19 @@ test('the backwards parity cut predicts every cell of short framed text rows', (
 
 test('each tagged carrier reads the protected pipe once and writes it inside the same cell', () => {
   for (const { row, width, cells, pipeEscape } of carrierCases()) check(row, width, cells, true, pipeEscape);
+});
+
+test('all three row positions use the outer-pipe and trailing-blank rules', () => {
+  for (const { lines, blocks, head, alignments, body } of edgeCases()) {
+    const input = lines.join('\n') + '\n';
+    const result = parse(input);
+    assert.equal(result.status, 'ok', input);
+    assert.deepEqual(result.document.children.map(block => block.type), blocks, input);
+    const table = result.document.children[0];
+    if (table.type !== 'table') continue;
+    const children = row => row.cells.map(cell => cell.children);
+    if (head) assert.deepEqual(children(table.head), head, input);
+    if (alignments) assert.deepEqual(table.alignments, alignments, input);
+    if (body) assert.deepEqual(table.body.map(children), body, input);
+  }
 });

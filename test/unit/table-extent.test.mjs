@@ -28,13 +28,23 @@ function summary(blocks) {
   });
 }
 
-test('table recognition and extent agree with the labelled-line reference in each owning sequence', () => {
+function reading(result, children) {
+  if (result.status === 'ok') return summary(children(result.document));
+  assert.equal(result.status, 'invalid');
+  return { errors: result.diagnostics.filter(d => d.severity === 'error').map(d => d.category) };
+}
+
+test('table recognition and extent agree with the reference in each owning sequence', () => {
   for (const [owner, enclose, children] of frames) {
-    for (const { source, expected } of extentCases(owner)) {
-      const input = enclose(source.join('\n')) + '\n';
-      const result = parse(input);
-      const actual = result.status === 'ok' ? summary(children(result.document)) : result.diagnostics.find(d => d.severity === 'error')?.category;
-      assert.deepEqual(actual, expected, input);
+    for (const { lines, strict } of extentCases(owner)) {
+      const input = enclose(lines.join('\n')) + '\n';
+      const expected = extent(lines.map(source => ({ owner, source })));
+      assert.deepEqual(reading(parse(input), children), expected, input);
+      if (strict) {
+        const canonical = strict === 'canonical';
+        const required = Array.isArray(expected) && !canonical ? { errors: ['noncanonical'] } : expected;
+        assert.deepEqual(reading(parse(input, { strict: true }), children), required, 'strict: ' + input);
+      }
     }
   }
 });
@@ -53,16 +63,16 @@ test('confirmation and extent stop on a change of owner', () => {
       d => d.children[0].children[0].rows[0].cells.map(cell => cell.children)],
   ];
   for (const [join, owners] of splits) for (const width of [1, 2, 3]) {
-    const header = { width, owner: 'first', source: '|h'.repeat(width) + '|' };
-    const separator = { owner: 'first', source: '|-'.repeat(width) + '|' };
+    const header = '|h'.repeat(width) + '|';
+    const separator = '|-'.repeat(width) + '|';
     for (const confirmed of [false, true]) {
-      const next = { ...separator, owner: 'second' };
-      const a = confirmed ? header.source + '\n' + separator.source : header.source;
-      const input = join(a, next.source) + '\n';
+      const lines = confirmed ? [header, separator] : [header];
+      const input = join(lines.join('\n'), separator) + '\n';
       const result = parse(input);
       assert.equal(result.status, 'ok', input);
-      const expected = confirmed ? extent('first', header, separator, [next]) : extent('first', header, next);
-      assert.deepEqual(owners(result.document).map(summary), [expected, ['paragraph']], input);
+      const second = [{ owner: 'second', source: separator }];
+      const first = lines.map(source => ({ owner: 'first', source }));
+      assert.deepEqual(owners(result.document).map(summary), [extent([...first, ...second]), extent(second)], input);
     }
   }
 });

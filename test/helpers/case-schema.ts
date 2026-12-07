@@ -27,7 +27,11 @@ function rule(test: (value: unknown) => boolean, message: string): Check {
   return (value, path) => test(value) ? undefined : `${path} ${message}`;
 }
 
-function resolveReference(root: unknown, ref: unknown): unknown {
+function childPointer(parent: string, key: string): string {
+  return parent + '/' + key.replaceAll('~', '~0').replaceAll('/', '~1');
+}
+
+export function resolveReference(root: unknown, ref: unknown): unknown {
   assert.ok(typeof ref === 'string' && ref.startsWith('#'), `expected a local $ref: ${ref}`);
   const pointer = decodeURIComponent(ref.slice(1));
   assert.ok(pointer === '' || pointer.startsWith('/'), `expected a JSON Pointer: ${ref}`);
@@ -49,8 +53,8 @@ function compile(root: Record<string, unknown>) {
     ['boolean', value => typeof value === 'boolean'], ['null', value => value === null],
   ]);
 
-  function build(schema: unknown): Check {
-    if (typeof schema === 'boolean') return rule(() => schema, 'is forbidden');
+  function build(schema: unknown, pointer = '#'): Check {
+    if (typeof schema === 'boolean') return rule(() => schema, `is forbidden [${pointer}]`);
     assert.ok(object(schema), 'expected a schema object');
     const cached = compiled.get(schema);
     assert.notStrictEqual(cached, null, 'recursive case schema reference');
@@ -61,6 +65,7 @@ function compile(root: Record<string, unknown>) {
     let then: Check | undefined;
     let otherwise: Check | undefined;
     for (const [key, operand] of Object.entries(schema)) {
+      const at = pointer + '/' + key;
       switch (key) {
         case '$schema':
           assert.equal(operand, 'https://json-schema.org/draft/2020-12/schema', 'unsupported schema dialect');
@@ -71,21 +76,21 @@ function compile(root: Record<string, unknown>) {
           break;
         case '$defs':
           assert.ok(object(operand), key);
-          for (const child of Object.values(operand)) build(child);
+          for (const [name, child] of Object.entries(operand)) build(child, childPointer(at, name));
           break;
         case '$ref':
-          checks.push(build(resolveReference(root, operand)));
+          checks.push(build(resolveReference(root, operand), String(operand)));
           break;
         case 'type': {
           const matches = typeof operand === 'string' && types.get(operand);
           assert.ok(matches, `unsupported schema type ${operand}`);
-          checks.push(rule(matches, `must have type ${operand}`));
+          checks.push(rule(matches, `must have type ${operand} [${at}]`));
           break;
         }
         case 'properties':
           assert.ok(object(operand), key);
           for (const [name, child] of Object.entries(operand)) {
-            const check = build(child);
+            const check = build(child, childPointer(at, name));
             checks.push((value, path) => object(value) && Object.hasOwn(value, name)
               ? check(value[name], `${path}.${name}`) : undefined);
           }
@@ -93,11 +98,11 @@ function compile(root: Record<string, unknown>) {
         case 'required':
           assert.ok(Array.isArray(operand) && operand.every(name => typeof name === 'string'), key);
           for (const name of operand) {
-            checks.push((value, path) => object(value) && !Object.hasOwn(value, name) ? `${path}.${name} missing` : undefined);
+            checks.push((value, path) => object(value) && !Object.hasOwn(value, name) ? `${path}.${name} missing [${at}]` : undefined);
           }
           break;
         case 'additionalProperties': {
-          const check = build(operand);
+          const check = build(operand, at);
           const properties = schema.properties ?? {};
           assert.ok(object(properties), 'properties');
           checks.push((value, path) => {
@@ -111,7 +116,7 @@ function compile(root: Record<string, unknown>) {
           break;
         }
         case 'items': {
-          const check = build(operand);
+          const check = build(operand, at);
           checks.push((value, path) => {
             if (!Array.isArray(value)) return;
             for (const [i, item] of value.entries()) {
@@ -123,42 +128,46 @@ function compile(root: Record<string, unknown>) {
         }
         case 'enum':
           assert.ok(Array.isArray(operand), key);
-          checks.push(rule(value => operand.some(item => isDeepStrictEqual(value, item)), 'outside enum'));
+          checks.push(rule(value => operand.some(item => isDeepStrictEqual(value, item)), `outside enum [${at}]`));
           break;
         case 'const':
-          checks.push(rule(value => isDeepStrictEqual(value, operand), `must equal ${JSON.stringify(operand)}`));
+          checks.push(rule(value => isDeepStrictEqual(value, operand), `must equal ${JSON.stringify(operand)} [${at}]`));
           break;
         case 'pattern': {
           assert.ok(typeof operand === 'string', key);
           const pattern = new RegExp(operand, 'u');
-          checks.push(rule(value => typeof value !== 'string' || pattern.test(value), `must match ${pattern}`));
+          checks.push(rule(value => typeof value !== 'string' || pattern.test(value), `must match ${pattern} [${at}]`));
           break;
         }
         case 'minLength':
           assert.ok(typeof operand === 'number' && Number.isInteger(operand) && operand >= 0, key);
-          checks.push(rule(value => typeof value !== 'string' || [...value].length >= operand, `shorter than ${operand}`));
+          checks.push(rule(value => typeof value !== 'string' || [...value].length >= operand, `shorter than ${operand} [${at}]`));
           break;
         case 'minimum':
         case 'maximum':
           assert.ok(typeof operand === 'number', key);
           checks.push(rule(value => typeof value !== 'number' || (key === 'minimum' ? value >= operand : value <= operand),
-            `outside ${key} ${operand}`));
+            `outside ${key} ${operand} [${at}]`));
           break;
         case 'oneOf': {
           assert.ok(Array.isArray(operand), key);
-          const alternatives = operand.map(build);
-          checks.push((value, path) => alternatives.filter(check => !check(value, path)).length === 1
-            ? undefined : `${path} must match exactly one alternative`);
+          const alternatives = operand.map((child, i) => build(child, at + '/' + i));
+          checks.push((value, path) => {
+            const failures = alternatives.map(check => check(value, path)).filter(error => error !== undefined);
+            if (alternatives.length - failures.length === 1) return;
+            return `${path} must match exactly one alternative [${at}]` +
+              (failures.length === alternatives.length ? ': ' + failures.join(', ') : '');
+          });
           break;
         }
         case 'not': {
-          const check = build(operand);
-          checks.push((value, path) => check(value, path) ? undefined : `${path} matches forbidden schema ${JSON.stringify(operand)}`);
+          const check = build(operand, at);
+          checks.push((value, path) => check(value, path) ? undefined : `${path} matches forbidden schema ${JSON.stringify(operand)} [${at}]`);
           break;
         }
-        case 'if': condition = build(operand); break;
-        case 'then': then = build(operand); break;
-        case 'else': otherwise = build(operand); break;
+        case 'if': condition = build(operand, at); break;
+        case 'then': then = build(operand, at); break;
+        case 'else': otherwise = build(operand, at); break;
         default: throw new Error(`unknown case schema keyword ${key}`);
       }
     }

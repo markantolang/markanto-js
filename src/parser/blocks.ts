@@ -9,7 +9,7 @@ import type { LineCursor, PhysicalLine } from '../source/index.ts';
 import { FirstFencedSlot } from './first-slot.ts';
 import type { ContainerIndex } from './container-index.ts';
 import { commentCloseOnLine } from './literal-lines.ts';
-import { attachStandaloneId, splitSameLineId, trimAsciiBlankEnd } from './block-id.ts';
+import { attachStandaloneId, trimAsciiBlankEnd } from './block-id.ts';
 import { blockResourceLine, hardBreakStart, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
 import { parseInline, readRun } from './inline/scanner.ts';
 import { GridCodeSpans } from './inline/grid-code-spans.ts';
@@ -18,7 +18,7 @@ import { readFencedContainer, readLinedContainer } from './containers.ts';
 import { readBlockResource, resourceLine, type ResourceClaim } from './resources.ts';
 import { recognizeQuote } from './quotes.ts';
 import { recognizeList } from './lists.ts';
-import { readTable, tableHeader, type TableHeader } from './tables.ts';
+import { readTable, rowCells, tableHeader, type TableHeader } from './tables.ts';
 import { skipLeadingWhitespace, stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
 import { takeLine, LineFacts, type TakeLine, type StartOf } from './line-facts.ts';
 import { lineStart, literalLine, type LineScope, type LineStart, type LineMemo } from './line-start.ts';
@@ -187,9 +187,9 @@ function* readBlock(lines: LineCursor, state: BlockState, scope: LineScope, dept
     case 'table':
       result = readTable(lines, state, facts, block.header, () => {
         const following = lines.peek(1);
-        if (startOf(lines.current!, following, 'first').kind !== 'text') return null;
+        if (interruptsTable(startOf(lines.current!, following, 'first'))) return null;
         const row = take();
-        return { facts: row, block: textBlockStart(row, following) };
+        return { facts: row, block: textBlockStart(row, following, 'tableBody') };
       });
       break;
     case 'resource': result = readBlockResource(lines, state, facts, block.claim); break;
@@ -201,12 +201,33 @@ function* readBlock(lines: LineCursor, state: BlockState, scope: LineScope, dept
   return result;
 }
 
-function textBlockStart(facts: LineFacts, next: PhysicalLine | null): TextStart | null {
+function textBlockStart(facts: LineFacts, next: PhysicalLine | null, position: 'block' | 'tableBody' = 'block'): TextStart | null {
   const following = next && { text: facts.text, start: next.start, end: next.contentEnd };
-  const header = tableHeader(facts, following);
-  if (header) return { kind: 'table', header };
+  if (position === 'block') {
+    const header = tableHeader(facts, following);
+    if (header) return { kind: 'table', header };
+  }
   const claim = resourceLine(facts, following);
+  // A malformed opener with row evidence stays in the table. Otherwise dispatch gets its original claim.
+  if (position === 'tableBody' && claim && 'error' in claim && rowCells(facts)) return null;
   return claim && { kind: 'resource', claim };
+}
+
+/** At a table body only a well-formed structural opener takes the line (§12.3.1).
+ * Content and placement errors in the block it opens remain that block's responsibility. */
+function interruptsTable(start: LineStart): boolean {
+  switch (start.kind) {
+    case 'text': return false;
+    case 'list': return !('error' in start.marker) && start.marker.indent === 0;
+    case 'quote': return !('error' in start.prefix) && start.prefix.depth === 1;
+    case 'suffix': return start.id !== undefined;
+    case 'lined': return start.header?.kind !== 'error';
+    case 'fenced': return start.header.kind !== 'error';
+    case 'fence': return start.info !== null;
+    case 'heading': return start.suffix.error === undefined;
+    case 'thematicBreak': return !start.mixed && start.suffix.error === undefined;
+    default: return true;
+  }
 }
 
 export type BlockSequenceResult =
@@ -354,16 +375,7 @@ function readComment(lines: LineCursor, text: string, valueStart: number): Block
 
 function readFence(lines: LineCursor, text: string, fence: Extract<LineStart, { kind: 'fence' }>): BlockResult {
   const opener = lines.current!;
-  let infoStart = fence.after;
-  while (infoStart < opener.contentEnd && isAsciiBlankCode(text.charCodeAt(infoStart))) infoStart += 1;
-  const infoEnd = trimAsciiBlankEnd(text, infoStart, opener.contentEnd);
-  const info = text.slice(infoStart, infoEnd);
-  let infoValid = true;
-  for (let index = infoStart; index < infoEnd; index += 1) {
-    const code = text.charCodeAt(index);
-    if (isAsciiBlankCode(code)) infoValid = false;
-  }
-
+  const { info } = fence;
   lines.advance('fence');
   const parts: string[] = [];
   let closer: PhysicalLine | null = null;
@@ -383,7 +395,7 @@ function readFence(lines: LineCursor, text: string, fence: Extract<LineStart, { 
     lines.advance('fence');
   }
   const safeEnd = (closer ?? lastConsumed).contentEnd;
-  if (!infoValid) {
+  if (info === null) {
     return { status: 'error', message: 'code fence info string must be one token: only the language stands after the fence, as in ```python', start: opener.start, safeEnd };
   }
   if (closer === null) {
@@ -421,8 +433,7 @@ export function closingHashes(text: InlineText, start: number, end: number): num
 function readHeading(lines: LineCursor, state: BlockState, heading: Extract<LineStart, { kind: 'heading' }>, facts?: LineFacts): BlockResult {
   const { text, annotations, onAdvisory, inlineWork } = state;
   const line = lines.current!;
-  const { level, afterMarker } = heading;
-  const suffix = splitSameLineId(text, line.start, line.contentEnd);
+  const { level, afterMarker, suffix } = heading;
   lines.advance();
   if (suffix.error !== undefined) {
     return { status: 'error', message: suffix.error, start: line.start, safeEnd: line.contentEnd };

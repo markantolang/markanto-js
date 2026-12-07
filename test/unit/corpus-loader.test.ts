@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import test, { type TestContext } from 'node:test';
 
 import schema from '../fixtures/case.schema.json' with { type: 'json' };
-import { caseSchemaPath, readCaseSchema } from '../helpers/case-schema.ts';
+import { caseSchemaPath, readCaseSchema, resolveReference } from '../helpers/case-schema.ts';
 import { loadCorpus, manifestPath } from '../helpers/corpus.ts';
 import { sampleCorpus } from '../helpers/sample-corpus.ts';
 
@@ -62,64 +62,90 @@ test('the schema accepts both record shapes and the transport input channels', (
   ]) validateRecord(record, 'sample');
 });
 
-test('case fields have declared names, types and bounds', () => {
-  for (const [record, error] of [
-    [null, /must have type object/u], [[], /must have type object/u],
-    [{ ...complete, extra: 1 }, /extra is forbidden/u],
-    [{ ...complete, id: 1 }, /sample\.id /u], [{ ...complete, id: '' }, /sample\.id /u],
-    [{ ...complete, id: '.sample' }, /sample\.id /u], [{ ...complete, id: 'a b' }, /sample\.id /u],
-    [{ ...complete, section: '' }, /section /u],
-    [{ ...complete, section: 1 }, /section /u],
-    [{ ...complete, semanticAst: [] }, /semanticAst must have type object/u],
-    [{ ...complete, notes: null }, /notes must have type string/u],
-  ] as const) assert.throws(() => validateRecord(record, 'sample'), error);
-  for (const key of ['id', 'section', 'expect']) {
-    const record = Object.fromEntries(Object.entries(complete).filter(([field]) => field !== key));
-    assert.throws(() => validateRecord(record, 'sample'), new RegExp(key + ' missing', 'u'));
-  }
-  for (const input of [42, {}, null, [-1], [256], [0.5], ['0']]) {
-    assert.throws(() => validateRecord({ ...complete, input }, 'sample'), /input must match exactly one/u);
-  }
-});
-
-test('both record shapes require exactly the two mode objects', () => {
-  for (const record of [complete, supplement]) {
-    for (const [expect, error] of [
-      [null, /expect must have type object/u],
-      [{ strict: record.expect.strict }, /normal missing/u],
-      [{ normal: record.expect.normal }, /strict missing/u],
-      [{ ...record.expect, other: {} }, /other is forbidden/u],
-      [{ ...record.expect, strict: [] }, /strict must have type object/u],
-      [{ ...record.expect, normal: { ...record.expect.normal, other: true } }, /other is forbidden/u],
-    ] as const) assert.throws(() => validateRecord({ ...record, expect }, 'sample'), error);
-  }
-});
-
-test('only complete records carry validity and accepted output bytes', () => {
-  for (const [mode, error] of [
-    [{}, /valid missing/u], [{ valid: 1 }, /valid must have type boolean/u],
-    [{ valid: true }, /canonical missing/u], [{ valid: true, canonical: [] }, /canonical must have type string/u],
-    [{ valid: false, canonical: '\n' }, /strict matches forbidden schema .*canonical/u],
-  ] as const) {
-    assert.throws(() => validateRecord({ ...complete, expect: { ...complete.expect, strict: mode } }, 'sample'), error);
-  }
-  for (const mode of [{ valid: false }, { canonical: '\n' }]) {
-    const record = { ...supplement, expect: { ...supplement.expect, normal: mode } };
-    assert.throws(() => validateRecord(record, 'sample'), /normal\.(valid|canonical) is forbidden/u);
-  }
-});
-
-test('diagnostics are ordered arrays of closed category and severity pairs', () => {
-  for (const record of [complete, supplement]) {
-    for (const [diagnostics, error] of [
-      [null, /diagnostics must have type array/u], [[null], /must have type object/u],
-      [[{ category: 'syntax' }], /severity missing/u], [[{ severity: 'error' }], /category missing/u],
-      [[{ ...pair, category: 'other' }], /category outside enum/u], [[{ ...pair, severity: 'fatal' }], /severity outside enum/u],
-      [[{ ...pair, message: 'extra' }], /message is forbidden/u],
-    ] as const) {
-      const strict = { ...record.expect.strict, diagnostics };
-      assert.throws(() => validateRecord({ ...record, expect: { ...record.expect, strict } }, 'sample'), error);
+// Follow the schema from the record root. Applicators route the value to assertions.
+// An if predicate only selects a branch. A not rejects when its entire operand succeeds.
+function rejectingKeywords(root: unknown): Set<string> {
+  const constraints = new Set<string>();
+  const visited = new Set<string>();
+  function walk(node: unknown, path: string) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    if (node === false) constraints.add(path);
+    if (typeof node === 'boolean') return;
+    assert.ok(typeof node === 'object' && node !== null);
+    for (const [key, operand] of Object.entries(node)) {
+      const at = path + '/' + key;
+      switch (key) {
+        case '$schema': case 'title': case 'description': case '$defs': case 'if': break;
+        case '$ref': walk(resolveReference(root, operand), operand); break;
+        case 'properties':
+          for (const [name, field] of Object.entries(operand)) {
+            walk(field, at + '/' + name.replaceAll('~', '~0').replaceAll('/', '~1'));
+          }
+          break;
+        case 'then': case 'else': case 'items': case 'additionalProperties': walk(operand, at); break;
+        case 'oneOf':
+          for (const [i, child] of operand.entries()) walk(child, at + '/' + i);
+          constraints.add(at);
+          break;
+        case 'type': case 'required': case 'minLength': case 'pattern': case 'minimum': case 'maximum':
+        case 'const': case 'enum': case 'not': constraints.add(at); break;
+        default: throw new Error('unclassified schema keyword ' + at);
+      }
     }
+  }
+  walk(root, '#');
+  return constraints;
+}
+
+test('every rejecting keyword in the case schema has a record failing at that keyword', () => {
+  const mode = (normal: unknown) => ({ ...complete, expect: { normal, strict: accepted } });
+  const diagnostics = (values: unknown) => mode({ ...accepted, diagnostics: values });
+  const rejected = { valid: false };
+  const witnesses: Record<string, unknown> = {
+    '#/type': null,
+    '#/additionalProperties': { ...complete, unexpected: 1 },
+    '#/required': { section, expect: complete.expect },
+    '#/properties/id/type': { ...complete, id: 1 },
+    '#/properties/id/pattern': { ...complete, id: '.sample' },
+    '#/properties/section/type': { ...complete, section: 1 },
+    '#/properties/section/minLength': { ...complete, section: '' },
+    '#/properties/section/pattern': { ...complete, section: 'two' },
+    '#/properties/input/oneOf': { ...complete, input: false },
+    '#/properties/input/oneOf/0/type': { ...complete, input: 42 },
+    '#/properties/input/oneOf/1/type': { ...complete, input: {} },
+    '#/$defs/byte/type': { ...complete, input: [0.5] },
+    '#/$defs/byte/minimum': { ...complete, input: [-1] },
+    '#/$defs/byte/maximum': { ...complete, input: [256] },
+    '#/properties/semanticAst/type': { ...complete, semanticAst: [] },
+    '#/properties/notes/type': { ...complete, notes: false },
+    '#/then/then/not': { ...complete, semanticAst, expect: { normal: rejected, strict: rejected } },
+    '#/$defs/complete/type': { ...complete, expect: null },
+    '#/$defs/complete/additionalProperties': { ...complete, expect: { ...complete.expect, other: {} } },
+    '#/$defs/complete/required': { ...complete, expect: { strict: accepted } },
+    '#/$defs/supplement/type': { ...supplement, expect: null },
+    '#/$defs/supplement/additionalProperties': { ...supplement, expect: { ...supplement.expect, other: {} } },
+    '#/$defs/supplement/required': { ...supplement, expect: { normal: {} } },
+    '#/$defs/outcome/type': mode([]),
+    '#/$defs/outcome/additionalProperties': mode({ ...accepted, other: true }),
+    '#/$defs/outcome/required': mode({}),
+    '#/$defs/outcome/properties/valid/type': mode({ valid: 1 }),
+    '#/$defs/outcome/properties/canonical/type': mode({ valid: true, canonical: [] }),
+    '#/$defs/outcome/then/required': mode({ valid: true }),
+    '#/$defs/outcome/else/not': mode({ valid: false, canonical: '\n' }),
+    '#/$defs/exactDiagnostics/type': { ...supplement, expect: { normal: null, strict: {} } },
+    '#/$defs/exactDiagnostics/additionalProperties': { ...supplement, expect: { normal: { valid: true }, strict: {} } },
+    '#/$defs/diagnostics/type': diagnostics(null),
+    '#/$defs/diagnostic/type': diagnostics([null]),
+    '#/$defs/diagnostic/required': diagnostics([{ severity: 'error' }]),
+    '#/$defs/diagnostic/additionalProperties': diagnostics([{ ...pair, message: 'extra' }]),
+    '#/$defs/diagnostic/properties/category/enum': diagnostics([{ ...pair, category: 'other' }]),
+    '#/$defs/diagnostic/properties/severity/enum': diagnostics([{ ...pair, severity: 'fatal' }]),
+  };
+  assert.deepEqual(new Set(Object.keys(witnesses)), rejectingKeywords(schema));
+  for (const [pointer, record] of Object.entries(witnesses)) {
+    assert.throws(() => validateRecord(record, 'sample'),
+      (err: Error) => err.message.includes('[' + pointer + ']'), pointer);
   }
 });
 
@@ -180,28 +206,20 @@ test('section numbers use a comma and one space between citations', () => {
   }
 });
 
-test('schema edits govern types, branches, additional fields and references', t => {
+test('schema edits exercise reference targets, Unicode length, branch selection and overlapping alternatives', t => {
   const root = sampleCorpus(t, [], '');
   const defs = schema.$defs;
-  const { if: _if, then: _then, else: _else, ...unconditional } = defs.outcome;
   const changedDefinition = (name: keyof typeof defs, definition: object) =>
     ({ ...schema, $defs: { ...defs, [name]: definition } });
   const changedField = (name: keyof typeof schema.properties, field: object) =>
     ({ ...schema, properties: { ...schema.properties, [name]: field } });
-  const normal = (mode: object) => ({ ...complete, expect: { ...complete.expect, normal: mode } });
 
   for (const [edited, record, acceptedBefore] of [
-    [changedField('notes', { type: 'number' }), { ...complete, notes: 7 }, false],
-    [changedField('semanticAst', { type: 'array' }), supplement, true],
     [changedField('notes', { $ref: '#/properties/id' }), { ...complete, notes: 'two words' }, true],
     [changedField('notes', { minLength: 2 }), { ...complete, notes: '😀' }, true],
-    [changedDefinition('outcome', unconditional), normal({ valid: true }), false],
-    [{ ...schema, additionalProperties: true }, { ...complete, extra: 1 }, false],
-    [changedDefinition('supplement', { ...defs.supplement, properties: defs.complete.properties }), supplement, true],
     [{ ...schema, if: { required: ['notes'] } }, complete, true],
     [changedDefinition('outcome', { ...defs.outcome, if: { properties: { valid: { const: false } } } }), complete, true],
     [changedField('input', { oneOf: [{ type: 'string' }, {}] }), complete, true],
-    [changedDefinition('byte', { ...defs.byte, maximum: 127 }), { ...complete, input: [128] }, true],
   ] as const) {
     const original = () => validateRecord(record, 'original');
     writeFileSync(new URL(caseSchemaPath, root), JSON.stringify(edited));

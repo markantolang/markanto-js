@@ -19,7 +19,7 @@ const classifiers = {
   'inline/scanner': ['beginsAt', 'readToken'],
   paragraph: ['equalsOnly', 'hardBreakStart'],
   resources: ['bareAttributeCharacter', 'canonicalAttributes', 'hasAttrs', 'isBlockOnlyKind', 'resourceLine', 'startsMOpen', 'validDestinationValue'],
-  tables: ['cellAlignment', 'rowAlignments', 'tableHeader'],
+  tables: ['tableHeader'],
 };
 const lexical = new Set(['inline/boundaries', 'inline/entities', 'inline/markers', 'inline/tokens', 'inline/unicode', 'inline/work']);
 
@@ -60,7 +60,7 @@ function checkImports(file, code) {
   }
   visit(source);
   if (file === 'lines.ts') {
-    for (const required of ['line-start/lineStart', 'tables/tableHeader', 'resources/resourceLine', 'tables/rowAlignments']) {
+    for (const required of ['line-start/lineStart', 'tables/tableHeader', 'resources/resourceLine']) {
       assert.ok(imported.has(required), file + ' must import ' + required);
     }
   }

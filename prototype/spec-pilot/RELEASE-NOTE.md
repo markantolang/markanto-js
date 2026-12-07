@@ -2,13 +2,12 @@
 
 ## Language changes against 0.3.2
 
-- An open table ends at the next block start on its baseline, including a
-  pipe-bearing heading, list, quote, literal, container, confirmed table or
-  standalone resource. When a later data row would confirm the previous
-  data row as a new header, the formatter escapes the later row's first marker.
+- Well-formed headings, lists, quotes, literal blocks, containers, document
+  footnote definitions and standalone resources interrupt an open table
+  even on a line containing a pipe. An immediate block-ID line ends the
+  table and attaches its ID where the owner permits it.
 - One to three ASCII spaces may indent the leading outer pipe in any row.
-  A lone pipe supplies zero cells and ends an open table. Two adjacent outer
-  pipes enclose one empty cell. Both opening lines still require an exposed pipe.
+  A lone pipe supplies zero cells and ends an open table.
 - Markanto input is UTF-8. Both modes report `syntax`/`error` for
   ill-formed bytes, including an encoded surrogate (7.4).
 

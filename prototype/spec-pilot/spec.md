@@ -129,7 +129,9 @@ table.
 | block quotes | retained with explicit prefix on every belonging line; lazy continuation excluded — a line without `>` ends the quote, and normal mode reports a non-blank one with a warning within the bounds of 3.7 |
 | CommonMark lists | retained with Markanto list, indentation, and recursion rules; normal mode also reads a nested list marker on the parent's content column or four spaces in (9.4) and more than one space after a marker (9.3), and a block after a blank line belongs to the item from its base (9.8); canonical is two spaces per level and one space after the marker |
 | GFM task-list markers | retained with Markanto canonicalisation |
-| GFM pipe tables | A block start ends a table. Up to three ASCII spaces may precede a leading outer pipe. A lone pipe supplies zero cells. Both opening lines require an exposed pipe. A line with no exposed pipe can begin prose immediately after the table. Exact widths expose missing and excess cells (12.3). |
+| GFM pipe tables | A well-formed block start other than another table ends a table. Up to three ASCII spaces may precede a leading outer pipe. A lone pipe supplies zero cells. Both opening lines require an exposed pipe. A line with no exposed pipe can begin prose immediately after the table. Exact widths expose missing and excess cells (12.3). |
+| GFM list-like table separator | For `a\|b` over `- \| -`, cmark-gfm reads a list and pulldown-cmark reads a table. Markanto keeps the table reading of 0.3.2 (12.3.1). |
+| GFM table indentation | When four or more spaces or a tab indent a leading pipe, Markanto keeps the empty first field of 0.3.2. It supplies an empty header or body cell and prevents separator confirmation. At a block start micromark reads indented code. On body rows pulldown-cmark skips indentation (12.3.2). |
 | GFM strikethrough | retained as `Deletion`; `~~…~~` may preserve a `SoftBreak` in multiline-capable block content, but not a `HardBreak` |
 | inline links/images | retained; label/alt may preserve a `SoftBreak` in multiline-capable block content, while destination/title remain line-local; the other Markanto context restrictions continue to apply |
 | reference-style links/images and link-reference definitions | excluded from recognition; `[text][label]`, `[text][]`, `[text]`, and a `[label]: target` line are ordinary text, never an error and never silently promoted to a link; a paragraph that begins with `[label]:` gets a warning in normal mode that names the direct form (10.5); only direct parenthesised forms are canonical; the CommonMark import path (16) resolves them |
@@ -501,8 +503,9 @@ More precisely:
   same paragraph. Two paragraphs require a blank line.
 - Unambiguous block starts such as heading, HR, code/math fence, list,
   quote, fenced container, block media, and confirmed table may follow a
-  previous block directly in normal mode. An open table yields to the next
-  block start by 12.3. One exception: a hyphen-only line
+  previous block directly in normal mode. Table confirmation needs a free
+  header line. An open table already owns its data rows, so a separator
+  below one cannot turn it into a new header (12.3.1). A hyphen-only line
   of three or more directly after a paragraph line is the Setext error of 2.1,
   not a thematic break.
 - In strict mode, exactly one canonical blank line is required between
@@ -2113,7 +2116,7 @@ sections that decide it and examples, without adding a rule of its own.
 | Lined header | Pipe in TYPE or TITLE over a lined fence | 2.7.1, 2.7.4, 2.7.5, 12.3.1 | `containers.lined.typed-header-collision-table`, `table.confirmation.lined-title` |
 | Table header | Heading, quote, list or document footnote before confirmation, resource or paragraph after it | 3, 4.3, 4.4, 9, 11.2, 11.3, 12.3.1, 15.1 | `table.confirmation.heading`, `table.owner.lost-prefix`, `table.confirmation.list-before-alignment`, `table.confirmation.footnote`, `table.confirmation.resource` |
 | Table separator | Alignment marker or list opener on line two | 9.3, 12.3.1 | `table.confirmation.list-like-separator` |
-| Open table | Body row or a heading, list, quote, literal, container, footnote, resource, ID or confirmed table | 2.5, 5.1, 12.3.1, 15.1 | `table.body.heading`, `table.body.resource`, `table.body.next-table`, `table.with-id` |
+| Open table | Data row with a malformed marker or interruption by a block opener or ID | 2.5, 5.1, 12.3.1, 15.1 | `table.body.malformed-markers`, `table.body.heading`, `table.body.resource`, `table.with-id` |
 | Fenced body | Grid separator, list content and literal content | 2.7.7 | `container.fenced.grid-marker-in-list`, `containers.fenced.grid-marker-in-code-literal` |
 | Grid cell | Grid continuation and ordinary fenced content | 2.7.7 | `container.fenced.grid.rowspan-first-row-invalid`, `containers.fenced.grid-caret-only-no-trigger` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
@@ -4293,7 +4296,8 @@ recognises the block starts of 15.1 and requires pipe evidence in each row.
   takes its ordinary reading. At the table step, the header needs at least
   one exposed pipe and at least one cell by the row cut in 12.3.2.
 3. Inspect only the next logical line of this owner. It must contain a pipe
-  and consist entirely of separator cells, with optional outer pipes. Each
+  and consist entirely of separator cells. Apply the trailing-blank and
+  outer-delimiter rules of 12.3.2 before checking the cells. Each
   cell holds one or more ASCII hyphens with an optional colon at each
   end. ASCII spaces or tabs may surround the marker.
   Test this grammar directly, even when the marker and a space at the
@@ -4303,12 +4307,13 @@ recognises the block starts of 15.1 and requires pipe evidence in each row.
   consume both lines and commit to a table. Read the header cells and take
   one alignment from each separator cell. A cell error or width mismatch
   in a committed table is an error with no paragraph fallback.
-5. For each further line, stop at the end of the sequence, a blank, a
-  postfix or boundary, or the start of another block at this baseline.
-  Apply the same block-start priority, including a confirmed table and a
-  standalone resource. If no block starts here, a line with at least one
-  exposed pipe and at least one cell is a body row. Read its cells and
-  check its width.
+5. For each further line, stop at the end of the sequence, a blank, an
+  enclosing boundary, a well-formed postfix or a well-formed block start
+  at this baseline (15.1, steps 1–9 and 11). Skip table confirmation.
+  A malformed opener, such as a list marker missing its space, an invalid
+  block-ID suffix or a lined header with an invalid TYPE, has no claim on
+  the line. A remaining line with at least one exposed pipe and at least
+  one cell is a body row. Read its cells and check its width.
 6. Leave the first declined line unconsumed for its owner. The owner can
   attach an immediate ID, finish a quote before its attribution, or
   dispatch a sibling block. In normal mode a sibling can follow directly.
@@ -4316,8 +4321,8 @@ recognises the block starts of 15.1 and requires pipe evidence in each row.
 
 **Width invariant.** A table has one or more columns. The header, separator
 and every body row have equal cell counts. A short or long row in a committed
-table is a syntax error. There may be zero body rows. An alignment-looking
-line in the body is data unless another block claims it.
+table is a syntax error. There may be zero body rows. A separator-shaped
+body row has ordinary inline cells.
 
 | Colons on the marker | Alignment | Canonical separator cell |
 | --- | --- | --- |
@@ -4607,7 +4612,7 @@ table.short-body-row-invalid
 syntax error
 ```
 
-After commitment, the next block keeps its opening line, regardless of
+When a block interrupts a table, it keeps its opening line regardless of
 how many columns that line would have supplied as data.
 
 ```markanto-example
@@ -4750,18 +4755,13 @@ normal mode only, written:
 ```
 
 ```markanto-example
-table.body.next-table
+table.body.header-and-separator-as-data
 | A |
 | --- |
-| A | B |
-| --- | --- |
+| B |
+| --- |
 .
-normal mode only, written:
-| A |
-| --- |
-
-| A | B |
-| --- | --- |
+canonical
 ```
 
 ```markanto-example
@@ -4783,11 +4783,53 @@ See[^n]
 
 ```markanto-example
 table.body.apparent-id
+| A | B |
+| --- | --- |
+{#a|b}
+{x} | {y}
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| {#a | b} |
+| {x} | {y} |
+```
+
+```markanto-example
+table.body.malformed-markers
+| A | B |
+| --- | --- |
+-1 | 2
+1.a|b
+:--- | ---:
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| -1 | 2 |
+| 1.a | b |
+| :--- | ---: |
+```
+
+```markanto-example
+table.body.invalid-lined-type
 | A |
 | --- |
-{#a|b}
+| x |
+___
+
+Content
+___
 .
-syntax error
+normal mode only, written:
+| A |
+| --- |
+| x |
+
+___
+
+Content
+___
 ```
 
 ```markanto-example
@@ -5091,28 +5133,12 @@ Canonical tables use compact GFM-style cells without display-width padding:
 
 Both outer pipes are present. Place one ASCII space between each cell's
 content and either pipe, including for an empty cell. Use the alignment
-spellings in 12.3.1. From the second body row onwards, if the written row
-would be a separator, escape the first character of its first marker so
-the preceding body row cannot open another table. The writer refuses a
-cell value outside the domain in 12.3.
+spellings in 12.3.1. The writer refuses a cell value outside the domain
+in 12.3.
 
 Canonical rows use no display-width padding. Their spelling is independent
 of grapheme width, terminal, font and locale. GFM reads the same row and
 column shape. The inline meanings follow the respective languages (12.6).
-
-```markanto-example
-table.body.protect-separator
-| A |
-| --- |
-| x |
-| &#45; |
-.
-normal mode only, written:
-| A |
-| --- |
-| x |
-| \- |
-```
 
 In a paragraph, protect text that would otherwise confirm a table across
 two lines. Inside a table, decide label escapes within each cell (10.8).
@@ -5160,7 +5186,7 @@ cells are converted by their ordinary inline export rules.
 
 Import uses the GFM header width (GFM 0.29-gfm §4.10, examples 203–204).
 Supply explicit empty cells at the end of a short body row. For each cell
-discarded from a long row, report a conversion diagnostic at that input
+discarded from a long row, report a `dropped` diagnostic at that input
 cell (16.4). Write the resulting rectangular table by 12.4. Core parsing
 applies the width invariant of 12.3.
 
@@ -5395,8 +5421,8 @@ blocks before falling back to paragraph text. The relevant order is:
 See 7.3.1 for the collisions in this order. A line that is the active closer
 for the current container/literal context cannot simultaneously serve as
 lookahead confirmation for a nested typed lined container or any competing
-opener. An open table tests the next line for these starts at its own
-baseline before accepting a body row (12.3).
+opener. For a table already open at this baseline, apply the body-row
+test of 12.3.1, step 5.
 
 ### 15.2 Container summary
 
@@ -5507,7 +5533,7 @@ Markanto source text, together with a list of conversion diagnostics. It never
 runs as a parser mode and never changes the Markanto AST of source that the
 Markanto parser already accepts.
 
-The per-construct subsections 3.21, 9.16, 11.9, and 13.7 are normative for the
+The per-construct subsections 3.21, 9.16, 11.9, 12.7 and 13.7 are normative for the
 individual transforms; this chapter states the shared contract.
 
 ### 16.2 Pipeline

@@ -44,7 +44,7 @@ prefixes are removed. Tables and typed lined container headers require at most o
 logical line of buffered lookahead. A separator is checked on characters.
 The row above it and each body row cut on exposed pipes by backslash
 parity before parsing any cell. A body row first yields to the enclosing
-boundary or to a block start on its own baseline. The parser and the
+boundary or a well-formed block start other than a table on its own baseline. The parser and the
 formatter's paragraph and tight-list guards use `tableHeader` to confirm a header
 and its separator together.
 Rendered lines use the classifier's `closer` and `grid` in their enclosing scope.
