@@ -5186,7 +5186,7 @@ cells are converted by their ordinary inline export rules.
 
 Import uses the GFM header width (GFM 0.29-gfm §4.10, examples 203–204).
 Supply explicit empty cells at the end of a short body row. For each cell
-discarded from a long row, report a `dropped` diagnostic at that input
+discarded from a long row, report a `content-dropped` diagnostic at that input
 cell (16.4). Write the resulting rectangular table by 12.4. Core parsing
 applies the width invariant of 12.3.
 
@@ -5552,15 +5552,16 @@ strict mode must succeed and must be byte-stable under the formatter.
 
 | CommonMark/GFM input | Import result |
 | --- | --- |
-| reference link/image `[text][label]`, `[text][]`, `[text]` + `[label]: dest "title"` | resolved to the direct form `[text](dest "title")` / `![alt](dest "title")` with a `resolved` diagnostic, and the definition line dropped. An unresolved reference is indistinguishable from ordinary bracket text after standards-conforming CommonMark parsing (it is not a link node); it is left as its literal text with no diagnostic, matching CommonMark. A definition line with no matching reference is dropped with a `dropped` diagnostic. |
+| reference link/image `[text][label]`, `[text][]`, `[text]` + `[label]: dest "title"` | resolved to the direct form `[text](dest "title")` / `![alt](dest "title")` with a `resolved` diagnostic, and the definition line dropped. An unresolved reference is indistinguishable from ordinary bracket text after standards-conforming CommonMark parsing (it is not a link node); it is left as its literal text with no diagnostic, matching CommonMark. Removing an unused top-level definition emits `source-structure-loss`. |
 | lazy continuation inside a block quote | every belonging physical line receives the full explicit quote prefix (3.21) |
 | Setext heading | converted to the equivalent ATX heading |
 | indented code block | converted to a fenced code block |
 | `_`-form thematic break | converted to `---` |
 | `***`/`___` mixed or padded thematic break | converted to `---` |
 | trailing-space hard break | converted to the canonical trailing `\` |
-| CRLF / lone CR / BOM | normalised to LF / removed |
-| raw HTML block or raw inline HTML | not representable; emitted as a diagnostic and either dropped or escaped as literal text per import option |
+| CRLF / lone CR / BOM | CRLF and lone CR become LF, and an initial BOM is removed. |
+| raw HTML block | Dropping a block emits `content-dropped`. Keeping it as literal text emits `semantic-degradation`. |
+| raw inline HTML | Removing inline markup or keeping it as literal text emits `semantic-degradation` for each inline HTML node. |
 | autolink / bare URL | mapped to chapter 13 forms |
 
 Any construct with no representable canonical Markanto form produces a
@@ -5569,7 +5570,15 @@ diagnostic rather than a guessed rewrite.
 ### 16.4 Diagnostics
 
 Import diagnostics are a separate taxonomy from parser/validator diagnostics
-(7.8). Each carries a source location in the *input*, a category
-(`resolved`, `dropped`, `escaped`, `unrepresentable`), and a human-readable
-message. Import diagnostics never make the resulting Markanto source invalid;
-they describe what the transform did.
+(7.8). Each carries a source location in the *input*, a category and a
+human-readable message. Import diagnostics never make the resulting Markanto
+source invalid; they describe what the transform did.
+
+| Category | Meaning |
+| --- | --- |
+| `normalised` | Equivalent syntax is rewritten, as when a Setext heading becomes an ATX heading. |
+| `resolved` | A reference link or image is converted to direct form using its definition. |
+| `source-structure-loss` | Source structure is removed or flattened, as when footnote blocks become inline content. |
+| `semantic-degradation` | Content is retained with a change in meaning, as when HTML becomes literal text. |
+| `content-dropped` | Content is discarded, such as a raw HTML block, a multiline reference title or a surplus table cell. |
+| `unrepresentable` | A construct has no direct canonical Markanto representation in its context. |

@@ -51,8 +51,8 @@ test('GFM pads short rows and reports the input location of each discarded cell'
   const imported = importCommonMark('| a | b |\n| - | - |\n| c |\n| d | e | f | g |\n');
   assert.equal(imported.markanto, '| a | b |\n| --- | --- |\n| c |  |\n| d | e |\n');
   assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]), [
-    ['dropped', { line: 4, column: 9, offset: 34 }],
-    ['dropped', { line: 4, column: 13, offset: 38 }],
+    ['content-dropped', { line: 4, column: 9, offset: 34 }],
+    ['content-dropped', { line: 4, column: 13, offset: 38 }],
   ]);
   assertStable(imported.markanto);
 });
@@ -121,10 +121,9 @@ test('unrepresentable wrappers and leading committed tokens recover locally', ()
 
 test('the import diagnostic categories each have a live trigger', () => {
   const triggers: Readonly<Record<ImportDiagnosticCategory, readonly [string, ImportOptions?]>> = {
-    dropped: ['a|b\n-|-\nc|d|e\n'],
     normalised: ['Heading\n=======\n'],
     resolved: ['[text][key]\n\n[key]: https://example.test\n'],
-    'source-structure-loss': ['note[^n]\n\n[^n]: first\n\n    second\n'],
+    'source-structure-loss': ['[unused]: /target\n'],
     'semantic-degradation': ['<div>literal</div>\n', { rawHtml: 'escape' }],
     'content-dropped': ['<script>discarded()</script>\n'],
     unrepresentable: ['kept\n\n> > > deep\nlazy\n\nkept too\n'],

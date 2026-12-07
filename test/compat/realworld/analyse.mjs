@@ -110,7 +110,7 @@ for (const item of lock.documents) {
   const strict = imported === null ? null : parse(imported.markanto, { strict: true });
   const reformatted = strict?.status === 'ok' ? format(strict.document) : null;
   const stable = imported !== null && strict?.status === 'ok' && reformatted?.status === 'ok' && reformatted.source === imported.markanto;
-  const lossy = imported?.diagnostics.some((d) => d.category === 'dropped' || d.category === 'content-dropped' || d.category === 'unrepresentable') ?? false;
+  const lossy = imported?.diagnostics.some((d) => d.category === 'content-dropped' || d.category === 'unrepresentable') ?? false;
   const collapsed = hasCrossLine(source) ? collapseCrossLine(source) : source;
   const crossLineOnly = normal.status !== 'ok' && collapsed !== source && parse(collapsed, { errorRecovery: false }).status === 'ok';
   records.push({

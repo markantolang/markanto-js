@@ -145,8 +145,8 @@ const { markanto, diagnostics } = importCommonMark('# Hi\n\nsome _text_\n');
 The `micromark` / `mdast` packages this subpath needs are **optional peer
 dependencies** — install them alongside `@markantolang/parser` only if you use
 the subpath. `diagnostics` is an ordered loss-policy ladder: `normalised`,
-`resolved`, `source-structure-loss`, `semantic-degradation`, `content-dropped`, `dropped`,
-`unrepresentable`. The last three are hard-loss conditions suitable for failing an
+`resolved`, `source-structure-loss`, `semantic-degradation`, `content-dropped`,
+`unrepresentable`. The last two are hard-loss conditions suitable for failing an
 unattended import.
 
 ## CLI

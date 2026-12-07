@@ -211,7 +211,7 @@ function convertTable(node: MdNode, context: Context): DocumentBlock {
   const convertedRows = rows.map((row) => {
     const cells = row.children ?? [];
     for (let index = width; index < cells.length; index += 1) {
-      context.diagnostics.add('dropped', `GFM table cell in column ${index + 1} exceeds the header width`, cells[index]!.position);
+      context.diagnostics.add('content-dropped', `GFM table cell in column ${index + 1} exceeds the header width`, cells[index]!.position);
     }
     return {
       type: 'tableRow' as const,

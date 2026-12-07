@@ -9,7 +9,7 @@ writes alignment-shaped data cells directly. Up to three spaces can indent
 an outer pipe. A lone pipe supplies zero cells.
 
 The GFM importer pads short rows to the header width and reports each discarded
-cell of a long row with a `dropped` diagnostic at that cell's input location.
+cell of a long row with a `content-dropped` diagnostic at that cell's input location.
 
 `markanto check`, `format` and `adopt` report the first ill-formed UTF-8
 sequence with its file, line and column, for example
