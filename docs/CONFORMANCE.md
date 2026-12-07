@@ -76,12 +76,15 @@ compares the whole ordered diagnostic list for every case and mode.
 Text inputs outside the transport group use LF line endings and end in LF.
 Transport strings preserve the input's exact spelling, including a BOM,
 CRLF, a lone CR, missing or repeated terminal LFs and the empty document.
-The JSON spelling of a lone UTF-16 surrogate exercises the string API.
+The lone UTF-16 surrogate case exercises the string API and has a complete
+JSON record.
 
 An array of integers from 0 through 255 represents ill-formed UTF-8 in the
-transport group. Pass its bytes to the strict decoder and compare the
-decoder's diagnostic when decoding fails. The string and byte channels
-exercise distinct API inputs.
+assembled corpus. A byte-array case without a published example has a
+complete family record. For a published case such as
+`transport.utf8.encoded-surrogate`, the draft supplies the bytes and mode
+outcomes, and the supplement supplies the exact diagnostic lists. Pass
+the bytes to the strict decoder and compare its diagnostic when decoding fails.
 
 ## Semantic snapshots and publication checks
 

@@ -137,10 +137,9 @@
     {
       "id": "transport.utf8.encoded-surrogate",
       "section": "7.4",
-      "input": [237, 160, 128, 10],
       "expect": {
-        "normal": {"valid": false, "diagnostics": [{"category": "syntax", "severity": "error"}]},
-        "strict": {"valid": false, "diagnostics": [{"category": "syntax", "severity": "error"}]}
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error" }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error" }] }
       }
     }
   ]
