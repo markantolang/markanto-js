@@ -14,7 +14,7 @@ export function parseInput(input: Fixture['input'], strict: boolean, read = pars
 }
 
 /** Check §1.5 against the implementation and the snapshot, including §7.2 on each accepted surface. */
-export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, Fixture>, section: string, read = parse): string[] {
+export function runExample(example: SpecExample, tree: Document | undefined, section: string, read = parse): string[] {
   const failures: string[] = [];
   const compare = (mode: string, check: string, expected: unknown, actual: unknown): void => {
     if (!isDeepStrictEqual(expected, actual)) {
@@ -23,11 +23,6 @@ export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, F
     }
   };
 
-  const fixture = fixtures.get(example.id);
-  compare('both modes', 'fixture id', example.id, fixture?.id ?? null);
-  if (!fixture) return failures;
-  const tree = fixture.semanticAst;
-  if (tree === undefined && example.expect.normal.valid) compare('normal', 'fixture semantic AST', 'document', null);
   const checkTree = (mode: string, what: string, expected: Document, actual: Document): void => {
     const equality = semanticDocumentEquals(actual, expected);
     if (equality.status !== 'ok') compare(mode, what, 'ok', equality.status);
@@ -49,7 +44,7 @@ export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, F
     if (!expected.valid || result.status !== 'ok') continue;
 
     checkAccepted(mode, 'errors on accepted input', diagnostics);
-    if (tree !== undefined) checkTree(mode, 'source AST', tree, result.document);
+    checkTree(mode, 'source AST', tree!, result.document);
     const formatted = format(result.document);
     compare(mode, 'formatter status', 'ok', formatted.status);
     if (formatted.status !== 'ok') continue;

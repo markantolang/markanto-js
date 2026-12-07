@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 
 import type { Document } from '../../src/ast.ts';
-import schema from '../fixtures/case.schema.json' with { type: 'json' };
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 
 interface CaseFields {
@@ -16,55 +17,175 @@ export interface Supplement extends CaseFields {
   expect: Record<'normal' | 'strict', { diagnostics?: readonly DiagnosticKind[] }>;
 }
 
-const defs = schema.$defs;
-const idPattern = new RegExp(schema.properties.id.pattern, 'u');
+type Check = (value: unknown, path: string) => string | undefined;
 
-function object(value: unknown, label: string): asserts value is Record<string, unknown> {
-  assert.ok(value !== null && typeof value === 'object' && !Array.isArray(value), `${label} must be an object`);
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function fields(value: unknown, shape: { properties: object; required?: string[] }, label: string):
-  asserts value is Record<string, unknown> {
-  object(value, label);
-  for (const key of shape.required ?? []) assert.ok(Object.hasOwn(value, key), `${label}.${key} missing`);
-  for (const key of Object.keys(value)) assert.ok(Object.hasOwn(shape.properties, key), `${label}.${key} unexpected`);
+function rule(test: (value: unknown) => boolean, message: string): Check {
+  return (value, path) => test(value) ? undefined : `${path} ${message}`;
 }
 
-/** Validate the two authored record shapes. The semantic AST has its own structural validator. */
-export function validateRecord(value: unknown, path: string): asserts value is Fixture | Supplement {
-  fields(value, schema, path);
-  assert.ok(typeof value.id === 'string' && idPattern.test(value.id), `${path}: invalid case id`);
-  const id = value.id;
-  assert.ok(typeof value.section === 'string' && value.section.length >= schema.properties.section.minLength,
-    `${id}.section must be nonempty text`);
-  if ('notes' in value) assert.equal(typeof value.notes, 'string', `${id}.notes must be text`);
-  if ('semanticAst' in value) object(value.semanticAst, `${id}.semanticAst`);
-
-  const complete = 'input' in value;
-  if (complete && typeof value.input !== 'string') {
-    const { minimum, maximum } = defs.byte;
-    assert.ok(Array.isArray(value.input) && value.input.every(n => Number.isInteger(n) && n >= minimum && n <= maximum),
-      `${id}.input must be a string or byte array`);
+function resolveReference(root: unknown, ref: unknown): unknown {
+  assert.ok(typeof ref === 'string' && ref.startsWith('#'), `expected a local $ref: ${ref}`);
+  const pointer = decodeURIComponent(ref.slice(1));
+  assert.ok(pointer === '' || pointer.startsWith('/'), `expected a JSON Pointer: ${ref}`);
+  let target = root;
+  for (const token of pointer.split('/').slice(1)) {
+    const name = token.replaceAll('~1', '/').replaceAll('~0', '~');
+    assert.ok(target !== null && typeof target === 'object' && Object.hasOwn(target, name), `unknown $ref ${ref}`);
+    target = (target as Record<string, unknown>)[name];
   }
-  fields(value.expect, complete ? defs.complete : defs.supplement, `${id}.expect`);
-  for (const name of ['normal', 'strict']) {
-    const mode: unknown = value.expect[name];
-    const label = `${id}.expect.${name}`;
-    fields(mode, complete ? defs.outcome : defs.exactDiagnostics, label);
-    if (complete) {
-      assert.equal(typeof mode.valid, 'boolean', `${label}.valid must be boolean`);
-      if (mode.valid) assert.equal(typeof mode.canonical, 'string', `${label}.canonical must be text`);
-      else assert.ok(!('canonical' in mode), `${label}.canonical unexpected for rejected input`);
-    }
-    if (!('diagnostics' in mode)) continue;
-    assert.ok(Array.isArray(mode.diagnostics), `${label}.diagnostics must be an array`);
-    for (const [index, diagnostic] of mode.diagnostics.entries()) {
-      const pair = `${label}.diagnostics[${index}]`;
-      fields(diagnostic, defs.diagnostic, pair);
-      for (const key of ['category', 'severity'] as const) {
-        const field = diagnostic[key];
-        assert.ok(typeof field === 'string' && defs.diagnostic.properties[key].enum.includes(field), `${pair}.${key} unknown`);
+  return target;
+}
+
+/** Compile the keywords used by the case schema, including branches that no current record visits. */
+function compile(root: Record<string, unknown>) {
+  const compiled = new Map<object, Check | null>();
+  const types = new Map<string, (value: unknown) => boolean>([
+    ['object', object], ['array', Array.isArray], ['integer', Number.isInteger],
+    ['number', value => typeof value === 'number'], ['string', value => typeof value === 'string'],
+    ['boolean', value => typeof value === 'boolean'], ['null', value => value === null],
+  ]);
+
+  function build(schema: unknown): Check {
+    if (typeof schema === 'boolean') return rule(() => schema, 'is forbidden');
+    assert.ok(object(schema), 'expected a schema object');
+    const cached = compiled.get(schema);
+    assert.notStrictEqual(cached, null, 'recursive case schema reference');
+    if (cached) return cached;
+    compiled.set(schema, null);
+    const checks: Check[] = [];
+    let condition: Check | undefined;
+    let then: Check | undefined;
+    let otherwise: Check | undefined;
+    for (const [key, operand] of Object.entries(schema)) {
+      switch (key) {
+        case '$schema':
+          assert.equal(operand, 'https://json-schema.org/draft/2020-12/schema', 'unsupported schema dialect');
+          break;
+        case 'title':
+        case 'description':
+          assert.equal(typeof operand, 'string', key);
+          break;
+        case '$defs':
+          assert.ok(object(operand), key);
+          for (const child of Object.values(operand)) build(child);
+          break;
+        case '$ref':
+          checks.push(build(resolveReference(root, operand)));
+          break;
+        case 'type': {
+          const matches = typeof operand === 'string' && types.get(operand);
+          assert.ok(matches, `unsupported schema type ${operand}`);
+          checks.push(rule(matches, `must have type ${operand}`));
+          break;
+        }
+        case 'properties':
+          assert.ok(object(operand), key);
+          for (const [name, child] of Object.entries(operand)) {
+            const check = build(child);
+            checks.push((value, path) => object(value) && Object.hasOwn(value, name)
+              ? check(value[name], `${path}.${name}`) : undefined);
+          }
+          break;
+        case 'required':
+          assert.ok(Array.isArray(operand) && operand.every(name => typeof name === 'string'), key);
+          for (const name of operand) {
+            checks.push((value, path) => object(value) && !Object.hasOwn(value, name) ? `${path}.${name} missing` : undefined);
+          }
+          break;
+        case 'additionalProperties': {
+          const check = build(operand);
+          const properties = schema.properties ?? {};
+          assert.ok(object(properties), 'properties');
+          checks.push((value, path) => {
+            if (!object(value)) return;
+            for (const name of Object.keys(value)) {
+              if (Object.hasOwn(properties, name)) continue;
+              const error = check(value[name], `${path}.${name}`);
+              if (error) return error;
+            }
+          });
+          break;
+        }
+        case 'items': {
+          const check = build(operand);
+          checks.push((value, path) => {
+            if (!Array.isArray(value)) return;
+            for (const [i, item] of value.entries()) {
+              const error = check(item, `${path}[${i}]`);
+              if (error) return error;
+            }
+          });
+          break;
+        }
+        case 'enum':
+          assert.ok(Array.isArray(operand), key);
+          checks.push(rule(value => operand.some(item => isDeepStrictEqual(value, item)), 'outside enum'));
+          break;
+        case 'const':
+          checks.push(rule(value => isDeepStrictEqual(value, operand), `must equal ${JSON.stringify(operand)}`));
+          break;
+        case 'pattern': {
+          assert.ok(typeof operand === 'string', key);
+          const pattern = new RegExp(operand, 'u');
+          checks.push(rule(value => typeof value !== 'string' || pattern.test(value), `must match ${pattern}`));
+          break;
+        }
+        case 'minLength':
+          assert.ok(typeof operand === 'number' && Number.isInteger(operand) && operand >= 0, key);
+          checks.push(rule(value => typeof value !== 'string' || [...value].length >= operand, `shorter than ${operand}`));
+          break;
+        case 'minimum':
+        case 'maximum':
+          assert.ok(typeof operand === 'number', key);
+          checks.push(rule(value => typeof value !== 'number' || (key === 'minimum' ? value >= operand : value <= operand),
+            `outside ${key} ${operand}`));
+          break;
+        case 'oneOf': {
+          assert.ok(Array.isArray(operand), key);
+          const alternatives = operand.map(build);
+          checks.push((value, path) => alternatives.filter(check => !check(value, path)).length === 1
+            ? undefined : `${path} must match exactly one alternative`);
+          break;
+        }
+        case 'not': {
+          const check = build(operand);
+          checks.push((value, path) => check(value, path) ? undefined : `${path} matches forbidden schema ${JSON.stringify(operand)}`);
+          break;
+        }
+        case 'if': condition = build(operand); break;
+        case 'then': then = build(operand); break;
+        case 'else': otherwise = build(operand); break;
+        default: throw new Error(`unknown case schema keyword ${key}`);
       }
     }
+    const checkSchema: Check = (value, path) => {
+      for (const check of checks) {
+        const error = check(value, path);
+        if (error) return error;
+      }
+      if (condition) return (condition(value, path) ? otherwise : then)?.(value, path);
+    };
+    compiled.set(schema, checkSchema);
+    return checkSchema;
   }
+  return build;
+}
+
+export const caseSchemaPath = 'test/fixtures/case.schema.json';
+
+export function readCaseSchema(root: URL) {
+  const schema = JSON.parse(readFileSync(new URL(caseSchemaPath, root), 'utf8'));
+  const build = compile(schema);
+  const check = build(schema);
+  const checkId = build(schema.properties.id);
+  function validateRecord(value: unknown, path: string): Fixture | Supplement {
+    const error = check(value, path);
+    if (error) throw new Error(error);
+    return value as Fixture | Supplement;
+  }
+  return { validateRecord, validId: (id: string) => !checkId(id, 'id') };
 }

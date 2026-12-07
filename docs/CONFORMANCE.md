@@ -3,7 +3,8 @@
 The corpus has two authoring sources. Published examples live beside their
 rules in the [specification draft](../prototype/spec-pilot/spec.md).
 The [manifest](../test/fixtures/manifest.json) lists one UTF-8 JSON file per
-family. Each file has a `schemaVersion`, a `group` and an ordered `cases` array.
+family and includes every directory under `test/fixtures/` exactly once.
+Each file has a `schemaVersion`, a `group` and an ordered `cases` array.
 Each element follows the [case schema](../test/fixtures/case.schema.json)
 (JSON Schema draft 2020-12).
 
@@ -39,11 +40,13 @@ a supplement keyed by the same id.
 ```
 
 Both forms require the stable `id`, a `section` string naming the deciding
-sections (comma-separated), and `expect.normal` and `expect.strict` objects.
+sections (separated by a comma and one space), and `expect.normal` and
+`expect.strict` objects.
 The family owns the exact ordered diagnostic pairs for each mode, including
 duplicates. An omitted `diagnostics` list means an empty list. The family also
-owns `notes` and `semanticAst`. Both are optional except that an accepting
-published example requires a snapshot.
+owns optional `notes` and `semanticAst`. Accepting published examples and
+accepting tolerance cases require a snapshot. A case that rejects in both
+modes must omit it.
 
 ## Assembling the corpus
 
@@ -60,11 +63,13 @@ A runner in any language can implement the procedure used by the
 3. For each supplement, take `input` from the example with the same id.
    For each mode, take `valid` and any `canonical` bytes from its outcome,
    and take the exact diagnostic list from the supplement. Keep the
-   supplement's `section`, `semanticAst` and `notes`.
+   supplement's `section`, `semanticAst` and `notes`. Validate the joined
+   case against the complete-record schema.
 4. Reject a repeated family record id, a complete record with an example,
    a supplement without an example, an example without a record, or an
    accepting example without a snapshot. Check manifest groups, versions
-   and counts and audit each deciding section.
+   and counts. The section audit checks each citation against the numbered
+   headings in the same specification draft that supplied the examples.
 
 Section 1.5 constrains diagnostic *presence*. The example runner checks
 each required pair against the implementation and checks that accepted
@@ -73,15 +78,17 @@ compares the whole ordered diagnostic list for every case and mode.
 
 ## Transport inputs
 
+Canonical output in every group uses LF-only line endings and ends in LF.
 Text inputs outside the transport group use LF line endings and end in LF.
 Transport strings preserve the input's exact spelling, including a BOM,
 CRLF, a lone CR, missing or repeated terminal LFs and the empty document.
 The lone UTF-16 surrogate case exercises the string API and has a complete
 JSON record.
 
-An array of integers from 0 through 255 represents ill-formed UTF-8 in the
-assembled corpus. A byte-array case without a published example has a
-complete family record. For a published case such as
+Only the transport group may use a byte array as input. Each element is
+an integer from 0 through 255 and the bytes represent ill-formed UTF-8.
+A byte-array case without a published example has a complete family
+record. For a published case such as
 `transport.utf8.encoded-surrogate`, the draft supplies the bytes and mode
 outcomes, and the supplement supplies the exact diagnostic lists. Pass
 the bytes to the strict decoder and compare its diagnostic when decoding fails.
@@ -90,7 +97,7 @@ the bytes to the strict decoder and compare its diagnostic when decoding fails.
 
 A `semanticAst` is the expected document meaning. The corpus validator checks
 its structure and serializability. Source locations belong to tooling
-metadata. Normal parsing of the input must produce the snapshot, and
+metadata. Each accepting parse of the input must produce the snapshot, and
 formatting it must produce the expected canonical bytes. See the
 [writer closure law](INVARIANTS.md#valid-semantic-ast--formatter-domain).
 

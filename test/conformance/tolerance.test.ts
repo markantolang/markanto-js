@@ -1,33 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
-import { loadCorpus } from '../helpers/corpus.ts';
-import { parseInput } from '../helpers/run-examples.ts';
+import { parse } from '../../src/index.ts';
 
-const fixtures = loadCorpus().family('tolerance').cases;
-
-for (const fixture of fixtures) {
-  test(`Indentation conformance: ${fixture.id}`, () => {
-    for (const strict of [false, true]) {
-      const expected = strict ? fixture.expect.strict : fixture.expect.normal;
-      const parsed = parseInput(fixture.input, strict);
-      assert.equal(parsed.status === 'ok', expected.valid, `${strict ? 'strict' : 'normal'} validity`);
-      assert.deepEqual(parsed.diagnostics.map(({ category, severity }) => ({ category, severity })), expected.diagnostics ?? []);
-      if (parsed.status !== 'ok') continue;
-      assert.deepEqual(parsed.document, fixture.semanticAst);
-      const formatted = format(parsed.document);
-      assert.equal(formatted.status, 'ok');
-      if (formatted.status !== 'ok') continue;
-      assert.equal(formatted.source, expected.canonical);
-      const canonical = parse(formatted.source, { strict: true });
-      assert.equal(canonical.status, 'ok', 'canonical output is strict input');
-      if (canonical.status !== 'ok') continue;
-      assert.deepEqual(semanticDocumentEquals(parsed.document, canonical.document), { status: 'ok', equal: true });
-      assert.deepEqual(format(canonical.document), formatted, 'canonical output is byte-stable');
-    }
-  });
-}
-
+// Physical source ranges and annotations are outside the semantic corpus sweep.
 test('nested indentation advisories project through list/quote prefixes and CRLF', () => {
   const source = '\uFEFF- 😀\r\n\r\n  >     prose\r\n';
   const parsed = parse(source);

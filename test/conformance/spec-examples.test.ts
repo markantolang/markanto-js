@@ -2,11 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
-import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
-import { runExample } from '../helpers/run-examples.ts';
-import { extractExamples, type DiagnosticKind, type SpecExample } from '../helpers/spec-examples.ts';
+import { readCaseSchema } from '../helpers/case-schema.ts';
+import { loadCorpus } from '../helpers/corpus.ts';
+import { runExample as compareExample } from '../helpers/run-examples.ts';
+import { extractExamples as scan, type DiagnosticKind, type SpecExample } from '../helpers/spec-examples.ts';
+import { sectionNumbers, specificationHeadings } from '../helpers/spec-sections.ts';
+
+const { validId } = readCaseSchema(new URL('../../', import.meta.url));
+const extractExamples = (source: string) => scan(source, validId);
 
 const { draft, examples, fixtures } = loadCorpus();
+
+function runExample(example: SpecExample, section: string, read = parse): string[] {
+  return compareExample(example, fixtures.get(example.id)!.semanticAst, section, read);
+}
 
 function parseSpecification(source: string) {
   const result = parse(source, { strict: true });
@@ -16,17 +25,11 @@ function parseSpecification(source: string) {
 
 const parsed = parseSpecification(draft);
 const blocks = parsed.document.children;
-const headings = blocks.flatMap((block, index) => {
-  if (block.type !== 'heading') return [];
-  const range = parsed.annotations.forNode(block)?.range;
-  assert.ok(range);
-  const title = block.children[0];
-  const section = title.type === 'text' && /^(\d+(?:\.\d+)*[a-z]?)\.? /u.exec(title.value);
-  return [{ index, line: range.start.line, section: section ? section[1]! : `heading on line ${range.start.line}` }];
-}).reverse();
+const headings = specificationHeadings(draft, parsed).reverse();
 
 function sectionOf(example: SpecExample): string {
-  return headings.find(heading => heading.line < example.firstLine)?.section ?? 'preamble';
+  const heading = headings.find(heading => heading.line < example.firstLine);
+  return heading ? heading.section ?? `heading on line ${heading.line}` : 'preamble';
 }
 
 test('the specification is strict-valid and formats byte-identically', () => {
@@ -57,7 +60,7 @@ test('the line scanner finds exactly the top-level example blocks, at their phys
 for (const example of examples) {
   const section = sectionOf(example);
   test(`specification §${section}: ${example.id}`, () => {
-    assert.deepEqual(runExample(example, fixtures, section), []);
+    assert.deepEqual(runExample(example, section), []);
   });
 }
 
@@ -72,14 +75,14 @@ function checkCollisionIndex(table: Table, published: readonly SpecExample[]): v
   for (const row of table.body) {
     const rules = row.cells[2]?.children[0];
     assert.ok(rules?.type === 'text');
-    const deciding = rules.value.split(', ');
+    const deciding = sectionNumbers(rules.value);
     for (const section of deciding) assert.ok(headings.some(heading => heading.section === section), `unknown deciding section ${section}`);
     const ids = row.cells[3]?.children.filter(node => node.type === 'inlineCode').map(node => node.value);
     assert.ok(ids?.length, `missing example for ${rules.value}`);
     for (const id of ids) {
       const fixture = fixtures.get(id);
       assert.ok(fixture, id);
-      const cited = fixture.section.split(', ');
+      const cited = sectionNumbers(fixture.section);
       assert.ok(cited.some(section => deciding.some(rule => rule === section || rule.startsWith(section + '.'))),
         `${id} cites ${fixture.section}, index cites ${rules.value}`);
       assert.ok(publishedIds.has(id), `${id}: collision index requires a published example`);
@@ -114,7 +117,8 @@ test('the tilde fence row cites the rules for the fence, its priority and its un
 test('a collision row needs known deciding sections and a citation shared with each fixture', () => {
   const id = 'inline.deletion-sub.line-start-is-fence';
   const example = examples.find(example => example.id === id)!;
-  for (const [citations, reason] of [['2.4, 99', /unknown deciding section 99/u], ['11.3', /index cites 11.3/u]] as const) {
+  for (const [citations, reason] of [['2.4, 99', /unknown deciding section 99/u], ['11.3', /index cites 11.3/u],
+    ['2.4,10.11', /unknown deciding section 2.4,10.11/u]] as const) {
     const source = '| Scope | Readings | Rules | Examples |\n| --- | --- | --- | --- |\n' +
       `| Fence | Tildes | ${citations} | \`${id}\` |\n`;
     const table = parseSpecification(source).document.children[0];
@@ -132,7 +136,7 @@ const right = fence(id, sourceLine, '.', 'canonical');
 
 test('a wrong outcome fails at its physical source lines', () => {
   const [example] = extractExamples(heading + wrong + '\n');
-  const failures = runExample(example!, fixtures, '1.5');
+  const failures = runExample(example!, '1.5');
   for (const mode of ['normal', 'strict']) {
     assert.ok(failures.includes(`${id} (section 1.5, lines 3-8), ${mode}: parse status\n  expected "invalid"\n  actual   "ok"`));
   }
@@ -174,7 +178,6 @@ test('example ids are unique across sections', () => {
 });
 
 const example = extractExamples(heading + right + '\n')[0]!;
-const fixture = fixtures.get(id)!;
 
 test('both fence lines must match the parsed block even when the id matches', () => {
   const parsed = parseSpecification(heading + right + '\n');
@@ -183,24 +186,13 @@ test('both fence lines must match the parsed block even when the id matches', ()
   }
 });
 
-test('a missing fixture fails with the id, section and fence lines', () => {
-  assert.deepEqual(runExample(example, new Map(), '1.5'), [
-    `${id} (section 1.5, lines 3-8), both modes: fixture id\n  expected "${id}"\n  actual   null`,
-  ]);
-});
-
-test('accepted sources require a matching fixture AST and must preserve it on strict reparse', () => {
-  const { semanticAst, ...withoutTree } = fixture;
-  assert.deepEqual(runExample(example, new Map([[id, withoutTree]]), '1.5'), [
-    `${id} (section 1.5, lines 3-8), normal: fixture semantic AST\n  expected "document"\n  actual   null`,
-  ]);
-  const different: Fixture = { ...fixture, semanticAst: { type: 'document', children: [], footnotes: [] } };
-  const failures = runExample(example, new Map([[id, different]]), '1.5');
+test('accepted sources must match the snapshot and preserve it on strict reparse', () => {
+  const failures = compareExample(example, { type: 'document', children: [], footnotes: [] }, '1.5');
   for (const mode of ['normal', 'strict']) {
     assert.ok(failures.some(message => message.includes(`${mode}: source AST`)));
   }
   const normalOnly = examples.find(example => example.id === 'tolerance.tab.paragraph-advisory')!;
-  const reparseFailures = runExample(normalOnly, fixtures, sectionOf(normalOnly), (source, options) => {
+  const reparseFailures = runExample(normalOnly, sectionOf(normalOnly), (source, options) => {
     if (options?.strict && source !== normalOnly.input) return parse('Different.\n', options);
     return parse(source, options);
   });
@@ -213,11 +205,11 @@ test('a failed formatter or strict reparse fails the accepted example', () => {
   const result = parse(sourceLine + '\n');
   assert.equal(result.status, 'ok');
   result.document.children = [{ type: 'paragraph', children: [{ type: 'text', value: '' }] }];
-  const failures = runExample(example, fixtures, '1.5', () => result);
+  const failures = runExample(example, '1.5', () => result);
   for (const mode of ['normal', 'strict']) assert.ok(failures.some(message => message.includes(`${mode}: formatter status`)));
 
   const normalOnly = examples.find(example => example.id === 'tolerance.tab.paragraph-advisory')!;
-  const failedReparse = runExample(normalOnly, fixtures, sectionOf(normalOnly), (source, options) => {
+  const failedReparse = runExample(normalOnly, sectionOf(normalOnly), (source, options) => {
     if (options?.strict && source !== normalOnly.input) return parse('# \n', options);
     return parse(source, options);
   });
@@ -226,7 +218,7 @@ test('a failed formatter or strict reparse fails the accepted example', () => {
 });
 
 function withReportedDiagnostics(example: SpecExample, normal: DiagnosticKind[], strict: DiagnosticKind[]): string[] {
-  return runExample(example, fixtures, sectionOf(example), (source, options) => ({
+  return runExample(example, sectionOf(example), (source, options) => ({
     ...parse(source, options), diagnostics: options?.strict ? strict : normal,
   }));
 }
@@ -256,7 +248,7 @@ test('omitting the warning permits warnings in either accepting form', () => {
     fence('inline.tag-like.warns', 'A <br> break.', '.', 'canonical'),
     fence('tolerance.tab.paragraph-advisory', '→Prose.', '.', 'normal mode only, written:', 'Prose.'),
   ]) {
-    assert.deepEqual(runExample(extractExamples(source)[0]!, fixtures, '1.5'), []);
+    assert.deepEqual(runExample(extractExamples(source)[0]!, '1.5'), []);
   }
 });
 
@@ -273,7 +265,7 @@ test('an accepted parse reporting a syntax error fails even when the required ad
 test('changed written bytes fail against the formatter', () => {
   const example = extractExamples(heading + fence('tolerance.tab.paragraph-advisory', '→Prose.', '.',
     'normal mode only with advisory warning, written:', 'Different.') + '\n')[0]!;
-  const failures = runExample(example, fixtures, '1.5');
+  const failures = runExample(example, '1.5');
   assert.deepEqual(failures, [
     'tolerance.tab.paragraph-advisory (section 1.5, lines 3-9), normal: canonical bytes\n' +
     '  expected "Different.\\n"\n  actual   "Prose.\\n"',

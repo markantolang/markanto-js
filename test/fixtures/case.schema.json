@@ -6,7 +6,7 @@
   "required": ["id", "section", "expect"],
   "properties": {
     "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
-    "section": { "type": "string", "minLength": 1 },
+    "section": { "type": "string", "minLength": 1, "pattern": "^[0-9]+(?:\\.[0-9]+)*[a-z]?(?:, [0-9]+(?:\\.[0-9]+)*[a-z]?)*$" },
     "input": {
       "oneOf": [
         { "type": "string" },
@@ -18,7 +18,20 @@
     "notes": { "type": "string" }
   },
   "if": { "required": ["input"] },
-  "then": { "properties": { "expect": { "$ref": "#/$defs/complete" } } },
+  "then": {
+    "properties": { "expect": { "$ref": "#/$defs/complete" } },
+    "if": {
+      "properties": {
+        "expect": {
+          "properties": {
+            "normal": { "$ref": "#/$defs/rejected" },
+            "strict": { "$ref": "#/$defs/rejected" }
+          }
+        }
+      }
+    },
+    "then": { "not": { "required": ["semanticAst"] } }
+  },
   "else": { "properties": { "expect": { "$ref": "#/$defs/supplement" } } },
   "$defs": {
     "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
@@ -40,6 +53,7 @@
         "strict": { "$ref": "#/$defs/exactDiagnostics" }
       }
     },
+    "rejected": { "properties": { "valid": { "const": false } } },
     "outcome": {
       "type": "object",
       "additionalProperties": false,

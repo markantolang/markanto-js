@@ -18,7 +18,7 @@ export interface SpecExample {
 const opener = /^(`{3,})markanto-example$/u;
 const written = ', written:';
 
-export function extractExamples(specification: string): SpecExample[] {
+export function extractExamples(specification: string, validId: (id: string) => boolean): SpecExample[] {
   const lines = specification.split('\n');
   const examples = new Map<string, SpecExample>();
   for (let index = 0; index < lines.length; index += 1) {
@@ -37,7 +37,7 @@ export function extractExamples(specification: string): SpecExample[] {
     const earlier = examples.get(id);
     if (earlier) throw new Error(`${place}: duplicate example id, first used on line ${earlier.firstLine}`);
     try {
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(id)) throw new Error('invalid example id');
+      if (!validId(id)) throw new Error('invalid example id');
       const dot = body.indexOf('.', 1);
       if (dot < 0 || body.indexOf('.', dot + 1) >= 0) throw new Error('expected exactly one dot separator');
       const input = readLines(body.slice(1, dot));

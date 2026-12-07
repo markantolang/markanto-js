@@ -30,7 +30,7 @@ fixture for each:
 
 All other cells were already represented by the corpus. The
 matrix is intentionally evidence-oriented rather than a claim that one example
-exhausts a grammar family; the standing law sweep and family runners execute
+exhausts a grammar family; the law sweep executes
 every fixture.
 
 ## Candidate promotion pass

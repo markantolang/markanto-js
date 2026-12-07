@@ -9,7 +9,7 @@ language:
 corpus:
   cases: 869
 tests:
-  count: 3161
+  count: 2323
 commonmark:
   cases: 672
   failed: 0

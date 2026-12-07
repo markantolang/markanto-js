@@ -1,7 +1,7 @@
 /**
  * Triage the raw candidate edge-case sources in `test/corpus-candidates/`.
  *
- * For every `{ id, spec, source, intent }` candidate this runs the reference
+ * For every `{ id, section, input, intent }` candidate this runs the reference
  * parser + formatter, classifies the observed behaviour, checks the four §7.2
  * laws, and compares the outcome against the author's one-line `intent` guess.
  * It writes a human report (`triage-report.md`) and a machine-readable
@@ -17,8 +17,8 @@ const dir = new URL('../test/corpus-candidates/', import.meta.url);
 
 interface Candidate {
   readonly id: string;
-  readonly spec: string;
-  readonly source: string;
+  readonly section: string;
+  readonly input: string;
   readonly intent: string;
 }
 
@@ -36,9 +36,9 @@ type Outcome =
 
 interface Result {
   readonly id: string;
-  readonly spec: string;
+  readonly section: string;
   readonly family: string;
-  readonly source: string;
+  readonly input: string;
   readonly intent: string;
   readonly outcome: Outcome;
   readonly detail: string;
@@ -58,8 +58,8 @@ function intentSuggestsAccept(intent: string): boolean {
   return TOLERATE_HINTS.some((hint) => lower.includes(hint));
 }
 
-function classify(candidate: Candidate): Omit<Result, 'id' | 'spec' | 'family' | 'source' | 'intent' | 'intentMismatch'> {
-  const p1 = parse(candidate.source);
+function classify(candidate: Candidate): Omit<Result, 'id' | 'section' | 'family' | 'input' | 'intent' | 'intentMismatch'> {
+  const p1 = parse(candidate.input);
   if (p1.status === 'resource') return { outcome: 'resource', detail: p1.diagnostics[0]?.message ?? '' };
   if (p1.status === 'invalid') {
     const category = p1.diagnostics[0]?.category ?? 'syntax';
@@ -83,7 +83,7 @@ function classify(candidate: Candidate): Omit<Result, 'id' | 'spec' | 'family' |
     return { outcome: 'law2-idempotence', detail: 'format is not byte-idempotent', canonical: f1.source };
   }
 
-  if (f1.source === candidate.source) return { outcome: 'canonical', detail: '' };
+  if (f1.source === candidate.input) return { outcome: 'canonical', detail: '' };
   return { outcome: 'noncanonical', detail: 'tolerated surface', canonical: f1.source };
 }
 
@@ -98,8 +98,8 @@ for (const file of readdirSync(dir).filter((name) => name.endsWith('.json') && !
       (accepted && intentSuggestsReject(candidate.intent) && !intentSuggestsAccept(candidate.intent)) ||
       (rejected && intentSuggestsAccept(candidate.intent) && !intentSuggestsReject(candidate.intent));
     results.push({
-      id: candidate.id, spec: candidate.spec, family: parsed.family,
-      source: candidate.source, intent: candidate.intent,
+      id: candidate.id, section: candidate.section, family: parsed.family,
+      input: candidate.input, intent: candidate.intent,
       intentMismatch, ...base,
     });
   }
@@ -111,7 +111,7 @@ const bucketCounts = new Map<Outcome, number>();
 for (const r of results) bucketCounts.set(r.outcome, (bucketCounts.get(r.outcome) ?? 0) + 1);
 
 const q = (value: string): string => JSON.stringify(value);
-const block = (r: Result): string => `- \`${r.id}\` (§${r.spec}) — ${r.detail || r.outcome}\n  source: \`${q(r.source)}\`\n  intent: ${r.intent}`;
+const block = (r: Result): string => `- \`${r.id}\` (§${r.section}) — ${r.detail || r.outcome}\n  input: \`${q(r.input)}\`\n  intent: ${r.intent}`;
 
 const lines: string[] = [
   '# Candidate triage report',
@@ -150,7 +150,7 @@ for (const outcome of ['canonical', 'noncanonical', 'rejects-syntax', 'rejects-s
   }[outcome];
   lines.push(`_${hint}._`, '');
   for (const r of rows) {
-    lines.push(`- \`${r.id}\` (§${r.spec}) \`${q(r.source)}\`${r.canonical !== undefined ? ` → \`${q(r.canonical)}\`` : ''} — ${r.intent}`);
+    lines.push(`- \`${r.id}\` (§${r.section}) \`${q(r.input)}\`${r.canonical !== undefined ? ` → \`${q(r.canonical)}\`` : ''} — ${r.intent}`);
   }
   lines.push('');
 }

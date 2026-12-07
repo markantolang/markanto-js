@@ -2,13 +2,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 import { format, parse, semanticDocumentEquals, validate } from '../src/index.ts';
-import { loadCorpus, type Fixture } from '../test/helpers/corpus.ts';
+import { countInlineMath, loadCorpus, manifestPath, readFamily, readManifest, type Fixture } from '../test/helpers/corpus.ts';
 
 type Candidate = {
   readonly id: string;
   readonly family: string;
-  readonly spec: string;
-  readonly source: string;
+  readonly section: string;
+  readonly input: string;
   readonly outcome: string;
   readonly intent: string;
   readonly intentMismatch: boolean;
@@ -17,9 +17,12 @@ type Candidate = {
 const family = process.argv[2];
 if (family === undefined) throw new Error('usage: bun scripts/promote-candidates.ts <family>');
 
-const corpus = loadCorpus(pathToFileURL(process.cwd() + '/'));
-const { manifest, manifestPath } = corpus;
-const { entry, cases, authored } = corpus.family(family);
+const root = pathToFileURL(process.cwd() + '/');
+const corpus = loadCorpus(root);
+const manifest = readManifest(root);
+const entry = manifest.files.find(entry => entry.group === family);
+if (!entry) throw new Error(`unknown corpus family ${family}`);
+const authored = readFamily(entry, root);
 const report = JSON.parse(await readFile('test/corpus-candidates/triage-report.json', 'utf8')) as
   | Candidate[]
   | { readonly candidates: Candidate[] };
@@ -31,11 +34,11 @@ const parserBugs = new Set([
   'cand.tables.rows.header-more-cells-invalid',
   'cand.tables.rows.separator-more-cells-invalid',
 ]);
-const existingSources = new Set(cases.map((fixture) => fixture.input));
+const existingSources = new Set(corpus.families.get(family)!.map((fixture) => fixture.input));
 
 const ranked = candidates
   .filter((candidate) => candidate.family === family && !parserBugs.has(candidate.id))
-  .filter((candidate) => !existingSources.has(candidate.source))
+  .filter((candidate) => !existingSources.has(candidate.input))
   .filter((candidate) => !corpus.fixtures.has(promotedId(candidate)))
   .map((candidate) => ({ candidate, area: candidate.id.split('.')[2] ?? '', score: coverageScore(candidate) }))
   .sort((left, right) => right.score - left.score || left.candidate.id.localeCompare(right.candidate.id));
@@ -60,6 +63,7 @@ authored.cases.push(...promoted);
 await writeFile(entry.path, `${JSON.stringify(authored, null, 2)}\n`);
 
 entry.cases += promoted.length;
+if (entry.inlineCases !== undefined) entry.inlineCases += countInlineMath(promoted);
 manifest.caseCount += promoted.length;
 await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -67,10 +71,11 @@ console.log(`${family}: promoted ${promoted.length}`);
 for (const fixture of promoted) console.log(`  ${fixture.id}`);
 
 function verifyAndBuild(candidate: Candidate): Fixture {
-  const normal = parse(candidate.source);
-  const strict = parse(candidate.source, { strict: true });
+  const { input, section } = candidate;
+  const normal = parse(input);
+  const strict = parse(input, { strict: true });
   const expectedOutcome = normal.status === 'ok'
-    ? formatOrThrow(normal.document).source === candidate.source ? 'canonical' : 'noncanonical'
+    ? formatOrThrow(normal.document).source === input ? 'canonical' : 'noncanonical'
     : `rejects-${normal.diagnostics[0]?.category}`;
   if (expectedOutcome !== candidate.outcome) {
     throw new Error(`${candidate.id}: stale triage ${candidate.outcome}, actual ${expectedOutcome}`);
@@ -92,8 +97,7 @@ function verifyAndBuild(candidate: Candidate): Fixture {
 
   return {
     id: promotedId(candidate),
-    section: candidate.spec,
-    input: candidate.source,
+    section, input,
     expect: { normal: expectation(normal), strict: expectation(strict) },
     ...(semanticAst === undefined ? {} : { semanticAst }),
   };

@@ -15,12 +15,13 @@ import { parseInput } from '../helpers/run-examples.ts';
  *  4. canonical output is valid strict input.
  */
 
-const { fixtures } = loadCorpus();
+const { families, fixtures } = loadCorpus();
 assert.ok(fixtures.size > 300, `expected the full corpus, found ${fixtures.size}`);
 
-function checkFixture(fixture: Fixture): void {
+function checkFixture(fixture: Fixture, group: string): void {
   for (const mode of ['normal', 'strict'] as const) {
     const expected = fixture.expect[mode];
+    if (typeof fixture.input !== 'string') assert.equal(expected.valid, false, 'byte array must be rejected');
     const first = parseInput(fixture.input, mode === 'strict');
     assert.equal(first.status, expected.valid ? 'ok' : 'invalid', `${mode} parse: ${describe(first)}`);
     assert.deepEqual(first.diagnostics.map(({ category, severity }) => ({ category, severity })), expected.diagnostics ?? [],
@@ -29,43 +30,49 @@ function checkFixture(fixture: Fixture): void {
 
     const formatted = format(first.document);
     assert.equal(formatted.status, 'ok', `${mode} format: ${describe(formatted)}`);
-    if (formatted.status !== 'ok') continue;
-
-    if (expected.canonical !== undefined) {
-      assert.equal(formatted.source, expected.canonical, `${mode} canonical output`);
-    }
+    assert.equal(formatted.source, expected.canonical, `${mode} canonical output`);
 
     // Law 4.
     const strict = parse(formatted.source, { strict: true });
     assert.equal(strict.status, 'ok', `${mode} LAW4 canonical not valid strict input: ${describe(strict)}`);
-    if (strict.status !== 'ok') continue;
 
     // Law 2.
     const again = format(strict.document);
-    assert.equal(again.status === 'ok' && again.source, formatted.source, `${mode} LAW2 idempotence`);
+    assert.deepEqual(again, formatted, `${mode} LAW2 idempotence`);
 
     // Law 1.
     const eq = semanticDocumentEquals(first.document, strict.document);
-    assert.equal(eq.status === 'ok' && eq.equal, true, `${mode} LAW1 closure: ${JSON.stringify(eq)}`);
+    assert.deepEqual(eq, { status: 'ok', equal: true }, `${mode} LAW1 closure`);
 
-    // Law 1 from the stored AST, when present.
-    if (mode === 'normal' && fixture.semanticAst !== undefined) {
-      const roundtrip = semanticDocumentEquals(first.document, fixture.semanticAst);
-      assert.equal(roundtrip.status === 'ok' && roundtrip.equal, true, 'stored semanticAst mismatch');
+    // Tolerance records pin the exact tree of every accepted input.
+    if (fixture.semanticAst !== undefined || group === 'tolerance') {
+      assert.deepEqual(first.document, fixture.semanticAst, `${mode} stored semanticAst mismatch`);
     }
   }
 }
 
-for (const fixture of fixtures.values()) {
-  test(`corpus law sweep: ${fixture.id}`, () => checkFixture(fixture));
+for (const [group, cases] of families) {
+  for (const fixture of cases) test(`corpus law sweep: ${fixture.id}`, () => checkFixture(fixture, group));
 }
 
 test('the sweep catches a record missing a diagnostic required by a specification example', () => {
   for (const [id, mode] of [['inline.tag-like.warns', 'normal'], ['inline.link.committed-space', 'strict']] as const) {
     const fixture = fixtures.get(id)!;
     const expect = { ...fixture.expect, [mode]: { ...fixture.expect[mode], diagnostics: [] } };
-    assert.throws(() => checkFixture({ ...fixture, expect }), { message: new RegExp(`^${mode} diagnostics:`, 'u') });
+    assert.throws(() => checkFixture({ ...fixture, expect }, 'inline'), { message: new RegExp(`^${mode} diagnostics:`, 'u') });
   }
+});
+
+test('every accepting tolerance case supplies an exact snapshot', () => {
+  const { semanticAst: _, ...fixture } = families.get('tolerance')!.find(item => item.expect.normal.valid)!;
+  assert.throws(() => checkFixture(fixture, 'tolerance'), /normal stored semanticAst mismatch/u);
+});
+
+test('a byte array cannot describe an accepting transport case', () => {
+  const fixture = fixtures.get('transport.final-lf.single-canonical')!;
+  assert.ok(typeof fixture.input === 'string');
+  const input = Array.from(Buffer.from(fixture.input));
+  assert.throws(() => checkFixture({ ...fixture, input }, 'transport'), /byte array must be rejected/u);
 });
 
 function describe(result: { status: string; diagnostics?: readonly { message?: string; category?: string }[] }): string {
