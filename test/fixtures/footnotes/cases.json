@@ -64,10 +64,7 @@
     },
     {
       "id": "footnote.missing-definition-invalid",
-      "section": "11.3, 7.3",
-      "rules": [
-        "7.3/step-7/validate-semantics-separately-from"
-      ],
+      "section": "11.3",
       "input": "Text.[^missing]\n",
       "expect": {
         "normal": {

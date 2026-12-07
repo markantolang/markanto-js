@@ -40,7 +40,7 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 57, productions: 29, rows: 41 });
+  assert.deepEqual(counts, { steps: 50, productions: 29, rows: 41 });
 });
 
 test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {

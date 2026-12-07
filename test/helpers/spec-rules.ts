@@ -32,7 +32,7 @@ const classification: Readonly<Record<string, Policy>> = {
   '4.7/ebnf': rules,
   '4.7/list': rules,
   '7.2/list': 'Laws applying independently to accepted input.',
-  '7.3/list': rules,
+  '7.3/list': 'Overview of processing stages. Each stage is decided in its own section.',
   '7.3.1/table Scope or phase': 'Collision index pointing to deciding sections.',
   '7.7/list': 'Layers of parser data.',
   '7.8/table Category': 'Diagnostic vocabulary.',

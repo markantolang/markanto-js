@@ -3,9 +3,10 @@ import test from 'node:test';
 
 import { readSpecRules } from '../helpers/spec-rules.ts';
 
-test('rules use original wording and ignore other fences, headings and tables', () => {
+test('rules use original wording and skip overviews and sample fences', () => {
   const source = [
     '### 1.4 Metasyntax', '', '```ebnf', 'sample = "word"', '```', '',
+    '### 7.3 Parser phases and logical lines', '', '1. Read the physical line.', '',
     '### 7.8 Diagnostics', '', '| Category | Meaning |', '| --- | --- |', '| syntax | Error |', '',
     '| Surface | Section |', '| --- | --- |', '| A `code\\|span` here | 10 |', '',
     '#### 12.3.1 Recognition and extent', '', '1. Read *one*', '  more ASCII word.', '',

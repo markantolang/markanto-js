@@ -4764,9 +4764,8 @@
     },
     {
       "id": "table.owner.quote-level",
-      "section": "3.10.4, 12.3.1, 7.3",
+      "section": "3.10.4, 12.3.1",
       "rules": [
-        "7.3/step-2/determine-current-container-list",
         "12.3.1/step-1/establish-the-owner-and"
       ],
       "expect": {

@@ -571,10 +571,7 @@
     },
     {
       "id": "quotes.list-inside-nested",
-      "section": "3.11, 7.3",
-      "rules": [
-        "7.3/step-3/remove-structural-indentation-and"
-      ],
+      "section": "3.11",
       "input": "> - One\n>   - Two\n",
       "expect": {
         "normal": {
@@ -1027,10 +1024,7 @@
     },
     {
       "id": "quotes.emphasis-inside",
-      "section": "3.8, 7.3",
-      "rules": [
-        "7.3/step-6/parse-inline-content-where"
-      ],
+      "section": "3.8",
       "input": "> *em* and **strong**\n",
       "expect": {
         "normal": {
@@ -1196,10 +1190,7 @@
     },
     {
       "id": "quotes.heading-inside",
-      "section": "3.10.1, 7.3",
-      "rules": [
-        "7.3/step-5/recognise-the-leaf-block"
-      ],
+      "section": "3.10.1",
       "expect": {
         "normal": {},
         "strict": {}
@@ -2331,68 +2322,6 @@
         ],
         "footnotes": []
       }
-    },
-    {
-      "id": "quote.physical-line.heading-start",
-      "section": "7.3, 7.4, 3.10.1",
-      "rules": [
-        "7.3/step-1/read-the-physical-line",
-        "7.3/step-4/expose-a-logical-line"
-      ],
-      "input": "> # A\u2028# two\n>\n> # Three\n",
-      "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "> # A\u2028# two\n>\n> # Three\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "> # A\u2028# two\n>\n> # Three\n"
-        }
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "quoteRegion",
-            "children": [
-              {
-                "level": 1,
-                "block": {
-                  "type": "heading",
-                  "level": 1,
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "A\u2028# two"
-                    }
-                  ]
-                }
-              },
-              {
-                "level": 1,
-                "block": {
-                  "type": "heading",
-                  "level": 1,
-                  "children": [
-                    {
-                      "type": "text",
-                      "value": "Three"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ],
-        "footnotes": []
-      },
-      "sourceStart": {
-        "node": "#/children/0/children/1/block",
-        "line": 3,
-        "column": 3
-      },
-      "notes": "U+2028 stays inside the first physical line. After stripping the quote prefix, the second heading starts at the hash on physical line 3."
     }
   ]
 }

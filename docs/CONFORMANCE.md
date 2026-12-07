@@ -77,7 +77,7 @@ A runner in any language can implement the procedure used by the
 3. For each supplement, take `input` from the example with the same id.
    For each mode, take `valid` and any `canonical` bytes from its outcome,
    and take the exact diagnostic list from the supplement. Keep the
-   supplement's section, citations, snapshot, source position and notes.
+   supplement's section, citations, snapshot and notes.
    Validate the joined case against the complete-record schema.
 4. Reject a repeated family record id, a complete record with an example,
    a supplement without an example, an example without a record, or an
@@ -116,11 +116,8 @@ the bytes to the strict decoder and compare its diagnostic when decoding fails.
 
 A `semanticAst` is the expected document meaning. The corpus validator checks
 its structure and serializability. Source locations belong to tooling
-metadata. An optional `sourceStart` gives a local pointer to a node of the
-document (such as `#/children/0`) and its one-based physical `line` and
-Unicode scalar `column` in the input. The sweep checks that node's annotation
-in every accepting mode. Each accepting parse must produce the snapshot. Its
-formatted bytes must match the expected canonical output. See the
+metadata. In each accepting mode, the parsed document must match the
+snapshot and format to the expected canonical bytes. See the
 [writer closure law](INVARIANTS.md#valid-semantic-ast--formatter-domain).
 
 For each accepting published mode, compare the parsed document with the

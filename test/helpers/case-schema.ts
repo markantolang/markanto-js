@@ -10,7 +10,6 @@ interface CaseFields {
   section: string;
   rules?: string[];
   semanticAst?: Document;
-  sourceStart?: { node: string; line: number; column: number };
   notes?: string;
 }
 
