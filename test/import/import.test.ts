@@ -57,6 +57,34 @@ test('GFM pads short rows and reports the input location of each discarded cell'
   assertStable(imported.markanto);
 });
 
+for (const [type, spelling] of [['heading', '# Heading'], ['thematic break', '---']] as const) {
+  test(`a ${type} in a list item keeps its source and position`, () => {
+    const imported = importCommonMark(`- intro\n\n  ${spelling}\n  more\n`);
+    const parsed = parse(imported.markanto, { strict: true });
+    assert.equal(parsed.status, 'ok', imported.markanto);
+    const list = parsed.document.children[0];
+    assert.equal(list?.type, 'list');
+    assert.deepEqual(list.items[0].children, ['intro', spelling, 'more'].map(value => ({
+      type: 'paragraph', children: [{ type: 'text', value }],
+    })));
+    assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]),
+      [['unrepresentable', { line: 3, column: 3, offset: 11 }]]);
+    assert.match(imported.diagnostics[0]!.message, new RegExp(type, 'i'));
+    assertStable(imported.markanto);
+  });
+}
+
+test('a quoted definition reports its own location only when unused', () => {
+  const imported = importCommonMark('[link][used]\n\n> kept\n>\n> [unused]: /a\n> [used]: /b\n');
+  assert.equal(imported.markanto, '[link](/b)\n\n> kept\n');
+  assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]), [
+    ['resolved', { line: 1, column: 1, offset: 0 }],
+    ['source-structure-loss', { line: 5, column: 3, offset: 25 }],
+  ]);
+  assert.match(imported.diagnostics[1]!.message, /unused link definition \[unused\]/u);
+  assertStable(imported.markanto);
+});
+
 test('an unresolved reference remains literal and never becomes a link', () => {
   const imported = importCommonMark('[text][missing]\n');
   const result = parse(imported.markanto, { strict: true });
