@@ -1,6 +1,6 @@
 import type {
   CellAlignment, Document, DocumentBlock, FootnoteDefinition, Inline, InlineWithoutBreak,
-  List, ListItem, ListItemBlock, NonEmptyArray, Paragraph, QuoteBlock, TableCell,
+  List, ListItem, NonEmptyArray, Paragraph, QuoteBlock, TableCell,
 } from '../index.ts';
 import { format } from '../index.ts';
 
@@ -105,19 +105,23 @@ function optionalTitle(url: string, title: string | null | undefined, position: 
   };
 }
 
-function convertBlocks(nodes: readonly MdNode[], context: Context, owner: 'list'): ListItemBlock[];
-function convertBlocks(nodes: readonly MdNode[], context: Context, owner: 'document' | 'quote'): DocumentBlock[];
-function convertBlocks(nodes: readonly MdNode[], context: Context, owner: 'document' | 'quote' | 'list'): DocumentBlock[] {
+type BlockParent = 'document' | 'list item' | 'quote';
+
+function convertBlocks(nodes: readonly MdNode[], context: Context, parent: 'list item'): [] | ListItem['children'];
+function convertBlocks(nodes: readonly MdNode[], context: Context, parent: 'quote'): QuoteBlock['block'][];
+function convertBlocks(nodes: readonly MdNode[], context: Context, parent: 'document'): DocumentBlock[];
+function convertBlocks(nodes: readonly MdNode[], context: Context, parent: BlockParent): DocumentBlock[] {
   const blocks: DocumentBlock[] = [];
   for (const node of nodes) {
+    const literal = misplacedBlock(node, context, parent, blocks.length === 0);
+    if (literal) {
+      blocks.push(literal);
+      continue;
+    }
     const firstAdded = blocks.length;
     switch (node.type) {
       case 'definition': break;
       case 'heading': {
-        if (owner === 'list') {
-          blocks.push(literalListParagraph(node, context, 'heading'));
-          break;
-        }
         if (!/^#{1,6} /u.test(sourceSlice(node, context.source))) context.diagnostics.add('normalised', 'Setext heading was normalised to ATX form', node.position);
         const children = inlineChildren(node, context, false);
         if (children.length === 0) unrepresentableBlock(node, context, blocks, 'empty heading');
@@ -127,17 +131,13 @@ function convertBlocks(nodes: readonly MdNode[], context: Context, owner: 'docum
       case 'paragraph': {
         const children = inlineChildren(node, context, true);
         if (children.length === 0) break;
-        if (owner === 'document' && children.length === 1 && children[0]!.type === 'inlineImage') {
+        if (parent === 'document' && children.length === 1 && children[0]!.type === 'inlineImage') {
           const image = children[0];
           blocks.push({ type: 'imageBlock', src: image.src, alt: image.alt, ...(image.title === undefined ? {} : { title: image.title }) });
         } else blocks.push({ type: 'paragraph', children: asNonEmpty(children) });
         break;
       }
       case 'thematicBreak': {
-        if (owner === 'list') {
-          blocks.push(literalListParagraph(node, context, 'thematic break'));
-          break;
-        }
         if (sourceSlice(node, context.source).trim() !== '---') context.diagnostics.add('normalised', 'thematic break was normalised to `---`', node.position);
         blocks.push({ type: 'horizontalRule' });
         break;
@@ -164,16 +164,14 @@ function convertBlocks(nodes: readonly MdNode[], context: Context, owner: 'docum
           if (escaped.length > 0) blocks.push({ type: 'paragraph', children: asNonEmpty(escaped) });
         }
         break;
-      default:
-        if (owner === 'list') blocks.push(literalListParagraph(node, context, node.type));
-        else unrepresentableBlock(node, context, blocks, `unsupported CommonMark block ${node.type}`);
+      default: unrepresentableBlock(node, context, blocks, `unsupported CommonMark block ${node.type}`);
     }
     for (let index = firstAdded; index < blocks.length; index += 1) {
       const block = blocks[index]!;
       if (blockIsStable(block) || containsFootnoteReference(block)) continue;
       context.diagnostics.add('unrepresentable', `${node.type} has no direct byte-stable Markanto surface and was preserved as literal code`, node.position);
       const literal = sourceSlice(node, context.source).replace(/\n+$/u, '');
-      blocks[index] = owner !== 'document' && node.type === 'paragraph'
+      blocks[index] = parent !== 'document' && block.type === 'paragraph'
         ? { type: 'paragraph', children: [{ type: 'inlineCode', value: singleLineLiteral(literal) }] }
         : { type: 'codeBlock', value: literal };
     }
@@ -191,12 +189,7 @@ function appendQuote(nodes: readonly MdNode[], level: number, output: QuoteBlock
   for (const node of nodes) {
     if (node.type === 'blockquote') appendQuote(node.children ?? [], level + 1, output, context);
     else {
-      const converted = convertBlocks([node], context, 'quote');
-      for (const block of converted) {
-        if (block.type === 'quoteRegion' || block.type === 'container') {
-          context.diagnostics.add('unrepresentable', `${block.type} cannot be nested at this quote position`, node.position);
-        } else output.push({ level, block });
-      }
+      for (const block of convertBlocks([node], context, 'quote')) output.push({ level, block });
     }
   }
 }
@@ -207,15 +200,9 @@ function convertList(node: MdNode, context: Context): List {
   let visible = node.start ?? 1;
   for (let index = 0; index < (node.children ?? []).length; index += 1) {
     const itemNode = node.children![index]!;
-    const converted = convertBlocks(itemNode.children ?? [], context, 'list');
-    let first = converted.shift();
-    if (first?.type !== 'paragraph') {
-      const replacement: Paragraph = { type: 'paragraph', children: [{ type: 'text', value: sourceSlice(itemNode, context.source) || ' ' }] };
-      if (first !== undefined) converted.unshift(first);
-      first = replacement;
-      context.diagnostics.add('unrepresentable', 'list item without an introductory paragraph was preserved as literal text', itemNode.position);
-    }
-    const children: [Paragraph, ...ListItemBlock[]] = [first, ...converted];
+    const [intro, ...rest] = convertBlocks(itemNode.children ?? [], context, 'list item');
+    const first = intro ?? literalParagraph(itemNode, context, 'list item without an introductory paragraph was preserved as literal text');
+    const children: ListItem['children'] = [first, ...rest];
     const task = itemNode.checked === true ? 'done' : itemNode.checked === false ? 'open' : undefined;
     const actual = kind === 'ordered' ? orderedMarker(itemNode, context.source) ?? visible : visible;
     const expected = index === 0 ? visible : visible + 1;
@@ -230,18 +217,20 @@ function convertList(node: MdNode, context: Context): List {
   return { type: 'list', kind, items: asNonEmpty(items), ...(kind === 'ordered' && node.start !== null && node.start !== undefined && node.start !== 1 ? { start: node.start } : {}) };
 }
 
-function literalListParagraph(node: MdNode, context: Context, kind: string): Paragraph {
-  const children = textValueToInlines(sourceSlice(node, context.source));
-  const paragraph: Paragraph = { type: 'paragraph', children: asNonEmpty(children) };
-  // Edge whitespace and some structural spellings cannot round-trip as Text (§7.7).
-  // A code span on each source line can carry those characters across soft breaks.
-  if (!blockIsStable(paragraph)) {
-    for (const [i, child] of children.entries()) {
-      if (child.type === 'text') children[i] = { type: 'inlineCode', value: child.value };
-    }
+/** Decide placement before converting the block or reporting diagnostics for its contents (§16.3). */
+function misplacedBlock(node: MdNode, context: Context, parent: BlockParent, first: boolean): Paragraph | undefined {
+  if (parent === 'document') return;
+  switch (node.type) {
+    case 'definition': case 'html': case 'paragraph': return; // consumed or converted to a paragraph
+    case 'heading': case 'thematicBreak':
+      if (parent === 'quote') return;
+      break;
+    case 'blockquote': case 'list': case 'table': case 'code':
+      if (parent === 'quote' || !first) return;
+      break;
   }
-  context.diagnostics.add('unrepresentable', `${kind} cannot be nested in a list item and was kept as literal text`, node.position);
-  return paragraph;
+  const kind = node.type === 'thematicBreak' ? 'thematic break' : node.type;
+  return literalParagraph(node, context, `${kind} cannot stand here in a ${parent} and was kept as literal text`);
 }
 
 function convertTable(node: MdNode, context: Context): DocumentBlock {
@@ -411,7 +400,19 @@ function literalInline(node: MdNode, output: Inline[], context: Context, message
 
 function literalParagraph(node: MdNode, context: Context, message: string): Paragraph {
   context.diagnostics.add('unrepresentable', message, node.position);
-  return { type: 'paragraph', children: [{ type: 'text', value: sourceSlice(node, context.source) || ' ' }] };
+  const source = sourceSlice(node, context.source);
+  // A paragraph has no empty physical lines. A quoted string keeps such source reversible in one paragraph.
+  if (source.split('\n').includes('')) {
+    return { type: 'paragraph', children: [{ type: 'inlineCode', value: JSON.stringify(source) }] };
+  }
+  const children = textValueToInlines(source);
+  const paragraph: Paragraph = { type: 'paragraph', children: asNonEmpty(children) };
+  if (blockIsStable(paragraph)) return paragraph;
+  // Code spans preserve spaces that the paragraph reader would trim at line edges.
+  for (const [i, child] of children.entries()) {
+    if (child.type === 'text') children[i] = { type: 'inlineCode', value: child.value };
+  }
+  return paragraph;
 }
 
 function unrepresentableBlock(node: MdNode, context: Context, output: DocumentBlock[], message: string): void {

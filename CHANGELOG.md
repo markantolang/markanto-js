@@ -11,6 +11,10 @@ an outer pipe. A lone pipe supplies zero cells.
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.
 
+CommonMark/GFM import keeps a misplaced block as a literal paragraph and reports
+`unrepresentable` at the block. Removing an unused link definition inside a
+quote reports `source-structure-loss` at the definition.
+
 `markanto check`, `format` and `adopt` report the first ill-formed UTF-8
 sequence with its file, line and column, for example
 `input.md: 2:3: error[syntax]: invalid UTF-8 at byte offset 10`. The location

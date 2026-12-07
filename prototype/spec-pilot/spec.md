@@ -1569,8 +1569,7 @@ The nested block-quote tree is then serialised into canonical Markanto lines:
 - `>>` is serialised as `> >`,
 - lazy continuation lines are explicitly prefixed,
 - empty quote lines are emitted with their full depth,
-- impermissible fenced containers are moved out or reported as an import
-  diagnostic,
+- a block that cannot stand in a quote follows 16.3,
 - list/quote recursion is preserved subject only to the ordinary structural grammar;
 
 A direct Markanto parse attempt reconstructs no CommonMark lazy
@@ -5550,9 +5549,17 @@ strict mode must succeed and must be byte-stable under the formatter.
 
 ### 16.3 Construct transforms
 
+When a Markanto parent cannot hold a converted block at its position, the
+importer keeps the block's source text as a literal paragraph there. It reports
+`unrepresentable` at the block's input position and names the block type and
+parent in the message. If the source contains an empty physical line, a code
+span holds its JSON string spelling so the line breaks survive in one paragraph.
+
+Where the construct fits, the following transforms apply.
+
 | CommonMark/GFM input | Import result |
 | --- | --- |
-| reference link/image `[text][label]`, `[text][]`, `[text]` + `[label]: dest "title"` | resolved to the direct form `[text](dest "title")` / `![alt](dest "title")` with a `resolved` diagnostic, and the definition line dropped. An unresolved reference is indistinguishable from ordinary bracket text after standards-conforming CommonMark parsing (it is not a link node); it is left as its literal text with no diagnostic, matching CommonMark. Removing an unused top-level definition emits `source-structure-loss`. |
+| reference link/image `[text][label]`, `[text][]`, `[text]` + `[label]: dest "title"` | resolved to the direct form `[text](dest "title")` / `![alt](dest "title")` with a `resolved` diagnostic, and the definition line dropped. An unresolved reference is indistinguishable from ordinary bracket text after standards-conforming CommonMark parsing (it is not a link node); it is left as its literal text with no diagnostic, matching CommonMark. Removing an unused definition emits `source-structure-loss`. |
 | lazy continuation inside a block quote | every belonging physical line receives the full explicit quote prefix (3.21) |
 | Setext heading | converted to the equivalent ATX heading |
 | indented code block | converted to a fenced code block |

@@ -3,6 +3,8 @@ import test from 'node:test';
 
 import { format, parse } from '../../src/index.ts';
 import { importCommonMark, type ImportDiagnosticCategory, type ImportOptions } from '../../src/commonmark/index.ts';
+import { documentFromMdast } from '../../src/commonmark/from-mdast.ts';
+import { DiagnosticCollector } from '../../src/commonmark/diagnostics.ts';
 import { runCompatibility } from '../compat/harness.ts';
 
 interface ImportCase {
@@ -57,9 +59,9 @@ test('GFM pads short rows and reports the input location of each discarded cell'
   assertStable(imported.markanto);
 });
 
-for (const [type, spelling] of [['heading', '# Heading'], ['thematic break', '---']] as const) {
+for (const [type, spelling] of [['heading', '# Heading'], ['thematic break', '***']] as const) {
   test(`a ${type} in a list item keeps its source and position`, () => {
-    const imported = importCommonMark(`- intro\n\n  ${spelling}\n  more\n`);
+    const imported = importCommonMark(`- intro\n  ${spelling}\n  more\n`);
     const parsed = parse(imported.markanto, { strict: true });
     assert.equal(parsed.status, 'ok', imported.markanto);
     const list = parsed.document.children[0];
@@ -68,11 +70,82 @@ for (const [type, spelling] of [['heading', '# Heading'], ['thematic break', '--
       type: 'paragraph', children: [{ type: 'text', value }],
     })));
     assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]),
-      [['unrepresentable', { line: 3, column: 3, offset: 11 }]]);
-    assert.match(imported.diagnostics[0]!.message, new RegExp(type, 'i'));
+      [['unrepresentable', { line: 2, column: 3, offset: 10 }]]);
+    assert.match(imported.diagnostics[0]!.message, new RegExp(`${type}.*list item`, 'u'));
     assertStable(imported.markanto);
   });
 }
+
+test('a block in the introductory paragraph position keeps only its own source', () => {
+  const imported = importCommonMark('- > quoted\n\n  more\n');
+  assert.equal(imported.markanto, '- \\> quoted\n\n  more\n');
+  assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]),
+    [['unrepresentable', { line: 1, column: 3, offset: 2 }]]);
+  assert.match(imported.diagnostics[0]!.message, /blockquote.*list item/u);
+  assertStable(imported.markanto);
+});
+
+test('a misplaced Setext heading keeps whitespace on each source line', () => {
+  const imported = importCommonMark('- intro\n\n  title  \n  line\n  =====  \n');
+  assert.equal(imported.markanto, '- intro\n\n  `title  `\n  `  line`\n  `  =====  `\n');
+  assert.deepEqual(imported.diagnostics.map(({ category }) => category), ['unrepresentable']);
+  assertStable(imported.markanto);
+});
+
+test('a misplaced block with a blank source line fits in one literal paragraph', () => {
+  const source = '- ```\n  a\n\n  b\n  ```\n';
+  const imported = importCommonMark(source);
+  const parsed = parse(imported.markanto, { strict: true });
+  assert.equal(parsed.status, 'ok');
+  const list = parsed.document.children[0];
+  assert.equal(list?.type, 'list');
+  assert.deepEqual(list.items[0].children, [
+    { type: 'paragraph', children: [{ type: 'inlineCode', value: JSON.stringify(source.slice(2, -1)) }] },
+  ]);
+  assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]),
+    [['unrepresentable', { line: 1, column: 3, offset: 2 }]]);
+  assertStable(imported.markanto);
+});
+
+test('a quote keeps a nested container as a literal paragraph at its own level', () => {
+  // GFM has no container node. Supply the positioned block at the mdast boundary.
+  const source = '> outer\n> > ::: note\n> > inner\n> > :::\n';
+  const position = { start: { line: 2, column: 5, offset: 12 }, end: { offset: source.length - 1 } };
+  const root = { type: 'root', children: [{ type: 'blockquote', children: [
+    { type: 'paragraph', children: [{ type: 'text', value: 'outer' }] },
+    { type: 'blockquote', children: [{
+      type: 'container', form: 'fenced', containerType: 'note', title: null, position,
+      children: [{ type: 'paragraph', children: [{ type: 'text', value: 'inner' }] }],
+    }] },
+  ] }] };
+  const diagnostics = new DiagnosticCollector();
+  const document = documentFromMdast(root, source, { rawHtml: 'drop' }, diagnostics);
+  const formatted = format(document);
+  assert.equal(formatted.status, 'ok');
+  const parsed = parse(formatted.source, { strict: true });
+  assert.equal(parsed.status, 'ok');
+  const quote = parsed.document.children[0];
+  assert.equal(quote?.type, 'quoteRegion');
+  assert.deepEqual(quote.children, [
+    { level: 1, block: { type: 'paragraph', children: [{ type: 'text', value: 'outer' }] } },
+    { level: 2, block: { type: 'paragraph', children: [
+      { type: 'text', value: '::: note' }, { type: 'softBreak' },
+      { type: 'text', value: '> > inner' }, { type: 'softBreak' }, { type: 'text', value: '> > :::' },
+    ] } },
+  ]);
+  assert.deepEqual(diagnostics.ordered().map(({ category, location }) => [category, location]),
+    [['unrepresentable', position.start]]);
+  assert.match(diagnostics.ordered()[0]!.message, /container.*quote/u);
+});
+
+test('a GFM footnote definition inside a quote is literal at its input position', () => {
+  const imported = importCommonMark('> [^n]: example\n');
+  assert.equal(imported.markanto, '> [^n\\]: example\n');
+  assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]),
+    [['unrepresentable', { line: 1, column: 3, offset: 2 }]]);
+  assert.match(imported.diagnostics[0]!.message, /footnoteDefinition.*quote/u);
+  assertStable(imported.markanto);
+});
 
 test('a quoted definition reports its own location only when unused', () => {
   const imported = importCommonMark('[link][used]\n\n> kept\n>\n> [unused]: /a\n> [used]: /b\n');
