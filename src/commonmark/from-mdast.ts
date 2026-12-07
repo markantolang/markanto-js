@@ -208,12 +208,18 @@ function convertTable(node: MdNode, context: Context): DocumentBlock {
   const width = node.align?.length ?? rows[0]?.children?.length ?? 0;
   if (width === 0 || rows.length === 0) return literalParagraph(node, context, 'empty GFM table is not representable');
   const alignments = (node.align ?? Array.from({ length: width }, () => null)).map(toAlignment);
-  const convertedRows = rows.map((row) => ({
-    type: 'tableRow' as const,
-    cells: Array.from({ length: width }, (_, index): TableCell => ({
-      type: 'tableCell', children: inlineChildren(row.children?.[index] ?? { type: 'tableCell', children: [] }, context, false) as InlineWithoutBreak[],
-    })),
-  }));
+  const convertedRows = rows.map((row) => {
+    const cells = row.children ?? [];
+    for (let index = width; index < cells.length; index += 1) {
+      context.diagnostics.add('content-dropped', `GFM table cell in column ${index + 1} exceeds the header width`, cells[index]!.position);
+    }
+    return {
+      type: 'tableRow' as const,
+      cells: Array.from({ length: width }, (_, index): TableCell => ({
+        type: 'tableCell', children: cells[index] ? inlineChildren(cells[index], context, false) as InlineWithoutBreak[] : [],
+      })),
+    };
+  });
   return { type: 'table', alignments: asNonEmpty(alignments), head: convertedRows[0]!, body: convertedRows.slice(1) };
 }
 

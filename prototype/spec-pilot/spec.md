@@ -129,7 +129,7 @@ table.
 | block quotes | retained with explicit prefix on every belonging line; lazy continuation excluded — a line without `>` ends the quote, and normal mode reports a non-blank one with a warning within the bounds of 3.7 |
 | CommonMark lists | retained with Markanto list, indentation, and recursion rules; normal mode also reads a nested list marker on the parent's content column or four spaces in (9.4) and more than one space after a marker (9.3), and a block after a blank line belongs to the item from its base (9.8); canonical is two spaces per level and one space after the marker |
 | GFM task-list markers | retained with Markanto canonicalisation |
-| GFM pipe tables | retained with Markanto table and canonicalisation rules |
+| GFM pipe tables | A block start ends a table. Up to three ASCII spaces may precede a leading outer pipe. A lone pipe supplies zero cells. Both opening lines require an exposed pipe. A line with no exposed pipe can begin prose immediately after the table. Exact widths expose missing and excess cells (12.3). |
 | GFM strikethrough | retained as `Deletion`; `~~…~~` may preserve a `SoftBreak` in multiline-capable block content, but not a `HardBreak` |
 | inline links/images | retained; label/alt may preserve a `SoftBreak` in multiline-capable block content, while destination/title remain line-local; the other Markanto context restrictions continue to apply |
 | reference-style links/images and link-reference definitions | excluded from recognition; `[text][label]`, `[text][]`, `[text]`, and a `[label]: target` line are ordinary text, never an error and never silently promoted to a link; a paragraph that begins with `[label]:` gets a warning in normal mode that names the direct form (10.5); only direct parenthesised forms are canonical; the CommonMark import path (16) resolves them |
@@ -488,8 +488,7 @@ authors would have to learn.
 ### 2.5 Blank lines, semantic separation, and local syntax boundaries
 
 Blank lines are mandatory in Markanto only where they carry meaning. In
-particular they separate two paragraphs, or, after the introductory
-paragraph of a structured list item, open a further child block.
+particular they separate two paragraphs, including paragraphs in a list item.
 
 Before an unambiguously marked block start, a blank line is optional in
 normal parser mode. The current leaf block ends there through a **local
@@ -502,19 +501,23 @@ More precisely:
   same paragraph. Two paragraphs require a blank line.
 - Unambiguous block starts such as heading, HR, code/math fence, list,
   quote, fenced container, block media, and confirmed table may follow a
-  previous block directly in normal mode. One exception: a hyphen-only line
+  previous block directly in normal mode. An open table yields to the next
+  block start by 12.3. One exception: a hyphen-only line
   of three or more directly after a paragraph line is the Setext error of 2.1,
   not a thematic break.
 - In strict mode, exactly one canonical blank line is required between
-  sibling blocks, except at document boundaries, within a coherent list
-  sequence, within a fence, or before an immediate `{#id}` suffix.
+  sibling blocks in their owning sequence, subject to its specific rules
+  (for example the tight nested list of 9.7). A boundary or a postfix of
+  the owner does not introduce a sibling.
 - A blank line closes the current leaf block. It never closes a fenced
   container; that ends only at its closer.
 - An unprefixed blank line ends a quote region. An empty line within the
   quote carries the full quote prefix.
-- Within a structured list item, a blank line is required when a further
-  paragraph or another child block of the same item follows the
-  introductory paragraph.
+- Within a list item, a further paragraph needs a blank line. In normal
+  mode a recognised child-block start at the item baseline, including a
+  confirmed table, may follow the introductory paragraph immediately
+  (9.8, 9.12.2). An ordinary continuation line remains in the paragraph
+  (9.6).
 - Several consecutive blank lines are semantically equivalent to one in
   normal mode; the formatter normalises them.
 - An immediate block-ID suffix `{#id}` must never be separated from its
@@ -2101,20 +2104,25 @@ sections that decide it and examples, without adding a rule of its own.
 
 | Scope or phase | Competing readings | Deciding sections | Examples |
 | --- | --- | --- | --- |
-| Logical lines | Quote prefixes, list indentation and the enclosed block | 7.3, 3.9, 3.10.1, 9.4, 9.6, 9.8 | `quotes.heading-inside`, `tables.context.list-table` |
+| Logical lines | Enclosed block or a different quote level, lost prefix, list sibling or dedent | 7.3, 3.9, 3.10.1, 3.10.4, 9.4, 9.6, 9.8, 12.3.1 | `quotes.heading-inside`, `tables.context.list-table`, `table.owner.quote-level`, `table.owner.list-dedent` |
 | Block dispatch | Lined closer and typed lined opener | 15.1, 2.7.1 | `container.lined.body-last-line-adjacent-to-closer` |
 | Postfix | Attribution, caption or block ID and an ordinary block | 15.1, 3.17, 4.5, 5.1 | `quotes.lazy.attribution-no-warning` |
 | Paragraph continuation | Setext underline, thematic break and paragraph text | 2.1 | `block.setext.dash-long-indented-invalid` |
 | Block dispatch | Thematic break and list item | 2.2, 15.1 | `block.setext.spaced-dashes-are-break` |
 | Lined header | Typed header and ATX heading | 2.7.1 | `containers.lined.typed-header-collision-heading` |
-| Table header | Header row and list opener | 12.3, 15.1 | `table.confirmation.list-before-alignment` |
+| Lined header | Pipe in TYPE or TITLE over a lined fence | 2.7.1, 2.7.4, 2.7.5, 12.3.1 | `containers.lined.typed-header-collision-table`, `table.confirmation.lined-title` |
+| Table header | Heading, quote, list or document footnote before confirmation, resource or paragraph after it | 3, 4.3, 4.4, 9, 11.2, 11.3, 12.3.1, 15.1 | `table.confirmation.heading`, `table.owner.lost-prefix`, `table.confirmation.list-before-alignment`, `table.confirmation.footnote`, `table.confirmation.resource` |
+| Table separator | Alignment marker or list opener on line two | 9.3, 12.3.1 | `table.confirmation.list-like-separator` |
+| Open table | Body row or a heading, list, quote, literal, container, footnote, resource, ID or confirmed table | 2.5, 5.1, 12.3.1, 15.1 | `table.body.heading`, `table.body.resource`, `table.body.next-table`, `table.with-id` |
 | Fenced body | Grid separator, list content and literal content | 2.7.7 | `container.fenced.grid-marker-in-list`, `containers.fenced.grid-marker-in-code-literal` |
 | Grid cell | Grid continuation and ordinary fenced content | 2.7.7 | `container.fenced.grid.rowspan-first-row-invalid`, `containers.fenced.grid-caret-only-no-trigger` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
 | Block and inline | Tilde fence, deletion and subscript | 2.4, 10.11, 15.1 | `inline.deletion-sub.line-start-is-fence` |
 | Container fence | Underscore fence and escaped text | 2.7.3, 10.8 | `containers.lined.escaped-first-underscore-literal` |
 | Inline delimiters | Escaped star and emphasis opener | 10.8 | `inline.escape.star-before-emphasis` |
-| Row tokenisation | Column delimiter and literal pipe | 12.3 | `table.delimiter.before-label-pairing`, `tables.delimiter.escaped-pipe-in-code` |
+| Row tokenisation | Pipe parity, entity and independent cell scopes | 10.5.1, 10.8, 10.8.1, 12.3.2 | `table.delimiter.paired-backslashes`, `table.cell.entities`, `table.delimiter.before-label-pairing` |
+| Cell end | Cut committed token, literal delimiter or script, bracketed or bare URL | 4.7, 10.9, 10.10, 10.11, 12.3.2, 13.2, 13.2a, 14.2 | `table.delimiter.cut-code-in-header`, `table.span-shaped-markers-literal`, `tables.delimiter.raw-pipe-in-sup-splits`, `table.delimiter.cut-url-angle` |
+| Writing | Paragraph over a separator, apparent link close across cells | 10.5.1, 10.8, 12.3.2, 12.4 | `table.paragraph.separator-after-paired-backslashes`, `table.escape.independent-cell-close` |
 | Wrapper content | Bracket in a wrapper and surrounding label | 10.5.1 | `inline.label.bracket-in-strong-wrapper` |
 | Inline opening | Strong and emphasis openers | 10.4 | `inline.strong-em.stack-aware` |
 | Inline closing | Subscript and deletion closers | 10.4, 10.11 | `inline.deletion-sub.stack-aware` |
@@ -2131,17 +2139,6 @@ sections that decide it and examples, without adding a rule of its own.
 ```markanto-example
 quotes.heading-inside
 > # Heading
-.
-canonical
-```
-
-```markanto-example
-tables.context.list-table
-- Data:
-
-  | A | B |
-  | --- | --- |
-  | 1 | 2 |
 .
 canonical
 ```
@@ -2204,17 +2201,6 @@ ___
 
 Content
 ___
-```
-
-```markanto-example
-table.confirmation.list-before-alignment
-- Left | Right
---- | :---
-.
-normal mode only, written:
-- Left | Right
-
---- | :---
 ```
 
 ```markanto-example
@@ -2295,23 +2281,6 @@ syntax error
 ```markanto-example
 inline.escape.star-before-emphasis
 One \**two*
-.
-canonical
-```
-
-```markanto-example
-table.delimiter.before-label-pairing
-| [a | b](u) |
-| --- | --- |
-.
-canonical
-```
-
-```markanto-example
-tables.delimiter.escaped-pipe-in-code
-| A | B |
-| --- | --- |
-| `a\|b` | z |
 .
 canonical
 ```
@@ -2584,8 +2553,9 @@ of the grammar. In particular:
   nested one;
 - a code fence with more than one info-string field (2.4) says that only the
   language token stands there;
-- an unclosed backtick run (10.9, error 10.4) says that `` \` `` writes a
-  literal backtick.
+- for an unclosed backtick run (10.9, error 10.4), if a table delimiter
+  cuts the span before its closing run, give the cell spelling `\|` for the
+  pipe (12.3). Otherwise say that `` \` `` writes a literal backtick.
 
 ## 8. Scope boundaries and extension policy
 
@@ -4281,10 +4251,9 @@ elements are present.
 ### 12.1 Purpose
 
 Tables present tabular data with rows and columns. Cell contents are inline-only
-— no blocks, lists, containers, or Grid geometry. Markanto 0.3.2 deliberately
-keeps pipe tables close to the GFM model: table cells have **no rowspan or
-colspan syntax**. Markanto's `^` / `<` span metaphor belongs exclusively to the
-explicit fenced Grid subgrammar (§2.7.7).
+— no blocks, lists, containers, or Grid geometry. As in GFM, table cells
+have **no rowspan or colspan syntax**. Markanto's `^` / `<` span metaphor
+belongs exclusively to the explicit fenced Grid subgrammar (§2.7.7).
 
 ### 12.2 Syntax
 
@@ -4308,51 +4277,788 @@ row-shape and tokenisation rules below:
 
 ### 12.3 Rules
 
-- The separator line (`|---|---|`) is mandatory — it separates the header
-  from the body.
-- After row tokenisation, the header, separator, and every body row must have
-  exactly the same **cell count**. Markanto does not use GFM's body-row
-  padding/truncation behaviour; a short or long body row is a syntax error.
-- Leading and trailing `|` are optional but canonically present.
-- Cell contents permit ordinary single-line inline markup. A cell whose complete
-  trimmed content is `^` or `<` is ordinary literal/inline input; neither token
-  has table-span semantics.
-- Row tokenisation cuts the row into cells before any inline token is read.
-  From the left, a `\` and the character after it are a pair; every `|` that
-  is not the second character of a pair is a column delimiter. So `\|` is
-  never a delimiter, and in `\\|` the `\\` is a pair and the `|` a delimiter.
-  No inline token hides a pipe: `` | `a|b` | ``, `| <i>a|b</i> |` and
-  `| [a | b](u) |` each have two cells. Each cell is then an inline sequence
-  of its own (10.5.1), so no token and no bracket is open across a delimiter;
-  a code span, inline math or wrapper that a delimiter cuts is unclosed
-  (10.10), and a `<` whose `>` stands behind a delimiter begins no autolink
-  (13.2) and is Text.
-- Within a cell, each pair `\|` stands for `|` before the cell is read, in
-  every part of it: in Text, a link's text and an MIB wrapper's content, and
-  in a code span, inline math (§14.2), an autolink, a superscript or
-  subscript (§10.11), a link's destination or title and an MIB attribute
-  value (§4.7). A part that reads `\\` as a backslash (Text, a link's text,
-  destination and title, a quoted attribute value) can therefore hold a `\`
-  before a `|`, written `\\\|`. A code span, inline math, autolink,
-  superscript or subscript in a cell cannot hold a `\` directly before a `|`:
-  written before `\|`, that `\` would pair with the `\` of the escape.
-- Blank lines before and after the table are optional in normal parser mode,
-  provided the table start and end are unambiguous through the separator
-  line, context identity, and local syntax boundaries. In strict mode and in
-  canonical output there is exactly one blank line before and after the table,
-  except at document, container, or immediate ID boundaries.
-- No nested tables.
-- Table confirmation happens with exactly one logical line of lookahead: only
-  the separator line in line 2 confirms the table block.
-- A candidate first table line is considered only after outer structural
-  quote/list/footnote openers at the same logical baseline have been ruled out.
-  A line already recognised as one of those structural openers cannot be
-  reinterpreted as a table header because its next line resembles a separator.
-- Header and separator line must have the same context identity after removal
-  of their already-established outer list and quote prefixes. If that structural
-  context differs, no table arises.
-- The one-line confirmation buffer operates after the outer structure layer and
-  before leaf-block dispatch; it causes no input rewind.
+#### 12.3.1 Recognition and extent
+
+Apply these steps on logical lines (7.3). GFM 0.29-gfm §4.10, examples
+201–202 illustrate block interruption and a pipe-free continuation. Markanto
+recognises the block starts of 15.1 and requires pipe evidence in each row.
+
+1. Establish the owner and remove its structural prefixes. The header,
+  separator and each body row belong to the same sequence, including the
+  same quote level and list item. A changed level, sibling item, dedent or
+  enclosing boundary ends the owner's input here.
+2. Apply steps 1 through 9 of 15.1 to the candidate header. An active
+  closer, blank, postfix, lined or fenced container, code or math fence,
+  comment, heading, thematic break, quote, list or document footnote
+  takes its ordinary reading. At the table step, the header needs at least
+  one exposed pipe and at least one cell by the row cut in 12.3.2.
+3. Inspect only the next logical line of this owner. It must contain a pipe
+  and consist entirely of separator cells, with optional outer pipes. Each
+  cell holds one or more ASCII hyphens with an optional colon at each
+  end. ASCII spaces or tabs may surround the marker.
+  Test this grammar directly, even when the marker and a space at the
+  beginning of this second line would introduce a list on their own.
+4. If either line fails recognition, continue ordinary dispatch at the
+  candidate, including the resource and paragraph steps of 15.1. Otherwise
+  consume both lines and commit to a table. Read the header cells and take
+  one alignment from each separator cell. A cell error or width mismatch
+  in a committed table is an error with no paragraph fallback.
+5. For each further line, stop at the end of the sequence, a blank, a
+  postfix or boundary, or the start of another block at this baseline.
+  Apply the same block-start priority, including a confirmed table and a
+  standalone resource. If no block starts here, a line with at least one
+  exposed pipe and at least one cell is a body row. Read its cells and
+  check its width.
+6. Leave the first declined line unconsumed for its owner. The owner can
+  attach an immediate ID, finish a quote before its attribution, or
+  dispatch a sibling block. In normal mode a sibling can follow directly.
+  Strict mode separates siblings by the rules of their sequence (2.5).
+
+**Width invariant.** A table has one or more columns. The header, separator
+and every body row have equal cell counts. A short or long row in a committed
+table is a syntax error. There may be zero body rows. An alignment-looking
+line in the body is data unless another block claims it.
+
+| Colons on the marker | Alignment | Canonical separator cell |
+| --- | --- | --- |
+| Neither | Default | `---` |
+| Left | Left | `:---` |
+| Right | Right | `---:` |
+| Both | Centre | `:---:` |
+
+```markanto-example
+tables.context.quote-table
+> | A | B |
+> | --- | --- |
+> | 1 | 2 |
+.
+canonical
+```
+
+```markanto-example
+tables.context.list-table
+- Data:
+
+  | A | B |
+  | --- | --- |
+  | 1 | 2 |
+.
+canonical
+```
+
+```markanto-example
+table.owner.quote-level
+> a|b
+> > |-|-|
+.
+canonical
+```
+
+```markanto-example
+table.owner.lost-prefix
+> a|b
+|-|-|
+.
+normal mode only with advisory warning, written:
+> a|b
+
+|-|-|
+```
+
+```markanto-example
+table.owner.list-sibling
+- a|b
+- |-|-|
+.
+canonical
+```
+
+```markanto-example
+table.owner.list-dedent
+- p
+  | A |
+  | --- |
+| b |
+.
+normal mode only, written:
+- p
+
+  | A |
+  | --- |
+
+| b |
+```
+
+```markanto-example
+table.owner.item-needs-introduction
+- A | B
+  --- | ---
+.
+syntax error
+```
+
+At a fresh block start, structural markers take their ordinary priority. A
+pipe in a lined title belongs to the title. A pipe in its TYPE is an error.
+
+```markanto-example
+table.confirmation.heading
+# a|b
+|-|-|
+.
+normal mode only, written:
+# a|b
+
+|-|-|
+```
+
+```markanto-example
+table.confirmation.list-before-alignment
+- Left | Right
+--- | :---
+.
+normal mode only, written:
+- Left | Right
+
+--- | :---
+```
+
+```markanto-example
+containers.lined.typed-header-collision-table
+| A | B |
+___
+
+Content
+___
+.
+syntax error
+```
+
+```markanto-example
+table.confirmation.lined-title
+X | T
+___
+
+x
+___
+.
+canonical
+```
+
+```markanto-example
+table.confirmation.footnote
+See[^n]
+
+[^n]: a | b
+|-|-|
+.
+normal mode only, written:
+See[^n]
+
+|-|-|
+
+[^n]: a | b
+```
+
+```markanto-example
+table.confirmation.resource
+![a|b](u)
+|-|-|
+.
+normal mode only, written:
+| ![a | b](u) |
+| --- | --- |
+```
+
+An exposed pipe is required on each opening line even for a single column.
+A hyphen-only underline still has its paragraph reading in 2.1.
+
+```markanto-example
+table.confirmation.pipe-free-header
+A
+|---|
+.
+canonical
+```
+
+```markanto-example
+table.confirmation.pipe-free-separator
+| A |
+---
+.
+syntax error
+```
+
+```markanto-example
+table.confirmation.one-edge-per-line
+A|
+|-
+.
+normal mode only, written:
+| A |
+| --- |
+```
+
+```markanto-example
+table.confirmation.lone-pipe
+|
+|-|
+.
+canonical
+```
+
+```markanto-example
+table.confirmation.empty-header
+||
+|-|
+.
+normal mode only, written:
+|  |
+| --- |
+```
+
+```markanto-example
+tables.separator.mixed-edge-pipes
+| A | B
+| --- | ---
+| 1 | 2
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| 1 | 2 |
+```
+
+```markanto-example
+table.indent.header
+ |A|B|
+|-|-|
+  |x|y|
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| x | y |
+```
+
+```markanto-example
+table.indent.separator
+|A|B|
+  |-|-|
+  |x|y|
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| x | y |
+```
+
+```markanto-example
+table.indent.both
+   |A|B|
+ |-|-|
+  |x|y|
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| x | y |
+```
+
+```markanto-example
+table.indent.four-spaces
+    |a|b|
+|-|-|
+.
+syntax error
+```
+
+```markanto-example
+table.confirmation.list-like-separator
+a|b
+- | -
+.
+normal mode only, written:
+| a | b |
+| --- | --- |
+```
+
+```markanto-example
+table.confirmation.malformed-marker
+a|b
+|-|: :|
+.
+canonical
+```
+
+```markanto-example
+tables.rows.separator-more-cells-invalid
+| A |
+| --- | --- |
+.
+syntax error
+```
+
+```markanto-example
+table.short-body-row-invalid
+| A | B |
+| --- | --- |
+| 1 |
+.
+syntax error
+```
+
+After commitment, the next block keeps its opening line, regardless of
+how many columns that line would have supplied as data.
+
+```markanto-example
+table.body.heading
+| A |
+| --- |
+# a|b
+
+| A | B |
+| --- | --- |
+# a|b
+.
+normal mode only, written:
+| A |
+| --- |
+
+# a|b
+
+| A | B |
+| --- | --- |
+
+# a|b
+```
+
+```markanto-example
+table.body.list
+| A | B |
+| --- | --- |
+- a|b
+
+| A |
+| --- |
+- a|b
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+
+- a|b
+
+| A |
+| --- |
+
+- a|b
+```
+
+```markanto-example
+table.body.quote
+| A |
+| --- |
+> a|b
+
+| A | B |
+| --- | --- |
+> a|b
+.
+normal mode only, written:
+| A |
+| --- |
+
+> a|b
+
+| A | B |
+| --- | --- |
+
+> a|b
+```
+
+````markanto-example
+table.body.fence
+| A | B |
+| --- | --- |
+~~~ a|b
+z
+~~~
+
+| A |
+| --- |
+~~~ a|b
+z
+~~~
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+
+```a|b
+z
+```
+
+| A |
+| --- |
+
+```a|b
+z
+```
+````
+
+```markanto-example
+table.body.container
+| A |
+| --- |
+::: Box a|b
+x
+:::
+.
+normal mode only, written:
+| A |
+| --- |
+
+::: Box a|b
+x
+:::
+```
+
+```markanto-example
+table.body.resource
+| A |
+| --- |
+![a|b](u)
+.
+normal mode only, written:
+| A |
+| --- |
+
+![a|b](u)
+```
+
+```markanto-example
+table.body.comment
+| A |
+| --- |
+<!-- a|b -->
+.
+normal mode only, written:
+| A |
+| --- |
+
+<!-- a|b -->
+```
+
+```markanto-example
+table.body.next-table
+| A |
+| --- |
+| A | B |
+| --- | --- |
+.
+normal mode only, written:
+| A |
+| --- |
+
+| A | B |
+| --- | --- |
+```
+
+```markanto-example
+table.body.footnote
+See[^n]
+
+| A |
+| --- |
+[^n]: a | b
+.
+normal mode only, written:
+See[^n]
+
+| A |
+| --- |
+
+[^n]: a | b
+```
+
+```markanto-example
+table.body.apparent-id
+| A |
+| --- |
+{#a|b}
+.
+syntax error
+```
+
+```markanto-example
+table.with-id
+| A |
+| --- |
+| x |
+{#table}
+.
+canonical
+```
+
+```markanto-example
+tables.context.followed-by-paragraph
+| A |
+| --- |
+| x |
+Text.
+.
+normal mode only, written:
+| A |
+| --- |
+| x |
+
+Text.
+```
+
+```markanto-example
+table.body.escaped-only
+| A |
+| --- |
+a\|b
+.
+normal mode only, written:
+| A |
+| --- |
+
+a|b
+```
+
+```markanto-example
+table.body.lone-pipe
+| A |
+| --- |
+|
+.
+normal mode only, written:
+| A |
+| --- |
+
+|
+```
+
+```markanto-example
+table.body.separator-as-data
+| A |
+| --- |
+|-|
+.
+normal mode only, written:
+| A |
+| --- |
+| - |
+```
+
+A table can end at its owner’s boundary without a blank line.
+
+```markanto-example
+table.owner.attribution
+> | A |
+> | --- |
+-- who
+.
+canonical
+```
+
+```markanto-example
+table.owner.lined
+___
+
+| A |
+| --- |
+___
+.
+canonical
+```
+
+```markanto-example
+table.owner.grid-cell
+:::
+| A |
+| --- |
+--
+x
+:::
+.
+canonical
+```
+
+#### 12.3.2 Row cut and cell reading
+
+Use the raw logical line, before inline or entity decoding.
+
+1. Discard trailing ASCII spaces and tabs. A leading pipe at the baseline
+  or after one to three ASCII spaces is an optional outer delimiter. Further
+  spaces or a tab before that pipe belong to the first field.
+2. Cut at each exposed pipe. A pipe is exposed when the consecutive
+  backslashes immediately before it number zero or an even number. An
+  exposed pipe at the end of the trimmed line is a trailing outer delimiter.
+  Ignore the fields outside the outer delimiters. When the same pipe serves
+  as both outer delimiters, the row has no cells. Keep the empty cell between
+  any two adjacent delimiters, including two adjacent outer pipes.
+3. Trim Unicode edge whitespace from each cell. Start a fresh single-line
+  inline sequence there (10.5.1). Within each carrier read the table escape
+  `\|` as one content pipe, once, and apply that carrier's ordinary escape
+  rules as below. Entities in Text decode after the cut (10.8.1). Strip
+  decoded Text edge whitespace as in 7.7.
+4. End all inline state at the cell boundary. A cut through a committed
+  destination, code span, math span or wrapper can leave it unclosed. Read
+  unmatched brackets and fallback delimiters by 10.5.1 and 10.10–11.
+  A bracketed URL cut before its closing angle leaves the opening angle
+  as Text. A following bare URL can still be recognised in that cell
+  (13.2, 13.2a). A cell containing just `^` or `<` has ordinary inline meaning.
+5. To write, first spell each carrier with its ordinary escapes. Then
+  protect each content pipe in that spelling with one backslash. Finally
+  add the cell padding and structural pipes (12.4).
+
+| Carrier | Reading within the cell |
+| --- | --- |
+| Text, including labels and wrapper content | Ordinary punctuation escapes apply. A pair of backslashes can supply a literal backslash before a protected pipe. |
+| Direct destination and title, quoted MIB attribute | The field's own escapes apply (10.5.1, 4.7). A backslash pair and a protected pipe can likewise encode a backslash followed by a pipe. |
+| Bare MIB attribute | A protected pipe supplies a pipe. Other backslashes are outside the bare value grammar (4.7). |
+| Code, inline math, URL autolink, superscript and subscript | Preserve backslashes other than the table pipe escape. The value domain excludes a backslash immediately followed by a pipe, for every length of backslash run. This applies to parsed and supplied trees. |
+
+```markanto-example
+table.delimiter.paired-backslashes
+| a \\| b | c |
+| --- | --- | --- |
+.
+normal mode only, written:
+| a \ | b | c |
+| --- | --- | --- |
+```
+
+```markanto-example
+table.cell.compact-empty
+|a||b|
+|-|-|-|
+.
+normal mode only, written:
+| a |  | b |
+| --- | --- | --- |
+```
+
+```markanto-example
+table.cell.entities
+| &#124; | a&#92;|b |
+|-|-|-|
+.
+normal mode only, written:
+| \| | a\ | b |
+| --- | --- | --- |
+```
+
+```markanto-example
+table.delimiter.before-label-pairing
+| [a | b](u) |
+| --- | --- |
+.
+canonical
+```
+
+```markanto-example
+table.delimiter.cut-code-in-header
+| `a|b` |
+| --- | --- |
+.
+syntax error
+```
+
+```markanto-example
+tables.delimiter.escaped-pipe-in-code
+| A | B |
+| --- | --- |
+| `a\|b` | z |
+.
+canonical
+```
+
+```markanto-example
+table.cell.bare-url-escaped-pipe
+| https://x.org/a\|b |
+| --- |
+.
+normal mode only, written:
+| <https://x.org/a\|b> |
+| --- |
+```
+
+```markanto-example
+table.delimiter.cut-url-angle
+|<https://x.org/a|c|
+|-|-|
+.
+normal mode only, written:
+| <<https://x.org/a> | c |
+| --- | --- |
+```
+
+```markanto-example
+tables.delimiter.raw-pipe-in-sup-splits
+| A | B |
+| --- | --- |
+| x^a|b^ | z |
+.
+syntax error
+```
+
+```markanto-example
+table.span-shaped-markers-literal
+| A | B | C |
+| --- | --- | --- |
+| x | < | y |
+| ^ | ^ | z |
+.
+canonical
+```
+
+The literal-value restriction applies even when three source backslashes
+protect the pipe from cutting the row.
+
+```markanto-example
+tables.delimiter.sup-backslash-value-before-pipe
+| A | B |
+| --- | --- |
+| x^a\\\|b^ | z |
+.
+syntax error
+```
+
+```markanto-example
+table.cell.backslash-before-pipe-code
+| `a\\\|b` |
+| --- |
+.
+syntax error
+```
+
+```markanto-example
+table.cell.backslash-before-pipe-math
+| $`a\\\|b`$ |
+| --- |
+.
+syntax error
+```
+
+```markanto-example
+table.cell.backslash-before-pipe-sub
+| x~a\\\|b~ |
+| --- |
+.
+syntax error
+```
+
+```markanto-example
+table.cell.backslash-before-pipe-url
+| <https://x.org/a\\\|b> |
+| --- |
+.
+syntax error
+```
 
 The semantic table model is positional and contains no span geometry:
 
@@ -4383,31 +5089,61 @@ Canonical tables use compact GFM-style cells without display-width padding:
 | Height | 50 | px |
 ```
 
-Rules:
+Both outer pipes are present. Place one ASCII space between each cell's
+content and either pipe, including for an empty cell. Use the alignment
+spellings in 12.3.1. From the second body row onwards, if the written row
+would be a separator, escape the first character of its first marker so
+the preceding body row cannot open another table. The writer refuses a
+cell value outside the domain in 12.3.
 
-- leading and trailing `|` are canonical;
-- one ASCII space separates each cell's content from its surrounding pipes;
-- separator cells use the shortest canonical marker that preserves alignment:
-  `---`, `:---`, `---:`, or `:---:`;
-- cell contents are serialized by the ordinary inline formatter;
-- every literal `|` in a cell is written `\|`, also within a code span, inline
-  math, a superscript or subscript, an autolink, a link's destination and
-  title, and an MIB attribute value; a tree whose cell holds a code span,
-  inline math, autolink, superscript or subscript with a `\` directly before
-  a `|` has no canonical form, and the formatter refuses it (12.3). A
-  canonical table is therefore the same table in GFM;
-- cell contents are not padded to equal visual width;
-- canonical serialization therefore does not depend on grapheme-width,
-  terminal-width, font, locale, or `Intl.Segmenter` heuristics.
+Canonical rows use no display-width padding. Their spelling is independent
+of grapheme width, terminal, font and locale. GFM reads the same row and
+column shape. The inline meanings follow the respective languages (12.6).
+
+```markanto-example
+table.body.protect-separator
+| A |
+| --- |
+| x |
+| &#45; |
+.
+normal mode only, written:
+| A |
+| --- |
+| x |
+| \- |
+```
+
+In a paragraph, protect text that would otherwise confirm a table across
+two lines. Inside a table, decide label escapes within each cell (10.8).
+
+```markanto-example
+table.paragraph.separator-after-paired-backslashes
+a \\\| b
+--- | ---
+.
+normal mode only, written:
+a \\| b
+\--- | ---
+```
+
+```markanto-example
+table.escape.independent-cell-close
+| [ | \](u) |
+| --- | --- |
+.
+normal mode only, written:
+| [ | ](u) |
+| --- | --- |
+```
 
 ### 12.5 Collision freedom
 
-A column delimiter is found before any inline token is read, as in GFM; the
-second character of a backslash pair never is one (12.3). Pairing reads `\\`
-as everywhere else in Markanto, as micromark, marked and comrak do; cmark-gfm
-lets a `\|` take the pipe after `\\`. Canonical output never writes an even
-run of backslashes directly before a `|`, so all of them cut its rows alike.
-Markanto adds no tokenizer of its own to the row.
+GFM 0.29-gfm §4.10, example 200 uses a pipe escape within inline content.
+Markanto decides the cut by backslash parity (12.3). cmark-gfm can protect
+a pipe after an even nonzero run. In canonical rows a structural pipe is
+separated from the content by a space and every content pipe has an odd
+backslash run before it.
 
 `^` and `<` intentionally have no special table-cell role; authors who need
 merged cells use fenced Grid syntax. This keeps ordinary pipe tables graceful
@@ -4422,12 +5158,11 @@ cells are converted by their ordinary inline export rules.
 
 ### 12.7 Import from CommonMark/GFM
 
-Import accepts GFM tables that can be represented with a uniform Markanto column
-count; GFM body-row padding/truncation must be made explicit during the import
-transformation or reported as a conversion diagnostic. Import is an AST
-conversion path, not additional tolerance in the normal Markanto parser. The
-formatter normalises to canonical compact formatting with leading/trailing `|`
-and no display-width padding.
+Import uses the GFM header width (GFM 0.29-gfm §4.10, examples 203–204).
+Supply explicit empty cells at the end of a short body row. For each cell
+discarded from a long row, report a conversion diagnostic at that input
+cell (16.4). Write the resulting rectangular table by 12.4. Core parsing
+applies the width invariant of 12.3.
 
 ---
 
@@ -4660,7 +5395,8 @@ blocks before falling back to paragraph text. The relevant order is:
 See 7.3.1 for the collisions in this order. A line that is the active closer
 for the current container/literal context cannot simultaneously serve as
 lookahead confirmation for a nested typed lined container or any competing
-opener.
+opener. An open table tests the next line for these starts at its own
+baseline before accepting a body row (12.3).
 
 ### 15.2 Container summary
 

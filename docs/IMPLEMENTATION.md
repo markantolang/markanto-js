@@ -42,9 +42,11 @@ After outer structural context has been resolved, use this priority:
 Recognition operates on logical lines after structural indentation and quote
 prefixes are removed. Tables and typed lined container headers require at most one
 logical line of buffered lookahead. A separator is checked on characters.
-The row above it and subsequent body rows use the inline tables to locate
-delimiting pipes. The parser and the formatter's paragraph and tight-list
-guards use `tableHeader` to confirm a header and its separator together.
+The row above it and each body row cut on exposed pipes by backslash
+parity before parsing any cell. A body row first yields to the enclosing
+boundary or to a block start on its own baseline. The parser and the
+formatter's paragraph and tight-list guards use `tableHeader` to confirm a header
+and its separator together.
 Rendered lines use the classifier's `closer` and `grid` in their enclosing scope.
 
 A sequence keeps one `lineStart` value per logical line for steps 1 to 9.
@@ -72,10 +74,11 @@ table and resource queries. Text-owned escapes enter the growing run before
 the preceding line is written. The block writer supplies the structural
 prefix for the table check across a tight nested list boundary.
 
-A table row, a heading with its ID, and a resource with its wrapper and
-caption each have one piece sequence. Row-wide token lookups protect cell
-separators. The heading suffix lookup sees the final brace and any explicit
-ID. The resource's primary and caption have separate inline scopes.
+Each table cell has its own inline sequence. On an inline error, a
+row-wide lookup can identify a token cut by a cell delimiter. A heading
+with its ID and a resource with its wrapper and caption each have one piece
+sequence. The heading suffix lookup sees the final brace and any explicit ID.
+The resource's primary and caption have separate inline scopes.
 
 ## 4. Containers
 

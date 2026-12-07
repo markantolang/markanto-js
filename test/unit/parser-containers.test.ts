@@ -251,7 +251,7 @@ test('a failed fenced container leaves the next sibling its own closer', () => {
 
 test('only a recognized opener with a closer can claim a fenced range', () => {
   const real = '::: Real\nx\n:::\n';
-  const table = parseOk('| H1 | H2 |\n| --- | --- |\n::: a | b\n\n' + real);
+  const table = parseOk('| H1 | H2 |\n| --- | --- |\n| ::: a | b\n\n' + real);
   assert.deepEqual(table.children.map(block => block.type), ['table', 'container']);
   for (const prefix of [':::: Unclosed\n', '::: A|B\n']) {
     const result = parse(prefix + real, { errorRecovery: true });

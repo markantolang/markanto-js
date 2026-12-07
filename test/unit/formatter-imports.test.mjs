@@ -19,7 +19,7 @@ const classifiers = {
   'inline/scanner': ['beginsAt', 'readToken'],
   paragraph: ['equalsOnly', 'hardBreakStart'],
   resources: ['bareAttributeCharacter', 'canonicalAttributes', 'hasAttrs', 'isBlockOnlyKind', 'resourceLine', 'startsMOpen', 'validDestinationValue'],
-  tables: ['rowAlignments', 'tableHeader'],
+  tables: ['cellAlignment', 'rowAlignments', 'tableHeader'],
 };
 const lexical = new Set(['inline/boundaries', 'inline/entities', 'inline/markers', 'inline/tokens', 'inline/unicode', 'inline/work']);
 

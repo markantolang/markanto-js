@@ -211,7 +211,7 @@ test('Grid cells read their own blocks, including literal backticks and quote po
     ['[a](u "`")', '[b](v "`")', 'c'], ['p [a](u "`")', 'p c'],
     ...['[a](u`v)', '![a](u "`")', '<m data-x="`">x</m>', '<https://x.org/`>', '^`^', '~`~', '$`a`b`$',
       '[a\nb](u "`")', '<b>b`~`~</b>b`a~\na`</i>', '> q [a](u "`")', '# h [a](u "`")',
-      '- a `code\n  end`', '| a | b |\n| - | - |\n~~~ | `x`'].map(cell => [cell, 'p `z`']),
+      '- a `code\n  end`', '| a | b |\n| - | - |\n| ~~~ | `x`'].map(cell => [cell, 'p `z`']),
     ['> q', 'x'], ['> q\n-- &#32;', 'x'],
   ];
   for (const parts of cells) {
@@ -240,15 +240,15 @@ test('Grid cells read their own blocks, including literal backticks and quote po
   }
 });
 
-test('a table body row owns its fence or comment opener inside either container', () => {
-  for (const fence of ['___', ':::']) for (const row of ['~~~ | x', '<!-- | x']) {
-    const body = '| a | b |\n| - | - |\n' + row + '\n';
-    const table = parse(body).document?.children[0];
-    assert.equal(table?.type, 'table');
+test('a pipe-bearing literal opener after a table starts a sibling inside either container', () => {
+  for (const fence of ['___', ':::']) for (const [source, kind] of [
+    ['~~~ a|b\ntext\n~~~', 'codeBlock'], ['<!-- a|b -->', 'commentBlock'],
+  ]) {
+    const body = '| a | b |\n| - | - |\n' + source + '\n';
     const parsed = parse(fence + '\n\n' + body + fence + '\n');
     assert.equal(parsed.status, 'ok');
     const block = parsed.document.children[0];
-    assert.deepEqual(block?.type === 'container' && block.children, [table]);
+    assert.deepEqual(block?.type === 'container' && block.children.map(child => child.type), ['table', kind]);
   }
 });
 

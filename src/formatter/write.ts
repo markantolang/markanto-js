@@ -144,7 +144,7 @@ function* expandBlock(plan: InlinePlanner, task: BlockTask, documentStart: boole
   if (block.type === 'list') return yield* expandList(block, first, rest);
   if (block.type === 'quoteRegion') return yield* expandQuote(plan, block, first, rest, task.context);
   if (block.type === 'container') return yield* expandContainer(block, first, rest);
-  if (block.type === 'table') return yield* formatTable(block, first, rest, plan);
+  if (block.type === 'table') return yield* formatTable(block, first, rest, plan, work);
   if (block.type === 'paragraph') {
     const lines = planParagraph(block.children, work, task.context, documentStart);
     if (lines === null) return false;
@@ -182,15 +182,16 @@ function formatLeafBlock(block: DocumentBlock, work: InlineWork): string | null 
   }
 }
 
-function* formatTable(block: Table, first: PrefixSpec, rest: PrefixSpec, plan: InlinePlanner): BlockLines {
-  const head = writeRow(block.head, plan);
+function* formatTable(block: Table, first: PrefixSpec, rest: PrefixSpec, plan: InlinePlanner, work: InlineWork): BlockLines {
+  const head = writeRow(block.head, plan, work);
   if (head === null) return false;
   yield { kind: 'line', value: head, prefix: first };
   const separator = block.alignments.map((alignment) =>
     alignment === 'center' ? ':---:' : alignment === 'left' ? ':---' : alignment === 'right' ? '---:' : '---');
   yield { kind: 'line', value: '| ' + separator.join(' | ') + ' |', prefix: rest };
-  for (const bodyRow of block.body) {
-    const value = writeRow(bodyRow, plan);
+  for (const [index, bodyRow] of block.body.entries()) {
+    // From the second data row on, a separator would confirm the preceding row as another header.
+    const value = writeRow(bodyRow, plan, work, index > 0);
     if (value === null) return false;
     yield { kind: 'line', value, prefix: rest };
   }

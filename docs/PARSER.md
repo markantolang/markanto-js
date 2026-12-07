@@ -77,8 +77,8 @@ header candidate above it remain text.
 A list item shares the cursor with its child sequence. At each advance the
 cursor matches open item prefixes from the outside in. The child can preview
 one logical successor. A code fence or comment requests its own continuation
-when it consumes a line. A table that takes a row beginning with `~~~` or
-`<!--` makes no such request. Failure to match the prefix leaves the first
+when it consumes a line. A pipe-bearing literal opener after a table starts
+a sibling on that baseline. Failure to match the prefix leaves the first
 outside line for the parent. A trailing blank separates the list from an ID.
 Consecutive blank lines match the same open item prefixes. A literal keeps
 their content after the structural spaces have been removed. The quote reader requests a
@@ -273,8 +273,7 @@ read as what they are. A body that then ends without its closer, because every
 such line stood in a literal, is an error from its opener to the end.
 
 The nested lined-header lookahead still pairs code fences and comments on physical
-lines. A table row that resembles a literal opener can affect which nesting
-error is reported when this lookahead tests for adjacent lined fences (§2.7.6).
+lines. This lookahead tests for adjacent lined fences (§2.7.6).
 
 The first separator gives the blocks already read their Grid-cell scope. At
 that point a recorded block ID raises the §5.3 error at its original range.

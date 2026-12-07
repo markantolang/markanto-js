@@ -3080,10 +3080,8 @@
     {
       "id": "containers.lined.typed-header-collision-table",
       "section": "2.7.1",
-      "input": "| A | B |\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3092,7 +3090,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3438,6 +3435,5 @@
         "footnotes": []
       }
     }
-
   ]
 }

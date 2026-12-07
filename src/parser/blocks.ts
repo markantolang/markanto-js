@@ -48,8 +48,9 @@ type BlockResource = { readonly status: 'resource'; readonly message: string };
 
 type TextStart = { kind: 'table'; header: TableHeader } | { kind: 'resource'; claim: ResourceClaim };
 
-/** A text reader stopped before consuming this line. Its successor inherits the work already done. */
-export interface NextLine { facts: LineFacts; block?: TextStart }
+/** A text reader stopped before consuming this line. An absent block still needs classification.
+ * A null block records that neither a table nor a standalone resource claimed the line. */
+export interface NextLine { facts: LineFacts; block?: TextStart | null }
 
 export interface BlockFault {
   readonly status: 'error';
@@ -180,10 +181,17 @@ function* readBlock(lines: LineCursor, state: BlockState, scope: LineScope, dept
     return facts;
   };
   const facts = next?.facts ?? take();
-  const block = next?.block ?? textBlockStart(facts, lines.peek(1));
+  const block = next?.block !== undefined ? next.block : textBlockStart(facts, lines.peek(1));
   let result: BlockResult;
   switch (block?.kind) {
-    case 'table': result = readTable(lines, state, facts, block.header, take); break;
+    case 'table':
+      result = readTable(lines, state, facts, block.header, () => {
+        const following = lines.peek(1);
+        if (startOf(lines.current!, following, 'first').kind !== 'text') return null;
+        const row = take();
+        return { facts: row, block: textBlockStart(row, following) };
+      });
+      break;
     case 'resource': result = readBlockResource(lines, state, facts, block.claim); break;
     default: result = recognizeParagraph(lines, state, facts, take, startOf);
   }

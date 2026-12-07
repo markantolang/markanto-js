@@ -47,6 +47,16 @@ for (const item of cases) {
   });
 }
 
+test('GFM pads short rows and reports the input location of each discarded cell', () => {
+  const imported = importCommonMark('| a | b |\n| - | - |\n| c |\n| d | e | f | g |\n');
+  assert.equal(imported.markanto, '| a | b |\n| --- | --- |\n| c |  |\n| d | e |\n');
+  assert.deepEqual(imported.diagnostics.map(({ category, location }) => [category, location]), [
+    ['content-dropped', { line: 4, column: 9, offset: 34 }],
+    ['content-dropped', { line: 4, column: 13, offset: 38 }],
+  ]);
+  assertStable(imported.markanto);
+});
+
 test('an unresolved reference remains literal and never becomes a link', () => {
   const imported = importCommonMark('[text][missing]\n');
   const result = parse(imported.markanto, { strict: true });

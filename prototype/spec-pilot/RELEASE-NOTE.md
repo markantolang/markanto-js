@@ -1,10 +1,19 @@
 # Notes for publishing the revised specification
 
-A Markanto document is UTF-8. Section 7.4 assigns ill-formed input, including a
-byte sequence encoding a surrogate, one language-level classification in both
-modes, `syntax`/`error`. This is the language change to announce. Section 1.2
-and the CommonMark divergence catalogue record the encoding difference.
-The parser contract tells byte-reading hosts to decode strictly before
+## Language changes against 0.3.2
+
+- An open table ends at the next block start on its baseline, including a
+  pipe-bearing heading, list, quote, literal, container, confirmed table or
+  standalone resource. When a later data row would confirm the previous
+  data row as a new header, the formatter escapes the later row's first marker.
+- One to three ASCII spaces may indent the leading outer pipe in any row.
+  A lone pipe supplies zero cells and ends an open table. Two adjacent outer
+  pipes enclose one empty cell. Both opening lines still require an exposed pipe.
+- Markanto input is UTF-8. Both modes report `syntax`/`error` for
+  ill-formed bytes, including an encoded surrogate (7.4).
+
+Section 1.2 and the CommonMark divergence catalogue record the table and
+encoding differences. The parser contract tells byte-reading hosts to decode strictly before
 calling `parse`. The CLI, import and migration scripts, and conformance
 tests share that decoder.
 
@@ -66,7 +75,7 @@ Update these version references in `spec.md` at publication.
 
 - Line 16 calls the document “normative for Markanto 0.3.2”. Name the release version.
 - Qualify “The language does not change” on line 21 as a statement about 0.3.2.
-  Add a “Changes from 0.3.2” entry for the §7.4 rule on ill-formed UTF-8.
+  Add the language changes listed above.
 - Line 117 labels the §1.2 column “Markanto 0.3.2”. Use the release version above
   the encoding row.
 

@@ -39,25 +39,25 @@ const bodies: readonly (readonly [name: string, source: string, canonical: strin
   ['the same body with a code span in its last paragraph',
     ':::\n![a](u)\\\n*c | x*\n| - | - |\n<!-- | y\n--\nz -->\nw `k`\n:::\n',
     ':::\n![a](u)\\\n*c | x*\n\n| - | - |\n\n<!-- | y\n--\nz -->\n\nw `k`\n:::\n'],
-  ['a table row that begins like a code fence, in a list item of a lined body',
-    '___\n\n- i\n\n  | a | b |\n  | - | - |\n  ~~~ | x\n___\n',
+  ['a table row with fence text in its first cell, in a list item of a lined body',
+    '___\n\n- i\n\n  | a | b |\n  | - | - |\n  | ~~~ | x\n___\n',
     '___\n\n- i\n\n  | a | b |\n  | --- | --- |\n  | \\~~~ | x |\n___\n'],
-  ['a table row that begins like a comment, in a list item above a Grid separator',
-    ':::\n- i\n\n  | a | b |\n  | - | - |\n  <!-- | x\n--\ny --> z\n:::\n',
+  ['a table row with comment text in its first cell, in a list item above a Grid separator',
+    ':::\n- i\n\n  | a | b |\n  | - | - |\n  | <!-- | x\n--\ny --> z\n:::\n',
     ':::\n- i\n\n  | a | b |\n  | --- | --- |\n  | <!-- | x |\n--\ny \\--> z\n:::\n'],
   ['the same item in the second cell of three',
-    ':::\nx\n--\n- i\n\n  | a | b |\n  | - | - |\n  <!-- | x\n--\ny --> z\n:::\n',
+    ':::\nx\n--\n- i\n\n  | a | b |\n  | - | - |\n  | <!-- | x\n--\ny --> z\n:::\n',
     ':::\nx\n--\n- i\n\n  | a | b |\n  | --- | --- |\n  | <!-- | x |\n--\ny \\--> z\n:::\n'],
   ['the same three cells with a code span in the first',
-    ':::\nx `c`\n--\n- i\n\n  | a | b |\n  | - | - |\n  <!-- | x\n--\ny --> z\n:::\n',
+    ':::\nx `c`\n--\n- i\n\n  | a | b |\n  | - | - |\n  | <!-- | x\n--\ny --> z\n:::\n',
     ':::\nx `c`\n--\n- i\n\n  | a | b |\n  | --- | --- |\n  | <!-- | x |\n--\ny \\--> z\n:::\n'],
   ['a shifted closing code fence in an item inside a container',
     '::::\n* c\n  ```\n    ```\n::::\n', ':::\n- c\n\n  ```\n  ```\n:::\n'],
   ['ordinary indentation resumes for a comment below a literal-looking table row in an item',
-    '- q\n  h | i\n  - | -\n  ~~~ | x\n  <!--\n     y\n  z -->\n',
+    '- q\n  h | i\n  - | -\n  | ~~~ | x\n  <!--\n     y\n  z -->\n',
     '- q\n\n  | h | i |\n  | --- | --- |\n  | \\~~~ | x |\n\n  <!--\n  y\n  z -->\n'],
-  ['a nested item after a table row that starts like a fence',
-    '- i\n\n  | a | b |\n  | - | - |\n  ~~~ | x\n    - n\n',
+  ['a nested item after a table row containing fence text',
+    '- i\n\n  | a | b |\n  | - | - |\n  | ~~~ | x\n    - n\n',
     '- i\n\n  | a | b |\n  | --- | --- |\n  | \\~~~ | x |\n\n  - n\n'],
 ];
 
@@ -80,9 +80,9 @@ for (const options of modes) {
 }
 
 test('a separator on the baseline of a fenced body ends a cell, whatever a list item above it left open', () => {
-  // The item's table takes `<!-- | y` as a row, so no comment is open at `==` and the body has three cells in two
+  // The item's table takes `| <!-- | y` as a row, so no comment is open at `==` and the body has three cells in two
   // rows of unequal length (§2.7.7). An earlier build read `==` as paragraph text.
-  const source = ':::\n- i\n  h | i\n  | - | - |\n  a | b\n  <!-- | y\n==\n  z -->\n--\nw\n:::\n';
+  const source = ':::\n- i\n  h | i\n  | - | - |\n  a | b\n  | <!-- | y\n==\n  z -->\n--\nw\n:::\n';
   for (const options of modes) {
     const result = parse(source, options);
     assert.equal(result.status, 'invalid');

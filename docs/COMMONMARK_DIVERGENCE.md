@@ -78,7 +78,7 @@ disagree, the chapters win.
 
 | Construct | Markanto 0.3.2 | Spec | Harness |
 |---|---|---|---|
-| Pipe tables | [Row boundaries](PARSER.md#table-row-boundaries) pair backslashes as micromark, marked and comrak do. cmark-gfm can retain the pipe after an even run. Every pipe within canonical cell content has an odd run of preceding backslashes. Markanto requires exact-width positional cells. A lone `^` or `<` in a cell is ordinary content. | §12 | `same` / `structural` |
+| Pipe tables | [Row boundaries](PARSER.md#table-row-boundaries) pair backslashes as micromark, marked and comrak do. cmark-gfm can retain the pipe after an even run. Every pipe within canonical cell content has an odd run of preceding backslashes. As in GFM §4.10 example 201, a block start ends the table. Up to three ASCII spaces may indent the leading outer pipe, and a lone pipe supplies zero cells. Markanto requires an exposed pipe on both opening lines to distinguish a one-column table from prose and underlines. A line with no exposed pipe ends the table, so prose can follow immediately. Exact widths expose missing or excess cells in a committed table (compare examples 202–204). A lone `^` or `<` in a cell is ordinary content. | §12 | `same` / `structural` |
 | Strikethrough `~~x~~` | retained as `Deletion` → `<del>`; may preserve a `SoftBreak` in multiline-capable block content, not a `HardBreak` (see the *Multiline CommonMark inline constructs* row) | §10.7, §10.11 | `same` / `structural` |
 | `--x--` | Markanto addition: `Obsolete` → `<s>` (not GFM) | §10.11 | n/a (not in baseline) |
 | Autolink extension (bare URLs) | superseded by chapter 13 rules | §13.2a | `same` / `structural` (trim differences) |

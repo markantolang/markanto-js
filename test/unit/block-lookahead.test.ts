@@ -263,7 +263,6 @@ test('resource claims, paragraph edges and table priority in both modes and reco
       ['<m download>[W](p.pdf)</m> is it.\n', 'semantic', /paragraph line starts with a block download/u, ['errorBlock']],
       ['p\n![a](unclosed\n', 'syntax', /invalid link destination/u, ['paragraph', 'errorBlock']],
       ['![a](u)\\\n*x* y\n', 'syntax', /resource caption is single-line/u, ['errorBlock']],
-      ['| a |\n| - |\n# x | y\n', 'syntax', /table row cell count differs/u, ['errorBlock']],
     ] as const) {
       const result = parse(source, options);
       assert.equal(result.status, 'invalid', source);
@@ -272,7 +271,9 @@ test('resource claims, paragraph edges and table priority in both modes and reco
       assert.match(diagnostic?.message ?? '', message);
       assert.deepEqual(result.recovery?.children.map(node => node.type), errorRecovery ? blocks : undefined);
     }
-    for (const [source, canonical] of [['# \u00a0x\n', '# x\n'], ['| \u00a0x |\n| --- |\n', '| x |\n| --- |\n'],
+    for (const [source, canonical] of [
+      ['| a |\n| - |\n# x | y\n', '| a |\n| --- |\n\n# x | y\n'],
+      ['# \u00a0x\n', '# x\n'], ['| \u00a0x |\n| --- |\n', '| x |\n| --- |\n'],
       ['# &nbsp;x&Tab;\n', '# x\n'], ['| &nbsp;x&Tab; |\n| --- |\n', '| x |\n| --- |\n']]) {
       const result = parse(source!, options);
       if (strict) {
@@ -434,13 +435,13 @@ for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
     }
   });
 
-  test(`the writer protects a confirmed header at its separator, and a leading pipe as the release line does, in ${mode}`, () => {
+  test(`the writer protects a possible table header and leaves a lone pipe bare, in ${mode}`, () => {
     for (const [source, canonical] of [
       ['a \\| b\n--|--\n', 'a | b\n--\\|--\n'],
       ['^a|b^\n--\\|--\n', '^a|b^\n--\\|--\n'],
       // The release line escapes a pipe that leads a line above a separator, and its canonical form stays.
       ['\\| a \\|\n| --- |\n', '\\| a |\n\\| --- |\n'],
-      ['p\n\\|\n|:-:|\n', 'p\n\\|\n|:-:|\n'],
+      ['p\n\\|\n|:-:|\n', 'p\n|\n|:-:|\n'],
     ] as const) {
       const parsed = parse(source, options);
       const expected = parse(canonical, { ...options, strict: true });

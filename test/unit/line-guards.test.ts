@@ -95,9 +95,9 @@ test('the line guards preserve the trees and canonical spellings of adjacent blo
     type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [value] }],
   });
   for (const [source, children, footnotes = []] of [
-    ['p\n\\|\n|:-:|\n', [paragraph('p', soft, '|', soft, '|:-:|')]],
+    ['p\n|\n|:-:|\n', [paragraph('p', soft, '|', soft, '|:-:|')]],
     ['\\| a |\n\\| --- |\n', [paragraph('| a |', soft, '| --- |')]],
-    ['\\|\n--|--\n', [paragraph('|', soft, { type: 'obsolete', children: [text('|')] })]],
+    ['|\n--|--\n', [paragraph('|', soft, { type: 'obsolete', children: [text('|')] })]],
     ['a | b\n\\--- | ---\n', [row]],
     ['a | b | c\n\n- | - | -\n', [paragraph('a | b | c'), list(paragraph('| - | -'))]],
     ['a | b\n\\--- | ---\n\\--- | ---\n', [paragraph('a | b', soft, '--- | ---', soft, '--- | ---')]],

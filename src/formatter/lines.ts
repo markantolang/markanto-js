@@ -102,7 +102,7 @@ function guardLine(surface: Surface, first: boolean, last: boolean, plannedNext:
   }
   if (first && context.bullet && writtenStart('- ' + value, null, true, context).kind === 'thematicBreak') return escapeRule(surface, work);
   if (first && context.untasked && taskState(value, 0, value.length)) return insertBackslashes(surface, [0], work);
-  if (value.startsWith('|') && rowAlignments(plannedNext, 0, plannedNext.length, work) !== null) return insertBackslashes(surface, [0], work);
+  if (value.length > 1 && value.startsWith('|') && rowAlignments(plannedNext, 0, plannedNext.length, work) !== null) return insertBackslashes(surface, [0], work);
   return surface;
 }
 

@@ -6,8 +6,7 @@ export function decodeCellPipes(value: string, work: InlineWork): string {
   return value.replaceAll('\\|', '|');
 }
 
-/** These inline values preserve literal backslashes. In a row there is no way
- * to put one directly before a pipe without changing the cut (§12.3). */
+/** These inline values preserve literal backslashes. Section 12.3 excludes a backslash immediately before a pipe. */
 export function cellLiteralProblem(type: string, value: string): string | null {
   if (!value.includes('\\|')) return null;
   let name: string;

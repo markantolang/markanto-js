@@ -1,7 +1,7 @@
 /** Pipe tables (§12). Cut the row before reading any inline token. Each cell has its own inline sequence. */
 import type { CellAlignment, Table, TableCell, TableRow } from '../ast.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
-import type { BlockResult, BlockState } from './blocks.ts';
+import type { BlockResult, BlockState, NextLine } from './blocks.ts';
 import { parseInline } from './inline/scanner.ts';
 import { tokenAt } from './inline/lexemes.ts';
 import { wrapperExtent } from './inline/brackets.ts';
@@ -9,7 +9,7 @@ import type { InlineWork } from './inline/work.ts';
 import { isAsciiBlankCode } from './inline/unicode.ts';
 import { trimAsciiBlankEnd } from './block-id.ts';
 import { skipLeadingWhitespace, stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
-import { type CellSpan, type LineFacts, type LineSpan, type RowCells, type TakeLine } from './line-facts.ts';
+import { type CellSpan, type LineFacts, type LineSpan, type RowCells } from './line-facts.ts';
 
 /** A pipe delimits cells unless it is the second character of a backslash pair (§12.3).
  * Keep the source offsets too: a writer protecting a header must escape those exact pipes. */
@@ -28,14 +28,18 @@ function scanRow(facts: LineFacts): RowCells | null {
     if (code === 0x5c) p += 1;
     else if (code === 0x7c) pipes.push(p);
   }
-  return pipes.length ? { pipes, spans: cellSpans(text, start, end, pipes, work) } : null;
+  if (!pipes.length) return null;
+  const spans = cellSpans(text, start, end, pipes, work);
+  return spans.length ? { pipes, spans } : null;
 }
 
 function cellSpans(text: string, start: number, end: number, pipes: readonly number[], work: InlineWork): CellSpan[] {
-  let first = pipes[0] === start ? 1 : 0;
+  // One to three leading ASCII spaces may indent the outer pipe on this baseline.
+  const indent = pipes[0]! - start;
+  let first = indent <= 3 && text.startsWith(' '.repeat(indent), start) ? 1 : 0;
   let last = pipes.length;
-  if (first) start += 1;
-  if (last > first && pipes[last - 1] === end - 1) { end -= 1; last -= 1; }
+  if (first) start = pipes[0]! + 1;
+  if (pipes[last - 1] === end - 1) { end -= 1; last -= 1; }
   const spans: CellSpan[] = [];
   for (; first <= last; first += 1) {
     work.step();
@@ -47,24 +51,19 @@ function cellSpans(text: string, start: number, end: number, pipes: readonly num
   return spans;
 }
 
-/** A separator row: every cell is `:?-+:?`. Returns the alignments or null. */
-function separatorAlignments(text: string, cells: readonly CellSpan[], work: InlineWork): CellAlignment[] | null {
-  const alignments: CellAlignment[] = [];
-  work.step(cells.length);
-  for (const cell of cells) {
-    let cursor = cell.start;
-    const left = text.charCodeAt(cursor) === 0x3a;
-    if (left) cursor += 1;
-    const dashStart = cursor;
-    while (cursor < cell.end && text.charCodeAt(cursor) === 0x2d) cursor += 1;
-    work.step(cursor - dashStart);
-    if (cursor === dashStart) return null;
-    const right = cursor < cell.end && text.charCodeAt(cursor) === 0x3a;
-    if (right) cursor += 1;
-    if (cursor !== cell.end) return null;
-    alignments.push(left && right ? 'center' : left ? 'left' : right ? 'right' : 'default');
-  }
-  return alignments;
+/** One trimmed separator cell, also the writer's test for marker-shaped data. */
+export function cellAlignment(text: string, start: number, end: number, work: InlineWork): CellAlignment | null {
+  let cursor = start;
+  const left = text.charCodeAt(cursor) === 0x3a;
+  if (left) cursor += 1;
+  const dashStart = cursor;
+  while (cursor < end && text.charCodeAt(cursor) === 0x2d) cursor += 1;
+  work.step(cursor - dashStart);
+  if (cursor === dashStart) return null;
+  const right = cursor < end && text.charCodeAt(cursor) === 0x3a;
+  if (right) cursor += 1;
+  if (cursor !== end) return null;
+  return left && right ? 'center' : left ? 'left' : right ? 'right' : 'default';
 }
 
 /**
@@ -80,7 +79,15 @@ export function rowAlignments(text: string, start: number, end: number, work: In
     if (code === 0x7c) pipes.push(p);
     else if (code !== 0x2d && code !== 0x3a && !isAsciiBlankCode(code)) return null;
   }
-  return pipes.length ? separatorAlignments(text, cellSpans(text, start, end, pipes, work), work) : null;
+  if (!pipes.length) return null;
+  const alignments: CellAlignment[] = [];
+  for (const cell of cellSpans(text, start, end, pipes, work)) {
+    work.step();
+    const alignment = cellAlignment(text, cell.start, cell.end, work);
+    if (!alignment) return null;
+    alignments.push(alignment);
+  }
+  return alignments.length ? alignments : null;
 }
 
 export interface TableHeader {
@@ -118,7 +125,8 @@ function cutToken(facts: LineFacts, start: number, cut: number, end: number): st
   return null;
 }
 
-export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts, headerRow: TableHeader, take: TakeLine): BlockResult {
+export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts, headerRow: TableHeader,
+  bodyLine: () => NextLine | null): BlockResult {
   const { annotations, onAdvisory, inlineWork } = state;
   const { alignments, cells } = headerRow;
   const header = lines.current!;
@@ -169,12 +177,14 @@ export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts
 
   const body: TableRow[] = [];
   let tableEnd = separator.contentEnd;
-  let next: LineFacts | undefined;
+  let next: NextLine | undefined;
   while (lines.current !== null) {
     const line = lines.current;
-    const row = take();
-    const cells = rowCells(row);
-    if (!cells) { next = row; break; }
+    const candidate = bodyLine();
+    if (!candidate) break;
+    const row = candidate.facts;
+    const cells = candidate.block ? null : rowCells(row);
+    if (!cells) { next = candidate; break; }
     lines.advance();
     const parsed = cellRow(line, row, cells.spans);
     if (parsed.status === 'error') {
@@ -195,5 +205,5 @@ export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts
     body,
   };
   annotations.set(node, header.start, tableEnd);
-  return { status: 'ok', node, start: header.start, end: tableEnd, nodeCount, ...(next && { next: { facts: next } }) };
+  return { status: 'ok', node, start: header.start, end: tableEnd, nodeCount, ...(next && { next }) };
 }

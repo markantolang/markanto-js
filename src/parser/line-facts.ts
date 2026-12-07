@@ -44,8 +44,7 @@ export type StartOf = (line: PhysicalLine, next: PhysicalLine | null, position: 
 export function takeLine(lines: LineCursor, text: string, work: InlineWork, startOf: StartOf, range?: InlineTables): LineFacts {
   const line = lines.current!;
   if (!range || line.start < range.start || line.contentEnd > range.end) {
-    // A body row can look like a structural opener. If it declines the line,
-    // the opener reads only that line on this baseline (e.g. a heading).
+    // Only consecutive text lines on this baseline can share a range.
     if (lines.hasPrefix || startOf(line, lines.peek(1), 'first').kind !== 'text') return new LineFacts(text, line.start, line.contentEnd, work);
     let last = line;
     for (let ahead = 1; ; ahead += 1) {
