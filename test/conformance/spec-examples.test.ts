@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
-import { decodeSource } from '../../src/source/decode.ts';
-import { loadFixtures, runExample, specification, type Fixture } from '../helpers/run-examples.ts';
+import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
+import { runExample } from '../helpers/run-examples.ts';
 import { extractExamples, type DiagnosticKind, type SpecExample } from '../helpers/spec-examples.ts';
 
-const draft = decodeSource(readFileSync(specification));
-if (typeof draft !== 'string') throw new Error(draft.message);
-const examples = extractExamples(draft);
-const fixtures = loadFixtures();
+const { draft, examples, fixtures } = loadCorpus();
 
 function parseSpecification(source: string) {
   const result = parse(source, { strict: true });
@@ -70,9 +66,9 @@ assert.ok(indexHeading);
 const collisionTable = blocks[indexHeading.index + 2];
 assert.ok(collisionTable?.type === 'table');
 
-function checkCollisionIndex(table: Table, localExamples: readonly SpecExample[]): void {
+function checkCollisionIndex(table: Table, published: readonly SpecExample[]): void {
   assert.ok(table.body.length > 0);
-  const indexed: string[] = [];
+  const publishedIds = new Set(published.map(example => example.id));
   for (const row of table.body) {
     const rules = row.cells[2]?.children[0];
     assert.ok(rules?.type === 'text');
@@ -83,33 +79,41 @@ function checkCollisionIndex(table: Table, localExamples: readonly SpecExample[]
     for (const id of ids) {
       const fixture = fixtures.get(id);
       assert.ok(fixture, id);
-      const cited = fixture.spec.split(', ');
+      const cited = fixture.section.split(', ');
       assert.ok(cited.some(section => deciding.some(rule => rule === section || rule.startsWith(section + '.'))),
-        `${id} cites ${fixture.spec}, index cites ${rules.value}`);
-      indexed.push(id);
+        `${id} cites ${fixture.section}, index cites ${rules.value}`);
+      assert.ok(publishedIds.has(id), `${id}: collision index requires a published example`);
     }
   }
-  assert.deepEqual(indexed.sort(), localExamples.map(example => example.id).sort(), 'collision index ids must match the local examples');
 }
 
-const collisions = examples.filter(example => sectionOf(example) === '7.3.1');
-test('every collision cites its deciding sections and exercises its fixtures beside the table', () => {
-  checkCollisionIndex(collisionTable, collisions);
+test('every collision cites its deciding sections and has a published example for each id', () => {
+  checkCollisionIndex(collisionTable, examples);
 });
 
 test('a collision id still in the corpus needs an example in the specification', () => {
-  assert.throws(() => checkCollisionIndex(collisionTable, collisions.slice(1)), /collision index ids must match/u);
+  const remaining = examples.filter(example => example.id !== 'quotes.heading-inside');
+  assert.throws(() => checkCollisionIndex(collisionTable, remaining), /quotes.heading-inside: collision index requires/u);
+});
+
+test('a collision can cite an example from another section', () => {
+  const table = parseSpecification(
+    '| Scope | Readings | Rules | Examples |\n| --- | --- | --- | --- |\n' +
+    '| Inline | Tag or text | 10.4 | `inline.tag-like.warns` |\n'
+  ).document.children[0];
+  assert.ok(table?.type === 'table');
+  checkCollisionIndex(table, examples);
 });
 
 test('the tilde fence row cites the rules for the fence, its priority and its unclosed error', () => {
   const id = 'inline.deletion-sub.line-start-is-fence';
   const row = collisionTable.body.find(row => row.cells[3]?.children.some(node => node.type === 'inlineCode' && node.value === id));
-  assert.deepEqual(row?.cells[2]?.children, [{ type: 'text', value: fixtures.get(id)!.spec }]);
+  assert.deepEqual(row?.cells[2]?.children, [{ type: 'text', value: fixtures.get(id)!.section }]);
 });
 
 test('a collision row needs known deciding sections and a citation shared with each fixture', () => {
   const id = 'inline.deletion-sub.line-start-is-fence';
-  const example = collisions.find(example => example.id === id)!;
+  const example = examples.find(example => example.id === id)!;
   for (const [citations, reason] of [['2.4, 99', /unknown deciding section 99/u], ['11.3', /index cites 11.3/u]] as const) {
     const source = '| Scope | Readings | Rules | Examples |\n| --- | --- | --- | --- |\n' +
       `| Fence | Tildes | ${citations} | \`${id}\` |\n`;
@@ -131,7 +135,6 @@ test('a wrong outcome fails at its physical source lines', () => {
   const failures = runExample(example!, fixtures, '1.5');
   for (const mode of ['normal', 'strict']) {
     assert.ok(failures.includes(`${id} (section 1.5, lines 3-8), ${mode}: parse status\n  expected "invalid"\n  actual   "ok"`));
-    assert.ok(failures.some(message => message.includes(`${mode}: fixture expectation`)));
   }
 });
 
@@ -186,26 +189,6 @@ test('a missing fixture fails with the id, section and fence lines', () => {
   ]);
 });
 
-test('a missing fixture expectation reports each missing mode at its fence', () => {
-  const { expect, ...rest } = fixture;
-  for (const [record, missing] of [
-    [rest, ['normal', 'strict']],
-    [{ ...rest, expect: { normal: expect.normal } }, ['strict']],
-    [{ ...rest, expect: { strict: expect.strict } }, ['normal']],
-  ] as const) {
-    const failures = runExample(example, new Map([[id, record as Fixture]]), '1.5');
-    assert.deepEqual(failures, missing.map(mode => `${id} (section 1.5, lines 3-8), ${mode}: fixture expectation\n` +
-      `  expected ${JSON.stringify({ valid: true, canonical: sourceLine + '\n' })}\n  actual   null`));
-  }
-});
-
-test('an example and its fixture must have identical source bytes', () => {
-  const changed = { ...fixture, source: sourceLine + '\r\n' };
-  const failures = runExample(example, new Map([[id, changed]]), '1.5');
-  assert.equal(failures.length, 1);
-  assert.match(failures[0]!, /both modes: fixture source/u);
-});
-
 test('accepted sources require a matching fixture AST and must preserve it on strict reparse', () => {
   const { semanticAst, ...withoutTree } = fixture;
   assert.deepEqual(runExample(example, new Map([[id, withoutTree]]), '1.5'), [
@@ -218,7 +201,7 @@ test('accepted sources require a matching fixture AST and must preserve it on st
   }
   const normalOnly = examples.find(example => example.id === 'tolerance.tab.paragraph-advisory')!;
   const reparseFailures = runExample(normalOnly, fixtures, sectionOf(normalOnly), (source, options) => {
-    if (options?.strict && source !== normalOnly.source) return parse('Different.\n', options);
+    if (options?.strict && source !== normalOnly.input) return parse('Different.\n', options);
     return parse(source, options);
   });
   for (const check of ['canonical AST', 'byte stability']) {
@@ -235,7 +218,7 @@ test('a failed formatter or strict reparse fails the accepted example', () => {
 
   const normalOnly = examples.find(example => example.id === 'tolerance.tab.paragraph-advisory')!;
   const failedReparse = runExample(normalOnly, fixtures, sectionOf(normalOnly), (source, options) => {
-    if (options?.strict && source !== normalOnly.source) return parse('# \n', options);
+    if (options?.strict && source !== normalOnly.input) return parse('# \n', options);
     return parse(source, options);
   });
   assert.equal(failedReparse.length, 1);
@@ -287,20 +270,20 @@ test('an accepted parse reporting a syntax error fails even when the required ad
   }
 });
 
-test('changed written bytes fail against both the fixture and the formatter', () => {
+test('changed written bytes fail against the formatter', () => {
   const example = extractExamples(heading + fence('tolerance.tab.paragraph-advisory', '→Prose.', '.',
     'normal mode only with advisory warning, written:', 'Different.') + '\n')[0]!;
   const failures = runExample(example, fixtures, '1.5');
-  assert.equal(failures.length, 2);
-  for (const check of ['fixture expectation', 'canonical bytes']) {
-    assert.ok(failures.some(message => message.startsWith('tolerance.tab.paragraph-advisory (section 1.5, lines 3-9), normal: ' + check)));
-  }
+  assert.deepEqual(failures, [
+    'tolerance.tab.paragraph-advisory (section 1.5, lines 3-9), normal: canonical bytes\n' +
+    '  expected "Different.\\n"\n  actual   "Prose.\\n"',
+  ]);
 });
 
 test('byte lines concatenate before UTF-8 decoding and preserve literal stand-ins and dots', () => {
   const body = ['id', '⟨EF BB⟩', '⟨BF⟩', '→', '⟨E2 86 92 E2 9F A8 0A⟩', '⟨2E 0A⟩', '⟨61⟩', '.', 'normal mode only, written:', '⟨2E 0A⟩'];
   const [example] = extractExamples(fence(...body) + '\n');
-  assert.equal(example?.source, '\uFEFF\t\n→⟨\n.\na');
+  assert.equal(example?.input, '\uFEFF\t\n→⟨\n.\na');
   assert.equal(example?.expect.normal.valid && example.expect.normal.canonical, '.\n');
 });
 

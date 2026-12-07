@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "block.heading.h1",
-      "spec": "2.1",
-      "source": "# Heading\n",
+      "section": "2.1",
+      "input": "# Heading\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -35,8 +35,8 @@
     },
     {
       "id": "block.heading.h6",
-      "spec": "2.1",
-      "source": "###### Heading\n",
+      "section": "2.1",
+      "input": "###### Heading\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -50,8 +50,8 @@
     },
     {
       "id": "block.heading.setext-rejected",
-      "spec": "2.1",
-      "source": "Heading\n===\n",
+      "section": "2.1",
+      "input": "Heading\n===\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -76,8 +76,8 @@
     },
     {
       "id": "block.hr.canonical",
-      "spec": "2.2",
-      "source": "---\n",
+      "section": "2.2",
+      "input": "---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -100,8 +100,8 @@
     },
     {
       "id": "block.hr.stars-normalizes",
-      "spec": "2.2",
-      "source": "* * *\n",
+      "section": "2.2",
+      "input": "* * *\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -120,8 +120,8 @@
     },
     {
       "id": "block.hr.long-normalizes",
-      "spec": "2.2",
-      "source": "------\n",
+      "section": "2.2",
+      "input": "------\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -140,8 +140,8 @@
     },
     {
       "id": "block.hr.mixed-invalid",
-      "spec": "2.2",
-      "source": "-*-\n",
+      "section": "2.2",
+      "input": "-*-\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -165,8 +165,8 @@
     },
     {
       "id": "block.code.backticks",
-      "spec": "2.4",
-      "source": "```js\nconst x = 1;\n```\n",
+      "section": "2.4",
+      "input": "```js\nconst x = 1;\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -191,8 +191,8 @@
     },
     {
       "id": "block.code.tilde-normalizes",
-      "spec": "2.4",
-      "source": "~~~js\nconst x = 1;\n~~~\n",
+      "section": "2.4",
+      "input": "~~~js\nconst x = 1;\n~~~\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -211,8 +211,8 @@
     },
     {
       "id": "block.comment.single-line",
-      "spec": "2.4.1",
-      "source": "<!-- note -->\n",
+      "section": "2.4.1",
+      "input": "<!-- note -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -236,8 +236,8 @@
     },
     {
       "id": "block.comment.multiline",
-      "spec": "2.4.1",
-      "source": "<!-- first\nsecond -->\n",
+      "section": "2.4.1",
+      "input": "<!-- first\nsecond -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -251,8 +251,8 @@
     },
     {
       "id": "block.comment.unclosed",
-      "spec": "2.4.1",
-      "source": "<!-- note\n",
+      "section": "2.4.1",
+      "input": "<!-- note\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -276,8 +276,8 @@
     },
     {
       "id": "block.comment.trailing-visible-invalid",
-      "spec": "2.4.1",
-      "source": "<!-- note --> text\n",
+      "section": "2.4.1",
+      "input": "<!-- note --> text\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -301,8 +301,8 @@
     },
     {
       "id": "block.boundary.heading-without-blank",
-      "spec": "2.5",
-      "source": "Paragraph.\n# Heading\n",
+      "section": "2.5",
+      "input": "Paragraph.\n# Heading\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -321,8 +321,8 @@
     },
     {
       "id": "block.id.heading",
-      "spec": "5.1",
-      "source": "## Introduction {#intro}\n",
+      "section": "5.1",
+      "input": "## Introduction {#intro}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -336,8 +336,8 @@
     },
     {
       "id": "block.id.paragraph",
-      "spec": "5.1",
-      "source": "Paragraph.\n{#p1}\n",
+      "section": "5.1",
+      "input": "Paragraph.\n{#p1}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -351,8 +351,8 @@
     },
     {
       "id": "block.id.after-blank-invalid",
-      "spec": "5.1",
-      "source": "Paragraph.\n\n{#p1}\n",
+      "section": "5.1",
+      "input": "Paragraph.\n\n{#p1}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -376,8 +376,8 @@
     },
     {
       "id": "block.id.long-form-removed",
-      "spec": "5.1.1",
-      "source": "Paragraph.\n{id: p1}\n",
+      "section": "5.1.1",
+      "input": "Paragraph.\n{id: p1}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -401,8 +401,8 @@
     },
     {
       "id": "block.hr.spaced-dashes-normalizes",
-      "spec": "2.2",
-      "source": "- - -\n",
+      "section": "2.2",
+      "input": "- - -\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -421,8 +421,8 @@
     },
     {
       "id": "block.hr.trailing-space-normalizes",
-      "spec": "2.2",
-      "source": "---   \n",
+      "section": "2.2",
+      "input": "---   \n",
       "expect": {
         "normal": {
           "valid": true,
@@ -441,8 +441,8 @@
     },
     {
       "id": "block.code.overlong-normalizes",
-      "spec": "2.4",
-      "source": "````js\nconst x = 1;\n````\n",
+      "section": "2.4",
+      "input": "````js\nconst x = 1;\n````\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -461,8 +461,8 @@
     },
     {
       "id": "block.code.shortest-safe-four",
-      "spec": "2.4",
-      "source": "````text\n```\n````\n",
+      "section": "2.4",
+      "input": "````text\n```\n````\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -476,8 +476,8 @@
     },
     {
       "id": "block.code.unclosed-invalid",
-      "spec": "2.4",
-      "source": "```js\nconst x = 1;\n",
+      "section": "2.4",
+      "input": "```js\nconst x = 1;\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -501,8 +501,8 @@
     },
     {
       "id": "block.comment.empty",
-      "spec": "2.4.1",
-      "source": "<!---->\n",
+      "section": "2.4.1",
+      "input": "<!---->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -516,8 +516,8 @@
     },
     {
       "id": "block.comment.inner-whitespace-preserved",
-      "spec": "2.4.1",
-      "source": "<!--  note  -->\n",
+      "section": "2.4.1",
+      "input": "<!--  note  -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -531,8 +531,8 @@
     },
     {
       "id": "block.boundary.multiple-blanks-normalize",
-      "spec": "2.5",
-      "source": "First.\n\n\nSecond.\n",
+      "section": "2.5",
+      "input": "First.\n\n\nSecond.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -551,8 +551,8 @@
     },
     {
       "id": "block.id.hr",
-      "spec": "5.1",
-      "source": "--- {#divider}\n",
+      "section": "5.1",
+      "input": "--- {#divider}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -566,8 +566,8 @@
     },
     {
       "id": "block.id.code",
-      "spec": "5.1",
-      "source": "```text\nx\n```\n{#code}\n",
+      "section": "5.1",
+      "input": "```text\nx\n```\n{#code}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -581,8 +581,8 @@
     },
     {
       "id": "block.id.container",
-      "spec": "5.1",
-      "source": "::: Note\nText.\n:::\n{#note}\n",
+      "section": "5.1",
+      "input": "::: Note\nText.\n:::\n{#note}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -596,8 +596,8 @@
     },
     {
       "id": "block.id.duplicate-invalid",
-      "spec": "6.1",
-      "source": "# One {#same}\n\n# Two {#same}\n",
+      "section": "6.1",
+      "input": "# One {#same}\n\n# Two {#same}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -621,8 +621,8 @@
     },
     {
       "id": "block.code.final-blank-line-preserved",
-      "spec": "2.4",
-      "source": "```\nline\n\n```\n",
+      "section": "2.4",
+      "input": "```\nline\n\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -647,8 +647,8 @@
     },
     {
       "id": "block.heading.leading-spaces-normalizes",
-      "spec": "2.1",
-      "source": "  ## Heading\n",
+      "section": "2.1",
+      "input": "  ## Heading\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -667,8 +667,8 @@
     },
     {
       "id": "block.heading.closing-hashes-normalize",
-      "spec": "2.1",
-      "source": "## Heading ##\n",
+      "section": "2.1",
+      "input": "## Heading ##\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -687,8 +687,8 @@
     },
     {
       "id": "block.heading.empty-invalid",
-      "spec": "2.1",
-      "source": "##\n",
+      "section": "2.1",
+      "input": "##\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -712,8 +712,8 @@
     },
     {
       "id": "block.code.leading-spaces-normalizes",
-      "spec": "2.4",
-      "source": "  ```js\n  x\n  ```\n",
+      "section": "2.4",
+      "input": "  ```js\n  x\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -732,8 +732,8 @@
     },
     {
       "id": "block.code.extra-info-invalid",
-      "spec": "2.4",
-      "source": "```js linenums\nx\n```\n",
+      "section": "2.4",
+      "input": "```js linenums\nx\n```\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -757,8 +757,8 @@
     },
     {
       "id": "block.code.backtick-in-info-is-inline-code",
-      "spec": "2.4",
-      "source": "` ```math ` opens an inline code span at line start\n",
+      "section": "2.4",
+      "input": "` ```math ` opens an inline code span at line start\n",
       "expect": {
         "normal": { "valid": true, "canonical": "```` ```math ```` opens an inline code span at line start\n" },
         "strict": {
@@ -783,8 +783,8 @@
     },
     {
       "id": "block.code.backtick-fence-info-token",
-      "spec": "2.4",
-      "source": "````math ``` ```` is inline code, not a fence\n",
+      "section": "2.4",
+      "input": "````math ``` ```` is inline code, not a fence\n",
       "expect": {
         "normal": { "valid": true, "canonical": "````math ``` ```` is inline code, not a fence\n" },
         "strict": { "valid": true, "canonical": "````math ``` ```` is inline code, not a fence\n" }
@@ -805,8 +805,8 @@
     },
     {
       "id": "block.code.backtick-in-info-does-not-interrupt-paragraph",
-      "spec": "2.4",
-      "source": "A paragraph line.\n```` ```math ```` still the same paragraph\n",
+      "section": "2.4",
+      "input": "A paragraph line.\n```` ```math ```` still the same paragraph\n",
       "expect": {
         "normal": { "valid": true, "canonical": "A paragraph line.\n```` ```math ```` still the same paragraph\n" },
         "strict": { "valid": true, "canonical": "A paragraph line.\n```` ```math ```` still the same paragraph\n" }
@@ -830,8 +830,8 @@
     },
     {
       "id": "block.terminal.empty-document-canonical",
-      "spec": "7.4",
-      "source": "\n",
+      "section": "7.4",
+      "input": "\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -851,8 +851,8 @@
     },
     {
       "id": "block.terminal.trailing-blank-lines-normalize",
-      "spec": "7.4",
-      "source": "Paragraph.\n\n\n",
+      "section": "7.4",
+      "input": "Paragraph.\n\n\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -871,8 +871,8 @@
     },
     {
       "id": "block.comment.leading-spaces-normalizes",
-      "spec": "2.4.1",
-      "source": "  <!-- note -->\n",
+      "section": "2.4.1",
+      "input": "  <!-- note -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -891,8 +891,8 @@
     },
     {
       "id": "block.heading.setext-standalone-is-text",
-      "spec": "2.1",
-      "source": "===\n",
+      "section": "2.1",
+      "input": "===\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -921,8 +921,8 @@
     },
     {
       "id": "block.boundary.heading-escaped-then-real",
-      "spec": "15.1",
-      "source": "\\# literal\n# real\n",
+      "section": "15.1",
+      "input": "\\# literal\n# real\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -966,8 +966,8 @@
     },
     {
       "id": "block.priority.block-id-after-list",
-      "spec": "5.1",
-      "source": "- item\n{#list-id}\n",
+      "section": "5.1",
+      "input": "- item\n{#list-id}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1008,8 +1008,8 @@
     },
     {
       "id": "block.boundary.two-lines-same-paragraph",
-      "spec": "2.5",
-      "source": "First.\nSecond.\n",
+      "section": "2.5",
+      "input": "First.\nSecond.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1045,8 +1045,8 @@
     },
     {
       "id": "block.code.mixed-fence-characters-literal",
-      "spec": "2.4",
-      "source": "```~~~\nx\n```\n",
+      "section": "2.4",
+      "input": "```~~~\nx\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1071,8 +1071,8 @@
     },
     {
       "id": "block.heading.escaped-hash-literal",
-      "spec": "2.1",
-      "source": "\\# Not heading\n",
+      "section": "2.1",
+      "input": "\\# Not heading\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1101,8 +1101,8 @@
     },
     {
       "id": "block.hr.escaped-dash-literal",
-      "spec": "2.2",
-      "source": "\\---\n",
+      "section": "2.2",
+      "input": "\\---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1131,8 +1131,8 @@
     },
     {
       "id": "block.priority.comment-vs-fence",
-      "spec": "15.1",
-      "source": "<!--\n```\n```\n-->\n",
+      "section": "15.1",
+      "input": "<!--\n```\n```\n-->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1156,8 +1156,8 @@
     },
     {
       "id": "block.priority.quote-vs-heading",
-      "spec": "15.1",
-      "source": "> # inside quote\n",
+      "section": "15.1",
+      "input": "> # inside quote\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1195,8 +1195,8 @@
     },
     {
       "id": "block.priority.setext-after-code-literal",
-      "spec": "2.1",
-      "source": "```\n===\n```\n",
+      "section": "2.1",
+      "input": "```\n===\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1220,8 +1220,8 @@
     },
     {
       "id": "block.boundary.code-after-paragraph-no-blank",
-      "spec": "2.5",
-      "source": "Para.\n```\nx\n```\n",
+      "section": "2.5",
+      "input": "Para.\n```\nx\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1259,8 +1259,8 @@
     },
     {
       "id": "block.boundary.comment-after-paragraph-no-blank",
-      "spec": "2.5",
-      "source": "Para.\n<!-- c -->\n",
+      "section": "2.5",
+      "input": "Para.\n<!-- c -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1298,8 +1298,8 @@
     },
     {
       "id": "block.boundary.comment-between-paragraphs",
-      "spec": "2.5",
-      "source": "A.\n<!-- c -->\nB.\n",
+      "section": "2.5",
+      "input": "A.\n<!-- c -->\nB.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1346,8 +1346,8 @@
     },
     {
       "id": "block.boundary.heading-after-paragraph-no-blank",
-      "spec": "2.5",
-      "source": "Para.\n## Head\n",
+      "section": "2.5",
+      "input": "Para.\n## Head\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1391,8 +1391,8 @@
     },
     {
       "id": "block.boundary.setext-dash-after-paragraph-invalid",
-      "spec": "2.1, 2.2",
-      "source": "Para.\n---\n",
+      "section": "2.1, 2.2",
+      "input": "Para.\n---\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1416,11 +1416,9 @@
     },
     {
       "id": "block.setext.dash-long-indented-invalid",
-      "spec": "2.1",
-      "source": "Para.\n   ----   \n",
+      "section": "2.1",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -1429,7 +1427,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -1441,8 +1438,8 @@
     },
     {
       "id": "block.setext.dash-after-indented-paragraph-invalid",
-      "spec": "2.1, 1.2",
-      "source": "    Para.\n---\n",
+      "section": "2.1, 1.2",
+      "input": "    Para.\n---\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1466,8 +1463,8 @@
     },
     {
       "id": "block.setext.dash-in-quote-invalid",
-      "spec": "2.1, 3.10",
-      "source": "> Para.\n> ---\n",
+      "section": "2.1, 3.10",
+      "input": "> Para.\n> ---\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1491,8 +1488,8 @@
     },
     {
       "id": "block.setext.two-dashes-stay-paragraph",
-      "spec": "2.1, 2.7.7",
-      "source": "Para.\n--\n",
+      "section": "2.1, 2.7.7",
+      "input": "Para.\n--\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1530,16 +1527,12 @@
     },
     {
       "id": "block.setext.spaced-dashes-are-break",
-      "spec": "2.1, 2.2",
-      "source": "Para.\n- - -\n",
+      "section": "2.1, 2.2",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "Para.\n\n---\n",
           "diagnostics": []
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -1569,8 +1562,8 @@
     },
     {
       "id": "block.setext.stars-are-break",
-      "spec": "2.1, 2.2",
-      "source": "Para.\n***\n",
+      "section": "2.1, 2.2",
+      "input": "Para.\n***\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1608,8 +1601,8 @@
     },
     {
       "id": "block.setext.dash-with-id-is-break",
-      "spec": "2.1, 2.2, 5.1",
-      "source": "Para.\n--- {#rule}\n",
+      "section": "2.1, 2.2, 5.1",
+      "input": "Para.\n--- {#rule}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1648,8 +1641,8 @@
     },
     {
       "id": "block.setext.dash-after-blank-is-break",
-      "spec": "2.1, 2.2",
-      "source": "Para.\n\n---\n",
+      "section": "2.1, 2.2",
+      "input": "Para.\n\n---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1683,8 +1676,8 @@
     },
     {
       "id": "block.setext.dash-after-list-is-break",
-      "spec": "2.1, 2.2, 9.9",
-      "source": "- A\n---\n",
+      "section": "2.1, 2.2, 9.9",
+      "input": "- A\n---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1733,8 +1726,8 @@
     },
     {
       "id": "block.priority.heading-vs-hr",
-      "spec": "15.1",
-      "source": "---\n# x\n",
+      "section": "15.1",
+      "input": "---\n# x\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1772,8 +1765,8 @@
     },
     {
       "id": "block.priority.hr-vs-list-item",
-      "spec": "15.1",
-      "source": "- ---\n",
+      "section": "15.1",
+      "input": "- ---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1801,8 +1794,8 @@
     },
     {
       "id": "block.heading.id-extra-content-invalid",
-      "spec": "5.1",
-      "source": "# Title {#a} extra\n",
+      "section": "5.1",
+      "input": "# Title {#a} extra\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1832,8 +1825,8 @@
     },
     {
       "id": "block.boundary.setext-after-paragraph-diagnostic",
-      "spec": "2.1",
-      "source": "Para.\n===\n",
+      "section": "2.1",
+      "input": "Para.\n===\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1857,8 +1850,8 @@
     },
     {
       "id": "block.code.escaped-backtick-literal",
-      "spec": "2.4",
-      "source": "\\```\nx\n",
+      "section": "2.4",
+      "input": "\\```\nx\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1882,8 +1875,8 @@
     },
     {
       "id": "block.comment.content-close-sequence-cannot-escape",
-      "spec": "2.4.1",
-      "source": "<!-- a --> b -->\n",
+      "section": "2.4.1",
+      "input": "<!-- a --> b -->\n",
       "expect": {
         "normal": {
           "valid": false,

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Markanto conformance case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "section", "expect"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "section": { "type": "string", "minLength": 1 },
+    "input": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "array", "items": { "$ref": "#/$defs/byte" } }
+      ]
+    },
+    "expect": {},
+    "semanticAst": { "type": "object", "description": "A semantic document snapshot, checked by the AST validator." },
+    "notes": { "type": "string" }
+  },
+  "if": { "required": ["input"] },
+  "then": { "properties": { "expect": { "$ref": "#/$defs/complete" } } },
+  "else": { "properties": { "expect": { "$ref": "#/$defs/supplement" } } },
+  "$defs": {
+    "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+    "complete": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["normal", "strict"],
+      "properties": {
+        "normal": { "$ref": "#/$defs/outcome" },
+        "strict": { "$ref": "#/$defs/outcome" }
+      }
+    },
+    "supplement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["normal", "strict"],
+      "properties": {
+        "normal": { "$ref": "#/$defs/exactDiagnostics" },
+        "strict": { "$ref": "#/$defs/exactDiagnostics" }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valid"],
+      "properties": {
+        "valid": { "type": "boolean" },
+        "canonical": { "type": "string" },
+        "diagnostics": { "$ref": "#/$defs/diagnostics" }
+      },
+      "if": { "properties": { "valid": { "const": true } } },
+      "then": { "required": ["canonical"] },
+      "else": { "not": { "required": ["canonical"] } }
+    },
+    "exactDiagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "diagnostics": { "$ref": "#/$defs/diagnostics" } }
+    },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "severity"],
+      "properties": {
+        "category": { "enum": ["syntax", "semantic", "resource", "noncanonical", "advisory"] },
+        "severity": { "enum": ["error", "warning"] }
+      }
+    }
+  }
+}

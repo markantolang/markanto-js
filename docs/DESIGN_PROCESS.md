@@ -45,7 +45,7 @@ Grid construct — are catalogued with rationale in
   resources, quotes, tables, footnotes, validator, formatter, then the
   CommonMark/GFM import and the migration tool. Each stage was reviewed
   independently before the next began.
-- **Conformance corpus as data.** Fixtures are runtime-neutral JSON, run under
+- **Conformance corpus as data.** The draft examples and JSON family records run under
   both Bun and Node, each case exercised in normal and strict mode with its AST
   snapshot and its canonical output checked.
 - **Canonicalisation laws as a test battery.** `parse(format(ast))` reproduces

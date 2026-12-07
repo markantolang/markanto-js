@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+import { loadCorpus } from '../test/helpers/corpus.ts';
+
 const root = new URL('../', import.meta.url);
 const specText = await readFile(new URL('vendor/spec/0.3.2/spec.md', root), 'utf8');
-const manifest = JSON.parse(await readFile(new URL('test/fixtures/manifest.json', root), 'utf8'));
+const { fixtures } = loadCorpus();
 
 const headings = new Map();
 for (const [index, line] of specText.split('\n').entries()) {
@@ -13,20 +15,15 @@ for (const [index, line] of specText.split('\n').entries()) {
 }
 
 const counts = new Map();
-let cases = 0;
-for (const entry of manifest.files) {
-  const corpus = JSON.parse(await readFile(new URL(entry.path, root), 'utf8'));
-  for (const item of corpus.cases) {
-    const sections = item.spec.split(',').map((section) => section.trim());
-    for (const section of sections) {
-      assert.equal(headings.has(section), true, `${item.id}: unknown spec section ${section}`);
-      counts.set(section, (counts.get(section) ?? 0) + 1);
-    }
-    cases += 1;
+for (const item of fixtures.values()) {
+  const sections = item.section.split(',').map((section) => section.trim());
+  for (const section of sections) {
+    assert.equal(headings.has(section), true, `${item.id}: unknown spec section ${section}`);
+    counts.set(section, (counts.get(section) ?? 0) + 1);
   }
 }
 
-console.log(`Corpus coverage: ${cases} cases; ${counts.size}/${headings.size} numbered sections have direct case references.`);
+console.log(`Corpus coverage: ${fixtures.size} cases; ${counts.size}/${headings.size} numbered sections have direct case references.`);
 console.log('');
 for (const [section, meta] of headings) {
   const count = counts.get(section) ?? 0;

@@ -3,13 +3,13 @@ import { isUtf8 } from 'node:buffer';
 import type { Diagnostic } from '../../src/diagnostics.ts';
 
 export type DiagnosticKind = Pick<Diagnostic, 'category' | 'severity'>;
-type Expectation =
+export type Expectation =
   | { valid: true; canonical: string; diagnostics?: readonly DiagnosticKind[] }
-  | { valid: false; diagnostics?: readonly DiagnosticKind[] };
+  | { valid: false; canonical?: never; diagnostics?: readonly DiagnosticKind[] };
 
 export interface SpecExample {
   id: string;
-  source: string | readonly number[];
+  input: string | readonly number[];
   expect: { normal: Expectation; strict: Expectation };
   firstLine: number;
   lastLine: number;
@@ -40,9 +40,9 @@ export function extractExamples(specification: string): SpecExample[] {
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(id)) throw new Error('invalid example id');
       const dot = body.indexOf('.', 1);
       if (dot < 0 || body.indexOf('.', dot + 1) >= 0) throw new Error('expected exactly one dot separator');
-      const source = readLines(body.slice(1, dot));
-      const expect = readOutcome(body[dot + 1] ?? '', source, body.slice(dot + 2));
-      examples.set(id, { id, firstLine, lastLine, source, expect });
+      const input = readLines(body.slice(1, dot));
+      const expect = readOutcome(body[dot + 1] ?? '', input, body.slice(dot + 2));
+      examples.set(id, { id, firstLine, lastLine, input, expect });
     } catch (error) {
       throw new Error(`${place}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -50,7 +50,7 @@ export function extractExamples(specification: string): SpecExample[] {
   return [...examples.values()];
 }
 
-function readLines(lines: readonly string[]): SpecExample['source'] {
+function readLines(lines: readonly string[]): SpecExample['input'] {
   const chunks = lines.map(line => {
     if (!line.startsWith('⟨')) return Buffer.from(line.replaceAll('→', '\t') + '\n');
     if (!/^⟨[0-9A-F]{2}(?: [0-9A-F]{2})*⟩$/u.test(line)) throw new Error(`invalid byte line ${line}`);
@@ -60,7 +60,7 @@ function readLines(lines: readonly string[]): SpecExample['source'] {
   return isUtf8(bytes) ? bytes.toString('utf8') : Array.from(bytes);
 }
 
-function readOutcome(line: string, source: SpecExample['source'], following: string[]): SpecExample['expect'] {
+function readOutcome(line: string, input: SpecExample['input'], following: string[]): SpecExample['expect'] {
   const normalOnly = line.endsWith(written);
   if (normalOnly !== (following.length > 0)) throw new Error('only a written outcome takes one or more output lines');
   if (line === 'syntax error' || line === 'semantic error') {
@@ -73,7 +73,7 @@ function readOutcome(line: string, source: SpecExample['source'], following: str
   const diagnostics: DiagnosticKind[] = [];
   if (outcome === name + ' with advisory warning') diagnostics.push({ category: 'advisory', severity: 'warning' });
   else if (outcome !== name) throw new Error(`unknown outcome ${line}`);
-  const canonical = normalOnly ? readLines(following) : source;
+  const canonical = normalOnly ? readLines(following) : input;
   if (typeof canonical !== 'string') throw new Error('canonical output must be UTF-8');
   const normal: Expectation = { valid: true, canonical, diagnostics };
   return { normal, strict: normalOnly ? { valid: false } : { valid: true, canonical } };

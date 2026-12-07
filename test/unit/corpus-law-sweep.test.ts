@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
-import { parseSource, type Fixture } from '../helpers/run-examples.ts';
+import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
+import { parseInput } from '../helpers/run-examples.ts';
 
 /**
  * Checks validity and the ordered diagnostics for every fixture and mode,
@@ -15,21 +15,13 @@ import { parseSource, type Fixture } from '../helpers/run-examples.ts';
  *  4. canonical output is valid strict input.
  */
 
-const fixturesDir = new URL('../fixtures/', import.meta.url);
-const cases: Fixture[] = [];
-for (const entry of readdirSync(fixturesDir, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  const file = new URL(`${entry.name}/cases.json`, fixturesDir);
-  const parsed = JSON.parse(readFileSync(file, 'utf8')) as { cases: Fixture[] };
-  for (const fixture of parsed.cases) cases.push(fixture);
-}
-
-assert.ok(cases.length > 300, `expected the full corpus, found ${cases.length}`);
+const { fixtures } = loadCorpus();
+assert.ok(fixtures.size > 300, `expected the full corpus, found ${fixtures.size}`);
 
 function checkFixture(fixture: Fixture): void {
   for (const mode of ['normal', 'strict'] as const) {
     const expected = fixture.expect[mode];
-    const first = parseSource(fixture.source, mode === 'strict');
+    const first = parseInput(fixture.input, mode === 'strict');
     assert.equal(first.status, expected.valid ? 'ok' : 'invalid', `${mode} parse: ${describe(first)}`);
     assert.deepEqual(first.diagnostics.map(({ category, severity }) => ({ category, severity })), expected.diagnostics ?? [],
       `${mode} diagnostics: ${first.diagnostics.map((diagnostic) => diagnostic.message).join(' | ')}`);
@@ -64,13 +56,13 @@ function checkFixture(fixture: Fixture): void {
   }
 }
 
-for (const fixture of cases) {
+for (const fixture of fixtures.values()) {
   test(`corpus law sweep: ${fixture.id}`, () => checkFixture(fixture));
 }
 
 test('the sweep catches a record missing a diagnostic required by a specification example', () => {
   for (const [id, mode] of [['inline.tag-like.warns', 'normal'], ['inline.link.committed-space', 'strict']] as const) {
-    const fixture = cases.find(fixture => fixture.id === id)!;
+    const fixture = fixtures.get(id)!;
     const expect = { ...fixture.expect, [mode]: { ...fixture.expect[mode], diagnostics: [] } };
     assert.throws(() => checkFixture({ ...fixture, expect }), { message: new RegExp(`^${mode} diagnostics:`, 'u') });
   }

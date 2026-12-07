@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "inline.em.star",
-      "spec": "10.2",
-      "source": "*em*\n",
+      "section": "10.2",
+      "input": "*em*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -39,8 +39,8 @@
     },
     {
       "id": "inline.em.underscore-normalizes",
-      "spec": "10.11",
-      "source": "_em_\n",
+      "section": "10.11",
+      "input": "_em_\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -59,8 +59,8 @@
     },
     {
       "id": "inline.strong.star",
-      "spec": "10.2",
-      "source": "**strong**\n",
+      "section": "10.2",
+      "input": "**strong**\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -74,8 +74,8 @@
     },
     {
       "id": "inline.strong.underscore-normalizes",
-      "spec": "10.11",
-      "source": "__strong__\n",
+      "section": "10.11",
+      "input": "__strong__\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -94,8 +94,8 @@
     },
     {
       "id": "inline.code.basic",
-      "spec": "10.9",
-      "source": "`code`\n",
+      "section": "10.9",
+      "input": "`code`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -109,8 +109,8 @@
     },
     {
       "id": "inline.code.backtick-content",
-      "spec": "10.9",
-      "source": "``code with ` backtick``\n",
+      "section": "10.9",
+      "input": "``code with ` backtick``\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -124,8 +124,8 @@
     },
     {
       "id": "inline.escape.star",
-      "spec": "10.8",
-      "source": "\\*literal*\n",
+      "section": "10.8",
+      "input": "\\*literal*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -139,8 +139,8 @@
     },
     {
       "id": "inline.escape.underscore-run-midline",
-      "spec": "10.8",
-      "source": "p _\\__ q\n",
+      "section": "10.8",
+      "input": "p _\\__ q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -175,8 +175,8 @@
     },
     {
       "id": "inline.escape.underscore-run-four",
-      "spec": "10.8",
-      "source": "\\____\n",
+      "section": "10.8",
+      "input": "\\____\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -205,8 +205,8 @@
     },
     {
       "id": "inline.escape.unknown-backslash-literal",
-      "spec": "10.8",
-      "source": "\\q\n",
+      "section": "10.8",
+      "input": "\\q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -220,8 +220,8 @@
     },
     {
       "id": "inline.deletion",
-      "spec": "10.2",
-      "source": "~~old~~\n",
+      "section": "10.2",
+      "input": "~~old~~\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -256,8 +256,8 @@
     },
     {
       "id": "inline.obsolete",
-      "spec": "10.2",
-      "source": "--old--\n",
+      "section": "10.2",
+      "input": "--old--\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -292,8 +292,8 @@
     },
     {
       "id": "inline.insert",
-      "spec": "10.2",
-      "source": "++new++\n",
+      "section": "10.2",
+      "input": "++new++\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -307,8 +307,8 @@
     },
     {
       "id": "inline.mark",
-      "spec": "10.2",
-      "source": "==mark==\n",
+      "section": "10.2",
+      "input": "==mark==\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -322,8 +322,8 @@
     },
     {
       "id": "inline.sup",
-      "spec": "10.11",
-      "source": "mc^2^\n",
+      "section": "10.11",
+      "input": "mc^2^\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -337,8 +337,8 @@
     },
     {
       "id": "inline.sub",
-      "spec": "10.11",
-      "source": "H~2~O\n",
+      "section": "10.11",
+      "input": "H~2~O\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -352,8 +352,8 @@
     },
     {
       "id": "inline.sub.literal-home",
-      "spec": "10.10",
-      "source": "~/.bashrc\n",
+      "section": "10.10",
+      "input": "~/.bashrc\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -367,8 +367,8 @@
     },
     {
       "id": "inline.sup.whitespace-no-token",
-      "spec": "10.10",
-      "source": "a ^ b\n",
+      "section": "10.10",
+      "input": "a ^ b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -382,8 +382,8 @@
     },
     {
       "id": "inline.direct-link",
-      "spec": "10.5",
-      "source": "[Link](https://example.org)\n",
+      "section": "10.5",
+      "input": "[Link](https://example.org)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -418,8 +418,8 @@
     },
     {
       "id": "inline.anchor-link",
-      "spec": "10.5",
-      "source": "[Introduction](#intro)\n",
+      "section": "10.5",
+      "input": "[Introduction](#intro)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -454,8 +454,8 @@
     },
     {
       "id": "inline.symbolic-link",
-      "spec": "10.5",
-      "source": "[$id]($id)\n",
+      "section": "10.5",
+      "input": "[$id]($id)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -490,8 +490,8 @@
     },
     {
       "id": "inline.symbolic-link-hyphen",
-      "spec": "10.5",
-      "source": "[$section-2]($section-2)\n",
+      "section": "10.5",
+      "input": "[$section-2]($section-2)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -505,8 +505,8 @@
     },
     {
       "id": "inline.reference-link-is-literal-text",
-      "spec": "1.2",
-      "source": "[Text][id]\n\n[id]: /target\n",
+      "section": "1.2",
+      "input": "[Text][id]\n\n[id]: /target\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -555,8 +555,8 @@
     },
     {
       "id": "inline.image.markup-alt",
-      "spec": "10.5",
-      "source": "![An *important* image](image.jpg)\n",
+      "section": "10.5",
+      "input": "![An *important* image](image.jpg)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -570,8 +570,8 @@
     },
     {
       "id": "inline.autolink.bracket-url",
-      "spec": "13.2",
-      "source": "<https://example.org>\n",
+      "section": "13.2",
+      "input": "<https://example.org>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -601,8 +601,8 @@
     },
     {
       "id": "inline.autolink.bare-url-normalizes",
-      "spec": "13.2a",
-      "source": "See https://example.org.\n",
+      "section": "13.2a",
+      "input": "See https://example.org.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -621,8 +621,8 @@
     },
     {
       "id": "inline.autolink.email",
-      "spec": "13.2",
-      "source": "<user@example.org>\n",
+      "section": "13.2",
+      "input": "<user@example.org>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -636,8 +636,8 @@
     },
     {
       "id": "inline.unclosed-em-literal",
-      "spec": "10.10",
-      "source": "*no end\n",
+      "section": "10.10",
+      "input": "*no end\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -661,8 +661,8 @@
     },
     {
       "id": "inline.unclosed.obsolete-option-literal",
-      "spec": "10.10",
-      "source": "use --verbose flag\n",
+      "section": "10.10",
+      "input": "use --verbose flag\n",
       "expect": {
         "normal": { "valid": true, "canonical": "use \\--verbose flag\n" },
         "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
@@ -675,8 +675,8 @@
     },
     {
       "id": "inline.unclosed.obsolete-diff-literal",
-      "spec": "10.10",
-      "source": "diff --git a/x b/x\n",
+      "section": "10.10",
+      "input": "diff --git a/x b/x\n",
       "expect": {
         "normal": { "valid": true, "canonical": "diff \\--git a/x b/x\n" },
         "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
@@ -689,8 +689,8 @@
     },
     {
       "id": "inline.unclosed.em-glob-literal",
-      "spec": "10.10",
-      "source": "use *.txt files\n",
+      "section": "10.10",
+      "input": "use *.txt files\n",
       "expect": {
         "normal": { "valid": true, "canonical": "use \\*.txt files\n" },
         "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
@@ -703,8 +703,8 @@
     },
     {
       "id": "inline.unclosed.insert-preincrement-literal",
-      "spec": "10.10",
-      "source": "++i is preincrement\n",
+      "section": "10.10",
+      "input": "++i is preincrement\n",
       "expect": {
         "normal": { "valid": true, "canonical": "\\++i is preincrement\n" },
         "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
@@ -717,8 +717,8 @@
     },
     {
       "id": "inline.underscore-intraword-literal",
-      "spec": "10.11",
-      "source": "x_y_z mid-word\n",
+      "section": "10.11",
+      "input": "x_y_z mid-word\n",
       "expect": {
         "normal": { "valid": true, "canonical": "x_y_z mid-word\n" },
         "strict": { "valid": true, "canonical": "x_y_z mid-word\n" }
@@ -731,8 +731,8 @@
     },
     {
       "id": "inline.unclosed-code-invalid",
-      "spec": "10.9",
-      "source": "`no end\n",
+      "section": "10.9",
+      "input": "`no end\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -756,8 +756,8 @@
     },
     {
       "id": "inline.sup.whitespace-invalid-token",
-      "spec": "10.11",
-      "source": "^a b^\n",
+      "section": "10.11",
+      "input": "^a b^\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -772,8 +772,8 @@
     },
     {
       "id": "inline.em.parenthesized",
-      "spec": "10.3",
-      "source": "(*em*)\n",
+      "section": "10.3",
+      "input": "(*em*)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -787,8 +787,8 @@
     },
     {
       "id": "inline.em.unicode-symbol-flanking",
-      "spec": "10.3",
-      "source": "©*x*\n",
+      "section": "10.3",
+      "input": "©*x*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -826,8 +826,8 @@
     },
     {
       "id": "inline.em.intraword-star-literal",
-      "spec": "10.3",
-      "source": "a*b*c\n",
+      "section": "10.3",
+      "input": "a*b*c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -841,8 +841,8 @@
     },
     {
       "id": "inline.strong.intraword-literal",
-      "spec": "10.3",
-      "source": "mc**2\n",
+      "section": "10.3",
+      "input": "mc**2\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -856,8 +856,8 @@
     },
     {
       "id": "inline.em.wrapper-normalizes",
-      "spec": "10.6",
-      "source": "<i>em</i>\n",
+      "section": "10.6",
+      "input": "<i>em</i>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -876,8 +876,8 @@
     },
     {
       "id": "inline.strong.wrapper-normalizes",
-      "spec": "10.6",
-      "source": "<b>strong</b>\n",
+      "section": "10.6",
+      "input": "<b>strong</b>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -896,8 +896,8 @@
     },
     {
       "id": "inline.wrapper.em-strong-normalizes",
-      "spec": "10.6",
-      "source": "<i><b>x</b></i>\n",
+      "section": "10.6",
+      "input": "<i><b>x</b></i>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -916,8 +916,8 @@
     },
     {
       "id": "inline.hardbreak.backslash",
-      "spec": "7.1",
-      "source": "Line one\\\nLine two\n",
+      "section": "7.1",
+      "input": "Line one\\\nLine two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -931,8 +931,8 @@
     },
     {
       "id": "inline.hardbreak.spaces-normalize",
-      "spec": "7.1",
-      "source": "Line one  \nLine two\n",
+      "section": "7.1",
+      "input": "Line one  \nLine two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -951,8 +951,8 @@
     },
     {
       "id": "inline.hardbreak.space-before-backslash-normalizes",
-      "spec": "10.7",
-      "source": "Line one \\\nLine two\n",
+      "section": "10.7",
+      "input": "Line one \\\nLine two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -971,8 +971,8 @@
     },
     {
       "id": "inline.escape.backslash",
-      "spec": "10.8",
-      "source": "\\\\\n",
+      "section": "10.8",
+      "input": "\\\\\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -991,8 +991,8 @@
     },
     {
       "id": "inline.entity.amp-normalizes",
-      "spec": "10.8.1",
-      "source": "&amp;\n",
+      "section": "10.8.1",
+      "input": "&amp;\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1011,8 +1011,8 @@
     },
     {
       "id": "inline.entity.structure-does-not-retroactively-open",
-      "spec": "10.8.1",
-      "source": "&ast;em&ast;\n",
+      "section": "10.8.1",
+      "input": "&ast;em&ast;\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1032,8 +1032,8 @@
     },
     {
       "id": "inline.code.protect-edge-backticks",
-      "spec": "10.9",
-      "source": "`` `code` ``\n",
+      "section": "10.9",
+      "input": "`` `code` ``\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1062,8 +1062,8 @@
     },
     {
       "id": "inline.em.cross-line",
-      "spec": "10.10",
-      "source": "*Line one\nLine two*\n",
+      "section": "10.10",
+      "input": "*Line one\nLine two*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1077,8 +1077,8 @@
     },
     {
       "id": "inline.same-kind-direct-nesting-invalid",
-      "spec": "10.12",
-      "source": "**a **b** c**\n",
+      "section": "10.12",
+      "input": "**a **b** c**\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1102,8 +1102,8 @@
     },
     {
       "id": "inline.sup.single-literal",
-      "spec": "10.10",
-      "source": "Ctrl ^C\n",
+      "section": "10.10",
+      "input": "Ctrl ^C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1117,8 +1117,8 @@
     },
     {
       "id": "inline.sub.single-literal",
-      "spec": "10.10",
-      "source": "5~10\n",
+      "section": "10.10",
+      "input": "5~10\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1132,8 +1132,8 @@
     },
     {
       "id": "inline.autolink.bare-trailing-dot",
-      "spec": "13.2a",
-      "source": "See https://example.org.\n",
+      "section": "13.2a",
+      "input": "See https://example.org.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1152,8 +1152,8 @@
     },
     {
       "id": "inline.autolink.bare-balanced-parens",
-      "spec": "13.2a",
-      "source": "https://example.org/a(b)\n",
+      "section": "13.2a",
+      "input": "https://example.org/a(b)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1172,8 +1172,8 @@
     },
     {
       "id": "inline.autolink.bare-extra-paren",
-      "spec": "13.2a",
-      "source": "https://example.org/a(b))\n",
+      "section": "13.2a",
+      "input": "https://example.org/a(b))\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1192,8 +1192,8 @@
     },
     {
       "id": "inline.autolink.bare-email-literal",
-      "spec": "13.2a",
-      "source": "user@example.org\n",
+      "section": "13.2a",
+      "input": "user@example.org\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1207,8 +1207,8 @@
     },
     {
       "id": "inline.autolink.code-prevents-recognition",
-      "spec": "13.3",
-      "source": "`https://example.org`\n",
+      "section": "13.3",
+      "input": "`https://example.org`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1222,8 +1222,8 @@
     },
     {
       "id": "inline.anchor-link.underscore",
-      "spec": "5.3",
-      "source": "[Section](#section_1)\n",
+      "section": "5.3",
+      "input": "[Section](#section_1)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1237,8 +1237,8 @@
     },
     {
       "id": "inline.symbolic-link.underscore",
-      "spec": "10.5",
-      "source": "[$section_1]($section_1)\n",
+      "section": "10.5",
+      "input": "[$section_1]($section_1)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1252,8 +1252,8 @@
     },
     {
       "id": "inline.reference-image-is-literal-text",
-      "spec": "1.2",
-      "source": "![Alt][img]\n\n[img]: image.png\n",
+      "section": "1.2",
+      "input": "![Alt][img]\n\n[img]: image.png\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1302,8 +1302,8 @@
     },
     {
       "id": "inline.definition-like.warns",
-      "spec": "10.5",
-      "source": "[docs]: https://example.org\n",
+      "section": "10.5",
+      "input": "[docs]: https://example.org\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1348,8 +1348,8 @@
     },
     {
       "id": "inline.definition-like.no-space-warns",
-      "spec": "10.5",
-      "source": "[r]:/u\n",
+      "section": "10.5",
+      "input": "[r]:/u\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1389,8 +1389,8 @@
     },
     {
       "id": "inline.definition-like.list-item-warns",
-      "spec": "10.5, 9.6",
-      "source": "- [a]: b\n",
+      "section": "10.5, 9.6",
+      "input": "- [a]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1441,8 +1441,8 @@
     },
     {
       "id": "inline.definition-like.later-line-not-examined",
-      "spec": "10.5",
-      "source": "Text\n[a]: b\n",
+      "section": "10.5",
+      "input": "Text\n[a]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1480,8 +1480,8 @@
     },
     {
       "id": "inline.definition-like.escaped-not-examined",
-      "spec": "10.5, 10.8",
-      "source": "\\[a]: b\n",
+      "section": "10.5, 10.8",
+      "input": "\\[a]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1516,8 +1516,8 @@
     },
     {
       "id": "inline.definition-like.empty-label-not-examined",
-      "spec": "10.5",
-      "source": "[]: b\n",
+      "section": "10.5",
+      "input": "[]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1548,8 +1548,8 @@
     },
     {
       "id": "inline.definition-like.escaped-bracket-in-label-warns",
-      "spec": "10.5, 10.5.1",
-      "source": "[a\\]b]: c\n",
+      "section": "10.5, 10.5.1",
+      "input": "[a\\]b]: c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1589,8 +1589,8 @@
     },
     {
       "id": "inline.code.real-boundary-spaces-preserved",
-      "spec": "10.9",
-      "source": "``  `code`  ``\n",
+      "section": "10.9",
+      "input": "``  `code`  ``\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1619,8 +1619,8 @@
     },
     {
       "id": "inline.autolink.bare-trailing-star",
-      "spec": "13.2a",
-      "source": "See https://example.org*\n",
+      "section": "13.2a",
+      "input": "See https://example.org*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1639,8 +1639,8 @@
     },
     {
       "id": "inline.autolink.bare-trailing-underscore",
-      "spec": "13.2a",
-      "source": "See https://example.org_\n",
+      "section": "13.2a",
+      "input": "See https://example.org_\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1659,8 +1659,8 @@
     },
     {
       "id": "inline.autolink.bare-trailing-tilde",
-      "spec": "13.2a",
-      "source": "See https://example.org~\n",
+      "section": "13.2a",
+      "input": "See https://example.org~\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1679,8 +1679,8 @@
     },
     {
       "id": "inline.autolink.bare-entitylike-semicolon",
-      "spec": "13.2a",
-      "source": "See https://example.org/x&hl;\n",
+      "section": "13.2a",
+      "input": "See https://example.org/x&hl;\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1699,8 +1699,8 @@
     },
     {
       "id": "inline.autolink.bare-ordinary-semicolon-kept",
-      "spec": "13.2a",
-      "source": "See https://example.org/x;\n",
+      "section": "13.2a",
+      "input": "See https://example.org/x;\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1719,17 +1719,10 @@
     },
     {
       "id": "inline.strong-em.stack-aware",
-      "spec": "10.4",
-      "source": "***x***\n",
+      "section": "10.4",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "***x***\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "***x***\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1760,17 +1753,10 @@
     },
     {
       "id": "inline.deletion-sub.stack-aware",
-      "spec": "10.4",
-      "source": "p ~~~q~~~ r\n",
+      "section": "10.4",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "p ~~~q~~~ r\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "p ~~~q~~~ r\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1804,11 +1790,9 @@
     },
     {
       "id": "inline.deletion-sub.line-start-is-fence",
-      "spec": "2.4, 10.11, 15.1",
-      "source": "~~~x~~~\n",
+      "section": "2.4, 10.11, 15.1",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -1817,7 +1801,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -1830,8 +1813,8 @@
     },
     {
       "id": "inline.hardbreak.terminal-backslash-is-literal",
-      "spec": "10.7",
-      "source": "text\\\n",
+      "section": "10.7",
+      "input": "text\\\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1861,8 +1844,8 @@
     },
     {
       "id": "inline.hardbreak.leading-backslash-line-is-literal",
-      "spec": "10.7",
-      "source": "\\\nnext\n",
+      "section": "10.7",
+      "input": "\\\nnext\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1899,8 +1882,8 @@
     },
     {
       "id": "inline.hardbreak.mid-paragraph-backslash-line",
-      "spec": "10.7",
-      "source": "a\\\n\\\nb\n",
+      "section": "10.7",
+      "input": "a\\\n\\\nb\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1944,8 +1927,8 @@
     },
     {
       "id": "inline.entity.newline-not-decoded",
-      "spec": "10.8.1",
-      "source": "a&NewLine;b\n",
+      "section": "10.8.1",
+      "input": "a&NewLine;b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1975,8 +1958,8 @@
     },
     {
       "id": "inline.entity.numeric-newline-not-decoded",
-      "spec": "10.8.1",
-      "source": "a&#10;b and a&#x0d;c\n",
+      "section": "10.8.1",
+      "input": "a&#10;b and a&#x0d;c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2006,8 +1989,8 @@
     },
     {
       "id": "inline.link.dest-angle-not-needed",
-      "spec": "10.5.1",
-      "source": "[x](<ab>)\n",
+      "section": "10.5.1",
+      "input": "[x](<ab>)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2048,8 +2031,8 @@
     },
     {
       "id": "inline.link.dest-angle-needed",
-      "spec": "10.5.1",
-      "source": "[x](<a b>)\n",
+      "section": "10.5.1",
+      "input": "[x](<a b>)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2085,8 +2068,8 @@
     },
     {
       "id": "inline.link.dest-bare-balanced-parens",
-      "spec": "10.5.1",
-      "source": "[x](a(b)c)\n",
+      "section": "10.5.1",
+      "input": "[x](a(b)c)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2122,8 +2105,8 @@
     },
     {
       "id": "inline.link.empty-title",
-      "spec": "10.5.1",
-      "source": "[x](u \"\")\n",
+      "section": "10.5.1",
+      "input": "[x](u \"\")\n",
       "expect": {
         "normal": { "valid": true, "canonical": "[x](u \"\")\n" },
         "strict": { "valid": true, "canonical": "[x](u \"\")\n" }
@@ -2145,8 +2128,8 @@
     },
     {
       "id": "inline.link.title-single-quote-normalizes",
-      "spec": "10.5.1",
-      "source": "[x](a 'title')\n",
+      "section": "10.5.1",
+      "input": "[x](a 'title')\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2188,8 +2171,8 @@
     },
     {
       "id": "inline.wrapper.multiline-normalizes",
-      "spec": "10.11",
-      "source": "<i>a\nb</i>\n",
+      "section": "10.11",
+      "input": "<i>a\nb</i>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2209,8 +2192,8 @@
     },
     {
       "id": "inline.link.label-cross-line",
-      "spec": "10.5.1",
-      "source": "[a\nb](x)\n",
+      "section": "10.5.1",
+      "input": "[a\nb](x)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2225,8 +2208,8 @@
     },
     {
       "id": "inline.link.label-autolink-invalid",
-      "spec": "10.5.1",
-      "source": "[<https://inner.org>](https://outer.org)\n",
+      "section": "10.5.1",
+      "input": "[<https://inner.org>](https://outer.org)\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2251,8 +2234,8 @@
     },
     {
       "id": "inline.entity.numeric-invalid-stays-literal",
-      "spec": "10.8.1",
-      "source": "a &#0; &#xD800; &#x110000; &#; z\n",
+      "section": "10.8.1",
+      "input": "a &#0; &#xD800; &#x110000; &#; z\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2282,8 +2265,8 @@
     },
     {
       "id": "inline.entity.numeric-uppercase-x-decodes",
-      "spec": "10.8.1",
-      "source": "&#X41;\n",
+      "section": "10.8.1",
+      "input": "&#X41;\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2318,17 +2301,10 @@
     },
     {
       "id": "inline.link.label-bracket-escaped",
-      "spec": "10.5.1",
-      "source": "[a\\]b](y)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a\\]b](y)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[a\\]b](y)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -2354,8 +2330,8 @@
     },
     {
       "id": "inline.image.alt-bracket-escaped",
-      "spec": "10.5.1",
-      "source": "p ![x\\]y](i) q\n",
+      "section": "10.5.1",
+      "input": "p ![x\\]y](i) q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2398,8 +2374,8 @@
     },
     {
       "id": "inline.link.label-open-bracket-escaped",
-      "spec": "10.5.1",
-      "source": "[a\\[b](y)\n",
+      "section": "10.5.1",
+      "input": "[a\\[b](y)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2434,17 +2410,10 @@
     },
     {
       "id": "inline.link.linked-image",
-      "spec": "10.5.1",
-      "source": "[![alt](img.png)](https://example.org)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[![alt](img.png)](https://example.org)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[![alt](img.png)](https://example.org)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -2476,8 +2445,8 @@
     },
     {
       "id": "inline.link.linked-image-with-title",
-      "spec": "10.5.1",
-      "source": "[![a](i \"t\")](u)\n",
+      "section": "10.5.1",
+      "input": "[![a](i \"t\")](u)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2519,8 +2488,8 @@
     },
     {
       "id": "inline.link.nested-direct-link-invalid",
-      "spec": "10.5.1",
-      "source": "[[x](y)](z)\n",
+      "section": "10.5.1",
+      "input": "[[x](y)](z)\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2544,8 +2513,8 @@
     },
     {
       "id": "inline.image.alt-nested-link-invalid",
-      "spec": "10.5.1",
-      "source": "![a [x](y) b](z)\n",
+      "section": "10.5.1",
+      "input": "![a [x](y) b](z)\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2569,8 +2538,8 @@
     },
     {
       "id": "inline.link.empty-label-invalid",
-      "spec": "10.5.1",
-      "source": "[](https://example.org)\n",
+      "section": "10.5.1",
+      "input": "[](https://example.org)\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2595,8 +2564,8 @@
     },
     {
       "id": "inline.link.label-footnote-reference-invalid",
-      "spec": "10.5.1",
-      "source": "see [the note [^n] inline](https://example.org)\n",
+      "section": "10.5.1",
+      "input": "see [the note [^n] inline](https://example.org)\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2621,8 +2590,8 @@
     },
     {
       "id": "inline.image.alt-footnote-reference-invalid",
-      "spec": "10.5.1",
-      "source": "![figure [^n] detail](image.png)\n",
+      "section": "10.5.1",
+      "input": "![figure [^n] detail](image.png)\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2646,8 +2615,8 @@
     },
     {
       "id": "inline.link.destination-entity",
-      "spec": "10.5.1, 10.8.1",
-      "source": "[a](/x?q=1&amp;r=2)\n",
+      "section": "10.5.1, 10.8.1",
+      "input": "[a](/x?q=1&amp;r=2)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2687,8 +2656,8 @@
     },
     {
       "id": "inline.link.title-entity",
-      "spec": "10.5.1, 10.8.1",
-      "source": "[a](/x \"&quot;q&quot;\")\n",
+      "section": "10.5.1, 10.8.1",
+      "input": "[a](/x \"&quot;q&quot;\")\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2729,8 +2698,8 @@
     },
     {
       "id": "inline.link.destination-entity-control-stays-literal",
-      "spec": "10.5.1, 10.8.1",
-      "source": "[a](/x&NewLine;y)\n",
+      "section": "10.5.1, 10.8.1",
+      "input": "[a](/x&NewLine;y)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2765,8 +2734,8 @@
     },
     {
       "id": "inline.link.empty-destination",
-      "spec": "10.5.1",
-      "source": "[link]()\n",
+      "section": "10.5.1",
+      "input": "[link]()\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2806,8 +2775,8 @@
     },
     {
       "id": "inline.link.destination-literal-entity-text",
-      "spec": "10.5.1, 10.8.1",
-      "source": "[a](/x\\&amp;y)\n",
+      "section": "10.5.1, 10.8.1",
+      "input": "[a](/x\\&amp;y)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2842,8 +2811,8 @@
     },
     {
       "id": "inline.link.empty-destination-angle",
-      "spec": "10.5.1",
-      "source": "[link](<>)\n",
+      "section": "10.5.1",
+      "input": "[link](<>)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2878,8 +2847,8 @@
     },
     {
       "id": "inline.image.empty-destination",
-      "spec": "10.5.1",
-      "source": "![alt]()\n",
+      "section": "10.5.1",
+      "input": "![alt]()\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2899,8 +2868,8 @@
     },
     {
       "id": "inline.metadata.group-invalid",
-      "spec": "4.6, 10.6",
-      "source": "<m group=x>Text</m>\n",
+      "section": "4.6, 10.6",
+      "input": "<m group=x>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2925,8 +2894,8 @@
     },
     {
       "id": "inline.code.priority-over-em",
-      "spec": "10.4",
-      "source": "`*not em*`\n",
+      "section": "10.4",
+      "input": "`*not em*`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2955,8 +2924,8 @@
     },
     {
       "id": "inline.em.nested-strong",
-      "spec": "10.2",
-      "source": "*a **b** c*\n",
+      "section": "10.2",
+      "input": "*a **b** c*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3003,8 +2972,8 @@
     },
     {
       "id": "inline.escape.leftmost-effective-pair",
-      "spec": "10.8",
-      "source": "\\*x*\n",
+      "section": "10.8",
+      "input": "\\*x*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3033,8 +3002,8 @@
     },
     {
       "id": "inline.priority.autolink-vs-email",
-      "spec": "13.2",
-      "source": "<https://user@example.org>\n",
+      "section": "13.2",
+      "input": "<https://user@example.org>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3064,8 +3033,8 @@
     },
     {
       "id": "inline.priority.code-vs-reference",
-      "spec": "11.4",
-      "source": "`[^a]`\n",
+      "section": "11.4",
+      "input": "`[^a]`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3094,8 +3063,8 @@
     },
     {
       "id": "inline.strong.nested-em",
-      "spec": "10.2",
-      "source": "**a *b* c**\n",
+      "section": "10.2",
+      "input": "**a *b* c**\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3142,8 +3111,8 @@
     },
     {
       "id": "inline.autolink.bare-trailing-underscore-inside",
-      "spec": "13.2a",
-      "source": "see https://example.org/a_b\n",
+      "section": "13.2a",
+      "input": "see https://example.org/a_b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3182,8 +3151,8 @@
     },
     {
       "id": "inline.autolink.space-inside-literal",
-      "spec": "13.3",
-      "source": "<https://example.org/a b>\n",
+      "section": "13.3",
+      "input": "<https://example.org/a b>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3226,8 +3195,8 @@
     },
     {
       "id": "inline.em.underscore-nested-punct",
-      "spec": "10.3",
-      "source": "(_em_)\n",
+      "section": "10.3",
+      "input": "(_em_)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3274,8 +3243,8 @@
     },
     {
       "id": "inline.escape.both-escaped-tolerated",
-      "spec": "10.8",
-      "source": "\\*x\\*\n",
+      "section": "10.8",
+      "input": "\\*x\\*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3309,8 +3278,8 @@
     },
     {
       "id": "inline.escape.deletion-leftmost",
-      "spec": "10.8",
-      "source": "\\~~x~~\n",
+      "section": "10.8",
+      "input": "\\~~x~~\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3347,8 +3316,8 @@
     },
     {
       "id": "inline.escape.double-backslash",
-      "spec": "10.8",
-      "source": "a\\\\b\n",
+      "section": "10.8",
+      "input": "a\\\\b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3382,8 +3351,8 @@
     },
     {
       "id": "inline.escape.strong-leftmost",
-      "spec": "10.8",
-      "source": "\\**x**\n",
+      "section": "10.8",
+      "input": "\\**x**\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3425,8 +3394,8 @@
     },
     {
       "id": "inline.link.dest-escaped-paren",
-      "spec": "10.5.1",
-      "source": "[a](b\\)c)\n",
+      "section": "10.5.1",
+      "input": "[a](b\\)c)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3466,8 +3435,8 @@
     },
     {
       "id": "inline.wrapper.attribute-invalid",
-      "spec": "10.2",
-      "source": "<i lang=en>x</i>\n",
+      "section": "10.2",
+      "input": "<i lang=en>x</i>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3516,12 +3485,9 @@
     },
     {
       "id": "inline.tag-like.warns",
-      "spec": "10.4",
-      "source": "A <br> break.\n",
+      "section": "10.4",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "A <br> break.\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -3530,8 +3496,6 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "A <br> break.\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -3558,8 +3522,8 @@
     },
     {
       "id": "inline.tag-like.attributes-and-closer",
-      "spec": "10.4",
-      "source": "<div class=\"x\">Box</div>\n",
+      "section": "10.4",
+      "input": "<div class=\"x\">Box</div>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3608,8 +3572,8 @@
     },
     {
       "id": "inline.tag-like.inline-grammar-stays",
-      "spec": "10.4",
-      "source": "<x *a*>\n",
+      "section": "10.4",
+      "input": "<x *a*>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3663,8 +3627,8 @@
     },
     {
       "id": "inline.tag-like.heading-and-cell",
-      "spec": "10.4, 2.1, 12.2",
-      "source": "# Keys <kbd>\n\n| Key |\n| --- |\n| <kbd> |\n",
+      "section": "10.4, 2.1, 12.2",
+      "input": "# Keys <kbd>\n\n| Key |\n| --- |\n| <kbd> |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3750,8 +3714,8 @@
     },
     {
       "id": "inline.tag-like.not-examined",
-      "spec": "10.4, 10.8",
-      "source": "`<br>`, $`<br>`$, x^<b>^, [x](<a>), &lt;br>, a<b, <irc://x> and <https://example.org>.\n",
+      "section": "10.4, 10.8",
+      "input": "`<br>`, $`<br>`$, x^<b>^, [x](<a>), &lt;br>, a<b, <irc://x> and <https://example.org>.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3829,8 +3793,8 @@
     },
     {
       "id": "inline.tag-like.escaped-not-examined",
-      "spec": "10.4, 10.8",
-      "source": "\\<br> stays text.\n",
+      "section": "10.4, 10.8",
+      "input": "\\<br> stays text.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3865,8 +3829,8 @@
     },
     {
       "id": "inline.tag-like.comparison-warns",
-      "spec": "10.4",
-      "source": "if a<b and c>d\n",
+      "section": "10.4",
+      "input": "if a<b and c>d\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3907,8 +3871,8 @@
     },
     {
       "id": "inline.code.double-empty-invalid",
-      "spec": "10.9",
-      "source": "`` ``\n",
+      "section": "10.9",
+      "input": "`` ``\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3942,8 +3906,8 @@
     },
     {
       "id": "inline.deletion-sub.midline-with-space-invalid",
-      "spec": "10.11",
-      "source": "p ~~~a b~~~ r\n",
+      "section": "10.11",
+      "input": "p ~~~a b~~~ r\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3985,8 +3949,8 @@
     },
     {
       "id": "inline.em.nested-same-kind",
-      "spec": "10.4",
-      "source": "*a *b* c*\n",
+      "section": "10.4",
+      "input": "*a *b* c*\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -4010,11 +3974,9 @@
     },
     {
       "id": "inline.em.overlapping-invalid",
-      "spec": "10.12",
-      "source": "**a *b** c*\n",
+      "section": "10.12",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -4023,7 +3985,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -4035,8 +3996,8 @@
     },
     {
       "id": "inline.autolink.bare-ftp-literal",
-      "spec": "13.3",
-      "source": "see ftp://example.org\n",
+      "section": "13.3",
+      "input": "see ftp://example.org\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4065,12 +4026,9 @@
     },
     {
       "id": "inline.tag-like.image-block-alt",
-      "spec": "10.4, 4.4",
-      "source": "![<br>](u)\n",
+      "section": "10.4, 4.4",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "![<br>](u)\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -4079,8 +4037,6 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "![<br>](u)\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -4108,8 +4064,8 @@
     },
     {
       "id": "inline.tag-like.typed-block-label",
-      "spec": "10.4, 4.3",
-      "source": "<m video>[<br>](u)</m>\n",
+      "section": "10.4, 4.3",
+      "input": "<m video>[<br>](u)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4151,8 +4107,8 @@
     },
     {
       "id": "inline.tag-like.metadata-image-alt",
-      "spec": "10.4, 4.2",
-      "source": "x <m group=g>![<br>](u)</m>\n",
+      "section": "10.4, 4.2",
+      "input": "x <m group=g>![<br>](u)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4206,8 +4162,8 @@
     },
     {
       "id": "inline.tag-like.download-label",
-      "spec": "10.4, 4.3",
-      "source": "x <m download>[<br>](u)</m>\n",
+      "section": "10.4, 4.3",
+      "input": "x <m download>[<br>](u)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4259,8 +4215,8 @@
     },
     {
       "id": "inline.tag-like.generic-span-once",
-      "spec": "10.4, 4.7",
-      "source": "x <m data-x=1>![<br>](u) y</m>\n",
+      "section": "10.4, 4.7",
+      "input": "x <m data-x=1>![<br>](u) y</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4325,12 +4281,9 @@
     },
     {
       "id": "inline.tag-like.image-paragraph-once",
-      "spec": "10.4, 4.4",
-      "source": "![<br>](u) tail\n",
+      "section": "10.4, 4.4",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "![<br>](u) tail\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -4339,8 +4292,6 @@
           ]
         },
         "strict": {
-          "valid": true,
-          "canonical": "![<br>](u) tail\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -4377,17 +4328,10 @@
     },
     {
       "id": "inline.label.code-close",
-      "spec": "10.5.1",
-      "source": "[a `]` b](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a `]` b](u)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[a `]` b](u)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4421,17 +4365,10 @@
     },
     {
       "id": "inline.label.destination-in-code",
-      "spec": "10.5.1",
-      "source": "[a `](u)` b\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a `](u)` b\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[a `](u)` b\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4459,17 +4396,10 @@
     },
     {
       "id": "inline.label.code-with-reference",
-      "spec": "10.5.1",
-      "source": "[`[^n]` syntax](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[`[^n]` syntax](u)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[`[^n]` syntax](u)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4499,11 +4429,9 @@
     },
     {
       "id": "inline.label.autolink-bracket",
-      "spec": "10.5.1",
-      "source": "[a <https://x/]> b](u)\n",
+      "section": "10.5.1",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -4512,7 +4440,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -4524,11 +4451,9 @@
     },
     {
       "id": "inline.label.script-and-reference",
-      "spec": "10.5.1",
-      "source": "![^[^n]&](u)\n",
+      "section": "10.5.1",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -4537,7 +4462,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -4549,17 +4473,10 @@
     },
     {
       "id": "inline.label.carets-in-links",
-      "spec": "10.5.1",
-      "source": "[x^2](a),[x^3](b)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[x^2](a),[x^3](b)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[x^2](a),[x^3](b)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4599,17 +4516,10 @@
     },
     {
       "id": "inline.label.script-outside",
-      "spec": "10.5.1",
-      "source": "a^b[c](u)^\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "a^b[c](u)^\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "a^b[c](u)^\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4633,17 +4543,10 @@
     },
     {
       "id": "inline.label.complete-nested-image",
-      "spec": "10.5.1",
-      "source": "[![alt](src)](href)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[![alt](src)](href)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[![alt](src)](href)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4675,17 +4578,10 @@
     },
     {
       "id": "inline.label.escaped-superscript-brackets",
-      "spec": "10.5.1",
-      "source": "[x^\\[1\\]^](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[x^\\[1\\]^](u)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[x^\\[1\\]^](u)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4715,17 +4611,10 @@
     },
     {
       "id": "inline.label.superscript-literal-backtick",
-      "spec": "10.5.1",
-      "source": "[x ^a`b^ c](u) `d`\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[x ^a`b^ c](u) `d`\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[x ^a`b^ c](u) `d`\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4767,15 +4656,10 @@
     },
     {
       "id": "inline.label.wrapper-bounds-subscript",
-      "spec": "10.5.1",
-      "source": "[a <i>~x</i>`~`](u) `y` z](v)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a *\\~x*`~`](u) `y` z](v)\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -4833,15 +4717,10 @@
     },
     {
       "id": "inline.label.wrapper-bounds-caret",
-      "spec": "10.5.1",
-      "source": "[a <i>^x</i>`^ b] c` d](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a *\\^x*`^ b] c` d](u)\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -4891,15 +4770,10 @@
     },
     {
       "id": "inline.label.wrapper-bounds-opener",
-      "spec": "10.5.1",
-      "source": "[<i>[</i>](u) b](v)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[*\\[*](u) b](v)\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -4941,17 +4815,10 @@
     },
     {
       "id": "inline.label.plain-bracket-pair",
-      "spec": "10.5.1",
-      "source": "[a [b] c](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a [b] c](u)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[a [b] c](u)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -4977,17 +4844,10 @@
     },
     {
       "id": "inline.label.last-opener-commits",
-      "spec": "10.5.1",
-      "source": "[a [b](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a [b](u)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[a [b](u)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -5017,17 +4877,10 @@
     },
     {
       "id": "inline.label.paired-script-brackets",
-      "spec": "10.5.1",
-      "source": "[x^[n]^](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[x^[n]^](u)\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "[x^[n]^](u)\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -5057,15 +4910,10 @@
     },
     {
       "id": "inline.label.bare-url-stop",
-      "spec": "10.5.1",
-      "source": "[see https://x.org/a]\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[see <https://x.org/a>]\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -5101,15 +4949,10 @@
     },
     {
       "id": "inline.label.wrapper-bounds-tilde",
-      "spec": "10.5.1",
-      "source": "[a <i>x~2</i>~ b](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a *x\\~2*~ b](u)\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -5155,15 +4998,10 @@
     },
     {
       "id": "inline.label.wrapper-hides-close",
-      "spec": "10.5.1",
-      "source": "[a <i>b] c</i> d](u)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "[a *b\\] c* d](u)\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -5209,11 +5047,9 @@
     },
     {
       "id": "inline.label.wrapper-crossing",
-      "spec": "10.5.1",
-      "source": "[a <i>b](u) c</i>\n",
+      "section": "10.5.1",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -5222,7 +5058,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -5234,8 +5069,8 @@
     },
     {
       "id": "inline.escape.one-close",
-      "spec": "10.8",
-      "source": "x [a] \\[b](u)\n",
+      "section": "10.8",
+      "input": "x [a] \\[b](u)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5269,8 +5104,8 @@
     },
     {
       "id": "inline.escape.several-openers",
-      "spec": "10.8",
-      "source": "\\[\\[\\[](\n",
+      "section": "10.8",
+      "input": "\\[\\[\\[](\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5304,8 +5139,8 @@
     },
     {
       "id": "inline.escape.literal-note",
-      "spec": "10.8",
-      "source": "\\[\\^n]^\n",
+      "section": "10.8",
+      "input": "\\[\\^n]^\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5339,8 +5174,8 @@
     },
     {
       "id": "inline.definition-like.outer-colon",
-      "spec": "10.5",
-      "source": "[r [s]]:u\n",
+      "section": "10.5",
+      "input": "[r [s]]:u\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5369,8 +5204,8 @@
     },
     {
       "id": "inline.definition-like.inner-colon",
-      "spec": "10.5",
-      "source": "[r [s]:u\n",
+      "section": "10.5",
+      "input": "[r [s]:u\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5399,8 +5234,8 @@
     },
     {
       "id": "inline.escape.link-shaped-label",
-      "spec": "10.8",
-      "source": "[[a]\\(b)](u)\n",
+      "section": "10.8",
+      "input": "[[a]\\(b)](u)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5440,8 +5275,8 @@
     },
     {
       "id": "inline.escape.before-unpaired-script",
-      "spec": "10.8",
-      "source": "\\[x](u)^]^\n",
+      "section": "10.8",
+      "input": "\\[x](u)^]^\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5474,8 +5309,8 @@
     },
     {
       "id": "inline.escape.footnote-caret",
-      "spec": "10.8",
-      "source": "\\[^n]\n",
+      "section": "10.8",
+      "input": "\\[^n]\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5509,8 +5344,8 @@
     },
     {
       "id": "inline.escape.footnote-caret-in-label",
-      "spec": "10.8",
-      "source": "[[\\^n]](u)\n",
+      "section": "10.8",
+      "input": "[[\\^n]](u)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5545,8 +5380,8 @@
     },
     {
       "id": "inline.escape.paragraph-definition",
-      "spec": "10.8",
-      "source": "[a]: b\n",
+      "section": "10.8",
+      "input": "[a]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5586,8 +5421,8 @@
     },
     {
       "id": "inline.escape.paragraph-footnote-definition",
-      "spec": "10.8",
-      "source": "[^n\\]: b\n",
+      "section": "10.8",
+      "input": "[^n\\]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5616,8 +5451,8 @@
     },
     {
       "id": "inline.escape.paragraph-after-definition",
-      "spec": "10.8",
-      "source": "[a\\]: b\\](u)\n",
+      "section": "10.8",
+      "input": "[a\\]: b\\](u)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5646,8 +5481,8 @@
     },
     {
       "id": "inline.nesting.recovered-before-tag",
-      "spec": "10.6",
-      "source": "<b>*<b>a</b></b>\n",
+      "section": "10.6",
+      "input": "<b>*<b>a</b></b>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -5671,8 +5506,8 @@
     },
     {
       "id": "inline.nesting.recovered-before-delimiter",
-      "spec": "10.6",
-      "source": "x <i>***a*</i>\n",
+      "section": "10.6",
+      "input": "x <i>***a*</i>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -5696,8 +5531,8 @@
     },
     {
       "id": "inline.definition-like.caret-and-space",
-      "spec": "10.5",
-      "source": "[^a b]: c\n",
+      "section": "10.5",
+      "input": "[^a b]: c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5737,8 +5572,8 @@
     },
     {
       "id": "inline.definition-like.code-contains-close",
-      "spec": "10.5, 10.8",
-      "source": "[`a]: b`\n",
+      "section": "10.5, 10.8",
+      "input": "[`a]: b`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5782,8 +5617,8 @@
     },
     {
       "id": "inline.definition-like.emphasis",
-      "spec": "10.5, 10.8",
-      "source": "[*a*]: b\n",
+      "section": "10.5, 10.8",
+      "input": "[*a*]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5836,8 +5671,8 @@
     },
     {
       "id": "inline.definition-like.hard-break",
-      "spec": "10.5, 10.8",
-      "source": "[a\\\nb]: c\n",
+      "section": "10.5, 10.8",
+      "input": "[a\\\nb]: c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5884,8 +5719,8 @@
     },
     {
       "id": "inline.nesting.unclosed-strong-inside-emphasis",
-      "spec": "10.6",
-      "source": "x <i>***a</i>\n",
+      "section": "10.6",
+      "input": "x <i>***a</i>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -5909,8 +5744,8 @@
     },
     {
       "id": "inline.nesting.unclosed-obsolete-inside-emphasis",
-      "spec": "10.6",
-      "source": "<i>a --b *c</i>\n",
+      "section": "10.6",
+      "input": "<i>a --b *c</i>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -5934,8 +5769,8 @@
     },
     {
       "id": "inline.nesting.emphasis-inside-emphasis",
-      "spec": "10.6",
-      "source": "<i>a *c</i>\n",
+      "section": "10.6",
+      "input": "<i>a *c</i>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -5959,8 +5794,8 @@
     },
     {
       "id": "inline.definition-like.two-closes",
-      "spec": "10.5, 10.8",
-      "source": "[a]: b]: c\n",
+      "section": "10.5, 10.8",
+      "input": "[a]: b]: c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6000,8 +5835,8 @@
     },
     {
       "id": "inline.definition-like.three-closes",
-      "spec": "10.5, 10.8",
-      "source": "[a]: b]: c]: d\n",
+      "section": "10.5, 10.8",
+      "input": "[a]: b]: c]: d\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6041,8 +5876,8 @@
     },
     {
       "id": "inline.definition-like.text-then-code-close",
-      "spec": "10.5, 10.8",
-      "source": "[a]: b`x]: c`\n",
+      "section": "10.5, 10.8",
+      "input": "[a]: b`x]: c`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6086,8 +5921,8 @@
     },
     {
       "id": "inline.definition-like.link-opener-and-code-close",
-      "spec": "10.5, 10.8",
-      "source": "[`a]: b`](u)\n",
+      "section": "10.5, 10.8",
+      "input": "[`a]: b`](u)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6134,11 +5969,10 @@
     },
     {
       "id": "inline.escape.star-before-emphasis",
-      "spec": "10.8",
-      "source": "One \\**two*\n",
+      "section": "10.8",
       "expect": {
-        "normal": {"valid": true, "canonical": "One \\**two*\n"},
-        "strict": {"valid": true, "canonical": "One \\**two*\n"}
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -6167,11 +6001,17 @@
     },
     {
       "id": "inline.label.bracket-in-strong-wrapper",
-      "spec": "10.5.1",
-      "source": "[<b>left ] right</b>](page)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {"valid": true, "canonical": "[**left \\] right**](page)\n"},
-        "strict": {"valid": false, "diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
       },
       "semanticAst": {
         "type": "document",
@@ -6202,11 +6042,10 @@
     },
     {
       "id": "inline.label.note-shaped-link",
-      "spec": "10.5.1, 11.4",
-      "source": "[^part](notes)\n",
+      "section": "10.5.1, 11.4",
       "expect": {
-        "normal": {"valid": true, "canonical": "[^part](notes)\n"},
-        "strict": {"valid": true, "canonical": "[^part](notes)\n"}
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -6232,11 +6071,10 @@
     },
     {
       "id": "inline.label.script-escaped-close",
-      "spec": "10.5.1, 10.11",
-      "source": "[cm^x\\]y^](unit)\n",
+      "section": "10.5.1, 10.11",
       "expect": {
-        "normal": {"valid": true, "canonical": "[cm^x\\]y^](unit)\n"},
-        "strict": {"valid": true, "canonical": "[cm^x\\]y^](unit)\n"}
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -6266,11 +6104,17 @@
     },
     {
       "id": "inline.label.url-before-punctuation",
-      "spec": "10.5.1, 13.2a",
-      "source": "[https://example.org/end.,]\n",
+      "section": "10.5.1, 13.2a",
       "expect": {
-        "normal": {"valid": true, "canonical": "[<https://example.org/end>.,]\n"},
-        "strict": {"valid": false, "diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
       },
       "semanticAst": {
         "type": "document",
@@ -6299,11 +6143,17 @@
     },
     {
       "id": "inline.label.emphasis-across-close",
-      "spec": "10.5, 10.10",
-      "source": "[*open](page)*\n",
+      "section": "10.5, 10.10",
       "expect": {
-        "normal": {"valid": true, "canonical": "[\\*open](page)*\n"},
-        "strict": {"valid": false, "diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
       },
       "semanticAst": {
         "type": "document",
@@ -6333,20 +6183,39 @@
     },
     {
       "id": "inline.link.committed-space",
-      "spec": "10.5.1",
-      "source": "[pair](left right)\n",
+      "section": "10.5.1",
       "expect": {
-        "normal": {"valid": false, "diagnostics": [{"category": "syntax", "severity": "error"}]},
-        "strict": {"valid": false, "diagnostics": [{"category": "syntax", "severity": "error"}]}
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
       }
     },
     {
       "id": "inline.label.decoded-bracket-pair",
-      "spec": "10.8.1, 10.5.1",
-      "source": "[&#91;name&#93;](page)\n",
+      "section": "10.8.1, 10.5.1",
       "expect": {
-        "normal": {"valid": true, "canonical": "[[name]](page)\n"},
-        "strict": {"valid": false, "diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
       },
       "semanticAst": {
         "type": "document",

@@ -234,8 +234,8 @@ discovery, and Node runs them by the naming convention's globs,
 `node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'`. The package smoke test
 (`test/package-smoke.ts`, a plain script with no test to skip) builds `dist/`
 and runs the packed package in a consumer project on the Node on the PATH and
-on Bun. The conformance corpus is JSON and is validated by the same `.mjs`
-script under both.
+on Bun. Both runtimes validate the conformance corpus assembled from the
+specification examples and JSON family files.
 
 ## Non-goals
 

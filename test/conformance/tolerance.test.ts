@@ -1,30 +1,18 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
-import type { Document } from '../../src/ast.ts';
+import { loadCorpus } from '../helpers/corpus.ts';
+import { parseInput } from '../helpers/run-examples.ts';
 
-interface DiagnosticExpectation { readonly category: string; readonly severity: string }
-interface Expectation {
-  readonly valid: boolean;
-  readonly canonical?: string;
-  readonly diagnostics: readonly DiagnosticExpectation[];
-}
-interface Fixture {
-  readonly id: string;
-  readonly source: string;
-  readonly semanticAst?: Document;
-  readonly expect: { readonly normal: Expectation; readonly strict: Expectation };
-}
-const fixtures = (JSON.parse(readFileSync(new URL('../fixtures/tolerance/cases.json', import.meta.url), 'utf8')) as { cases: Fixture[] }).cases;
+const fixtures = loadCorpus().family('tolerance').cases;
 
 for (const fixture of fixtures) {
   test(`Indentation conformance: ${fixture.id}`, () => {
     for (const strict of [false, true]) {
       const expected = strict ? fixture.expect.strict : fixture.expect.normal;
-      const parsed = parse(fixture.source, { strict });
+      const parsed = parseInput(fixture.input, strict);
       assert.equal(parsed.status === 'ok', expected.valid, `${strict ? 'strict' : 'normal'} validity`);
-      assert.deepEqual(parsed.diagnostics.map(({ category, severity }) => ({ category, severity })), expected.diagnostics);
+      assert.deepEqual(parsed.diagnostics.map(({ category, severity }) => ({ category, severity })), expected.diagnostics ?? []);
       if (parsed.status !== 'ok') continue;
       assert.deepEqual(parsed.document, fixture.semanticAst);
       const formatted = format(parsed.document);

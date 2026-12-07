@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "tolerance.literal.python.adjacent",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```python\n  if ok:\n    run()\n  ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```python\n  if ok:\n    run()\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -56,8 +56,8 @@
     },
     {
       "id": "tolerance.literal.python.blank",
-      "spec": "2.4, 9.8",
-      "source": "- A\n\n  ```python\n  if ok:\n    run()\n  ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n\n  ```python\n  if ok:\n    run()\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -104,8 +104,8 @@
     },
     {
       "id": "tolerance.literal.math.adjacent",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```math\n  if ok:\n    run()\n  ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```math\n  if ok:\n    run()\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -155,8 +155,8 @@
     },
     {
       "id": "tolerance.literal.math.blank",
-      "spec": "2.4, 9.8",
-      "source": "- A\n\n  ```math\n  if ok:\n    run()\n  ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n\n  ```math\n  if ok:\n    run()\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -202,8 +202,8 @@
     },
     {
       "id": "tolerance.literal.deep.python",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  - B\n\n    ```python\n    if ok:\n      run()\n    ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  - B\n\n    ```python\n    if ok:\n      run()\n    ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -270,8 +270,8 @@
     },
     {
       "id": "tolerance.literal.deep.math",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  - B\n\n    ```math\n    if ok:\n      run()\n    ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  - B\n\n    ```math\n    if ok:\n      run()\n    ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -337,8 +337,8 @@
     },
     {
       "id": "tolerance.literal.deep.adjacent",
-      "spec": "2.4, 9.6, 9.8",
-      "source": "- A\n  - B\n    ```python\n    if ok:\n      run()\n    ```\n",
+      "section": "2.4, 9.6, 9.8",
+      "input": "- A\n  - B\n    ```python\n    if ok:\n      run()\n    ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -409,8 +409,8 @@
     },
     {
       "id": "tolerance.literal.spaces-tabs-markers",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```python\n    - literal\n  \tx\n      \n\n  ~~~\n  ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```python\n    - literal\n  \tx\n      \n\n  ~~~\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -461,8 +461,8 @@
     },
     {
       "id": "tolerance.literal.fence-indent-is-not-content-baseline",
-      "spec": "2.4, 9.8",
-      "source": "- A\n   ~~~~math\n   x\n     y\n   ~~~~~\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n   ~~~~math\n   x\n     y\n   ~~~~~\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -512,8 +512,8 @@
     },
     {
       "id": "tolerance.literal.inline-backticks-stay-inline",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```x```\n    text\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```x```\n    text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -573,8 +573,8 @@
     },
     {
       "id": "tolerance.literal.comment-fence-is-not-code",
-      "spec": "2.4.1, 9.8",
-      "source": "1. A\n  <!--\n   - B\n  ```\n    x\n  -->\n",
+      "section": "2.4.1, 9.8",
+      "input": "1. A\n  <!--\n   - B\n  ```\n    x\n  -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -624,8 +624,8 @@
     },
     {
       "id": "tolerance.child.content-column-with-followers",
-      "spec": "9.4, 9.6",
-      "source": "1. A\n   - B\n     continued\n   - D\n",
+      "section": "9.4, 9.6",
+      "input": "1. A\n   - B\n     continued\n   - D\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -712,8 +712,8 @@
     },
     {
       "id": "tolerance.child.canonical-continuation-with-followers",
-      "spec": "9.4, 9.6",
-      "source": "1. A\n  - B\n    continued\n  - D\n",
+      "section": "9.4, 9.6",
+      "input": "1. A\n  - B\n    continued\n  - D\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -796,8 +796,8 @@
     },
     {
       "id": "tolerance.continuation.nested-dash",
-      "spec": "9.6",
-      "source": "- A\n  - B\n    continued\n",
+      "section": "9.6",
+      "input": "- A\n  - B\n    continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -866,8 +866,8 @@
     },
     {
       "id": "tolerance.continuation.nested-content-column",
-      "spec": "9.4, 9.6",
-      "source": "1. A\n   - B\n     continued\n",
+      "section": "9.4, 9.6",
+      "input": "1. A\n   - B\n     continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -940,8 +940,8 @@
     },
     {
       "id": "tolerance.continuation.nested-four",
-      "spec": "9.4, 9.6",
-      "source": "- A\n    - B\n      continued\n",
+      "section": "9.4, 9.6",
+      "input": "- A\n    - B\n      continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1014,8 +1014,8 @@
     },
     {
       "id": "tolerance.continuation.third-level",
-      "spec": "9.6",
-      "source": "- A\n  - B\n    - C\n      continued\n",
+      "section": "9.6",
+      "input": "- A\n  - B\n    - C\n      continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1104,8 +1104,8 @@
     },
     {
       "id": "tolerance.continuation.nested-deeper-than-base",
-      "spec": "9.6",
-      "source": "- A\n  - B\n      continued\n",
+      "section": "9.6",
+      "input": "- A\n  - B\n      continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1178,8 +1178,8 @@
     },
     {
       "id": "tolerance.continuation.nested-two-lines",
-      "spec": "9.6",
-      "source": "- A\n  - B\n    one\n    two\n",
+      "section": "9.6",
+      "input": "- A\n  - B\n    one\n    two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1255,8 +1255,8 @@
     },
     {
       "id": "tolerance.continuation.nested-task",
-      "spec": "9.3.2, 9.6",
-      "source": "- [ ] A\n  - [x] B\n    continued\n",
+      "section": "9.3.2, 9.6",
+      "input": "- [ ] A\n  - [x] B\n    continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1327,8 +1327,8 @@
     },
     {
       "id": "tolerance.continuation.nested-definition",
-      "spec": "9.6, 9.18",
-      "source": ": A\n  : B\n    continued\n",
+      "section": "9.6, 9.18",
+      "input": ": A\n  : B\n    continued\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1397,8 +1397,8 @@
     },
     {
       "id": "tolerance.continuation.below-nested-base-2",
-      "spec": "9.6, 9.9",
-      "source": "- A\n  - B\n  text\n",
+      "section": "9.6, 9.9",
+      "input": "- A\n  - B\n  text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1473,8 +1473,8 @@
     },
     {
       "id": "tolerance.continuation.below-nested-base-3",
-      "spec": "9.6, 9.9",
-      "source": "- A\n  - B\n   text\n",
+      "section": "9.6, 9.9",
+      "input": "- A\n  - B\n   text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1549,8 +1549,8 @@
     },
     {
       "id": "tolerance.continuation.below-content-column-base",
-      "spec": "9.4, 9.6, 9.9",
-      "source": "1. A\n   - B\n    text\n",
+      "section": "9.4, 9.6, 9.9",
+      "input": "1. A\n   - B\n    text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1625,8 +1625,8 @@
     },
     {
       "id": "tolerance.continuation.below-nested-four-base",
-      "spec": "9.4, 9.6, 9.8",
-      "source": "- A\n  - B\n      - C\n     text\n",
+      "section": "9.4, 9.6, 9.8",
+      "input": "- A\n  - B\n      - C\n     text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1721,8 +1721,8 @@
     },
     {
       "id": "tolerance.child.content-column-10",
-      "spec": "9.4",
-      "source": "10. A\n    - B\n",
+      "section": "9.4",
+      "input": "10. A\n    - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1789,8 +1789,8 @@
     },
     {
       "id": "tolerance.child.content-column-100",
-      "spec": "9.4",
-      "source": "100. A\n     - B\n",
+      "section": "9.4",
+      "input": "100. A\n     - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1857,8 +1857,8 @@
     },
     {
       "id": "tolerance.child.content-column-999999999",
-      "spec": "9.4",
-      "source": "999999999. A\n           - B\n",
+      "section": "9.4",
+      "input": "999999999. A\n           - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1925,8 +1925,8 @@
     },
     {
       "id": "tolerance.child.content-column-after-blank",
-      "spec": "9.4, 9.8",
-      "source": "1. A\n\n   - B\n",
+      "section": "9.4, 9.8",
+      "input": "1. A\n\n   - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1992,8 +1992,8 @@
     },
     {
       "id": "tolerance.child.task-content-column",
-      "spec": "9.3.2, 9.4",
-      "source": "1. [x] A\n   - B\n",
+      "section": "9.3.2, 9.4",
+      "input": "1. [x] A\n   - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2060,8 +2060,8 @@
     },
     {
       "id": "tolerance.child.canonical-mixed-precedence",
-      "spec": "9.4",
-      "source": "- A\n  1. B\n    - C\n",
+      "section": "9.4",
+      "input": "- A\n  1. B\n    - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2143,8 +2143,8 @@
     },
     {
       "id": "tolerance.child.canonical-before-content-column",
-      "spec": "9.4",
-      "source": "10. A\n  - B\n    - C\n",
+      "section": "9.4",
+      "input": "10. A\n  - B\n    - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2227,8 +2227,8 @@
     },
     {
       "id": "tolerance.child.unordered-3-invalid",
-      "spec": "9.4, 9.5",
-      "source": "- A\n   - B\n",
+      "section": "9.4, 9.5",
+      "input": "- A\n   - B\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2252,8 +2252,8 @@
     },
     {
       "id": "tolerance.child.unordered-4",
-      "spec": "9.4",
-      "source": "- A\n    - B\n",
+      "section": "9.4",
+      "input": "- A\n    - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2319,8 +2319,8 @@
     },
     {
       "id": "tolerance.child.unordered-5-invalid",
-      "spec": "9.4, 9.5",
-      "source": "- A\n     - B\n",
+      "section": "9.4, 9.5",
+      "input": "- A\n     - B\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2344,8 +2344,8 @@
     },
     {
       "id": "tolerance.child.unordered-6-invalid",
-      "spec": "9.4, 9.5",
-      "source": "- A\n      - B\n",
+      "section": "9.4, 9.5",
+      "input": "- A\n      - B\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2369,8 +2369,8 @@
     },
     {
       "id": "tolerance.child.ordered-4",
-      "spec": "9.4",
-      "source": "1. A\n    - B\n",
+      "section": "9.4",
+      "input": "1. A\n    - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2436,8 +2436,8 @@
     },
     {
       "id": "tolerance.child.ordered-5-invalid",
-      "spec": "9.4, 9.13",
-      "source": "1. A\n     - B\n",
+      "section": "9.4, 9.13",
+      "input": "1. A\n     - B\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2461,8 +2461,8 @@
     },
     {
       "id": "tolerance.child.definition-4",
-      "spec": "9.4, 9.18.3",
-      "source": ": A\n    - B\n",
+      "section": "9.4, 9.18.3",
+      "input": ": A\n    - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2528,8 +2528,8 @@
     },
     {
       "id": "tolerance.child.content-column-then-two",
-      "spec": "9.4",
-      "source": "1. A\n   - B\n  - C\n",
+      "section": "9.4",
+      "input": "1. A\n   - B\n  - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2609,8 +2609,8 @@
     },
     {
       "id": "tolerance.child.two-then-content-column",
-      "spec": "9.4",
-      "source": "1. A\n  - B\n   - C\n",
+      "section": "9.4",
+      "input": "1. A\n  - B\n   - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2690,8 +2690,8 @@
     },
     {
       "id": "tolerance.child.content-column-then-four",
-      "spec": "9.4",
-      "source": "1. A\n   - B\n    - C\n",
+      "section": "9.4",
+      "input": "1. A\n   - B\n    - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2771,8 +2771,8 @@
     },
     {
       "id": "tolerance.child.four-then-two",
-      "spec": "9.4",
-      "source": "- A\n    - B\n  - C\n",
+      "section": "9.4",
+      "input": "- A\n    - B\n  - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2852,8 +2852,8 @@
     },
     {
       "id": "tolerance.child.four-then-six",
-      "spec": "9.4",
-      "source": "- A\n    - B\n      - C\n",
+      "section": "9.4",
+      "input": "- A\n    - B\n      - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2939,8 +2939,8 @@
     },
     {
       "id": "tolerance.child.four-after-paragraph",
-      "spec": "9.4, 9.8",
-      "source": "- A\n  - B\n\n  Para.\n    - C\n",
+      "section": "9.4, 9.8",
+      "input": "- A\n  - B\n\n  Para.\n    - C\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3035,8 +3035,8 @@
     },
     {
       "id": "tolerance.child.task-four",
-      "spec": "9.3.2, 9.4",
-      "source": "- [ ] A\n    - B\n",
+      "section": "9.3.2, 9.4",
+      "input": "- [ ] A\n    - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3103,8 +3103,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-1",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3179,8 +3179,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-2",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n  text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n  text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3255,8 +3255,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-3",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n   text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n   text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3331,8 +3331,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-4",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n    text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n    text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3403,8 +3403,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-5",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n     text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n     text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3479,8 +3479,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n      text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n      text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3555,8 +3555,8 @@
     },
     {
       "id": "tolerance.base.dash.child-2.text-8",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n\n        text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n\n        text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3636,8 +3636,8 @@
     },
     {
       "id": "tolerance.base.dash.text-5",
-      "spec": "9.8, 9.9",
-      "source": "- A\n\n     text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n\n     text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3692,8 +3692,8 @@
     },
     {
       "id": "tolerance.base.dash.text-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n\n      text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n\n      text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3753,8 +3753,8 @@
     },
     {
       "id": "tolerance.base.ordered.text-3",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n\n   text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n\n   text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3809,8 +3809,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3.text-2",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n\n  text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n\n  text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3885,8 +3885,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3.text-3",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n\n   text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n\n   text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3961,8 +3961,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3.text-4",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n\n    text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n\n    text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4037,8 +4037,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3.text-5",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n\n     text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n\n     text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4113,8 +4113,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3.text-7",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n\n       text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n\n       text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4189,8 +4189,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3-then-2.text-3",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n  - C\n\n   text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n  - C\n\n   text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4279,8 +4279,8 @@
     },
     {
       "id": "tolerance.base.ordered-10.child-4.text-2",
-      "spec": "9.8, 9.9",
-      "source": "10. A\n    - B\n\n  text\n",
+      "section": "9.8, 9.9",
+      "input": "10. A\n    - B\n\n  text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4356,8 +4356,8 @@
     },
     {
       "id": "tolerance.base.ordered-10.child-4.text-4",
-      "spec": "9.8, 9.9",
-      "source": "10. A\n    - B\n\n    text\n",
+      "section": "9.8, 9.9",
+      "input": "10. A\n    - B\n\n    text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4433,8 +4433,8 @@
     },
     {
       "id": "tolerance.base.ordered-10.child-4.text-6",
-      "spec": "9.8, 9.9",
-      "source": "10. A\n    - B\n\n      text\n",
+      "section": "9.8, 9.9",
+      "input": "10. A\n    - B\n\n      text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4510,8 +4510,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.text-2",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n  text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n  text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4586,8 +4586,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.text-3",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n   text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n   text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4662,8 +4662,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.text-4",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n    text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n    text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4738,8 +4738,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.text-5",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n     text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n     text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4814,8 +4814,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.text-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n      text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n      text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4890,8 +4890,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.text-8",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n        text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n        text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4966,8 +4966,8 @@
     },
     {
       "id": "tolerance.base.dash.third-level.text-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n    - C\n\n      text\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n    - C\n\n      text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5058,8 +5058,8 @@
     },
     {
       "id": "tolerance.base.dash.third-level.quote-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n    - C\n\n      > q\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n    - C\n\n      > q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5158,8 +5158,8 @@
     },
     {
       "id": "tolerance.base.dash.third-level.fence-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n    - C\n\n      ```\n      code\n      ```\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n    - C\n\n      ```\n      code\n      ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5245,8 +5245,8 @@
     },
     {
       "id": "tolerance.base.dash.third-level.table-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n  - B\n    - C\n\n      | a |\n      | - |\n      | b |\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n  - B\n    - C\n\n      | a |\n      | - |\n      | b |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5368,8 +5368,8 @@
     },
     {
       "id": "tolerance.base.dash.child-4.quote-6",
-      "spec": "9.8, 9.9",
-      "source": "- A\n    - B\n\n      > q\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n    - B\n\n      > q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5452,8 +5452,8 @@
     },
     {
       "id": "tolerance.base.dash.quote-3",
-      "spec": "9.8, 9.9",
-      "source": "- A\n\n   > q\n",
+      "section": "9.8, 9.9",
+      "input": "- A\n\n   > q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5508,8 +5508,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3-then-4.text-6",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n    - C\n\n      text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n    - C\n\n      text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5598,8 +5598,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-3-then-4.text-5",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n   - B\n    - C\n\n     text\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n   - B\n    - C\n\n     text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5688,8 +5688,8 @@
     },
     {
       "id": "tolerance.base.ordered.child-2-then-3.quote-3",
-      "spec": "9.8, 9.9",
-      "source": "1. A\n  - B\n   - C\n\n   > q\n",
+      "section": "9.8, 9.9",
+      "input": "1. A\n  - B\n   - C\n\n   > q\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5778,8 +5778,8 @@
     },
     {
       "id": "tolerance.child.blank-indentation-surplus-advisory",
-      "spec": "9.8, 1.2",
-      "source": "1. A\n\n      B\n",
+      "section": "9.8, 1.2",
+      "input": "1. A\n\n      B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5839,8 +5839,8 @@
     },
     {
       "id": "tolerance.indent.document",
-      "spec": "1.2",
-      "source": "    prose\n",
+      "section": "1.2",
+      "input": "    prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5880,8 +5880,8 @@
     },
     {
       "id": "tolerance.indent.quote",
-      "spec": "1.2, 3.15.3",
-      "source": ">     prose\n",
+      "section": "1.2, 3.15.3",
+      "input": ">     prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5929,8 +5929,8 @@
     },
     {
       "id": "tolerance.indent.quote-three-no-advisory",
-      "spec": "1.2, 3.15.3",
-      "source": ">    prose\n",
+      "section": "1.2, 3.15.3",
+      "input": ">    prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -5973,8 +5973,8 @@
     },
     {
       "id": "tolerance.indent.fenced-container",
-      "spec": "1.2",
-      "source": ":::\n    prose\n:::\n",
+      "section": "1.2",
+      "input": ":::\n    prose\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6022,8 +6022,8 @@
     },
     {
       "id": "tolerance.indent.lined-container",
-      "spec": "1.2",
-      "source": "___\n\n    prose\n___\n",
+      "section": "1.2",
+      "input": "___\n\n    prose\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6071,8 +6071,8 @@
     },
     {
       "id": "tolerance.indent.grid-cell",
-      "spec": "1.2, 2.7.7",
-      "source": ":::\n    prose\n--\nother\n:::\n",
+      "section": "1.2, 2.7.7",
+      "input": ":::\n    prose\n--\nother\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6152,8 +6152,8 @@
     },
     {
       "id": "tolerance.indent.list-fresh-block",
-      "spec": "1.2, 9.8",
-      "source": "- A\n  ```python\n  x\n  ```\n      prose\n",
+      "section": "1.2, 9.8",
+      "input": "- A\n  ```python\n  x\n  ```\n      prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6218,8 +6218,8 @@
     },
     {
       "id": "tolerance.indent.list-quote",
-      "spec": "1.2, 3.15.3, 9.8",
-      "source": "- A\n\n  >     prose\n",
+      "section": "1.2, 3.15.3, 9.8",
+      "input": "- A\n\n  >     prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6287,8 +6287,8 @@
     },
     {
       "id": "tolerance.indent.quote-continuation-no-advisory",
-      "spec": "1.2, 3.15.3",
-      "source": "> A\n>     prose\n",
+      "section": "1.2, 3.15.3",
+      "input": "> A\n>     prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6338,8 +6338,8 @@
     },
     {
       "id": "tolerance.indent.quote-literal-no-advisory",
-      "spec": "1.2, 2.4",
-      "source": "> ```python\n>     prose\n> ```\n",
+      "section": "1.2, 2.4",
+      "input": "> ```python\n>     prose\n> ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6374,8 +6374,8 @@
     },
     {
       "id": "tolerance.quote.adjacent-preserved",
-      "spec": "3.15.2, 9.8",
-      "source": "- A\n   > B\n",
+      "section": "3.15.2, 9.8",
+      "input": "- A\n   > B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6438,8 +6438,8 @@
     },
     {
       "id": "tolerance.quote.blank-preserves-literal",
-      "spec": "3.15.2, 9.8",
-      "source": "- A\n\n   > B\n",
+      "section": "3.15.2, 9.8",
+      "input": "- A\n\n   > B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6494,8 +6494,8 @@
     },
     {
       "id": "tolerance.child.content-column-deep-siblings",
-      "spec": "9.4",
-      "source": "10. A\n    - B\n      - C\n    - D\n",
+      "section": "9.4",
+      "input": "10. A\n    - B\n      - C\n    - D\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6596,8 +6596,8 @@
     },
     {
       "id": "tolerance.literal.unclosed",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```python\n    x\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```python\n    x\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -6621,8 +6621,8 @@
     },
     {
       "id": "tolerance.literal.mismatched-closer",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```math\n    x\n  ~~~\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```math\n    x\n  ~~~\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -6646,8 +6646,8 @@
     },
     {
       "id": "tolerance.literal.extra-info",
-      "spec": "2.4, 9.8",
-      "source": "- A\n  ```python extra\n    x\n  ```\n",
+      "section": "2.4, 9.8",
+      "input": "- A\n  ```python extra\n    x\n  ```\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -6671,8 +6671,8 @@
     },
     {
       "id": "tolerance.literal.content-column-child",
-      "spec": "2.4, 9.8",
-      "source": "1. A\n   - B\n\n     ```python\n     if ok:\n       run()\n     ```\n",
+      "section": "2.4, 9.8",
+      "input": "1. A\n   - B\n\n     ```python\n     if ok:\n       run()\n     ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6743,8 +6743,8 @@
     },
     {
       "id": "tolerance.indent.list-three-no-advisory",
-      "spec": "1.2, 3.15.3, 9.8",
-      "source": "- A\n\n     prose\n",
+      "section": "1.2, 3.15.3, 9.8",
+      "input": "- A\n\n     prose\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6799,12 +6799,9 @@
     },
     {
       "id": "tolerance.tab.paragraph-advisory",
-      "spec": "7.4, 1.2",
-      "source": "\tProse.\n",
+      "section": "7.4, 1.2",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "Prose.\n",
           "diagnostics": [
             {
               "category": "advisory",
@@ -6813,7 +6810,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -6840,8 +6836,8 @@
     },
     {
       "id": "tolerance.tab.after-spaces-advisory",
-      "spec": "7.4, 1.2",
-      "source": "  \tProse.\n",
+      "section": "7.4, 1.2",
+      "input": "  \tProse.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6881,8 +6877,8 @@
     },
     {
       "id": "tolerance.tab.in-quote-advisory",
-      "spec": "7.4, 1.2, 3.15.2",
-      "source": "> \tProse.\n",
+      "section": "7.4, 1.2, 3.15.2",
+      "input": "> \tProse.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6930,8 +6926,8 @@
     },
     {
       "id": "tolerance.tab.continuation-no-advisory",
-      "spec": "7.4, 9.6",
-      "source": "Prose\n\tcontinued.\n",
+      "section": "7.4, 9.6",
+      "input": "Prose\n\tcontinued.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -6973,8 +6969,8 @@
     },
     {
       "id": "tolerance.tab.list-marker-invalid",
-      "spec": "7.4, 9.13",
-      "source": "\t- item\n",
+      "section": "7.4, 9.13",
+      "input": "\t- item\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -6998,8 +6994,8 @@
     },
     {
       "id": "tolerance.tab.inner-tab-no-advisory",
-      "spec": "7.4",
-      "source": "Prose\twith a tab.\n",
+      "section": "7.4",
+      "input": "Prose\twith a tab.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7030,8 +7026,8 @@
     },
     {
       "id": "tolerance.tab.literal-third-level-code",
-      "spec": "2.4, 7.4, 9.8",
-      "source": "- A\n  - B\n    - C\n\n      ```\n      \tx\n      ```\n",
+      "section": "2.4, 7.4, 9.8",
+      "input": "- A\n  - B\n    - C\n\n      ```\n      \tx\n      ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7117,8 +7113,8 @@
     },
     {
       "id": "tolerance.tab.literal-fourth-level-math-marker",
-      "spec": "2.4, 7.4, 9.8",
-      "source": "- A\n  - B\n    - C\n      - D\n\n        ```math\n        \t1. x\n        \t- y\n        ```\n",
+      "section": "2.4, 7.4, 9.8",
+      "input": "- A\n  - B\n    - C\n      - D\n\n        ```math\n        \t1. x\n        \t- y\n        ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7224,8 +7220,8 @@
     },
     {
       "id": "tolerance.tab.third-level-marker-invalid",
-      "spec": "7.4, 9.13",
-      "source": "- A\n  - B\n    - C\n\n      \t- x\n",
+      "section": "7.4, 9.13",
+      "input": "- A\n  - B\n    - C\n\n      \t- x\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -7249,8 +7245,8 @@
     },
     {
       "id": "tolerance.tab.number-paragraph-advisory",
-      "spec": "7.4, 1.2, 9.3.1",
-      "source": "\t2026 report\n",
+      "section": "7.4, 1.2, 9.3.1",
+      "input": "\t2026 report\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7290,8 +7286,8 @@
     },
     {
       "id": "tolerance.tab.emphasis-paragraph-advisory",
-      "spec": "7.4, 1.2",
-      "source": "\t*em*\n",
+      "section": "7.4, 1.2",
+      "input": "\t*em*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7336,8 +7332,8 @@
     },
     {
       "id": "tolerance.tab.list-item-paragraph-advisory",
-      "spec": "7.4, 1.2, 9.8",
-      "source": "- A\n\n  \tProse\n",
+      "section": "7.4, 1.2, 9.8",
+      "input": "- A\n\n  \tProse\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7397,8 +7393,8 @@
     },
     {
       "id": "tolerance.tab.list-item-continuation-no-advisory",
-      "spec": "7.4, 9.6",
-      "source": "- A\n  \t*em*\n",
+      "section": "7.4, 9.6",
+      "input": "- A\n  \t*em*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -7456,8 +7452,8 @@
     },
     {
       "id": "tolerance.tab.ordered-marker-invalid",
-      "spec": "7.4, 9.13",
-      "source": "\t1. item\n",
+      "section": "7.4, 9.13",
+      "input": "\t1. item\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -7481,8 +7477,8 @@
     },
     {
       "id": "tolerance.tab.marker-without-space-invalid",
-      "spec": "7.4, 9.13",
-      "source": "\t-x\n",
+      "section": "7.4, 9.13",
+      "input": "\t-x\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -7506,8 +7502,8 @@
     },
     {
       "id": "tolerance.tab.list-item-marker-invalid",
-      "spec": "7.4, 9.13",
-      "source": "- A\n\n  \t- B\n",
+      "section": "7.4, 9.13",
+      "input": "- A\n\n  \t- B\n",
       "expect": {
         "normal": {
           "valid": false,

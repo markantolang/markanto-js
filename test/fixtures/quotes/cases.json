@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "quote.basic",
-      "spec": "3.2",
-      "source": "> Quote.\n",
+      "section": "3.2",
+      "input": "> Quote.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -42,8 +42,8 @@
     },
     {
       "id": "quote.multiline",
-      "spec": "3.2",
-      "source": "> First line,\n> second line.\n",
+      "section": "3.2",
+      "input": "> First line,\n> second line.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -57,8 +57,8 @@
     },
     {
       "id": "quote.paragraphs",
-      "spec": "3.5",
-      "source": "> First.\n>\n> Second.\n",
+      "section": "3.5",
+      "input": "> First.\n>\n> Second.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -72,8 +72,8 @@
     },
     {
       "id": "quote.depth-two-after-one",
-      "spec": "3.6",
-      "source": "> L1.\n> > L2.\n",
+      "section": "3.6",
+      "input": "> L1.\n> > L2.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -87,8 +87,8 @@
     },
     {
       "id": "quote.depth-jump-invalid",
-      "spec": "3.6",
-      "source": "> L1.\n> > > L3.\n",
+      "section": "3.6",
+      "input": "> L1.\n> > > L3.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -112,8 +112,8 @@
     },
     {
       "id": "quote.starts-depth-two-invalid",
-      "spec": "3.4",
-      "source": "> > L2.\n",
+      "section": "3.4",
+      "input": "> > L2.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -137,8 +137,8 @@
     },
     {
       "id": "quote.compact-normalizes",
-      "spec": "3.15.2",
-      "source": "> Level 1.\n>> Level 2.\n",
+      "section": "3.15.2",
+      "input": "> Level 1.\n>> Level 2.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -157,8 +157,8 @@
     },
     {
       "id": "quote.no-space-normalizes",
-      "spec": "3.15.2",
-      "source": ">Text\n",
+      "section": "3.15.2",
+      "input": ">Text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -177,8 +177,8 @@
     },
     {
       "id": "quote.lazy-continuation-not-quote",
-      "spec": "3.7",
-      "source": "> Quote line.\nContinuation.\n",
+      "section": "3.7",
+      "input": "> Quote line.\nContinuation.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -236,8 +236,8 @@
     },
     {
       "id": "quote.attribution",
-      "spec": "3.17",
-      "source": "> Quote.\n-- Author\n",
+      "section": "3.17",
+      "input": "> Quote.\n-- Author\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -251,8 +251,8 @@
     },
     {
       "id": "quote.attribution-with-id",
-      "spec": "3.22",
-      "source": "> Quote.\n-- Author\n{#quote-1}\n",
+      "section": "3.22",
+      "input": "> Quote.\n-- Author\n{#quote-1}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -266,8 +266,8 @@
     },
     {
       "id": "quote.container-invalid",
-      "spec": "3.10",
-      "source": "> ::: Warning\n> Content.\n> :::\n",
+      "section": "3.10",
+      "input": "> ::: Warning\n> Content.\n> :::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -291,8 +291,8 @@
     },
     {
       "id": "quote.empty-current-depth",
-      "spec": "3.5",
-      "source": "> First.\n>\n> Second.\n",
+      "section": "3.5",
+      "input": "> First.\n>\n> Second.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -306,8 +306,8 @@
     },
     {
       "id": "quote.empty-deeper-invalid",
-      "spec": "3.15.4",
-      "source": "> Text.\n> >\n",
+      "section": "3.15.4",
+      "input": "> Text.\n> >\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -331,8 +331,8 @@
     },
     {
       "id": "quote.code-fence",
-      "spec": "3.10.3",
-      "source": "> ```js\n> x()\n> ```\n",
+      "section": "3.10.3",
+      "input": "> ```js\n> x()\n> ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -346,8 +346,8 @@
     },
     {
       "id": "quote.code-missing-prefix-invalid",
-      "spec": "3.16",
-      "source": "> ```js\nx()\n> ```\n",
+      "section": "3.16",
+      "input": "> ```js\nx()\n> ```\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -371,8 +371,8 @@
     },
     {
       "id": "quote.table",
-      "spec": "3.10.4",
-      "source": "> | A | B |\n> | --- | --- |\n> | 1 | 2 |\n",
+      "section": "3.10.4",
+      "input": "> | A | B |\n> | --- | --- |\n> | 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -386,8 +386,8 @@
     },
     {
       "id": "quote.block-media",
-      "spec": "3.10.5",
-      "source": "> <m video>[Video](film.mp4)</m>\n",
+      "section": "3.10.5",
+      "input": "> <m video>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -401,8 +401,8 @@
     },
     {
       "id": "quote.list",
-      "spec": "3.11",
-      "source": "> - One\n> - Two\n",
+      "section": "3.11",
+      "input": "> - One\n> - Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -416,8 +416,8 @@
     },
     {
       "id": "quote.attribution.markup",
-      "spec": "3.17",
-      "source": "> Quote.\n-- *Author*\n",
+      "section": "3.17",
+      "input": "> Quote.\n-- *Author*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -431,8 +431,8 @@
     },
     {
       "id": "quote.attribution.blank-separated-not-attribution",
-      "spec": "3.17",
-      "source": "> Quote.\n\n-- Author\n",
+      "section": "3.17",
+      "input": "> Quote.\n\n-- Author\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -446,8 +446,8 @@
     },
     {
       "id": "quote.tab-prefix-invalid",
-      "spec": "3.16",
-      "source": ">\tText\n",
+      "section": "3.16",
+      "input": ">\tText\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -471,8 +471,8 @@
     },
     {
       "id": "quotes.inside-grid-cell",
-      "spec": "2.7.7",
-      "source": "::: X\n> Quote.\n--\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n> Quote.\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -549,8 +549,8 @@
     },
     {
       "id": "quotes.list-inside-nested",
-      "spec": "3.11",
-      "source": "> - One\n>   - Two\n",
+      "section": "3.11",
+      "input": "> - One\n>   - Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -618,8 +618,8 @@
     },
     {
       "id": "quotes.paragraph-boundary-by-depth",
-      "spec": "3.8",
-      "source": "> L1.\n> > L2.\n> L1 again.\n",
+      "section": "3.8",
+      "input": "> L1.\n> > L2.\n> L1 again.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -680,8 +680,8 @@
     },
     {
       "id": "quotes.depth-jump-three-invalid",
-      "spec": "3.6",
-      "source": "> L1\n> > > > L4\n",
+      "section": "3.6",
+      "input": "> L1\n> > > > L4\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -705,8 +705,8 @@
     },
     {
       "id": "quotes.depth-jump-two-invalid",
-      "spec": "3.6",
-      "source": "> L1\n> > > L3\n",
+      "section": "3.6",
+      "input": "> L1\n> > > L3\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -730,8 +730,8 @@
     },
     {
       "id": "quotes.attribution.after-depth-two",
-      "spec": "3.17",
-      "source": "> L1\n> > L2\n-- Author\n",
+      "section": "3.17",
+      "input": "> L1\n> > L2\n-- Author\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -786,8 +786,8 @@
     },
     {
       "id": "quotes.depth-decrease-multiple-ok",
-      "spec": "3.6",
-      "source": "> L1\n> > L2\n> > > L3\n> L1 again\n",
+      "section": "3.6",
+      "input": "> L1\n> > L2\n> > > L3\n> L1 again\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -860,8 +860,8 @@
     },
     {
       "id": "quotes.depth-decrease-one-ok",
-      "spec": "3.6",
-      "source": "> L1\n> > L2\n> L1 again\n",
+      "section": "3.6",
+      "input": "> L1\n> > L2\n> L1 again\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -922,8 +922,8 @@
     },
     {
       "id": "quotes.depth-rise-one-at-a-time",
-      "spec": "3.6",
-      "source": "> L1\n> > L2\n> > > L3\n> > > > L4\n",
+      "section": "3.6",
+      "input": "> L1\n> > L2\n> > > L3\n> > > > L4\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -996,8 +996,8 @@
     },
     {
       "id": "quotes.emphasis-inside",
-      "spec": "3.8",
-      "source": "> *em* and **strong**\n",
+      "section": "3.8",
+      "input": "> *em* and **strong**\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1052,8 +1052,8 @@
     },
     {
       "id": "quotes.empty-after-depth-change-ok",
-      "spec": "3.5",
-      "source": "> L1\n> > L2\n> >\n> > L3\n",
+      "section": "3.5",
+      "input": "> L1\n> > L2\n> >\n> > L3\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1114,8 +1114,8 @@
     },
     {
       "id": "quotes.hardbreak-inside",
-      "spec": "3.7",
-      "source": "> line one\\\n> line two\n",
+      "section": "3.7",
+      "input": "> line one\\\n> line two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1159,17 +1159,10 @@
     },
     {
       "id": "quotes.heading-inside",
-      "spec": "3.10.1",
-      "source": "> # Heading\n",
+      "section": "3.10.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "> # Heading\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "> # Heading\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1198,8 +1191,8 @@
     },
     {
       "id": "quotes.hr-inside",
-      "spec": "3.10",
-      "source": "> ---\n",
+      "section": "3.10",
+      "input": "> ---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1230,8 +1223,8 @@
     },
     {
       "id": "quotes.inside-fenced-container",
-      "spec": "2.7",
-      "source": "::: Note\n> Quote.\n:::\n",
+      "section": "2.7",
+      "input": "::: Note\n> Quote.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1276,8 +1269,8 @@
     },
     {
       "id": "quotes.math-inside",
-      "spec": "3.10.3, 14.3",
-      "source": "> ```math\n> x^2\n> ```\n",
+      "section": "3.10.3, 14.3",
+      "input": "> ```math\n> x^2\n> ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1309,8 +1302,8 @@
     },
     {
       "id": "quotes.multi-line-with-depth-return",
-      "spec": "3.13",
-      "source": "> L1\n> > L2\n> > > L3\n> > L2 again\n",
+      "section": "3.13",
+      "input": "> L1\n> > L2\n> > > L3\n> > L2 again\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1383,8 +1376,8 @@
     },
     {
       "id": "quotes.compact-depth-two-normalizes",
-      "spec": "3.15.2",
-      "source": "> L1\n>> L2\n",
+      "section": "3.15.2",
+      "input": "> L1\n>> L2\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1438,8 +1431,8 @@
     },
     {
       "id": "quotes.empty-shallower-after-depth",
-      "spec": "3.5",
-      "source": "> L1\n> > L2\n>\n> > L3\n",
+      "section": "3.5",
+      "input": "> L1\n> > L2\n>\n> > L3\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1505,8 +1498,8 @@
     },
     {
       "id": "quotes.lazy-continuation-not-quote",
-      "spec": "3.7",
-      "source": "> Quote.\nContinuation.\n",
+      "section": "3.7",
+      "input": "> Quote.\nContinuation.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1563,8 +1556,8 @@
     },
     {
       "id": "quotes.lazy.thematic-break-warns",
-      "spec": "3.7, 2.2",
-      "source": "> Quote.\n---\n",
+      "section": "3.7, 2.2",
+      "input": "> Quote.\n---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1615,17 +1608,12 @@
     },
     {
       "id": "quotes.lazy.attribution-no-warning",
-      "spec": "3.7, 3.17",
-      "source": "> Quote.\n-- Author\n",
+      "section": "3.7, 3.17",
       "expect": {
         "normal": {
-          "valid": true,
-          "canonical": "> Quote.\n-- Author\n",
           "diagnostics": []
         },
         "strict": {
-          "valid": true,
-          "canonical": "> Quote.\n-- Author\n",
           "diagnostics": []
         }
       },
@@ -1661,8 +1649,8 @@
     },
     {
       "id": "quotes.lazy.block-id-no-warning",
-      "spec": "3.7, 5.1",
-      "source": "> Quote.\n{#quote}\n",
+      "section": "3.7, 5.1",
+      "input": "> Quote.\n{#quote}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1702,8 +1690,8 @@
     },
     {
       "id": "quotes.lazy.blank-line-no-warning",
-      "spec": "3.7",
-      "source": "> Quote.\n\nAfter.\n",
+      "section": "3.7",
+      "input": "> Quote.\n\nAfter.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1751,8 +1739,8 @@
     },
     {
       "id": "quotes.lazy.fenced-closer-no-warning",
-      "spec": "3.7, 2.7.2",
-      "source": "::: box\n> Quote.\n:::\n",
+      "section": "3.7, 2.7.2",
+      "input": "::: box\n> Quote.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1799,8 +1787,8 @@
     },
     {
       "id": "quotes.lazy.lined-closer-no-warning",
-      "spec": "3.7, 2.7.1",
-      "source": "___\n\n> Quote.\n___\n",
+      "section": "3.7, 2.7.1",
+      "input": "___\n\n> Quote.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1847,8 +1835,8 @@
     },
     {
       "id": "quotes.lazy.grid-marker-no-warning",
-      "spec": "3.7, 2.7.7",
-      "source": ":::\n> Quote.\n--\nCell.\n:::\n",
+      "section": "3.7, 2.7.7",
+      "input": ":::\n> Quote.\n--\nCell.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1927,8 +1915,8 @@
     },
     {
       "id": "quotes.lazy.grid-cell-warns",
-      "spec": "3.7, 2.7.7",
-      "source": ":::\n> Quote.\nText.\n--\nCell.\n:::\n",
+      "section": "3.7, 2.7.7",
+      "input": ":::\n> Quote.\nText.\n--\nCell.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2025,8 +2013,8 @@
     },
     {
       "id": "quotes.lazy.list-item-end-no-warning",
-      "spec": "3.7, 9.9",
-      "source": "- A\n\n  > Quote.\n- B\n",
+      "section": "3.7, 9.9",
+      "input": "- A\n\n  > Quote.\n- B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2099,8 +2087,8 @@
     },
     {
       "id": "quotes.lazy.list-item-warns",
-      "spec": "3.7, 9.8",
-      "source": "- A\n\n  > Quote.\n  Text.\n",
+      "section": "3.7, 9.8",
+      "input": "- A\n\n  > Quote.\n  Text.\n",
       "expect": {
         "normal": {
           "valid": true,

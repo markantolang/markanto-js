@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "footnote.basic",
-      "spec": "11.2",
-      "source": "Text.[^1]\n\n[^1]: Note.\n",
+      "section": "11.2",
+      "input": "Text.[^1]\n\n[^1]: Note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -49,8 +49,8 @@
     },
     {
       "id": "footnote.descriptive",
-      "spec": "11.2",
-      "source": "Text.[^source]\n\n[^source]: Note.\n",
+      "section": "11.2",
+      "input": "Text.[^source]\n\n[^source]: Note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -64,8 +64,8 @@
     },
     {
       "id": "footnote.missing-definition-invalid",
-      "spec": "11.3",
-      "source": "Text.[^missing]\n",
+      "section": "11.3",
+      "input": "Text.[^missing]\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -89,8 +89,8 @@
     },
     {
       "id": "footnote.unused-definition-warning",
-      "spec": "11.3",
-      "source": "Text.\n\n[^unused]: Note.\n",
+      "section": "11.3",
+      "input": "Text.\n\n[^unused]: Note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -116,8 +116,8 @@
     },
     {
       "id": "footnote.definition-order-normalizes",
-      "spec": "11.7",
-      "source": "A.[^b] B.[^a]\n\n[^a]: A.\n[^b]: B.\n",
+      "section": "11.7",
+      "input": "A.[^b] B.[^a]\n\n[^a]: A.\n[^b]: B.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -136,8 +136,8 @@
     },
     {
       "id": "footnote.identifier-case-sensitive",
-      "spec": "11.3",
-      "source": "A.[^A]\n\n[^a]: lower.\n",
+      "section": "11.3",
+      "input": "A.[^A]\n\n[^a]: lower.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -169,8 +169,8 @@
     },
     {
       "id": "footnote.repeated-reference",
-      "spec": "11.3",
-      "source": "A[^x] and B[^x].\n\n[^x]: Note.\n",
+      "section": "11.3",
+      "input": "A[^x] and B[^x].\n\n[^x]: Note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -184,8 +184,8 @@
     },
     {
       "id": "footnote.inline-markup",
-      "spec": "11.3",
-      "source": "A[^x].\n\n[^x]: *Em* and `code`.\n",
+      "section": "11.3",
+      "input": "A[^x].\n\n[^x]: *Em* and `code`.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -199,8 +199,8 @@
     },
     {
       "id": "footnote.nested-reference-invalid",
-      "spec": "11.3",
-      "source": "A[^x].\n\n[^x]: Nested[^y].\n[^y]: Other.\n",
+      "section": "11.3",
+      "input": "A[^x].\n\n[^x]: Nested[^y].\n[^y]: Other.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -224,8 +224,8 @@
     },
     {
       "id": "footnote.definition-after-paragraph-moves-end",
-      "spec": "11.3",
-      "source": "First[^x].\n[^x]: Note.\n\nSecond.\n",
+      "section": "11.3",
+      "input": "First[^x].\n[^x]: Note.\n\nSecond.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -244,8 +244,8 @@
     },
     {
       "id": "footnote.in-quote-reference",
-      "spec": "11.3",
-      "source": "> Quote[^x].\n\n[^x]: Note.\n",
+      "section": "11.3",
+      "input": "> Quote[^x].\n\n[^x]: Note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -259,8 +259,8 @@
     },
     {
       "id": "footnote.in-fenced-container-reference",
-      "spec": "11.3",
-      "source": "::: Note\nText[^x].\n:::\n\n[^x]: Note.\n",
+      "section": "11.3",
+      "input": "::: Note\nText[^x].\n:::\n\n[^x]: Note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -274,8 +274,8 @@
     },
     {
       "id": "footnote.duplicate-definition-invalid",
-      "spec": "11.3",
-      "source": "Text.[^x]\n\n[^x]: First.\n[^x]: Second.\n",
+      "section": "11.3",
+      "input": "Text.[^x]\n\n[^x]: First.\n[^x]: Second.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -299,8 +299,8 @@
     },
     {
       "id": "footnote.unused-ascii-order-normalizes",
-      "spec": "11.7",
-      "source": "Text.\n\n[^a]: lower.\n[^_]: underscore.\n[^A]: upper.\n[^0]: digit.\n[^-]: dash.\n",
+      "section": "11.7",
+      "input": "Text.\n\n[^a]: lower.\n[^_]: underscore.\n[^A]: upper.\n[^0]: digit.\n[^-]: dash.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -407,8 +407,8 @@
     },
     {
       "id": "footnote.definition.block-id",
-      "spec": "5.1",
-      "source": "Ref.[^a]\n\n[^a]: A note.\n{#fn-a}\n",
+      "section": "5.1",
+      "input": "Ref.[^a]\n\n[^a]: A note.\n{#fn-a}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -453,8 +453,8 @@
     },
     {
       "id": "footnote.definition.block-id-after-blank-invalid",
-      "spec": "5.1",
-      "source": "Ref.[^a]\n\n[^a]: A note.\n\n{#fn-a}\n",
+      "section": "5.1",
+      "input": "Ref.[^a]\n\n[^a]: A note.\n\n{#fn-a}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -478,8 +478,8 @@
     },
     {
       "id": "footnotes.order.mixed-referenced-unused",
-      "spec": "11.7",
-      "source": "X[^y]\n\n[^z]: unused.\n[^y]: used.\n",
+      "section": "11.7",
+      "input": "X[^y]\n\n[^z]: unused.\n[^y]: used.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -544,8 +544,8 @@
     },
     {
       "id": "footnotes.definition.inside-grid-cell",
-      "spec": "11.2",
-      "source": "::: X\n[^a]: cell\n--\nB\n:::\n\nText[^a].\n",
+      "section": "11.2",
+      "input": "::: X\n[^a]: cell\n--\nB\n:::\n\nText[^a].\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -569,8 +569,8 @@
     },
     {
       "id": "footnotes.definition.escaped-prefix-literal",
-      "spec": "11.2",
-      "source": "\\[^a]: literal\n",
+      "section": "11.2",
+      "input": "\\[^a]: literal\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -604,8 +604,8 @@
     },
     {
       "id": "footnotes.definition.nested-sup-literal",
-      "spec": "11.3",
-      "source": "Ref.[^a]\n\n[^a]: Has ^sup^ inside.\n",
+      "section": "11.3",
+      "input": "Ref.[^a]\n\n[^a]: Has ^sup^ inside.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -657,8 +657,8 @@
     },
     {
       "id": "footnotes.reference.adjacent-unclosed-caret",
-      "spec": "11.4",
-      "source": "Text[^a] and then ^b^\n\n[^a]: note.\n",
+      "section": "11.4",
+      "input": "Text[^a] and then ^b^\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -710,8 +710,8 @@
     },
     {
       "id": "footnotes.reference.escaped-bracket-literal",
-      "spec": "11.2",
-      "source": "Text\\[^a]\n\n[^a]: note.\n",
+      "section": "11.2",
+      "input": "Text\\[^a]\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -762,8 +762,8 @@
     },
     {
       "id": "footnotes.reference.escaped-caret-literal",
-      "spec": "11.2",
-      "source": "Text[^\\^x]\n\n[^x]: note.\n",
+      "section": "11.2",
+      "input": "Text[^\\^x]\n\n[^x]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -823,8 +823,8 @@
     },
     {
       "id": "footnotes.reference.inside-heading",
-      "spec": "11.3",
-      "source": "# Heading[^a]\n\n[^a]: note.\n",
+      "section": "11.3",
+      "input": "# Heading[^a]\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -869,8 +869,8 @@
     },
     {
       "id": "footnotes.reference.inside-table-cell",
-      "spec": "11.3",
-      "source": "| A[^a] | B |\n| --- | --- |\n| 1 | 2 |\n\n[^a]: note.\n",
+      "section": "11.3",
+      "input": "| A[^a] | B |\n| --- | --- |\n| 1 | 2 |\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -960,8 +960,8 @@
     },
     {
       "id": "footnotes.reference.two-adjacent-references",
-      "spec": "11.3",
-      "source": "Text[^a][^b]\n\n[^a]: A.\n[^b]: B.\n",
+      "section": "11.3",
+      "input": "Text[^a][^b]\n\n[^a]: A.\n[^b]: B.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1019,8 +1019,8 @@
     },
     {
       "id": "footnotes.definition.adjacent-paragraph-reference",
-      "spec": "11.3",
-      "source": "Text[^a].\n[^a]: note.\n\nMore text.\n",
+      "section": "11.3",
+      "input": "Text[^a].\n[^a]: note.\n\nMore text.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1082,8 +1082,8 @@
     },
     {
       "id": "footnotes.order.referenced-first",
-      "spec": "11.7",
-      "source": "B[^b] A[^a]\n\n[^a]: A.\n[^b]: B.\n",
+      "section": "11.7",
+      "input": "B[^b] A[^a]\n\n[^a]: A.\n[^b]: B.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1150,8 +1150,8 @@
     },
     {
       "id": "footnotes.order.unused-ascii",
-      "spec": "11.7",
-      "source": "Text.\n\n[^z]: z.\n[^a]: a.\n",
+      "section": "11.7",
+      "input": "Text.\n\n[^z]: z.\n[^a]: a.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1216,8 +1216,8 @@
     },
     {
       "id": "footnotes.reference.escaped-caret-in-id-literal",
-      "spec": "11.2",
-      "source": "Text[^a\\]b]\n\n[^a]: note.\n",
+      "section": "11.2",
+      "input": "Text[^a\\]b]\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1268,8 +1268,8 @@
     },
     {
       "id": "footnotes.definition.content-leading-space-normalize",
-      "spec": "11.2",
-      "source": "[^a]:  leading\n",
+      "section": "11.2",
+      "input": "[^a]:  leading\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1310,8 +1310,8 @@
     },
     {
       "id": "footnotes.definition.nested-reference-invalid",
-      "spec": "11.3",
-      "source": "Ref.[^a]\n\n[^a]: Nested[^b].\n[^b]: Other.\n",
+      "section": "11.3",
+      "input": "Ref.[^a]\n\n[^a]: Nested[^b].\n[^b]: Other.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1335,8 +1335,8 @@
     },
     {
       "id": "footnotes.definition.block-id",
-      "spec": "5.1",
-      "source": "Ref[^a]\n\n[^a]: note.\n{#fn}\n",
+      "section": "5.1",
+      "input": "Ref[^a]\n\n[^a]: note.\n{#fn}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1381,8 +1381,8 @@
     },
     {
       "id": "footnotes.definition.duplicate-uppercase-distinct",
-      "spec": "11.3",
-      "source": "Text[^A]\n\n[^A]: Upper.\n[^a]: Lower.\n",
+      "section": "11.3",
+      "input": "Text[^A]\n\n[^A]: Upper.\n[^a]: Lower.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1448,8 +1448,8 @@
     },
     {
       "id": "footnotes.in-container-reference",
-      "spec": "11.3",
-      "source": "::: Note\nText[^a].\n:::\n\n[^a]: note.\n",
+      "section": "11.3",
+      "input": "::: Note\nText[^a].\n:::\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1505,8 +1505,8 @@
     },
     {
       "id": "footnotes.in-list-reference",
-      "spec": "11.3",
-      "source": "- Item[^a]\n\n[^a]: note.\n",
+      "section": "11.3",
+      "input": "- Item[^a]\n\n[^a]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1561,8 +1561,8 @@
     },
     {
       "id": "footnotes.reference.after-exclamation",
-      "spec": "10.5.1",
-      "source": "x ![^n] y\n\n[^n]: note\n",
+      "section": "10.5.1",
+      "input": "x ![^n] y\n\n[^n]: note\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1610,8 +1610,8 @@
     },
     {
       "id": "footnote.definition-like.content",
-      "spec": "10.5, 10.8",
-      "source": "x[^n]\n\n[^n]: [a]: b\n",
+      "section": "10.5, 10.8",
+      "input": "x[^n]\n\n[^n]: [a]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1666,8 +1666,8 @@
     },
     {
       "id": "footnote.definition-like.literal-note-in-content",
-      "spec": "10.8",
-      "source": "x[^n]\n\n[^n]: [\\^n]: b\n",
+      "section": "10.8",
+      "input": "x[^n]\n\n[^n]: [\\^n]: b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1722,8 +1722,8 @@
     },
     {
       "id": "footnote.definition-like.two-closes",
-      "spec": "10.5, 10.8",
-      "source": "x[^n]\n\n[^n]: [a]: b]: c\n",
+      "section": "10.5, 10.8",
+      "input": "x[^n]\n\n[^n]: [a]: b]: c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1778,8 +1778,8 @@
     },
     {
       "id": "footnote.definition-like.three-closes",
-      "spec": "10.5, 10.8",
-      "source": "x[^n]\n\n[^n]: [a]: b]: c]: d\n",
+      "section": "10.5, 10.8",
+      "input": "x[^n]\n\n[^n]: [a]: b]: c]: d\n",
       "expect": {
         "normal": {
           "valid": true,

@@ -22,7 +22,7 @@ and failure reports documented in `docs/CONFORMANCE.md`. The examples stand
 alone for other implementations. For readers who also want the reference
 snapshots, publish the matching records or identify their immutable revision.
 
-Section 7.3.1 indexes collisions and ties each row to local examples by id.
+Section 7.3.1 indexes collisions and ties each row to examples in the draft by id.
 Its opening sentence assigns decisions to the cited sections. The postfix
 row cites §5.1 for block-ID placement, and the tilde row cites §§2.4, 10.11
 and 15.1 for fence recognition, the unclosed-fence error and block priority.
@@ -70,6 +70,6 @@ Update these version references in `spec.md` at publication.
 - Line 117 labels the §1.2 column “Markanto 0.3.2”. Use the release version above
   the encoding row.
 
-In markanto-js, set the runner's `specification` URL in
-`test/helpers/run-examples.ts` to the released vendored file before removing
+In markanto-js, point the corpus loader in
+`test/helpers/corpus.ts` to the released vendored file before removing
 the prototype directory.

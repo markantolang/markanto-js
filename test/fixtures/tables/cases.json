@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "table.basic",
-      "spec": "12.2",
-      "source": "| A | B |\n| --- | --- |\n| 1 | 2 |\n",
+      "section": "12.2",
+      "input": "| A | B |\n| --- | --- |\n| 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -80,8 +80,8 @@
     },
     {
       "id": "table.alignment",
-      "spec": "12.2",
-      "source": "| L | C | R |\n| :--- | :---: | ---: |\n| a | b | c |\n",
+      "section": "12.2",
+      "input": "| L | C | R |\n| :--- | :---: | ---: |\n| a | b | c |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -95,8 +95,8 @@
     },
     {
       "id": "table.padding-normalizes",
-      "spec": "12.4",
-      "source": "| Name  | Value |\n|-------|------:|\n| Width | 100   |\n",
+      "section": "12.4",
+      "input": "| Name  | Value |\n|-------|------:|\n| Width | 100   |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -115,8 +115,8 @@
     },
     {
       "id": "table.no-outer-pipes-normalizes",
-      "spec": "12.3",
-      "source": "A | B\n--- | ---\n1 | 2\n",
+      "section": "12.3",
+      "input": "A | B\n--- | ---\n1 | 2\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -135,8 +135,8 @@
     },
     {
       "id": "table.mismatched-columns-invalid",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| 1 | 2 | 3 |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| 1 | 2 | 3 |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -160,8 +160,8 @@
     },
     {
       "id": "table.missing-separator-not-table",
-      "spec": "12.3",
-      "source": "| A | B |\n| 1 | 2 |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -176,8 +176,8 @@
     },
     {
       "id": "table.align-left",
-      "spec": "12.4",
-      "source": "| A |\n| :--- |\n| x |\n",
+      "section": "12.4",
+      "input": "| A |\n| :--- |\n| x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -191,8 +191,8 @@
     },
     {
       "id": "table.align-center",
-      "spec": "12.4",
-      "source": "| A |\n| :---: |\n| x |\n",
+      "section": "12.4",
+      "input": "| A |\n| :---: |\n| x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -206,8 +206,8 @@
     },
     {
       "id": "table.align-right",
-      "spec": "12.4",
-      "source": "| A |\n| ---: |\n| x |\n",
+      "section": "12.4",
+      "input": "| A |\n| ---: |\n| x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -221,8 +221,8 @@
     },
     {
       "id": "table.inline-markup",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| *x* | **y** |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| *x* | **y** |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -236,8 +236,8 @@
     },
     {
       "id": "table.direct-link-pipe-splits-body",
-      "spec": "12.5",
-      "source": "| Link | Value |\n| --- | --- |\n| [x](https://example.org/a|b) | y |\n",
+      "section": "12.5",
+      "input": "| Link | Value |\n| --- | --- |\n| [x](https://example.org/a|b) | y |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -261,8 +261,8 @@
     },
     {
       "id": "table.header-only",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -276,8 +276,8 @@
     },
     {
       "id": "table.empty-cell",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n|  | x |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n|  | x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -291,8 +291,8 @@
     },
     {
       "id": "table.with-id",
-      "spec": "5.1",
-      "source": "| A |\n| --- |\n| x |\n{#table}\n",
+      "section": "5.1",
+      "input": "| A |\n| --- |\n| x |\n{#table}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -306,8 +306,8 @@
     },
     {
       "id": "table.followed-heading-without-blank",
-      "spec": "12.3",
-      "source": "| A |\n| --- |\n| x |\n# Next\n",
+      "section": "12.3",
+      "input": "| A |\n| --- |\n| x |\n# Next\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -326,8 +326,8 @@
     },
     {
       "id": "table.short-body-row-invalid",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| 1 |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| 1 |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -351,8 +351,8 @@
     },
     {
       "id": "table.inline-code-cut-in-body",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `x|y` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `x|y` | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -376,8 +376,8 @@
     },
     {
       "id": "table.escaped-pipe-literal",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| x\\|y | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| x\\|y | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -391,8 +391,8 @@
     },
     {
       "id": "table.angle-marker-literal",
-      "spec": "12.3",
-      "source": "| A | < | B |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n",
+      "section": "12.3",
+      "input": "| A | < | B |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -407,8 +407,8 @@
     },
     {
       "id": "table.caret-marker-literal",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| 1 | 2 |\n| ^ | 3 |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| 1 | 2 |\n| ^ | 3 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -423,8 +423,8 @@
     },
     {
       "id": "table.span-shaped-markers-literal",
-      "spec": "12.3",
-      "source": "| A | B | C |\n| --- | --- | --- |\n| x | < | y |\n| ^ | ^ | z |\n",
+      "section": "12.3",
+      "input": "| A | B | C |\n| --- | --- | --- |\n| x | < | y |\n| ^ | ^ | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -551,8 +551,8 @@
     },
     {
       "id": "table.markers-inline-code-literal",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `^` | `<` |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `^` | `<` |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -567,8 +567,8 @@
     },
     {
       "id": "table.caret-first-body-literal",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| ^ | x |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| ^ | x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -583,8 +583,8 @@
     },
     {
       "id": "table.angle-first-column-literal",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| < | x |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| < | x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -599,8 +599,8 @@
     },
     {
       "id": "table.nonrectangular-looking-markers-literal",
-      "spec": "12.3",
-      "source": "| A | B | C |\n| --- | --- | --- |\n| x | < | y |\n| ^ | z | w |\n",
+      "section": "12.3",
+      "input": "| A | B | C |\n| --- | --- | --- |\n| x | < | y |\n| ^ | z | w |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -615,8 +615,8 @@
     },
     {
       "id": "table.caret-row-literal",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| x | y |\n| ^ | ^ |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| x | y |\n| ^ | ^ |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -631,8 +631,8 @@
     },
     {
       "id": "table.candidate-does-not-override-list-opener",
-      "spec": "12.3",
-      "source": "- A | B\n--- | ---\n",
+      "section": "12.3",
+      "input": "- A | B\n--- | ---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -652,8 +652,8 @@
     },
     {
       "id": "table.cell-unclosed-emphasis-literal",
-      "spec": "12.2",
-      "source": "| *oops | x |\n| --- | --- |\n",
+      "section": "12.2",
+      "input": "| *oops | x |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -672,8 +672,8 @@
     },
     {
       "id": "table.cell-unclosed-emphasis-body-literal",
-      "spec": "12.2",
-      "source": "| a | b |\n| --- | --- |\n| c | *oops |\n",
+      "section": "12.2",
+      "input": "| a | b |\n| --- | --- |\n| c | *oops |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -692,8 +692,8 @@
     },
     {
       "id": "table.pipe-inside-link-splits-header",
-      "spec": "12.3",
-      "source": "| [t](/x?a|b) | y |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| [t](/x?a|b) | y |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -717,8 +717,8 @@
     },
     {
       "id": "table.quoted-attribute-escaped-pipe",
-      "spec": "12.3",
-      "source": "| <m data-x=\"</m>\\|x\">z</m> | y |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| <m data-x=\"</m>\\|x\">z</m> | y |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -779,8 +779,8 @@
     },
     {
       "id": "table.duplicate-id-invalid",
-      "spec": "6.1, 12.3",
-      "source": "| A |\n| --- |\n{#same}\n\n| B |\n| --- |\n{#same}\n",
+      "section": "6.1, 12.3",
+      "input": "| A |\n| --- |\n{#same}\n\n| B |\n| --- |\n{#same}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -805,8 +805,8 @@
     },
     {
       "id": "tables.delimiter.cut-autolink",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <https://x.org/a|b> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <https://x.org/a|b> | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -830,17 +830,10 @@
     },
     {
       "id": "tables.delimiter.escaped-pipe-in-code",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n",
+      "section": "12.3",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "| A | B |\n| --- | --- |\n| `a\\|b` | z |\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -906,8 +899,8 @@
     },
     {
       "id": "tables.delimiter.escaped-pipe-in-image",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -988,8 +981,8 @@
     },
     {
       "id": "tables.delimiter.escaped-pipe-in-quoted-attribute",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <m data-x=\"a\\|b\">t</m> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <m data-x=\"a\\|b\">t</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1079,8 +1072,8 @@
     },
     {
       "id": "tables.cell.escaped-autolink-pipe",
-      "spec": "12.3",
-      "source": "| <https://x.org/a\\|b> | y |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| <https://x.org/a\\|b> | y |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1132,8 +1125,8 @@
     },
     {
       "id": "tables.cell.inline-image",
-      "spec": "12.3",
-      "source": "| ![alt](i.png) | b |\n| --- | --- |\n| 1 | 2 |\n",
+      "section": "12.3",
+      "input": "| ![alt](i.png) | b |\n| --- | --- |\n| 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1214,8 +1207,8 @@
     },
     {
       "id": "tables.cell.star-escaped-literal",
-      "spec": "12.3",
-      "source": "| \\*x* | y |\n| --- | --- |\n| 1 | 2 |\n",
+      "section": "12.3",
+      "input": "| \\*x* | y |\n| --- | --- |\n| 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1290,8 +1283,8 @@
     },
     {
       "id": "tables.context.container-table",
-      "spec": "2.7",
-      "source": "::: Note\n| A |\n| --- |\n| x |\n:::\n",
+      "section": "2.7",
+      "input": "::: Note\n| A |\n| --- |\n| x |\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1355,17 +1348,10 @@
     },
     {
       "id": "tables.context.list-table",
-      "spec": "9.8",
-      "source": "- Data:\n\n  | A | B |\n  | --- | --- |\n  | 1 | 2 |\n",
+      "section": "9.8",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "- Data:\n\n  | A | B |\n  | --- | --- |\n  | 1 | 2 |\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "- Data:\n\n  | A | B |\n  | --- | --- |\n  | 1 | 2 |\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1451,8 +1437,8 @@
     },
     {
       "id": "tables.context.quote-table",
-      "spec": "3.10.4",
-      "source": "> | A | B |\n> | --- | --- |\n> | 1 | 2 |\n",
+      "section": "3.10.4",
+      "input": "> | A | B |\n> | --- | --- |\n> | 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1535,8 +1521,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-code",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `\\|` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `\\|` | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1611,8 +1597,8 @@
     },
     {
       "id": "tables.delimiter.escaped-pipe-in-link-title",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| [x](a \"ti\\|tle\") | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| [x](a \"ti\\|tle\") | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1694,8 +1680,8 @@
     },
     {
       "id": "tables.cell.escaped-backslash-in-cell",
-      "spec": "12.3",
-      "source": "| a\\\\b | c |\n| --- | --- |\n| 1 | 2 |\n",
+      "section": "12.3",
+      "input": "| a\\\\b | c |\n| --- | --- |\n| 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1775,8 +1761,8 @@
     },
     {
       "id": "tables.context.after-heading",
-      "spec": "12.3",
-      "source": "# Heading\n| A |\n| --- |\n| x |\n",
+      "section": "12.3",
+      "input": "# Heading\n| A |\n| --- |\n| x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1847,8 +1833,8 @@
     },
     {
       "id": "tables.context.after-hr-no-blank",
-      "spec": "12.3",
-      "source": "---\n| A |\n| --- |\n| x |\n",
+      "section": "12.3",
+      "input": "---\n| A |\n| --- |\n| x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1912,8 +1898,8 @@
     },
     {
       "id": "tables.context.after-paragraph-no-blank",
-      "spec": "2.5, 12.3",
-      "source": "Text.\n| A |\n| --- |\n| x |\n",
+      "section": "2.5, 12.3",
+      "input": "Text.\n| A |\n| --- |\n| x |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1983,8 +1969,8 @@
     },
     {
       "id": "tables.context.followed-by-hr",
-      "spec": "12.3",
-      "source": "| A |\n| --- |\n| x |\n---\n",
+      "section": "12.3",
+      "input": "| A |\n| --- |\n| x |\n---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2048,8 +2034,8 @@
     },
     {
       "id": "tables.context.followed-by-paragraph",
-      "spec": "12.3",
-      "source": "| A |\n| --- |\n| x |\nText.\n",
+      "section": "12.3",
+      "input": "| A |\n| --- |\n| x |\nText.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2119,8 +2105,8 @@
     },
     {
       "id": "tables.separator.mixed-edge-pipes",
-      "spec": "12.3",
-      "source": "| A | B\n| --- | ---\n| 1 | 2\n",
+      "section": "12.3",
+      "input": "| A | B\n| --- | ---\n| 1 | 2\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2200,8 +2186,8 @@
     },
     {
       "id": "tables.delimiter.double-pipe-empty-cell",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| a || b |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| a || b |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2225,8 +2211,8 @@
     },
     {
       "id": "tables.rows.header-more-cells-invalid",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2251,8 +2237,8 @@
     },
     {
       "id": "tables.rows.separator-more-cells-invalid",
-      "spec": "12.3",
-      "source": "| A |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| A |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2277,8 +2263,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-math",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| $`x\\|y`$ | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| $`x\\|y`$ | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2292,8 +2278,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-autolink",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <https://x.org/a\\|b> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <https://x.org/a\\|b> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2307,8 +2293,8 @@
     },
     {
       "id": "tables.delimiter.double-backslash-pipe-in-code",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `a\\\\|b` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `a\\\\|b` | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2332,8 +2318,8 @@
     },
     {
       "id": "tables.cell.backslash-pipe-outside-table-stays",
-      "spec": "12.3",
-      "source": "`a\\|b`\n",
+      "section": "12.3",
+      "input": "`a\\|b`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2347,8 +2333,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-wrapped-image-alt-code",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <m data-size=50%>![`a\\|b`](i.png)</m> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <m data-size=50%>![`a\\|b`](i.png)</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2434,8 +2420,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-download-label-math",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <m download>[$`a\\|b`$](x.zip)</m> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <m download>[$`a\\|b`$](x.zip)</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2517,8 +2503,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-metadata-span",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <m lang=de>t\\|u</m> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <m lang=de>t\\|u</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2601,8 +2587,8 @@
     },
     {
       "id": "tables.delimiter.cut-metadata-span",
-      "spec": "12.4",
-      "source": "| A | B |\n| --- | --- |\n| <m lang=de>t|u</m> | z |\n",
+      "section": "12.4",
+      "input": "| A | B |\n| --- | --- |\n| <m lang=de>t|u</m> | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2626,8 +2612,8 @@
     },
     {
       "id": "tables.cell.escaped-pipe-in-bare-attribute",
-      "spec": "12.4",
-      "source": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n",
+      "section": "12.4",
+      "input": "| A | B |\n| --- | --- |\n| <m data-x=a\\|b>t</m> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2712,8 +2698,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-sup",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| x^a\\|b^ | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| x^a\\|b^ | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2792,8 +2778,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-sub",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| H~a\\|b~ | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| H~a\\|b~ | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2872,8 +2858,8 @@
     },
     {
       "id": "tables.delimiter.raw-pipe-in-sup-splits",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| x^a|b^ | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| x^a|b^ | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2897,8 +2883,8 @@
     },
     {
       "id": "tables.delimiter.sup-backslash-value-before-pipe",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| x^a\\\\\\|b^ | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| x^a\\\\\\|b^ | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2922,8 +2908,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-at-code-start",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `\\|a` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `\\|a` | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2998,8 +2984,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-at-code-end",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `a\\|` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `a\\|` | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3074,8 +3060,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-only-code",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| `\\|` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| `\\|` | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3150,8 +3136,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-longer-code-run",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| ``a`\\|b`` | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| ``a`\\|b`` | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3226,8 +3212,8 @@
     },
     {
       "id": "tables.delimiter.cut-code",
-      "spec": "12.4",
-      "source": "| A | B |\n| --- | --- |\n| `a|b` | z |\n",
+      "section": "12.4",
+      "input": "| A | B |\n| --- | --- |\n| `a|b` | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3251,8 +3237,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-at-autolink-end",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| <https://x.org/\\|> | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| <https://x.org/\\|> | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3328,8 +3314,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-link-destination-title",
-      "spec": "12.4",
-      "source": "| A | B |\n| --- | --- |\n| [x](a\\|b \"c\\|d\") | z |\n",
+      "section": "12.4",
+      "input": "| A | B |\n| --- | --- |\n| [x](a\\|b \"c\\|d\") | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3411,8 +3397,8 @@
     },
     {
       "id": "tables.delimiter.raw-pipe-in-link-destination-splits",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| [x](a|b) | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| [x](a|b) | z |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3436,8 +3422,8 @@
     },
     {
       "id": "tables.delimiter.backslash-pipe-in-image-alt",
-      "spec": "12.3",
-      "source": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n",
+      "section": "12.3",
+      "input": "| A | B |\n| --- | --- |\n| ![a\\|b](i.png) | z |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3518,8 +3504,8 @@
     },
     {
       "id": "table.escape.independent-cell-close",
-      "spec": "10.8",
-      "source": "| [ | \\](u) |\n| --- | --- |\n",
+      "section": "10.8",
+      "input": "| [ | \\](u) |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3575,17 +3561,10 @@
     },
     {
       "id": "table.delimiter.before-label-pairing",
-      "spec": "12.3",
-      "source": "| [a | b](u) |\n| --- | --- |\n",
+      "section": "12.3",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "| [a | b](u) |\n| --- | --- |\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "| [a | b](u) |\n| --- | --- |\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -3627,8 +3606,8 @@
     },
     {
       "id": "table.delimiter.before-bare-url",
-      "spec": "12.3",
-      "source": "| https://x.org/a|b |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| https://x.org/a|b |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3685,8 +3664,8 @@
     },
     {
       "id": "table.delimiter.bare-url-between-brackets",
-      "spec": "12.3",
-      "source": "| [ | https://x.org/a[ | ](u) |\n| --- | --- | --- |\n",
+      "section": "12.3",
+      "input": "| [ | https://x.org/a[ | ](u) |\n| --- | --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3753,8 +3732,8 @@
     },
     {
       "id": "table.delimiter.bare-url-column-count",
-      "spec": "12.3",
-      "source": "| [ | https://x.org/a[ | ](u) |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| [ | https://x.org/a[ | ](u) |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3778,8 +3757,8 @@
     },
     {
       "id": "table.delimiter.scripts-between-brackets",
-      "spec": "12.3",
-      "source": "| \\[ | ^]^a^[^ | ~](u)~ |\n| --- | --- | --- |\n",
+      "section": "12.3",
+      "input": "| \\[ | ^]^a^[^ | ~](u)~ |\n| --- | --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3853,8 +3832,8 @@
     },
     {
       "id": "table.delimiter.emphasis-scripts-and-link",
-      "spec": "12.3",
-      "source": "| \\[ | *^]^~](u)~*^[^(u) | [\\^n]~](u)~[\\[a\\](u)](v) |\n| --- | --- | --- |\n",
+      "section": "12.3",
+      "input": "| \\[ | *^]^~](u)~*^[^(u) | [\\^n]~](u)~[\\[a\\](u)](v) |\n| --- | --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3951,8 +3930,8 @@
     },
     {
       "id": "table.delimiter.cut-code-in-header",
-      "spec": "12.3",
-      "source": "| `a|b` |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| `a|b` |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3976,8 +3955,8 @@
     },
     {
       "id": "table.delimiter.cut-emphasis-wrapper",
-      "spec": "12.3",
-      "source": "| <i>a|b</i> |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| <i>a|b</i> |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -4001,8 +3980,8 @@
     },
     {
       "id": "table.delimiter.cut-inline-math",
-      "spec": "12.3",
-      "source": "| $`a|b`$ |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| $`a|b`$ |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -4026,8 +4005,8 @@
     },
     {
       "id": "table.delimiter.cut-bare-attribute",
-      "spec": "12.3",
-      "source": "| <m data-x=a|b>t</m> |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| <m data-x=a|b>t</m> |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -4051,8 +4030,8 @@
     },
     {
       "id": "table.delimiter.cut-quoted-attribute",
-      "spec": "12.3",
-      "source": "| <m data-x=\"a|b\">t</m> |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| <m data-x=\"a|b\">t</m> |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -4076,8 +4055,8 @@
     },
     {
       "id": "table.delimiter.backticks-in-destinations",
-      "spec": "12.3",
-      "source": "| [a](\\`) | [b](\\`) |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| [a](\\`) | [b](\\`) |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4145,8 +4124,8 @@
     },
     {
       "id": "table.delimiter.cut-after-bare-url-backtick",
-      "spec": "12.3",
-      "source": "| https://x.org/`a | b` |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| https://x.org/`a | b` |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -4170,8 +4149,8 @@
     },
     {
       "id": "table.delimiter.backticks-in-bare-url-and-text",
-      "spec": "12.3",
-      "source": "| https://x.org/`a | b\\` |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| https://x.org/`a | b\\` |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4228,8 +4207,8 @@
     },
     {
       "id": "table.delimiter.backslash-before-attribute-pipe",
-      "spec": "12.3",
-      "source": "| <m data-x=\"x\\\\\\|y\">t</m> | z |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| <m data-x=\"x\\\\\\|y\">t</m> | z |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4290,8 +4269,8 @@
     },
     {
       "id": "table.delimiter.paired-backslashes",
-      "spec": "12.3",
-      "source": "| a \\\\| b | c |\n| --- | --- | --- |\n",
+      "section": "12.3",
+      "input": "| a \\\\| b | c |\n| --- | --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4357,8 +4336,8 @@
     },
     {
       "id": "table.delimiter.cut-url-angle",
-      "spec": "12.3, 13.2",
-      "source": "|<https://x.org/a|c|\n|-|-|\n",
+      "section": "12.3, 13.2",
+      "input": "|<https://x.org/a|c|\n|-|-|\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4419,8 +4398,8 @@
     },
     {
       "id": "table.delimiter.cut-url-angle-padded",
-      "spec": "12.3, 13.2",
-      "source": "| <https://x.org/a | c |\n|-|-|\n",
+      "section": "12.3, 13.2",
+      "input": "| <https://x.org/a | c |\n|-|-|\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4481,8 +4460,8 @@
     },
     {
       "id": "table.delimiter.cut-email-angle",
-      "spec": "12.3, 13.2",
-      "source": "|<a@b|c.de>|\n|-|-|\n",
+      "section": "12.3, 13.2",
+      "input": "|<a@b|c.de>|\n|-|-|\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4538,8 +4517,8 @@
     },
     {
       "id": "table.cell.bare-url-escaped-pipe",
-      "spec": "12.3",
-      "source": "| https://x.org/a\\|b |\n| --- |\n",
+      "section": "12.3",
+      "input": "| https://x.org/a\\|b |\n| --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4586,8 +4565,8 @@
     },
     {
       "id": "table.cell.paired-backslash-in-link-text",
-      "spec": "12.3",
-      "source": "| a\\\\\\|b | [a\\\\\\|b](u) |\n| --- | --- |\n",
+      "section": "12.3",
+      "input": "| a\\\\\\|b | [a\\\\\\|b](u) |\n| --- | --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4644,8 +4623,8 @@
     },
     {
       "id": "table.cell.paired-backslash-in-target-and-title",
-      "spec": "12.3",
-      "source": "| [x](a\\\\\\|b \"c\\\\\\|d\") |\n| --- |\n",
+      "section": "12.3",
+      "input": "| [x](a\\\\\\|b \"c\\\\\\|d\") |\n| --- |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4693,8 +4672,8 @@
     },
     {
       "id": "table.paragraph.separator-after-paired-backslashes",
-      "spec": "12.3",
-      "source": "a \\\\\\| b\n--- | ---\n",
+      "section": "12.3",
+      "input": "a \\\\\\| b\n--- | ---\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -4735,11 +4714,17 @@
     },
     {
       "id": "table.confirmation.list-before-alignment",
-      "spec": "12.3",
-      "source": "- Left | Right\n--- | :---\n",
+      "section": "12.3",
       "expect": {
-        "normal": {"valid": true, "canonical": "- Left | Right\n\n--- | :---\n"},
-        "strict": {"valid": false, "diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
       },
       "semanticAst": {
         "type": "document",

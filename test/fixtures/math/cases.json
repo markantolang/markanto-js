@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "math.inline",
-      "spec": "14.2",
-      "source": "The value is $`E = mc^2`$.\n",
+      "section": "14.2",
+      "input": "The value is $`E = mc^2`$.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -42,8 +42,8 @@
     },
     {
       "id": "math.inline.empty-invalid",
-      "spec": "14.2",
-      "source": "$``$\n",
+      "section": "14.2",
+      "input": "$``$\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -67,8 +67,8 @@
     },
     {
       "id": "math.block",
-      "spec": "14.3",
-      "source": "```math\nx^2\n```\n",
+      "section": "14.3",
+      "input": "```math\nx^2\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -92,8 +92,8 @@
     },
     {
       "id": "math.dollar-literal",
-      "spec": "14.4",
-      "source": "$100 and $PATH\n",
+      "section": "14.4",
+      "input": "$100 and $PATH\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -107,8 +107,8 @@
     },
     {
       "id": "math.inline.literal-markup",
-      "spec": "14.2",
-      "source": "The value is $`a_*_b`$.\n",
+      "section": "14.2",
+      "input": "The value is $`a_*_b`$.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -122,8 +122,8 @@
     },
     {
       "id": "math.inline.cross-line-invalid",
-      "spec": "14.2",
-      "source": "The value is $`a\nb`$.\n",
+      "section": "14.2",
+      "input": "The value is $`a\nb`$.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -147,8 +147,8 @@
     },
     {
       "id": "math.block.tilde-normalizes",
-      "spec": "14.3",
-      "source": "~~~math\nx^2\n~~~\n",
+      "section": "14.3",
+      "input": "~~~math\nx^2\n~~~\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -167,8 +167,8 @@
     },
     {
       "id": "math.block.unclosed-invalid",
-      "spec": "14.3",
-      "source": "```math\nx^2\n",
+      "section": "14.3",
+      "input": "```math\nx^2\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -192,8 +192,8 @@
     },
     {
       "id": "math.shell-dollar-literal",
-      "spec": "14.4",
-      "source": "Use $PATH here.\n",
+      "section": "14.4",
+      "input": "Use $PATH here.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -207,8 +207,8 @@
     },
     {
       "id": "math.block.duplicate-id-invalid",
-      "spec": "6.1, 14.3",
-      "source": "```math\nx\n```\n{#same}\n\n```math\ny\n```\n{#same}\n",
+      "section": "6.1, 14.3",
+      "input": "```math\nx\n```\n{#same}\n\n```math\ny\n```\n{#same}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -233,8 +233,8 @@
     },
     {
       "id": "math.block.grid-marker-in-math-literal",
-      "spec": "2.7.7",
-      "source": "::: X\n```math\n--\n==\n```\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n```math\n--\n==\n```\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -266,8 +266,8 @@
     },
     {
       "id": "math.block.inside-container",
-      "spec": "14.3",
-      "source": "::: Note\n```math\nx^2\n```\n:::\n",
+      "section": "14.3",
+      "input": "::: Note\n```math\nx^2\n```\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -299,8 +299,8 @@
     },
     {
       "id": "math.block.inside-list",
-      "spec": "9.8",
-      "source": "- Eq:\n\n  ```math\n  x^2\n  ```\n",
+      "section": "9.8",
+      "input": "- Eq:\n\n  ```math\n  x^2\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -344,8 +344,8 @@
     },
     {
       "id": "math.block.inside-quote",
-      "spec": "3.10.3",
-      "source": "> ```math\n> x^2\n> ```\n",
+      "section": "3.10.3",
+      "input": "> ```math\n> x^2\n> ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -377,8 +377,8 @@
     },
     {
       "id": "math.inline.adjacent-footnote",
-      "spec": "14.2, 11.3",
-      "source": "x = $`a`$[^f]\n\n[^f]: note.\n",
+      "section": "14.2, 11.3",
+      "input": "x = $`a`$[^f]\n\n[^f]: note.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -426,8 +426,8 @@
     },
     {
       "id": "math.block.grid-cell",
-      "spec": "2.7.7",
-      "source": "::: X\nA\n```math\nx\n```\n--\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\nA\n```math\nx\n```\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -505,8 +505,8 @@
     },
     {
       "id": "math.dollar.escaped-literal",
-      "spec": "10.8",
-      "source": "\\$100\n",
+      "section": "10.8",
+      "input": "\\$100\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -540,8 +540,8 @@
     },
     {
       "id": "math.inline.escaped-dollar-literal",
-      "spec": "10.8",
-      "source": "\\$`x`$\n",
+      "section": "10.8",
+      "input": "\\$`x`$\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -578,8 +578,8 @@
     },
     {
       "id": "math.block.anonymous-container",
-      "spec": "2.7, 14.3",
-      "source": ":::\n```math\nx\n```\n:::\n",
+      "section": "2.7, 14.3",
+      "input": ":::\n```math\nx\n```\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -611,8 +611,8 @@
     },
     {
       "id": "math.block.basic",
-      "spec": "14.3",
-      "source": "```math\n\\left( x \\right)\n```\n",
+      "section": "14.3",
+      "input": "```math\n\\left( x \\right)\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -636,8 +636,8 @@
     },
     {
       "id": "math.block.blank-before-closer-literal-lf",
-      "spec": "14.3",
-      "source": "```math\na\n\n```\n",
+      "section": "14.3",
+      "input": "```math\na\n\n```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -661,8 +661,8 @@
     },
     {
       "id": "math.dollar.bare-dollar-line-literal",
-      "spec": "14.4",
-      "source": "$\n",
+      "section": "14.4",
+      "input": "$\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -691,8 +691,8 @@
     },
     {
       "id": "math.dollar.dollar-in-heading-literal",
-      "spec": "14.4",
-      "source": "# Budget $5\n",
+      "section": "14.4",
+      "input": "# Budget $5\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -722,8 +722,8 @@
     },
     {
       "id": "math.dollar.dollar-then-code-span",
-      "spec": "14.4, 10.4",
-      "source": "price is $ `x`\n",
+      "section": "14.4, 10.4",
+      "input": "price is $ `x`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -756,8 +756,8 @@
     },
     {
       "id": "math.dollar.double-pair-literal",
-      "spec": "14.4",
-      "source": "$$x$$\n",
+      "section": "14.4",
+      "input": "$$x$$\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -786,8 +786,8 @@
     },
     {
       "id": "math.dollar.leading-dollar-in-code-literal",
-      "spec": "10.4",
-      "source": "`$`\n",
+      "section": "10.4",
+      "input": "`$`\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -816,8 +816,8 @@
     },
     {
       "id": "math.dollar.pair-literal",
-      "spec": "14.4",
-      "source": "$5.00$\n",
+      "section": "14.4",
+      "input": "$5.00$\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -846,8 +846,8 @@
     },
     {
       "id": "math.dollar.price-literal",
-      "spec": "14.4",
-      "source": "Cost: $5 - $3 = $2\n",
+      "section": "14.4",
+      "input": "Cost: $5 - $3 = $2\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -876,8 +876,8 @@
     },
     {
       "id": "math.inline.at-line-start",
-      "spec": "14.2",
-      "source": "$`x`$ alone\n",
+      "section": "14.2",
+      "input": "$`x`$ alone\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -910,8 +910,8 @@
     },
     {
       "id": "math.inline.backtick-run-in-content",
-      "spec": "14.2",
-      "source": "$`x``$\n",
+      "section": "14.2",
+      "input": "$`x``$\n",
       "expect": {
         "normal": {
           "valid": true,

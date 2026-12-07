@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "resource.metadata.lang-canonical",
-      "spec": "4.2",
-      "source": "<m lang=DE-de>Text</m>\n",
+      "section": "4.2",
+      "input": "<m lang=DE-de>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -47,8 +47,8 @@
     },
     {
       "id": "resource.metadata.data",
-      "spec": "4.2",
-      "source": "<m data-role=term>Text</m>\n",
+      "section": "4.2",
+      "input": "<m data-role=term>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -62,8 +62,8 @@
     },
     {
       "id": "resource.metadata.empty-wrapper-invalid",
-      "spec": "4.2",
-      "source": "<m>Text</m>\n",
+      "section": "4.2",
+      "input": "<m>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -87,8 +87,8 @@
     },
     {
       "id": "resource.image.bare",
-      "spec": "4.3",
-      "source": "![Alt](image.jpg)\n",
+      "section": "4.3",
+      "input": "![Alt](image.jpg)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -118,8 +118,8 @@
     },
     {
       "id": "resource.image.group",
-      "spec": "4.3",
-      "source": "<m group=trip>![Alt](image.jpg)</m>\n",
+      "section": "4.3",
+      "input": "<m group=trip>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -133,8 +133,8 @@
     },
     {
       "id": "resource.image.typed-conflict",
-      "spec": "4.3",
-      "source": "<m video>![Alt](image.jpg)</m>\n",
+      "section": "4.3",
+      "input": "<m video>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -158,8 +158,8 @@
     },
     {
       "id": "resource.video.basic",
-      "spec": "4.4",
-      "source": "<m video>[Video](film.mp4)</m>\n",
+      "section": "4.4",
+      "input": "<m video>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -189,8 +189,8 @@
     },
     {
       "id": "resource.audio.basic",
-      "spec": "4.4",
-      "source": "<m audio>[Audio](sound.mp3)</m>\n",
+      "section": "4.4",
+      "input": "<m audio>[Audio](sound.mp3)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -204,8 +204,8 @@
     },
     {
       "id": "resource.embed.basic",
-      "spec": "4.4",
-      "source": "<m embed>[Demo](https://example.org)</m>\n",
+      "section": "4.4",
+      "input": "<m embed>[Demo](https://example.org)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -219,8 +219,8 @@
     },
     {
       "id": "resource.download.block",
-      "spec": "4.4",
-      "source": "<m download>[File](file.zip)</m>\n",
+      "section": "4.4",
+      "input": "<m download>[File](file.zip)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -234,8 +234,8 @@
     },
     {
       "id": "resource.kind.case-invalid",
-      "spec": "4.4",
-      "source": "<m Video>[Video](film.mp4)</m>\n",
+      "section": "4.4",
+      "input": "<m Video>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -259,8 +259,8 @@
     },
     {
       "id": "resource.caption.image",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n*Caption*\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n*Caption*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -274,8 +274,8 @@
     },
     {
       "id": "resource.caption.video",
-      "spec": "4.5",
-      "source": "<m video>[Talk](talk.mp4)\\\n*Recorded at the **2026** conference*</m>\n",
+      "section": "4.5",
+      "input": "<m video>[Talk](talk.mp4)\\\n*Recorded at the **2026** conference*</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -289,8 +289,8 @@
     },
     {
       "id": "resource.caption.no-hardbreak-not-caption",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\n*Caption*\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\n*Caption*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -310,8 +310,8 @@
     },
     {
       "id": "resource.attr.unknown-invalid",
-      "spec": "4.6",
-      "source": "<m video width=640>[Video](film.mp4)</m>\n",
+      "section": "4.6",
+      "input": "<m video width=640>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -335,8 +335,8 @@
     },
     {
       "id": "resource.attr.data-uppercase-invalid",
-      "spec": "4.7",
-      "source": "<m data-Role=term>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-Role=term>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -360,8 +360,8 @@
     },
     {
       "id": "resource.attr.duplicate-invalid",
-      "spec": "4.7",
-      "source": "<m video lang=en lang=de>[Video](film.mp4)</m>\n",
+      "section": "4.7",
+      "input": "<m video lang=en lang=de>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -385,8 +385,8 @@
     },
     {
       "id": "resource.attr.image-lang",
-      "spec": "4.6",
-      "source": "<m lang=de>![Alt](image.jpg)</m>\n",
+      "section": "4.6",
+      "input": "<m lang=de>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -412,8 +412,8 @@
     },
     {
       "id": "resource.attr.download-group-invalid",
-      "spec": "4.6",
-      "source": "<m download group=docs>[File](file.zip)</m>\n",
+      "section": "4.6",
+      "input": "<m download group=docs>[File](file.zip)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -437,8 +437,8 @@
     },
     {
       "id": "resource.attr.order-normalizes",
-      "spec": "4.7",
-      "source": "<m video preview=poster.jpg group=trip lang=DE>[Video](film.mp4)</m>\n",
+      "section": "4.7",
+      "input": "<m video preview=poster.jpg group=trip lang=DE>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -457,8 +457,8 @@
     },
     {
       "id": "resource.attr.quote-removal",
-      "spec": "4.7",
-      "source": "<m data-label=\"simple\">Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-label=\"simple\">Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -477,8 +477,8 @@
     },
     {
       "id": "resource.metadata.data-underscore-key",
-      "spec": "4.7",
-      "source": "<m data-role_name=term>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-role_name=term>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -492,8 +492,8 @@
     },
     {
       "id": "resource.metadata.data-digit-after-start",
-      "spec": "4.7",
-      "source": "<m data-x2=v>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-x2=v>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -507,8 +507,8 @@
     },
     {
       "id": "resource.metadata.data-digit-start-invalid",
-      "spec": "4.7",
-      "source": "<m data-2x=v>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-2x=v>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -532,8 +532,8 @@
     },
     {
       "id": "resource.attr.empty-quoted",
-      "spec": "4.7",
-      "source": "<m data-note=\"\">Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-note=\"\">Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -547,8 +547,8 @@
     },
     {
       "id": "resource.attr.quoted-quote-escape",
-      "spec": "4.7",
-      "source": "<m data-label=\"a\\\"b\">Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-label=\"a\\\"b\">Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -562,8 +562,8 @@
     },
     {
       "id": "resource.attr.quoted-backslash-escape",
-      "spec": "4.7",
-      "source": "<m data-path=\"a\\\\b\">Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-path=\"a\\\\b\">Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -577,8 +577,8 @@
     },
     {
       "id": "resource.lang.invalid-bcp47",
-      "spec": "4.6",
-      "source": "<m lang=en_US>Text</m>\n",
+      "section": "4.6",
+      "input": "<m lang=en_US>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -602,8 +602,8 @@
     },
     {
       "id": "resource.group.nfc-normalizes",
-      "spec": "4.6",
-      "source": "<m group=café>![Alt](image.jpg)</m>\n",
+      "section": "4.6",
+      "input": "<m group=café>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -622,8 +622,8 @@
     },
     {
       "id": "resource.image.data-valid",
-      "spec": "4.6",
-      "source": "<m data-role=hero>![Alt](image.jpg)</m>\n",
+      "section": "4.6",
+      "input": "<m data-role=hero>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -637,8 +637,8 @@
     },
     {
       "id": "resource.attr.image-preview-invalid",
-      "spec": "4.6",
-      "source": "<m preview=poster.jpg>![Alt](image.jpg)</m>\n",
+      "section": "4.6",
+      "input": "<m preview=poster.jpg>![Alt](image.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -662,8 +662,8 @@
     },
     {
       "id": "resource.attr.generic-group-invalid",
-      "spec": "4.6",
-      "source": "<m group=x>Text</m>\n",
+      "section": "4.6",
+      "input": "<m group=x>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -687,8 +687,8 @@
     },
     {
       "id": "resource.attr.generic-preview-invalid",
-      "spec": "4.6",
-      "source": "<m preview=x>Text</m>\n",
+      "section": "4.6",
+      "input": "<m preview=x>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -712,8 +712,8 @@
     },
     {
       "id": "resource.attr.download-preview-invalid",
-      "spec": "4.6",
-      "source": "<m download preview=x>[File](file.zip)</m>\n",
+      "section": "4.6",
+      "input": "<m download preview=x>[File](file.zip)</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -737,8 +737,8 @@
     },
     {
       "id": "resource.video.all-attrs-canonical",
-      "spec": "4.6",
-      "source": "<m video group=trip lang=de preview=poster.jpg data-role=hero>[Video](film.mp4)</m>\n",
+      "section": "4.6",
+      "input": "<m video group=trip lang=de preview=poster.jpg data-role=hero>[Video](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -752,8 +752,8 @@
     },
     {
       "id": "resource.typed.free-text-invalid",
-      "spec": "4.4",
-      "source": "<m video>Video</m>\n",
+      "section": "4.4",
+      "input": "<m video>Video</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -777,8 +777,8 @@
     },
     {
       "id": "resource.typed.extra-text-invalid",
-      "spec": "4.4",
-      "source": "<m video>[Video](film.mp4) extra</m>\n",
+      "section": "4.4",
+      "input": "<m video>[Video](film.mp4) extra</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -802,8 +802,8 @@
     },
     {
       "id": "resource.download.inline",
-      "spec": "4.4",
-      "source": "Get <m download>[file](file.zip)</m> now.\n",
+      "section": "4.4",
+      "input": "Get <m download>[file](file.zip)</m> now.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -817,8 +817,8 @@
     },
     {
       "id": "resource.video.inline-invalid",
-      "spec": "4.4",
-      "source": "Watch <m video>[Video](film.mp4)</m> now.\n",
+      "section": "4.4",
+      "input": "Watch <m video>[Video](film.mp4)</m> now.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -842,8 +842,8 @@
     },
     {
       "id": "resource.video.empty-label",
-      "spec": "4.4",
-      "source": "<m video>[](film.mp4)</m>\n",
+      "section": "4.4",
+      "input": "<m video>[](film.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -857,8 +857,8 @@
     },
     {
       "id": "resource.image.empty-alt",
-      "spec": "4.3",
-      "source": "![](image.jpg)\n",
+      "section": "4.3",
+      "input": "![](image.jpg)\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -872,8 +872,8 @@
     },
     {
       "id": "resource.attr.single-quote-invalid",
-      "spec": "4.7",
-      "source": "<m data-x='foo'>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-x='foo'>Text</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -898,8 +898,8 @@
     },
     {
       "id": "resources.caption.after-grouped-image",
-      "spec": "4.5",
-      "source": "<m group=x>![a](i.jpg)\\\n*Cap*</m>\n",
+      "section": "4.5",
+      "input": "<m group=x>![a](i.jpg)\\\n*Cap*</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -938,8 +938,8 @@
     },
     {
       "id": "resources.caption.double-emphasis-carrier",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n**Caption**\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n**Caption**\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -980,8 +980,8 @@
     },
     {
       "id": "resources.caption.plain-text-not-caption",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\nplain text\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\nplain text\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1023,8 +1023,8 @@
     },
     {
       "id": "resources.download.block-with-caption",
-      "spec": "4.5",
-      "source": "<m download>[File](file.zip)\\\n*Download*</m>\n",
+      "section": "4.5",
+      "input": "<m download>[File](file.zip)\\\n*Download*</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1060,8 +1060,8 @@
     },
     {
       "id": "resources.image.caption-with-id",
-      "spec": "5.1",
-      "source": "![Alt](image.jpg)\\\n*Caption*\n{#img}\n",
+      "section": "5.1",
+      "input": "![Alt](image.jpg)\\\n*Caption*\n{#img}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1098,8 +1098,8 @@
     },
     {
       "id": "resources.image.grouped-caption",
-      "spec": "4.5",
-      "source": "<m group=trip>![Alt](image.jpg)\\\n*Caption*</m>\n",
+      "section": "4.5",
+      "input": "<m group=trip>![Alt](image.jpg)\\\n*Caption*</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1138,8 +1138,8 @@
     },
     {
       "id": "resources.typed.caption",
-      "spec": "4.5",
-      "source": "<m video>[Talk](talk.mp4)\\\n*Recorded live*</m>\n",
+      "section": "4.5",
+      "input": "<m video>[Talk](talk.mp4)\\\n*Recorded live*</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1175,8 +1175,8 @@
     },
     {
       "id": "resources.typed.caption-bold-content",
-      "spec": "4.5",
-      "source": "<m video>[Talk](talk.mp4)\\\n*Recorded **live** in 2026*</m>\n",
+      "section": "4.5",
+      "input": "<m video>[Talk](talk.mp4)\\\n*Recorded **live** in 2026*</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1225,8 +1225,8 @@
     },
     {
       "id": "resources.attr.data-order-normalizes",
-      "spec": "4.7",
-      "source": "<m data-z=1 data-a=2>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-z=1 data-a=2>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1271,8 +1271,8 @@
     },
     {
       "id": "resources.caption.trailing-spaces",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n*Caption*   \n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n*Caption*   \n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1313,8 +1313,8 @@
     },
     {
       "id": "resources.caption.underscore-carrier",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n_Caption_\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n_Caption_\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1366,8 +1366,8 @@
     },
     {
       "id": "resources.image.caption-trailing-spaces",
-      "spec": "4.5",
-      "source": "![Alt](img.jpg)   \\\n*Cap*\n",
+      "section": "4.5",
+      "input": "![Alt](img.jpg)   \\\n*Cap*\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1419,8 +1419,8 @@
     },
     {
       "id": "resources.caption.empty-invalid",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n**\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n**\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1444,8 +1444,8 @@
     },
     {
       "id": "resources.caption.soft-break-invalid",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n*line one\nline two*\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n*line one\nline two*\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1469,8 +1469,8 @@
     },
     {
       "id": "resources.caption.unclosed-emphasis-invalid",
-      "spec": "4.5",
-      "source": "![Alt](image.jpg)\\\n*unclosed\n",
+      "section": "4.5",
+      "input": "![Alt](image.jpg)\\\n*unclosed\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1494,8 +1494,8 @@
     },
     {
       "id": "resources.typed.caption-trailing-backslash-no-caption",
-      "spec": "4.5",
-      "source": "<m video>[Talk](talk.mp4)\\\n</m>\n",
+      "section": "4.5",
+      "input": "<m video>[Talk](talk.mp4)\\\n</m>\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1519,8 +1519,8 @@
     },
     {
       "id": "resources.attr.bare-value-equals",
-      "spec": "4.7",
-      "source": "<m data-x=a=b>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-x=a=b>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1559,8 +1559,8 @@
     },
     {
       "id": "resources.attr.bare-value-slash",
-      "spec": "4.7",
-      "source": "<m data-url=https://example.org/x>Text</m>\n",
+      "section": "4.7",
+      "input": "<m data-url=https://example.org/x>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1599,8 +1599,8 @@
     },
     {
       "id": "resources.attr.lang-data-mix",
-      "spec": "4.2",
-      "source": "<m lang=en data-role=term>Text</m>\n",
+      "section": "4.2",
+      "input": "<m lang=en data-role=term>Text</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1640,8 +1640,8 @@
     },
     {
       "id": "resources.attr.preview-quoted-space",
-      "spec": "4.6",
-      "source": "<m video preview=\"poster image.jpg\">[V](v.mp4)</m>\n",
+      "section": "4.6",
+      "input": "<m video preview=\"poster image.jpg\">[V](v.mp4)</m>\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1674,8 +1674,8 @@
     },
     {
       "id": "resource.image.empty-title",
-      "spec": "10.5.1",
-      "source": "![a](x \"\")\n",
+      "section": "10.5.1",
+      "input": "![a](x \"\")\n",
       "expect": {
         "normal": { "valid": true, "canonical": "![a](x \"\")\n" },
         "strict": { "valid": true, "canonical": "![a](x \"\")\n" }
@@ -1693,8 +1693,8 @@
     },
     {
       "id": "resources.image.kindless-no-attr-invalid",
-      "spec": "4.2",
-      "source": "<m>![a](i.jpg)</m>\n",
+      "section": "4.2",
+      "input": "<m>![a](i.jpg)</m>\n",
       "expect": {
         "normal": {
           "valid": false,

@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "container.fenced.typed",
-      "spec": "2.7",
-      "source": "::: Warning\nContent.\n:::\n",
+      "section": "2.7",
+      "input": "::: Warning\nContent.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -42,8 +42,8 @@
     },
     {
       "id": "container.fenced.titled",
-      "spec": "2.7",
-      "source": "::: Warning Read this\nContent.\n:::\n",
+      "section": "2.7",
+      "input": "::: Warning Read this\nContent.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -57,8 +57,8 @@
     },
     {
       "id": "container.fenced.anonymous",
-      "spec": "2.7",
-      "source": ":::\nContent.\n:::\n",
+      "section": "2.7",
+      "input": ":::\nContent.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -95,8 +95,8 @@
     },
     {
       "id": "container.lined.typed",
-      "spec": "2.7",
-      "source": "Exkurs\n___\n\nContent.\n___\n",
+      "section": "2.7",
+      "input": "Exkurs\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -110,8 +110,8 @@
     },
     {
       "id": "container.lined.titled",
-      "spec": "2.7",
-      "source": "Exkurs Es geht um Sprache\n___\n\nContent.\n___\n",
+      "section": "2.7",
+      "input": "Exkurs Es geht um Sprache\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -148,8 +148,8 @@
     },
     {
       "id": "container.lined.anonymous",
-      "spec": "2.7",
-      "source": "___\n\nContent.\n___\n",
+      "section": "2.7",
+      "input": "___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -163,8 +163,8 @@
     },
     {
       "id": "container.lined.typed.missing-opener-blank-normalizes",
-      "spec": "2.7.1",
-      "source": "Exkurs\n___\nContent.\n___\n",
+      "section": "2.7.1",
+      "input": "Exkurs\n___\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -183,8 +183,8 @@
     },
     {
       "id": "container.lined.titled.missing-opener-blank-normalizes",
-      "spec": "2.7.1",
-      "source": "Exkurs Es geht um Sprache\n___\nContent.\n___\n",
+      "section": "2.7.1",
+      "input": "Exkurs Es geht um Sprache\n___\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -203,8 +203,8 @@
     },
     {
       "id": "container.lined.anonymous.missing-opener-blank-normalizes",
-      "spec": "2.7.1",
-      "source": "___\nContent.\n___\n",
+      "section": "2.7.1",
+      "input": "___\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -223,8 +223,8 @@
     },
     {
       "id": "container.lined.extra-opener-blanks-normalize",
-      "spec": "2.7.1",
-      "source": "Exkurs\n___\n\n\nContent.\n___\n",
+      "section": "2.7.1",
+      "input": "Exkurs\n___\n\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -243,8 +243,8 @@
     },
     {
       "id": "container.fenced.empty-invalid",
-      "spec": "2.7",
-      "source": ":::\n:::\n",
+      "section": "2.7",
+      "input": ":::\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -268,8 +268,8 @@
     },
     {
       "id": "container.lined.empty-invalid",
-      "spec": "2.7",
-      "source": "___\n\n___\n",
+      "section": "2.7",
+      "input": "___\n\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -293,8 +293,8 @@
     },
     {
       "id": "container.fenced.long-normalizes",
-      "spec": "2.7.3",
-      "source": ":::: Warning\nContent.\n::::\n",
+      "section": "2.7.3",
+      "input": ":::: Warning\nContent.\n::::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -313,8 +313,8 @@
     },
     {
       "id": "container.lined.long-normalizes",
-      "spec": "2.7.3",
-      "source": "Exkurs\n____\n\nContent.\n____\n",
+      "section": "2.7.3",
+      "input": "Exkurs\n____\n\nContent.\n____\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -333,8 +333,8 @@
     },
     {
       "id": "container.lined.contains-fenced",
-      "spec": "2.7.6",
-      "source": "Exkurs\n___\n\n::: Warning\nNested.\n:::\n___\n",
+      "section": "2.7.6",
+      "input": "Exkurs\n___\n\n::: Warning\nNested.\n:::\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -348,8 +348,8 @@
     },
     {
       "id": "container.fenced.contains-fenced-invalid",
-      "spec": "2.7.6",
-      "source": "::: Outer\n::: Inner\nNested.\n:::\n:::\n",
+      "section": "2.7.6",
+      "input": "::: Outer\n::: Inner\nNested.\n:::\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -373,8 +373,8 @@
     },
     {
       "id": "container.lined.contains-lined-invalid",
-      "spec": "2.7.6",
-      "source": "Outer\n___\n\nInner\n___\n\nNested.\n___\n___\n",
+      "section": "2.7.6",
+      "input": "Outer\n___\n\nInner\n___\n\nNested.\n___\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -398,8 +398,8 @@
     },
     {
       "id": "container.type.rich-valid",
-      "spec": "2.7.4",
-      "source": "Q&A\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "Q&A\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -413,8 +413,8 @@
     },
     {
       "id": "container.type.csharp-valid",
-      "spec": "2.7.4",
-      "source": "C#\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "C#\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -428,8 +428,8 @@
     },
     {
       "id": "container.type.cpp-valid",
-      "spec": "2.7.4",
-      "source": "C++\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "C++\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -443,8 +443,8 @@
     },
     {
       "id": "container.type.colon-valid",
-      "spec": "2.7.4",
-      "source": "RFC:9110\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "RFC:9110\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -458,8 +458,8 @@
     },
     {
       "id": "container.type.pipe-invalid",
-      "spec": "2.7.4",
-      "source": "A|B\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "A|B\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -483,8 +483,8 @@
     },
     {
       "id": "container.type.backslash-invalid",
-      "spec": "2.7.4",
-      "source": "A\\B\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "A\\B\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -508,8 +508,8 @@
     },
     {
       "id": "container.type.backtick-invalid",
-      "spec": "2.7.4",
-      "source": "A`B\n___\n\nContent.\n___\n",
+      "section": "2.7.4",
+      "input": "A`B\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -533,8 +533,8 @@
     },
     {
       "id": "container.title.literal-colon",
-      "spec": "2.7.5",
-      "source": "Note A: B\n___\n\nContent.\n___\n",
+      "section": "2.7.5",
+      "input": "Note A: B\n___\n\nContent.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -548,8 +548,8 @@
     },
     {
       "id": "container.type.less-than-invalid",
-      "spec": "2.7.4",
-      "source": "Bad<Type\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Bad<Type\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -573,8 +573,8 @@
     },
     {
       "id": "container.type.greater-than-invalid",
-      "spec": "2.7.4",
-      "source": "Bad>Type\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Bad>Type\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -598,8 +598,8 @@
     },
     {
       "id": "container.type.left-bracket-invalid",
-      "spec": "2.7.4",
-      "source": "Bad[Type\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Bad[Type\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -623,8 +623,8 @@
     },
     {
       "id": "container.type.right-bracket-invalid",
-      "spec": "2.7.4",
-      "source": "Bad]Type\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Bad]Type\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -648,8 +648,8 @@
     },
     {
       "id": "container.type.left-brace-invalid",
-      "spec": "2.7.4",
-      "source": "Bad{Type\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Bad{Type\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -673,8 +673,8 @@
     },
     {
       "id": "container.type.right-brace-invalid",
-      "spec": "2.7.4",
-      "source": "Bad}Type\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Bad}Type\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -698,8 +698,8 @@
     },
     {
       "id": "container.type.unicode-valid",
-      "spec": "2.7.4",
-      "source": "日本語\n___\n\n本文。\n___\n",
+      "section": "2.7.4",
+      "input": "日本語\n___\n\n本文。\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -713,8 +713,8 @@
     },
     {
       "id": "container.type.ampersand-valid",
-      "spec": "2.7.4",
-      "source": "Q&A\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Q&A\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -728,8 +728,8 @@
     },
     {
       "id": "container.type.slash-valid",
-      "spec": "2.7.4",
-      "source": "Client/Server\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Client/Server\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -743,8 +743,8 @@
     },
     {
       "id": "container.type.parentheses-valid",
-      "spec": "2.7.4",
-      "source": "Hint(old)\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Hint(old)\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -758,8 +758,8 @@
     },
     {
       "id": "container.type.nfc-normalizes",
-      "spec": "2.7.4",
-      "source": "Résumé\n___\n\nText.\n___\n",
+      "section": "2.7.4",
+      "input": "Résumé\n___\n\nText.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -778,8 +778,8 @@
     },
     {
       "id": "container.title.quotes-literal",
-      "spec": "2.7.5",
-      "source": "::: Note \"Quoted\" title\nText.\n:::\n",
+      "section": "2.7.5",
+      "input": "::: Note \"Quoted\" title\nText.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -793,8 +793,8 @@
     },
     {
       "id": "container.title.backslash-literal",
-      "spec": "2.7.5",
-      "source": "::: Note Path \\ value\nText.\n:::\n",
+      "section": "2.7.5",
+      "input": "::: Note Path \\ value\nText.\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -808,8 +808,8 @@
     },
     {
       "id": "container.lined.multiple-fenced-siblings",
-      "spec": "2.7.6",
-      "source": "Outer\n___\n\n::: A\nOne.\n:::\n\n::: B\nTwo.\n:::\n___\n",
+      "section": "2.7.6",
+      "input": "Outer\n___\n\n::: A\nOne.\n:::\n\n::: B\nTwo.\n:::\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -823,8 +823,8 @@
     },
     {
       "id": "container.fenced.contains-lined-invalid",
-      "spec": "2.7.6",
-      "source": "::: Outer\nInner\n___\n\nText.\n___\n:::\n",
+      "section": "2.7.6",
+      "input": "::: Outer\nInner\n___\n\nText.\n___\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -848,8 +848,8 @@
     },
     {
       "id": "container.lined.escaped-fence-literal",
-      "spec": "2.7.3",
-      "source": "\\___\n",
+      "section": "2.7.3",
+      "input": "\\___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -864,8 +864,8 @@
     },
     {
       "id": "container.fenced.grid.basic-2x2",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n--\nBeta\n==\nGamma\n--\nDelta\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n--\nBeta\n==\nGamma\n--\nDelta\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -969,8 +969,8 @@
     },
     {
       "id": "container.fenced.grid.colspan",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n--\n<\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n--\n<\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1026,8 +1026,8 @@
     },
     {
       "id": "container.fenced.grid.rowspan",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n==\n^\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n==\n^\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1087,8 +1087,8 @@
     },
     {
       "id": "container.fenced.grid.combined-span",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n--\n<\n==\n^\n--\n^\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n--\n<\n==\n^\n--\n^\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1149,8 +1149,8 @@
     },
     {
       "id": "container.fenced.grid.rowspan-with-neighbor",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n--\nBeta\n==\n^\n--\nGamma\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n--\nBeta\n==\n^\n--\nGamma\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1240,8 +1240,8 @@
     },
     {
       "id": "container.fenced.grid.single-row",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n--\nBeta\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n--\nBeta\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1310,8 +1310,8 @@
     },
     {
       "id": "container.fenced.grid.single-column",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nAlpha\n==\nBeta\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nAlpha\n==\nBeta\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1385,8 +1385,8 @@
     },
     {
       "id": "container.fenced.grid.ragged-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nA\n--\nB\n==\nC\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nA\n--\nB\n==\nC\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1411,11 +1411,9 @@
     },
     {
       "id": "container.fenced.grid.rowspan-first-row-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\n^\n--\nB\n:::\n",
+      "section": "2.7.7",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -1424,7 +1422,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -1437,8 +1434,8 @@
     },
     {
       "id": "container.fenced.grid.colspan-first-column-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\n<\n--\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\n<\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1463,8 +1460,8 @@
     },
     {
       "id": "container.fenced.grid.nonrectangular-span-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nA\n--\n<\n==\n^\n--\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nA\n--\n<\n==\n^\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1489,8 +1486,8 @@
     },
     {
       "id": "container.fenced.grid.header-1x1",
-      "spec": "2.7.7",
-      "source": "::: Karte\nHeader\n::\nBody\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Karte\nHeader\n::\nBody\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1567,8 +1564,8 @@
     },
     {
       "id": "container.fenced.grid.header-2x2",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nName\n--\nPlattform\n::\nBun\n--\nLinux\n==\nNode.js\n--\nLinux\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nName\n--\nPlattform\n::\nBun\n--\nLinux\n==\nNode.js\n--\nLinux\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1710,8 +1707,8 @@
     },
     {
       "id": "container.fenced.grid.header-colspan",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nÜberschrift\n--\n<\n::\nA\n--\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nÜberschrift\n--\n<\n::\nA\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1804,8 +1801,8 @@
     },
     {
       "id": "container.fenced.grid.header-rowspan-internal",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nGruppe\n--\nA\n==\n^\n--\nB\n::\nX\n--\nY\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nGruppe\n--\nA\n==\n^\n--\nB\n::\nX\n--\nY\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1933,8 +1930,8 @@
     },
     {
       "id": "container.fenced.grid.header-rowspan-crosses-boundary-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nA\n::\n^\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nA\n::\n^\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1959,8 +1956,8 @@
     },
     {
       "id": "container.fenced.grid.header-duplicate-separator-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nA\n::\nB\n::\nC\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nA\n::\nB\n::\nC\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1985,8 +1982,8 @@
     },
     {
       "id": "container.fenced.grid.header-empty-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\n::\nBody\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\n::\nBody\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2011,8 +2008,8 @@
     },
     {
       "id": "container.fenced.grid.body-empty-invalid",
-      "spec": "2.7.7",
-      "source": "::: Vergleich\nHeader\n::\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Vergleich\nHeader\n::\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2037,8 +2034,8 @@
     },
     {
       "id": "container.fenced.grid-markers-in-code-are-literal",
-      "spec": "2.7.7",
-      "source": "::: Beispiel\n```text\n::\n--\n==\n```\n:::\n",
+      "section": "2.7.7",
+      "input": "::: Beispiel\n```text\n::\n--\n==\n```\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2053,8 +2050,8 @@
     },
     {
       "id": "container.lined.escape-middle-normalizes",
-      "spec": "10.8",
-      "source": "_\\__\n",
+      "section": "10.8",
+      "input": "_\\__\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2074,8 +2071,8 @@
     },
     {
       "id": "container.lined.escape-right-normalizes",
-      "spec": "10.8",
-      "source": "__\\_\n",
+      "section": "10.8",
+      "input": "__\\_\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2095,8 +2092,8 @@
     },
     {
       "id": "container.fenced.longer-closer-normalizes",
-      "spec": "2.7.3",
-      "source": ":::: Warning\nContent.\n:::::\n",
+      "section": "2.7.3",
+      "input": ":::: Warning\nContent.\n:::::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2116,8 +2113,8 @@
     },
     {
       "id": "container.fenced.grid.deferred-caret-first-cell-invalid",
-      "spec": "2.7.7",
-      "source": "::: X\n^\n--\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n^\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2142,8 +2139,8 @@
     },
     {
       "id": "container.fenced.grid.deferred-angle-first-cell-invalid",
-      "spec": "2.7.7",
-      "source": "::: X\n<\n==\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n<\n==\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2168,8 +2165,8 @@
     },
     {
       "id": "container.lined.mixed-content-and-fenced-siblings",
-      "spec": "2.7.6",
-      "source": "Outer\n___\n\nBefore.\n\n::: A\nOne.\n:::\n\nBetween.\n\n::: B\nTwo.\n:::\n\nAfter.\n___\n",
+      "section": "2.7.6",
+      "input": "Outer\n___\n\nBefore.\n\n::: A\nOne.\n:::\n\nBetween.\n\n::: B\nTwo.\n:::\n\nAfter.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2184,8 +2181,8 @@
     },
     {
       "id": "container.fenced.shorter-closer-invalid",
-      "spec": "2.7.3",
-      "source": ":::: Warning\nContent.\n:::\n",
+      "section": "2.7.3",
+      "input": ":::: Warning\nContent.\n:::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2210,8 +2207,8 @@
     },
     {
       "id": "container.direct-child-id-valid",
-      "spec": "5.1",
-      "source": "::: Section\nParagraph.\n{#inside}\n:::\n",
+      "section": "5.1",
+      "input": "::: Section\nParagraph.\n{#inside}\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2250,8 +2247,8 @@
     },
     {
       "id": "container.fenced.block-id",
-      "spec": "5.1",
-      "source": "::: Note\nText.\n:::\n{#note}\n",
+      "section": "5.1",
+      "input": "::: Note\nText.\n:::\n{#note}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2289,8 +2286,8 @@
     },
     {
       "id": "container.lined.block-id",
-      "spec": "5.1",
-      "source": "Exkurs All about it\n___\n\nContent.\n___\n{#aside-01}\n",
+      "section": "5.1",
+      "input": "Exkurs All about it\n___\n\nContent.\n___\n{#aside-01}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2304,8 +2301,8 @@
     },
     {
       "id": "container.fenced.grid.block-id",
-      "spec": "5.1",
-      "source": "::: layout\na\n--\nb\n:::\n{#grid-1}\n",
+      "section": "5.1",
+      "input": "::: layout\na\n--\nb\n:::\n{#grid-1}\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2319,8 +2316,8 @@
     },
     {
       "id": "container.fenced.block-id-after-blank-invalid",
-      "spec": "5.1",
-      "source": "::: Note\nText.\n:::\n\n{#note}\n",
+      "section": "5.1",
+      "input": "::: Note\nText.\n:::\n\n{#note}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2344,8 +2341,8 @@
     },
     {
       "id": "containers.fenced.anonymous-mixed-with-content",
-      "spec": "2.7",
-      "source": ":::\nA\n--\nB\n:::\n",
+      "section": "2.7",
+      "input": ":::\nA\n--\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2414,8 +2411,8 @@
     },
     {
       "id": "containers.fenced.grid-1x1-not-grid",
-      "spec": "2.7.7",
-      "source": "::: X\nA\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\nA\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2452,8 +2449,8 @@
     },
     {
       "id": "containers.fenced.grid-2x2",
-      "spec": "2.7.7",
-      "source": "::: X\nA\n--\nB\n==\nC\n--\nD\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\nA\n--\nB\n==\nC\n--\nD\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2557,8 +2554,8 @@
     },
     {
       "id": "containers.fenced.grid-angle-only-no-trigger",
-      "spec": "2.7.7",
-      "source": "::: X\nA\n<\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\nA\n<\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2602,17 +2599,10 @@
     },
     {
       "id": "containers.fenced.grid-caret-only-no-trigger",
-      "spec": "2.7.7",
-      "source": "::: X\nA\n^\n:::\n",
+      "section": "2.7.7",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "::: X\nA\n^\n:::\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "::: X\nA\n^\n:::\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -2647,8 +2637,8 @@
     },
     {
       "id": "containers.fenced.grid-header-1x1-valid",
-      "spec": "2.7.7",
-      "source": "::: X\nH\n::\nB\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\nH\n::\nB\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2724,17 +2714,10 @@
     },
     {
       "id": "containers.fenced.grid-marker-in-code-literal",
-      "spec": "2.7.7",
-      "source": "::: X\n```\n::\n--\n```\n:::\n",
+      "section": "2.7.7",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "::: X\n```\n::\n--\n```\n:::\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "::: X\n```\n::\n--\n```\n:::\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -2757,8 +2740,8 @@
     },
     {
       "id": "containers.fenced.grid-markers-in-comment-literal",
-      "spec": "2.7.7",
-      "source": "::: X\n<!--\n::\n--\n-->\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n<!--\n::\n--\n-->\n:::\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2790,8 +2773,8 @@
     },
     {
       "id": "containers.fenced.grid-marker-in-multiline-inline-code-literal",
-      "spec": "2.7.7",
-      "source": "::: X\n`a\n--\nb`\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n`a\n--\nb`\n:::\n",
       "expect": {
         "normal": { "valid": true, "canonical": "::: X\n`a -- b`\n:::\n" },
         "strict": {
@@ -2815,8 +2798,8 @@
     },
     {
       "id": "containers.fenced.grid-marker-after-inline-code-span-reopens-shorter",
-      "spec": "2.7.7",
-      "source": "::: X\n`` a\n`` b `c\n`` d\n--\nc `\n:::\n",
+      "section": "2.7.7",
+      "input": "::: X\n`` a\n`` b `c\n`` d\n--\nc `\n:::\n",
       "expect": {
         "normal": { "valid": true, "canonical": "::: X\n` a ` b ```c `` d -- c ```\n:::\n" },
         "strict": {
@@ -2844,8 +2827,8 @@
     },
     {
       "id": "containers.lined.block-resource-before-anonymous-fence",
-      "spec": "2.7.1",
-      "source": "![Diagram](/d.png)\n___\n\nExplanation.\n___\n",
+      "section": "2.7.1",
+      "input": "![Diagram](/d.png)\n___\n\nExplanation.\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2873,15 +2856,10 @@
     },
     {
       "id": "containers.lined.typed-header-collision-heading",
-      "spec": "2.7.1",
-      "source": "# Header\n___\n\nContent\n___\n",
+      "section": "2.7.1",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "# Header\n\n___\n\nContent\n___\n"
-        },
+        "normal": {},
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "noncanonical",
@@ -2926,8 +2904,8 @@
     },
     {
       "id": "containers.lined.typed-header-collision-hr",
-      "spec": "2.7.1",
-      "source": "---\n___\n\nContent\n___\n",
+      "section": "2.7.1",
+      "input": "---\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2972,8 +2950,8 @@
     },
     {
       "id": "containers.lined.typed-header-collision-list",
-      "spec": "2.7.1",
-      "source": "- Header\n___\n\nContent\n___\n",
+      "section": "2.7.1",
+      "input": "- Header\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3035,8 +3013,8 @@
     },
     {
       "id": "containers.lined.typed-header-collision-quote",
-      "spec": "2.7.1",
-      "source": "> Header\n___\n\nContent\n___\n",
+      "section": "2.7.1",
+      "input": "> Header\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3101,8 +3079,8 @@
     },
     {
       "id": "containers.lined.typed-header-collision-table",
-      "spec": "2.7.1",
-      "source": "| A | B |\n___\n\nContent\n___\n",
+      "section": "2.7.1",
+      "input": "| A | B |\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3126,8 +3104,8 @@
     },
     {
       "id": "containers.lined.container-inside-list-invalid",
-      "spec": "2.7.6",
-      "source": "- item\n\n  Exkurs\n  ___\n\n  Text.\n  ___\n",
+      "section": "2.7.6",
+      "input": "- item\n\n  Exkurs\n  ___\n\n  Text.\n  ___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3151,11 +3129,9 @@
     },
     {
       "id": "containers.lined.escaped-first-underscore-literal",
-      "spec": "2.7.3",
-      "source": "\\___\n\nContent\n___\n",
+      "section": "2.7.3",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3164,7 +3140,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3176,8 +3151,8 @@
     },
     {
       "id": "containers.lined.escaped-last-underscore-literal",
-      "spec": "2.7.3",
-      "source": "__\\_\n\nContent\n___\n",
+      "section": "2.7.3",
+      "input": "__\\_\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3201,8 +3176,8 @@
     },
     {
       "id": "containers.type.tab-invalid",
-      "spec": "2.7.4",
-      "source": "Bad\tType\n___\n\nContent\n___\n",
+      "section": "2.7.4",
+      "input": "Bad\tType\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3244,8 +3219,8 @@
     },
     {
       "id": "containers.type.ampersand-in-type",
-      "spec": "2.7.4",
-      "source": "Q&A\n___\n\nContent\n___\n",
+      "section": "2.7.4",
+      "input": "Q&A\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3282,8 +3257,8 @@
     },
     {
       "id": "containers.type.at-sign-valid",
-      "spec": "2.7.4",
-      "source": "Note@tag\n___\n\nContent\n___\n",
+      "section": "2.7.4",
+      "input": "Note@tag\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3320,8 +3295,8 @@
     },
     {
       "id": "containers.type.dollar-in-type",
-      "spec": "2.7.4",
-      "source": "$money\n___\n\nContent\n___\n",
+      "section": "2.7.4",
+      "input": "$money\n___\n\nContent\n___\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3358,11 +3333,10 @@
     },
     {
       "id": "container.lined.body-last-line-adjacent-to-closer",
-      "spec": "2.7",
-      "source": "note\n___\n\nFirst line\nsecond line\nthird line\n___\n",
+      "section": "2.7",
       "expect": {
-        "normal": { "valid": true, "canonical": "note\n___\n\nFirst line\nsecond line\nthird line\n___\n" },
-        "strict": { "valid": true, "canonical": "note\n___\n\nFirst line\nsecond line\nthird line\n___\n" }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -3384,8 +3358,8 @@
     },
     {
       "id": "container.fenced.body-backtick-in-info-is-inline-code",
-      "spec": "2.4",
-      "source": ":::\n```` ```math ```` caption\nbody line\n:::\n",
+      "section": "2.4",
+      "input": ":::\n```` ```math ```` caption\nbody line\n:::\n",
       "expect": {
         "normal": { "valid": true, "canonical": ":::\n```` ```math ```` caption\nbody line\n:::\n" },
         "strict": { "valid": true, "canonical": ":::\n```` ```math ```` caption\nbody line\n:::\n" }
@@ -3410,11 +3384,10 @@
     },
     {
       "id": "container.fenced.grid-marker-in-list",
-      "spec": "2.7.7",
-      "source": "::: Box\n- first\n  --\n  second\n:::\n",
+      "section": "2.7.7",
       "expect": {
-        "normal": {"valid": true, "canonical": "::: Box\n- first\n  --\n  second\n:::\n"},
-        "strict": {"valid": true, "canonical": "::: Box\n- first\n  --\n  second\n:::\n"}
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",

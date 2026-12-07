@@ -1,6 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 
 import { format, parse, semanticDocumentEquals, validate } from '../src/index.ts';
+import { loadCorpus, type Fixture } from '../test/helpers/corpus.ts';
 
 type Candidate = {
   readonly id: string;
@@ -12,34 +14,16 @@ type Candidate = {
   readonly intentMismatch: boolean;
 };
 
-type Fixture = {
-  readonly id: string;
-  readonly spec: string;
-  readonly source: string;
-  readonly expect: { readonly normal: Expectation; readonly strict: Expectation };
-  readonly semanticAst?: unknown;
-};
-
-type Expectation = {
-  readonly valid: boolean;
-  readonly canonical?: string;
-  readonly diagnostics?: readonly { readonly category: string; readonly severity: string }[];
-};
-
 const family = process.argv[2];
 if (family === undefined) throw new Error('usage: bun scripts/promote-candidates.ts <family>');
 
-const fixturePath = `test/fixtures/${family}/cases.json`;
+const corpus = loadCorpus(pathToFileURL(process.cwd() + '/'));
+const { manifest, manifestPath } = corpus;
+const { entry, cases, authored } = corpus.family(family);
 const report = JSON.parse(await readFile('test/corpus-candidates/triage-report.json', 'utf8')) as
   | Candidate[]
   | { readonly candidates: Candidate[] };
 const candidates = Array.isArray(report) ? report : report.candidates;
-const corpus = JSON.parse(await readFile(fixturePath, 'utf8')) as {
-  schemaVersion: number;
-  group: string;
-  cases: Fixture[];
-};
-
 const parserBugs = new Set([
   'cand.resources.image.kindless-no-attr-invalid',
   'cand.lists.structured.heading-invalid',
@@ -47,13 +31,12 @@ const parserBugs = new Set([
   'cand.tables.rows.header-more-cells-invalid',
   'cand.tables.rows.separator-more-cells-invalid',
 ]);
-const existingSources = new Set(corpus.cases.map((fixture) => fixture.source));
-const existingIds = new Set(corpus.cases.map((fixture) => fixture.id));
+const existingSources = new Set(cases.map((fixture) => fixture.input));
 
 const ranked = candidates
   .filter((candidate) => candidate.family === family && !parserBugs.has(candidate.id))
   .filter((candidate) => !existingSources.has(candidate.source))
-  .filter((candidate) => !existingIds.has(promotedId(candidate)))
+  .filter((candidate) => !corpus.fixtures.has(promotedId(candidate)))
   .map((candidate) => ({ candidate, area: candidate.id.split('.')[2] ?? '', score: coverageScore(candidate) }))
   .sort((left, right) => right.score - left.score || left.candidate.id.localeCompare(right.candidate.id));
 
@@ -73,18 +56,12 @@ if (selected.length !== 20) throw new Error(`${family}: selected ${selected.leng
 
 const promoted: Fixture[] = [];
 for (const candidate of selected) promoted.push(verifyAndBuild(candidate));
-corpus.cases.push(...promoted);
-await writeFile(fixturePath, `${JSON.stringify(corpus, null, 2)}\n`);
+authored.cases.push(...promoted);
+await writeFile(entry.path, `${JSON.stringify(authored, null, 2)}\n`);
 
-const manifest = JSON.parse(await readFile('test/fixtures/manifest.json', 'utf8')) as {
-  caseCount: number;
-  files: { path: string; cases: number }[];
-};
-const manifestEntry = manifest.files.find((entry) => entry.path === fixturePath);
-if (manifestEntry === undefined) throw new Error(`${fixturePath}: absent from manifest`);
-manifestEntry.cases += promoted.length;
+entry.cases += promoted.length;
 manifest.caseCount += promoted.length;
-await writeFile('test/fixtures/manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
+await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 console.log(`${family}: promoted ${promoted.length}`);
 for (const fixture of promoted) console.log(`  ${fixture.id}`);
@@ -99,7 +76,7 @@ function verifyAndBuild(candidate: Candidate): Fixture {
     throw new Error(`${candidate.id}: stale triage ${candidate.outcome}, actual ${expectedOutcome}`);
   }
 
-  let semanticAst: unknown;
+  let semanticAst: Fixture['semanticAst'];
   if (normal.status === 'ok') {
     const validation = validate(normal.document);
     if (validation.status !== 'ok') throw new Error(`${candidate.id}: parser produced invalid AST`);
@@ -115,14 +92,14 @@ function verifyAndBuild(candidate: Candidate): Fixture {
 
   return {
     id: promotedId(candidate),
-    spec: candidate.spec,
-    source: candidate.source,
+    section: candidate.spec,
+    input: candidate.source,
     expect: { normal: expectation(normal), strict: expectation(strict) },
     ...(semanticAst === undefined ? {} : { semanticAst }),
   };
 }
 
-function expectation(result: ReturnType<typeof parse>): Expectation {
+function expectation(result: ReturnType<typeof parse>): Fixture['expect']['normal'] {
   if (result.status === 'ok') return { valid: true, canonical: formatOrThrow(result.document).source };
   const diagnostic = result.diagnostics[0];
   if (diagnostic === undefined) throw new Error('invalid/resource parse without diagnostic');

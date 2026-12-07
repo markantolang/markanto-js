@@ -1,104 +1,107 @@
-# Conformance Corpus Format
+# Conformance corpus format
 
-The corpus should be data-first and portable to a later Rust test runner.
-Avoid TypeScript-only fixture logic.
+The corpus has two authoring sources. Published examples live beside their
+rules in the [specification draft](../prototype/spec-pilot/spec.md).
+The [manifest](../test/fixtures/manifest.json) lists one UTF-8 JSON file per
+family. Each file has a `schemaVersion`, a `group` and an ordered `cases` array.
+Each element follows the [case schema](../test/fixtures/case.schema.json)
+(JSON Schema draft 2020-12).
 
-Recommended fixture representation: UTF-8 JSON files using only JSON data.
+## Complete records and supplements
 
-Example shape:
-
-```json
-{
-  "name": "normal hr converges",
-  "mode": "normal",
-  "source": "* * *\n",
-  "valid": true,
-  "canonical": "---\n"
-}
-```
-
-For invalid input:
+A case without a published example has a complete family record.
 
 ```json
 {
-  "name": "empty fenced container",
-  "mode": "normal",
-  "source": ":::\n:::\n",
-  "valid": false,
-  "diagnostics": [
-    { "category": "semantic", "severity": "error" }
-  ]
+  "id": "block.heading.h6",
+  "section": "2.1",
+  "input": "###### Heading\n",
+  "expect": {
+    "normal": { "valid": true, "canonical": "###### Heading\n" },
+    "strict": { "valid": true, "canonical": "###### Heading\n" }
+  }
 }
 ```
 
-AST snapshots may be separate JSON documents if direct TypeScript AST literals
-become noisy. Semantic snapshots never contain `range`; source-mapping tests use
-separate parser/tooling metadata fixtures.
+For a published case, the draft supplies the input, the validity in each mode
+and the exact formatter bytes for each mode that accepts. The family supplies
+a supplement keyed by the same id.
 
-### Transport group
+```json
+{
+  "id": "block.setext.dash-long-indented-invalid",
+  "section": "2.1",
+  "expect": {
+    "normal": { "diagnostics": [{ "category": "syntax", "severity": "error" }] },
+    "strict": { "diagnostics": [{ "category": "syntax", "severity": "error" }] }
+  }
+}
+```
 
-`test/fixtures/transport/cases.json` (group `transport`) is the byte / transport
-channel (spec §7, §7.4). Its `source` is the **byte-exact** input and may carry
-a leading BOM, CRLF or lone-CR endings, a missing / doubled terminal LF, or be
-the empty document — `validate-corpus.mjs` exempts the group from the LF-only
-and trailing-LF shape checks. Every other group's `source` still must be
-LF-only and end in exactly one LF.
+Both forms require the stable `id`, a `section` string naming the deciding
+sections (comma-separated), and `expect.normal` and `expect.strict` objects.
+The family owns the exact ordered diagnostic pairs for each mode, including
+duplicates. An omitted `diagnostics` list means an empty list. The family also
+owns `notes` and `semanticAst`. Both are optional except that an accepting
+published example requires a snapshot.
 
-Coverage: single / absent / doubled / tripled terminal LF, the empty document
-and the lone `\n`, a stripped BOM (with content and empty), CRLF normalisation
-(with and without a blank line), a lone CR (mid-line and trailing — invalid in
-both modes), and a lone UTF-16 surrogate (invalid). A transport case whose
-input is ill-formed UTF-8 uses a JSON array of byte values (0 through 255) for
-`source`. These cases exercise the strict UTF-8 decoder shared with the CLI.
-A string containing a lone surrogate exercises the JavaScript string API
-and has no corresponding UTF-8 file.
+## Assembling the corpus
 
-`test/conformance/transport.test.ts` runs the group under `bun test` and under
-Node, both part of `bun run verify`: parse in both modes against
-the expected validity, the canonical surface via `format`, and — for each
-normalising case — that the canonical form is strict-valid and byte-idempotent.
-`validate-corpus.mjs` validates the fixture shapes under both `bun` and `node`,
-as for every other conformance group.
+A runner in any language can implement the procedure used by the
+[corpus loader](../test/helpers/corpus.ts).
 
-Fixture IDs/names should remain stable across the TypeScript and Rust runners.
+1. Scan the UTF-8 draft by physical line using §1.5. Index examples by id,
+   retaining fence lines, the decoded input, each mode's outcome and any
+   diagnostic pairs that the outcome requires. An unreadable example or
+   duplicate example id is an error.
+2. Visit the family files in manifest order and the records in file order.
+   Validate each authored record against the case schema. Presence of
+   `input` identifies a complete record. Keep it as written.
+3. For each supplement, take `input` from the example with the same id.
+   For each mode, take `valid` and any `canonical` bytes from its outcome,
+   and take the exact diagnostic list from the supplement. Keep the
+   supplement's `section`, `semanticAst` and `notes`.
+4. Reject a repeated family record id, a complete record with an example,
+   a supplement without an example, an example without a record, or an
+   accepting example without a snapshot. Check manifest groups, versions
+   and counts and audit each deciding section.
 
-## Executable specification examples
+Section 1.5 constrains diagnostic *presence*. The example runner checks
+each required pair against the implementation and checks that accepted
+parses, including strict reparses, report only warnings. The corpus sweep
+compares the whole ordered diagnostic list for every case and mode.
 
-Section 1.5 defines how to read an example and check its outcome. The
-markanto-js runner also looks up the corpus record with the example's id.
-The source bytes, validity in each mode and canonical output must agree.
-The runner checks each diagnostic pair named by the example for presence
-in the parser's result for the applicable mode. An accepted parse,
-including the strict reparse, may report only warnings.
+## Transport inputs
 
-`test/unit/corpus-law-sweep.test.ts` compares the parser's ordered list of
-category and severity pairs exactly with the record in both modes, for
-every corpus case. An omitted list is empty. A byte-array source that
-fails UTF-8 decoding contributes the decoder's diagnostic.
+Text inputs outside the transport group use LF line endings and end in LF.
+Transport strings preserve the input's exact spelling, including a BOM,
+CRLF, a lone CR, missing or repeated terminal LFs and the empty document.
+The JSON spelling of a lone UTF-16 surrogate exercises the string API.
 
-An accepting example requires a `semanticAst` in its record. Compare the
-document from each accepting mode with that snapshot. Check the strict
-reparse and byte stability against the document and bytes from that mode.
-Report a failed comparison with the id, preceding section heading, one-based
-opening and closing fence lines, applicable mode or modes, and expected and
-actual results. A missing record reports `fixture id` with actual value
-`null`. A missing `expect` or mode reports `fixture expectation` at the
-same fence for each missing mode.
+An array of integers from 0 through 255 represents ill-formed UTF-8 in the
+transport group. Pass its bytes to the strict decoder and compare the
+decoder's diagnostic when decoding fails. The string and byte channels
+exercise distinct API inputs.
 
-The publication check compares the line scanner's ids and fence lines with
-the draft's top-level example blocks. Any code fence whose language token
-starts with `markanto-` regardless of case must use the exact token
-`markanto-example`. The check also matches the example ids in §7.3.1 to its index.
+## Semantic snapshots and publication checks
 
-## Semantic AST snapshot requirements
-
-When `semanticAst` is present it is normative expected document meaning, not an
-illustrative example. `scripts/validate-corpus.mjs` recursively validates the
-snapshot against the structural shape and major serializability/context
-invariants. Every snapshot case must satisfy the
+A `semanticAst` is the expected document meaning. The corpus validator checks
+its structure and serializability. Source locations belong to tooling
+metadata. Normal parsing of the input must produce the snapshot, and
+formatting it must produce the expected canonical bytes. See the
 [writer closure law](INVARIANTS.md#valid-semantic-ast--formatter-domain).
-Normal parsing of `source` must produce `semanticAst`, and formatting that
-snapshot must produce the fixture's `canonical` bytes.
 
-A fixture may not be changed merely to make an implementation pass; changes
-must be justified against the specification and recorded in review history.
+For each accepting published mode, compare the parsed document with the
+snapshot, check its formatter bytes, parse those bytes in strict mode and
+check semantic equality and byte stability. A failed implementation
+comparison reports the example id, preceding section heading, one-based
+opening and closing fence lines, applicable mode and expected and actual
+results.
+
+The publication check compares scanner ids and fence lines with the draft's
+top-level example blocks and checks reserved fence language tokens against
+§1.5. Each id in the §7.3.1 collision index must identify an example
+somewhere in the draft and cite a deciding section shared with the row.
+
+Fixture changes must be justified against the specification and recorded in
+review history.

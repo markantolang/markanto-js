@@ -4,8 +4,8 @@
   "cases": [
     {
       "id": "list.unordered.basic",
-      "spec": "9.2",
-      "source": "- One\n- Two\n",
+      "section": "9.2",
+      "input": "- One\n- Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -59,8 +59,8 @@
     },
     {
       "id": "list.unordered.star-normalizes",
-      "spec": "9.3",
-      "source": "* One\n* Two\n",
+      "section": "9.3",
+      "input": "* One\n* Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -79,8 +79,8 @@
     },
     {
       "id": "list.unordered.plus-normalizes",
-      "spec": "9.3",
-      "source": "+ One\n+ Two\n",
+      "section": "9.3",
+      "input": "+ One\n+ Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -99,8 +99,8 @@
     },
     {
       "id": "list.empty-item-invalid",
-      "spec": "9.6",
-      "source": "- \n",
+      "section": "9.6",
+      "input": "- \n",
       "expect": {
         "normal": {
           "valid": false,
@@ -124,8 +124,8 @@
     },
     {
       "id": "list.nested",
-      "spec": "9.4",
-      "source": "- One\n  - Child\n- Two\n",
+      "section": "9.4",
+      "input": "- One\n  - Child\n- Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -139,8 +139,8 @@
     },
     {
       "id": "list.level-jump-invalid",
-      "spec": "9.4, 9.5",
-      "source": "- One\n      - Too deep\n",
+      "section": "9.4, 9.5",
+      "input": "- One\n      - Too deep\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -164,8 +164,8 @@
     },
     {
       "id": "list.four-space-child",
-      "spec": "9.4, 9.5",
-      "source": "- One\n    - Two\n",
+      "section": "9.4, 9.5",
+      "input": "- One\n    - Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -231,8 +231,8 @@
     },
     {
       "id": "list.ordered.basic",
-      "spec": "9.3.1",
-      "source": "1. One\n2. Two\n",
+      "section": "9.3.1",
+      "input": "1. One\n2. Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -246,8 +246,8 @@
     },
     {
       "id": "list.ordered.paren-normalizes",
-      "spec": "9.3.1",
-      "source": "1) One\n2) Two\n",
+      "section": "9.3.1",
+      "input": "1) One\n2) Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -266,8 +266,8 @@
     },
     {
       "id": "list.ordered.leading-zero-normalizes",
-      "spec": "9.3.1",
-      "source": "01. One\n",
+      "section": "9.3.1",
+      "input": "01. One\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -286,8 +286,8 @@
     },
     {
       "id": "list.ordered.max-valid",
-      "spec": "9.3.1",
-      "source": "999999999. Item\n",
+      "section": "9.3.1",
+      "input": "999999999. Item\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -301,8 +301,8 @@
     },
     {
       "id": "list.ordered.too-large-invalid",
-      "spec": "9.3.1",
-      "source": "1000000000. Item\n",
+      "section": "9.3.1",
+      "input": "1000000000. Item\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -326,8 +326,8 @@
     },
     {
       "id": "list.task.open",
-      "spec": "9.3.2",
-      "source": "- [ ] open\n",
+      "section": "9.3.2",
+      "input": "- [ ] open\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -341,8 +341,8 @@
     },
     {
       "id": "list.task.done",
-      "spec": "9.3.2",
-      "source": "- [x] done\n",
+      "section": "9.3.2",
+      "input": "- [x] done\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -356,8 +356,8 @@
     },
     {
       "id": "list.task.uppercase-normalizes",
-      "spec": "9.3.2",
-      "source": "- [X] done\n",
+      "section": "9.3.2",
+      "input": "- [X] done\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -376,8 +376,8 @@
     },
     {
       "id": "list.structured.paragraph",
-      "spec": "9.8",
-      "source": "- Intro\n\n  Second paragraph.\n",
+      "section": "9.8",
+      "input": "- Intro\n\n  Second paragraph.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -391,8 +391,8 @@
     },
     {
       "id": "list.container-child-invalid",
-      "spec": "9.8",
-      "source": "- Intro\n\n  ::: Warning\n  Content.\n  :::\n",
+      "section": "9.8",
+      "input": "- Intro\n\n  ::: Warning\n  Content.\n  :::\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -416,8 +416,8 @@
     },
     {
       "id": "list.definition.basic",
-      "spec": "9.18",
-      "source": ": Apple\n\n  A fruit.\n",
+      "section": "9.18",
+      "input": ": Apple\n\n  A fruit.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -431,8 +431,8 @@
     },
     {
       "id": "list.definition.multiple-terms",
-      "spec": "9.18.2",
-      "source": ": HTML\n: HyperText Markup Language\n\n  A markup language.\n",
+      "section": "9.18.2",
+      "input": ": HTML\n: HyperText Markup Language\n\n  A markup language.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -446,8 +446,8 @@
     },
     {
       "id": "list.definition.old-form-not-definition",
-      "spec": "9.18.1",
-      "source": "Term\n: Definition\n",
+      "section": "9.18.1",
+      "input": "Term\n: Definition\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -467,8 +467,8 @@
     },
     {
       "id": "list.ordered.zero-valid",
-      "spec": "9.3.1",
-      "source": "0. Zero\n",
+      "section": "9.3.1",
+      "input": "0. Zero\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -482,8 +482,8 @@
     },
     {
       "id": "list.ordered.visible-deviation-preserved",
-      "spec": "9.3.1",
-      "source": "3. Three\n7. Seven\n8. Eight\n",
+      "section": "9.3.1",
+      "input": "3. Three\n7. Seven\n8. Eight\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -553,8 +553,8 @@
     },
     {
       "id": "list.task.mixed-items",
-      "spec": "9.3.2",
-      "source": "- normal\n- [ ] open\n- [x] done\n",
+      "section": "9.3.2",
+      "input": "- normal\n- [ ] open\n- [x] done\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -568,8 +568,8 @@
     },
     {
       "id": "list.task.missing-space-invalid",
-      "spec": "9.3.2",
-      "source": "- [x]done\n",
+      "section": "9.3.2",
+      "input": "- [x]done\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -593,8 +593,8 @@
     },
     {
       "id": "list.continuation.indent-normalizes",
-      "spec": "9.6",
-      "source": "- A longer item,\n    continuing here.\n",
+      "section": "9.6",
+      "input": "- A longer item,\n    continuing here.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -613,8 +613,8 @@
     },
     {
       "id": "list.structured.code",
-      "spec": "9.8",
-      "source": "- Example:\n\n  ```js\n  example()\n  ```\n",
+      "section": "9.8",
+      "input": "- Example:\n\n  ```js\n  example()\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -628,8 +628,8 @@
     },
     {
       "id": "list.structured.table",
-      "spec": "9.8",
-      "source": "- Data:\n\n  | A | B |\n  | --- | --- |\n  | 1 | 2 |\n",
+      "section": "9.8",
+      "input": "- Data:\n\n  | A | B |\n  | --- | --- |\n  | 1 | 2 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -643,8 +643,8 @@
     },
     {
       "id": "list.structured.quote",
-      "spec": "9.8",
-      "source": "- Claim:\n\n  > Evidence.\n",
+      "section": "9.8",
+      "input": "- Claim:\n\n  > Evidence.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -658,8 +658,8 @@
     },
     {
       "id": "list.recursive.quote-list-sublist-valid",
-      "spec": "9.10",
-      "source": "- Outer\n\n  > Context.\n  >\n  > - Inner\n  >   - Too deep\n",
+      "section": "9.10",
+      "input": "- Outer\n\n  > Context.\n  >\n  > - Inner\n  >   - Too deep\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -673,8 +673,8 @@
     },
     {
       "id": "list.recursive.quote-list-quote-valid",
-      "spec": "9.10",
-      "source": "- Outer\n\n  > Context.\n  >\n  > - Inner\n  >\n  >   > Too deep.\n",
+      "section": "9.10",
+      "input": "- Outer\n\n  > Context.\n  >\n  > - Inner\n  >\n  >   > Too deep.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -688,8 +688,8 @@
     },
     {
       "id": "list.definition.term-only",
-      "spec": "9.18.7",
-      "source": ": Term\n",
+      "section": "9.18.7",
+      "input": ": Term\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -703,8 +703,8 @@
     },
     {
       "id": "list.definition.multi-space",
-      "spec": "9.18.1",
-      "source": ":  Term\n",
+      "section": "9.18.1",
+      "input": ":  Term\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -750,8 +750,8 @@
     },
     {
       "id": "list.unordered.multi-space",
-      "spec": "9.3",
-      "source": "-  One\n-   Two\n",
+      "section": "9.3",
+      "input": "-  One\n-   Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -811,8 +811,8 @@
     },
     {
       "id": "list.ordered.multi-space",
-      "spec": "9.3.1",
-      "source": "1.  One\n2.   Two\n",
+      "section": "9.3.1",
+      "input": "1.  One\n2.   Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -872,8 +872,8 @@
     },
     {
       "id": "list.multi-space.content-column",
-      "spec": "9.3, 9.4",
-      "source": "-  A\n   - B\n",
+      "section": "9.3, 9.4",
+      "input": "-  A\n   - B\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -939,8 +939,8 @@
     },
     {
       "id": "list.multi-space.task",
-      "spec": "9.3, 9.3.2",
-      "source": "-  [x] A\n",
+      "section": "9.3, 9.3.2",
+      "input": "-  [x] A\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -987,8 +987,8 @@
     },
     {
       "id": "list.multi-space.only-spaces-invalid",
-      "spec": "9.3, 9.13",
-      "source": "-   \n",
+      "section": "9.3, 9.13",
+      "input": "-   \n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1012,8 +1012,8 @@
     },
     {
       "id": "list.multi-space.no-space-invalid",
-      "spec": "9.3, 9.13",
-      "source": "-A\n",
+      "section": "9.3, 9.13",
+      "input": "-A\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1037,8 +1037,8 @@
     },
     {
       "id": "list.definition.multi-space.only-spaces-invalid",
-      "spec": "9.18.1, 9.18.5",
-      "source": ":   \n",
+      "section": "9.18.1, 9.18.5",
+      "input": ":   \n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1062,8 +1062,8 @@
     },
     {
       "id": "list.definition.kind-switch",
-      "spec": "9.18.3",
-      "source": ": Term\n- Item\n",
+      "section": "9.18.3",
+      "input": ": Term\n- Item\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1082,8 +1082,8 @@
     },
     {
       "id": "list.contained-paragraph-id-invalid",
-      "spec": "5.1",
-      "source": "- Item\n\n  Inner.\n  {#inner}\n",
+      "section": "5.1",
+      "input": "- Item\n\n  Inner.\n  {#inner}\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -1108,8 +1108,8 @@
     },
     {
       "id": "list.definition.task-shaped-term-is-literal",
-      "spec": "9.3.2",
-      "source": ": [ ] Not a task\n",
+      "section": "9.3.2",
+      "input": ": [ ] Not a task\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1150,8 +1150,8 @@
     },
     {
       "id": "lists.continuation.soft-break-inside-item",
-      "spec": "9.6",
-      "source": "- a longer item,\n  continuing here.\n",
+      "section": "9.6",
+      "input": "- a longer item,\n  continuing here.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1198,8 +1198,8 @@
     },
     {
       "id": "lists.unordered.continuation-then-sibling",
-      "spec": "9.9",
-      "source": "- a\n  continuation\n- b\n",
+      "section": "9.9",
+      "input": "- a\n  continuation\n- b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1260,8 +1260,8 @@
     },
     {
       "id": "lists.ordered.mixed-paren-dot",
-      "spec": "9.3.1",
-      "source": "1) One\n2. Two\n",
+      "section": "9.3.1",
+      "input": "1) One\n2. Two\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1320,8 +1320,8 @@
     },
     {
       "id": "lists.unordered.mixed-star-plus-dash",
-      "spec": "9.3",
-      "source": "* a\n+ b\n- c\n",
+      "section": "9.3",
+      "input": "* a\n+ b\n- c\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1394,8 +1394,8 @@
     },
     {
       "id": "lists.depth.five-levels",
-      "spec": "9.4",
-      "source": "- a\n  - b\n    - c\n      - d\n        - e\n",
+      "section": "9.4",
+      "input": "- a\n  - b\n    - c\n      - d\n        - e\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1515,8 +1515,8 @@
     },
     {
       "id": "lists.depth.four-levels",
-      "spec": "9.4",
-      "source": "- a\n  - b\n    - c\n      - d\n",
+      "section": "9.4",
+      "input": "- a\n  - b\n    - c\n      - d\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1616,8 +1616,8 @@
     },
     {
       "id": "lists.ordered.deviation-resets-sequence",
-      "spec": "9.3.1",
-      "source": "1. One\n3. Three\n4. Four\n",
+      "section": "9.3.1",
+      "input": "1. One\n3. Three\n4. Four\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1686,8 +1686,8 @@
     },
     {
       "id": "lists.ordered.max-start",
-      "spec": "9.3.1",
-      "source": "999999999. Nine\n",
+      "section": "9.3.1",
+      "input": "999999999. Nine\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1728,8 +1728,8 @@
     },
     {
       "id": "lists.ordered.repeated-number-deviation",
-      "spec": "9.3.1",
-      "source": "1. One\n1. Again\n",
+      "section": "9.3.1",
+      "input": "1. One\n1. Again\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1784,8 +1784,8 @@
     },
     {
       "id": "lists.ordered.space-between-number-dot-invalid",
-      "spec": "9.3.1",
-      "source": "1 . One\n",
+      "section": "9.3.1",
+      "input": "1 . One\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1814,8 +1814,8 @@
     },
     {
       "id": "lists.ordered.start-non-one",
-      "spec": "9.3.1",
-      "source": "3. Three\n4. Four\n",
+      "section": "9.3.1",
+      "input": "3. Three\n4. Four\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1870,8 +1870,8 @@
     },
     {
       "id": "lists.ordered.start-zero-continues",
-      "spec": "9.3.1",
-      "source": "0. Zero\n1. One\n",
+      "section": "9.3.1",
+      "input": "0. Zero\n1. One\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1926,8 +1926,8 @@
     },
     {
       "id": "lists.quote.list-inside-quote",
-      "spec": "3.11",
-      "source": "> - a\n>   - b\n",
+      "section": "3.11",
+      "input": "> - a\n>   - b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -1995,8 +1995,8 @@
     },
     {
       "id": "lists.quote.quote-inside-list-inside-quote",
-      "spec": "9.10",
-      "source": "> - a\n>\n>   > nested quote\n",
+      "section": "9.10",
+      "input": "> - a\n>\n>   > nested quote\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2061,8 +2061,8 @@
     },
     {
       "id": "lists.structured.blank-closes-leaf-not-item",
-      "spec": "9.8",
-      "source": "- a\n\n  second paragraph.\n\n  third.\n",
+      "section": "9.8",
+      "input": "- a\n\n  second paragraph.\n\n  third.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2120,8 +2120,8 @@
     },
     {
       "id": "lists.structured.comment-child",
-      "spec": "9.8",
-      "source": "- a\n\n  <!-- note -->\n",
+      "section": "9.8",
+      "input": "- a\n\n  <!-- note -->\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2165,8 +2165,8 @@
     },
     {
       "id": "lists.structured.math-child",
-      "spec": "9.8",
-      "source": "- Eq:\n\n  ```math\n  x^2\n  ```\n",
+      "section": "9.8",
+      "input": "- Eq:\n\n  ```math\n  x^2\n  ```\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2210,8 +2210,8 @@
     },
     {
       "id": "lists.structured.quote-child",
-      "spec": "9.8",
-      "source": "- a\n\n  > Quote.\n",
+      "section": "9.8",
+      "input": "- a\n\n  > Quote.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2268,8 +2268,8 @@
     },
     {
       "id": "lists.task.mixed-with-plain",
-      "spec": "9.3.2",
-      "source": "- plain\n- [ ] open\n- [x] done\n",
+      "section": "9.3.2",
+      "input": "- plain\n- [ ] open\n- [x] done\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2339,8 +2339,8 @@
     },
     {
       "id": "lists.task.nested-task",
-      "spec": "9.3.2",
-      "source": "- [ ] outer\n  - [x] inner\n",
+      "section": "9.3.2",
+      "input": "- [ ] outer\n  - [x] inner\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2402,8 +2402,8 @@
     },
     {
       "id": "lists.structured.heading-invalid",
-      "spec": "9.8",
-      "source": "- a\n\n  # Heading\n",
+      "section": "9.8",
+      "input": "- a\n\n  # Heading\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2428,8 +2428,8 @@
     },
     {
       "id": "lists.structured.hr-invalid",
-      "spec": "9.8",
-      "source": "- a\n\n  ---\n",
+      "section": "9.8",
+      "input": "- a\n\n  ---\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2454,8 +2454,8 @@
     },
     {
       "id": "lists.unordered.blank-line-between-items-merges",
-      "spec": "9.9",
-      "source": "- a\n\n- b\n",
+      "section": "9.9",
+      "input": "- a\n\n- b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2515,8 +2515,8 @@
     },
     {
       "id": "lists.ordered.blank-line-between-items-merges",
-      "spec": "9.9",
-      "source": "1. a\n\n2. b\n",
+      "section": "9.9",
+      "input": "1. a\n\n2. b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2576,8 +2576,8 @@
     },
     {
       "id": "lists.unordered.bullet-change-across-blank-merges",
-      "spec": "9.9",
-      "source": "- a\n\n+ b\n",
+      "section": "9.9",
+      "input": "- a\n\n+ b\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2637,8 +2637,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-is-text",
-      "spec": "9.3.1",
-      "source": "3.14 is close to pi.\n",
+      "section": "9.3.1",
+      "input": "3.14 is close to pi.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2652,8 +2652,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-continues-paragraph",
-      "spec": "9.3.1",
-      "source": "Released in version\n2.0 and later.\n",
+      "section": "9.3.1",
+      "input": "Released in version\n2.0 and later.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2667,8 +2667,8 @@
     },
     {
       "id": "lists.ordered.section-number-is-text",
-      "spec": "9.3.1",
-      "source": "1.2.3 Overview\n",
+      "section": "9.3.1",
+      "input": "1.2.3 Overview\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2682,8 +2682,8 @@
     },
     {
       "id": "lists.ordered.digit-after-paren-is-text",
-      "spec": "9.3.1",
-      "source": "2)3 is a typo.\n",
+      "section": "9.3.1",
+      "input": "2)3 is a typo.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2697,8 +2697,8 @@
     },
     {
       "id": "lists.ordered.escaped-number-noncanonical",
-      "spec": "9.3.1",
-      "source": "3\\.14 is close to pi.\n",
+      "section": "9.3.1",
+      "input": "3\\.14 is close to pi.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2717,8 +2717,8 @@
     },
     {
       "id": "lists.ordered.letter-after-dot-invalid",
-      "spec": "9.3.1",
-      "source": "1.Item\n",
+      "section": "9.3.1",
+      "input": "1.Item\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2742,8 +2742,8 @@
     },
     {
       "id": "lists.ordered.letter-after-paren-invalid",
-      "spec": "9.3.1",
-      "source": "2)Second\n",
+      "section": "9.3.1",
+      "input": "2)Second\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -2767,8 +2767,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-item-continuation",
-      "spec": "9.3.1",
-      "source": "- Released\n  2.0 and later.\n",
+      "section": "9.3.1",
+      "input": "- Released\n  2.0 and later.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2815,8 +2815,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-item-paragraph",
-      "spec": "9.3.1",
-      "source": "- Item\n\n  3.14 is close to pi.\n",
+      "section": "9.3.1",
+      "input": "- Item\n\n  3.14 is close to pi.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2865,8 +2865,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-quote",
-      "spec": "9.3.1",
-      "source": "> 3.14 is close to pi.\n",
+      "section": "9.3.1",
+      "input": "> 3.14 is close to pi.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2903,8 +2903,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-footnote",
-      "spec": "9.3.1",
-      "source": "Text[^n].\n\n[^n]: 2.0 and later.\n",
+      "section": "9.3.1",
+      "input": "Text[^n].\n\n[^n]: 2.0 and later.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2918,8 +2918,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-table-cell",
-      "spec": "9.3.1",
-      "source": "| A |\n| --- |\n| 2.0 |\n",
+      "section": "9.3.1",
+      "input": "| A |\n| --- |\n| 2.0 |\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2933,8 +2933,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-heading",
-      "spec": "9.3.1",
-      "source": "# 1.2.3 Overview\n",
+      "section": "9.3.1",
+      "input": "# 1.2.3 Overview\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2948,8 +2948,8 @@
     },
     {
       "id": "lists.ordered.digit-after-dot-in-list-item",
-      "spec": "9.3.1",
-      "source": "1. 2.0 and later.\n",
+      "section": "9.3.1",
+      "input": "1. 2.0 and later.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -2989,8 +2989,8 @@
     },
     {
       "id": "lists.ordered.bare-marker-at-line-end",
-      "spec": "9.3.1",
-      "source": "1.\n",
+      "section": "9.3.1",
+      "input": "1.\n",
       "expect": {
         "normal": {
           "valid": false,
@@ -3014,8 +3014,8 @@
     },
     {
       "id": "lists.ordered.ten-digits-after-dot-is-text",
-      "spec": "9.3.1",
-      "source": "1234567890.5 is a number.\n",
+      "section": "9.3.1",
+      "input": "1234567890.5 is a number.\n",
       "expect": {
         "normal": {
           "valid": true,
@@ -3029,8 +3029,8 @@
     },
     {
       "id": "lists.ordered.ten-digit-marker",
-      "spec": "9.3.1",
-      "source": "1234567890. Item\n",
+      "section": "9.3.1",
+      "input": "1234567890. Item\n",
       "expect": {
         "normal": {
           "valid": false,

@@ -1,37 +1,19 @@
-import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 import { decodeSource } from '../../src/source/decode.ts';
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
 import type { Diagnostic, Document, ParseResult } from '../../src/index.ts';
+import type { Fixture } from './corpus.ts';
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 
-export const specification = new URL('../../prototype/spec-pilot/spec.md', import.meta.url);
-
-export interface Fixture extends Pick<SpecExample, 'id' | 'source' | 'expect'> {
-  spec: string;
-  semanticAst?: Document;
-}
-
-export function loadFixtures(): Map<string, Fixture> {
-  const root = new URL('../../', import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL('test/fixtures/manifest.json', root), 'utf8')) as { files: { path: string }[] };
-  const fixtures = new Map<string, Fixture>();
-  for (const file of manifest.files) {
-    const group = JSON.parse(readFileSync(new URL(file.path, root), 'utf8')) as { cases: Fixture[] };
-    for (const fixture of group.cases) fixtures.set(fixture.id, fixture);
-  }
-  return fixtures;
-}
-
-export function parseSource(source: Fixture['source'], strict: boolean, read = parse):
+export function parseInput(input: Fixture['input'], strict: boolean, read = parse):
   ParseResult | { status: 'invalid'; diagnostics: Diagnostic[] } {
-  const text = typeof source === 'string' ? source : decodeSource(Buffer.from(source));
+  const text = typeof input === 'string' ? input : decodeSource(Buffer.from(input));
   if (typeof text === 'string') return read(text, { strict });
   return { status: 'invalid', diagnostics: [text] };
 }
 
-/** Check the fixture and the implementation independently, including the laws of §7.2 on every accepted surface. */
+/** Check §1.5 against the implementation and the snapshot, including §7.2 on each accepted surface. */
 export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, Fixture>, section: string, read = parse): string[] {
   const failures: string[] = [];
   const compare = (mode: string, check: string, expected: unknown, actual: unknown): void => {
@@ -44,7 +26,6 @@ export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, F
   const fixture = fixtures.get(example.id);
   compare('both modes', 'fixture id', example.id, fixture?.id ?? null);
   if (!fixture) return failures;
-  compare('both modes', 'fixture source', example.source, fixture.source);
   const tree = fixture.semanticAst;
   if (tree === undefined && example.expect.normal.valid) compare('normal', 'fixture semantic AST', 'document', null);
   const checkTree = (mode: string, what: string, expected: Document, actual: Document): void => {
@@ -58,12 +39,7 @@ export function runExample(example: SpecExample, fixtures: ReadonlyMap<string, F
   };
   for (const mode of ['normal', 'strict'] as const) {
     const { diagnostics: required = [], ...expected } = example.expect[mode];
-    const recorded = fixture.expect?.[mode];
-    if (recorded) {
-      const { diagnostics: _, ...outcome } = recorded;
-      compare(mode, 'fixture expectation', expected, outcome);
-    } else compare(mode, 'fixture expectation', expected, null);
-    const result = parseSource(example.source, mode === 'strict', read);
+    const result = parseInput(example.input, mode === 'strict', read);
     compare(mode, 'parse status', expected.valid ? 'ok' : 'invalid', result.status);
     const diagnostics = result.diagnostics.map(({ category, severity }) => ({ category, severity }));
     for (const pair of required) {

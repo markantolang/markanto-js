@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { checkCanonical, format, parse } from '../../src/index.ts';
+import { loadCorpus } from '../helpers/corpus.ts';
 
 test('accepts canonical source', () => {
   assert.deepEqual(checkCanonical('# Title\n'), { status: 'canonical', diagnostics: [] });
@@ -44,36 +44,12 @@ test('strict parsing uses the same specific canonicality diagnostics', () => {
   assert.equal(result.diagnostics[0]?.message, 'input uses CRLF line endings');
 });
 
-interface FixtureCase {
-  readonly id: string;
-  readonly source: string;
-  readonly expect: {
-    readonly normal: { readonly valid: boolean; readonly canonical?: string };
-    readonly strict: { readonly valid: boolean; readonly canonical?: string };
-  };
-}
-
 test('all canonical corpus targets are classified canonical', () => {
-  const fixturesDir = new URL('../fixtures/', import.meta.url);
   let checked = 0;
-  for (const entry of readdirSync(fixturesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const cases = (JSON.parse(readFileSync(new URL(`${entry.name}/cases.json`, fixturesDir), 'utf8')) as { cases: FixtureCase[] }).cases;
-    for (const fixture of cases) {
-      if (!fixture.expect.normal.valid) continue;
-      let canonical = fixture.expect.normal.canonical;
-      if (canonical === undefined) {
-        const parsed = parse(fixture.source);
-        assert.equal(parsed.status, 'ok', fixture.id);
-        if (parsed.status !== 'ok') continue;
-        const formatted = format(parsed.document);
-        assert.equal(formatted.status, 'ok', fixture.id);
-        if (formatted.status !== 'ok') continue;
-        canonical = formatted.source;
-      }
-      assert.equal(checkCanonical(canonical).status, 'canonical', fixture.id);
-      checked += 1;
-    }
+  for (const fixture of loadCorpus().fixtures.values()) {
+    if (!fixture.expect.normal.valid) continue;
+    assert.equal(checkCanonical(fixture.expect.normal.canonical).status, 'canonical', fixture.id);
+    checked += 1;
   }
   assert.ok(checked > 250, `expected all normally valid corpus cases, got ${checked}`);
 });
