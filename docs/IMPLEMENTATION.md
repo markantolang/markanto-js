@@ -336,3 +336,8 @@ rectangles; emit `<` when only the left neighbour represents the same anchor and
 otherwise `^` when above does. Thus `^` wins ambiguous continuation slots.
 A cell whose one written line would read as a marker gets a backslash from
 the paragraph line guard.
+
+Two tests model the procedures of §2.7.7 without code from `src/`:
+`grid-partition` for classification and partition, `grid-spans` for span
+resolution and canonical writing. `grid-oracle` is a probe: it reads cell
+contents with `parse`.

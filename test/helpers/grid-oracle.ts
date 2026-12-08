@@ -1,5 +1,7 @@
 /**
- * An oracle for the Grid's separators (spec 2.7.7, decision 2 of 2026-11-30) independent of the parser's choice of separators.
+ * A probe for the Grid's separators (spec 2.7.7): it asks whether a Grid cell reads as its lines read alone.
+ * It decides cell contents with the production `parse`, so it is a consistency check over a wide vocabulary. The
+ * independent references for the two procedures are `grid-partition.mjs` and `grid-spans.mjs`.
  *
  * For a fenced body it tries every choice of "these marker lines are separators, the others are content". A choice is
  * consistent when every cell, read by the plain block reader with its content markers replaced by an inert word of
@@ -35,8 +37,10 @@ export function separatorKind(line: string): Separator | null {
   return kind;
 }
 
-function isContinuation(line: string): boolean {
-  return /^[<^][ \t]*$/.test(line);
+/** A continuation slot: a lone `^` or `<` is its only line with content (spec 2.7.7, step 6). */
+function isContinuation(lines: readonly string[]): boolean {
+  const content = lines.filter(line => !/^[ \t]*$/.test(line));
+  return content.length === 1 && /^[<^][ \t]*$/.test(content[0]!);
 }
 
 interface Cell { children: unknown[] }
@@ -121,7 +125,7 @@ export function expectation(body: readonly string[], context: (body: string) => 
     let continuation = false;
     for (const stop of [...separators, body.length]) {
       const lines = body.slice(start, stop);
-      if (separators.length && lines.length === 1 && isContinuation(lines[0]!)) continuation = true;
+      if (separators.length && isContinuation(lines)) continuation = true;
       const cell = lines.length ? readCell(lines, context, prefixLength, separators.length > 0) : null;
       if (!cell || cell.children.length === 0) { fits = false; break; }
       cells.push(cell);
