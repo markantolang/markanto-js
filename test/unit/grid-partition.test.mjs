@@ -92,5 +92,5 @@ test('the references give the outcome and the geometry that each published Grid 
     assert.deepEqual(stated, given, example.id);
     checked += 1;
   }
-  assert.ok(checked >= 49, String(checked));
+  assert.ok(checked >= 62, String(checked));
 });

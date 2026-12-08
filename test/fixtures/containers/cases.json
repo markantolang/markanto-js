@@ -1987,7 +1987,7 @@
       "id": "container.fenced.grid.header-duplicate-separator-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/check-the-divider-and"
+        "2.7.7/step-7/report-the-first-fault"
       ],
       "expect": {
         "normal": {
@@ -2013,7 +2013,7 @@
       "id": "container.fenced.grid.header-empty-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/step-7/report-the-first-fault",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -2040,7 +2040,7 @@
       "id": "container.fenced.grid.body-empty-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/step-7/report-the-first-fault",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -3619,15 +3619,16 @@
     },
     {
       "id": "grid.shield.hard-break",
-      "section": "2.7.7, 7.1, 10.9",
+      "section": "2.7.7, 5.1, 7.1, 10.9",
       "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped"
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
       ],
       "expect": {
         "normal": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -3635,7 +3636,7 @@
         "strict": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -3644,15 +3645,16 @@
     },
     {
       "id": "grid.shield.blank-line",
-      "section": "2.5, 2.7.7, 10.9",
+      "section": "2.5, 2.7.7, 5.1, 10.9",
       "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped"
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
       ],
       "expect": {
         "normal": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -3660,7 +3662,7 @@
         "strict": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -3669,15 +3671,16 @@
     },
     {
       "id": "grid.shield.block-boundary",
-      "section": "2.5, 2.7.7, 10.9",
+      "section": "2.5, 2.7.7, 5.1, 10.9",
       "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped"
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
       ],
       "expect": {
         "normal": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -3685,7 +3688,7 @@
         "strict": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -4808,8 +4811,11 @@
       "id": "grid.marker.trailing-blanks",
       "section": "2.7.7",
       "rules": [
+        "2.7.7/marker-1/header-divider",
+        "2.7.7/marker-2/row-separator",
         "2.7.7/marker-3/column-separator",
-        "2.7.7/marker-4/rowspan-continuation"
+        "2.7.7/marker-4/rowspan-continuation",
+        "2.7.7/marker-5/colspan-continuation"
       ],
       "expect": {
         "normal": {},
@@ -4834,6 +4840,29 @@
               {
                 "type": "grid",
                 "columns": 2,
+                "header": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "colSpan": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
                 "rows": [
                   {
                     "type": "gridRow",
@@ -4848,7 +4877,7 @@
                             "children": [
                               {
                                 "type": "text",
-                                "value": "A"
+                                "value": "B"
                               }
                             ]
                           }
@@ -4863,7 +4892,7 @@
                             "children": [
                               {
                                 "type": "text",
-                                "value": "B"
+                                "value": "C"
                               }
                             ]
                           }
@@ -4883,7 +4912,7 @@
                             "children": [
                               {
                                 "type": "text",
-                                "value": "C"
+                                "value": "D"
                               }
                             ]
                           }
@@ -5171,7 +5200,7 @@
       "id": "grid.region.blank-header",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/step-7/report-the-first-fault",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -5197,7 +5226,7 @@
       "id": "grid.region.empty-slot",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/step-7/report-the-first-fault",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -5416,6 +5445,364 @@
         }
       },
       "notes": "A fenced opener in a Grid cell is forbidden container nesting."
+    },
+    {
+      "id": "grid.shield.hard-break-below",
+      "section": "2.7.7, 5.1, 7.1, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.hard-break-on-separator",
+      "section": "2.7.7, 5.1, 7.1, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.table-below",
+      "section": "2.5, 2.7.7, 5.1, 10.9, 12.3.1",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.resource-below",
+      "section": "2.5, 2.7.7, 4.3, 5.1, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.hard-break-spaces-below",
+      "section": "2.7.7, 5.1, 7.1, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped",
+        "2.7.7/step-4/commit-the-whole-body"
+      ],
+      "input": ":::\n# Title {#top}\n`a\n--\nb  \nc`\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "notes": "Two trailing spaces below the separator end the inline sequence before the closing run, so the separator is exposed."
+    },
+    {
+      "id": "grid.marker.indented-row-separator",
+      "section": "2.1, 2.7.7",
+      "rules": [
+        "2.7.7/marker-2/row-separator"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.marker.indented-divider",
+      "section": "2.7.7, 9.18.5",
+      "rules": [
+        "2.7.7/marker-1/header-divider"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.marker.mixed-row-separator",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/marker-2/row-separator"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "A"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "=-"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "B"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.mixed-column-separator",
+      "section": "2.7.7, 9.13",
+      "rules": [
+        "2.7.7/marker-3/column-separator"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.marker.mixed-divider",
+      "section": "2.7.7, 9.18.5",
+      "rules": [
+        "2.7.7/marker-1/header-divider"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.fault.divider-before-slot",
+      "section": "2.7.7, 5.1",
+      "rules": [
+        "2.7.7/step-7/report-the-first-fault"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.fault.slot-before-divider",
+      "section": "2.7.7, 5.1",
+      "rules": [
+        "2.7.7/step-7/report-the-first-fault"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.fault.empty-before-width",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-7/report-the-first-fault",
+        "2.7.7/step-8/take-the-number-of"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
     }
   ]
 }

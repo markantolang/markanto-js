@@ -14,17 +14,29 @@
   only non-blank line is a lone `^` or `<` is a continuation slot, whatever
   blank lines stand before or after that line within the slot (2.7.7,
   step 6). In 0.3.2 a blank line beside the marker made the slot a cell
-  holding the text `^` or `<`. A `^` or `<` in the first row or column
-  therefore fails with or without such a blank line. The canonical form
-  writes the marker without blank lines, and strict mode rejects them as
-  it rejects any blank line at the edge of a slot. A cell that holds the
-  text `^` or `<` is written `\^` or `\<`, as before.
+  holding the text `^` or `<`. A `^` in the first row of a region and a `<`
+  in the first column therefore fail with or without such a blank line.
+  The canonical form writes the marker without blank lines, and strict
+  mode rejects them as it rejects any blank line at the edge of a slot. A
+  cell that holds the text `^` or `<` is written `\^` or `\<`, as before.
 - An empty Grid header or body is a `semantic` error, whether the region
   has no line or only blank lines (2.7.7, step 7). The divider is
   recognised, and the invariant “Nonempty regions” fails. The reference
   implementation of 0.3.2 reported `syntax` for a `::` directly after the
   opener or directly before the closer. A second `::` stays a `syntax`
   error.
+- The first Grid fault in reading order is the one reported (2.7.7, step 7).
+  A second `::` is a fault at its own line and comes before a fault in a
+  later slot. The reference implementation of 0.3.2 reported the later
+  slot's fault. After the closer an empty slot comes before unequal widths.
+- Correction: a code span shields a Grid separator only when it closes
+  within the paragraph's inline sequence (2.7.7, step 2). Markanto-js
+  0.5.1, the reference implementation of 0.3.2, also accepted a
+  closing run beyond a hard break below the separator, beyond two trailing
+  spaces on the separator line and beyond the first line of a table or a
+  standalone resource. It kept the separator as content and reported the
+  unclosed span, where the exposed separator commits the body and an
+  earlier fault, such as an ID, comes first.
 
 Section 1.2 and the CommonMark divergence catalogue record the table and
 encoding differences. The parser contract tells byte-reading hosts to decode strictly before
@@ -47,10 +59,12 @@ snapshots, publish the matching records or identify their immutable revision.
 
 Section 2.7.7 states Grid composition as two procedures with twelve
 continuously numbered steps, a table of the five markers and a table of
-invariants. Apart from the two Grid changes above, they state what the reference
+invariants. Apart from the Grid changes above, they state what the reference
 implementation of 0.3.2 already does. The marker table gives the whitespace each
 marker tolerates. Step 2 states which backtick shields a separator, and
-step 7 the errors for a second divider and for an empty slot or region.
+step 7 the order of faults with the errors for a second divider and for an
+empty slot or region. The marker table and the invariants name the steps
+that decide what they repeat.
 Sections 2.5, 10.9 and 15.1 each gain the sentence that points to these
 steps. The three worked Grid displays are executable examples. The third
 uses the text of its conformance case, `Vergleich` and `Alpha`, in place of
