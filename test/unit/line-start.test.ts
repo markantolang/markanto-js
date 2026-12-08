@@ -164,13 +164,14 @@ test('line classification and canonical escaping agree in normal, strict and rec
 });
 
 test('a Grid separator on the baseline ends the cell inside a code span that would run across it', () => {
-  for (const marker of ['--', '==', '::']) for (const secondCell of ['', '\n--\nc']) {
-    const source = ':::\na `code\n' + marker + '\nmore` b' + secondCell + '\n:::\n';
-    const oneLine = source.replace('`code\n' + marker + '\nmore`', '`code ' + marker + ' more`');
+  // One fault: the span of the first cell is unclosed. The backslash makes the backtick of the second cell text.
+  for (const marker of ['--', '==', '::']) {
+    const source = ':::\na `code\n' + marker + '\nmore\\` b\n:::\n';
+    const oneLine = source.replace('`code\n' + marker + '\nmore', '`code ' + marker + ' more');
     for (const strict of [false, true]) for (const errorRecovery of [false, true]) {
       const cut = parse(source, { strict, errorRecovery });
       assert.equal(cut.status, 'invalid', source);
-      assert.match(cut.diagnostics[0]?.message ?? '', /unclosed inline code/u);
+      assert.ok(cut.diagnostics.some(diagnostic => /unclosed inline code/u.test(diagnostic.message ?? '')), source);
       const parsed = parse(oneLine, { strict, errorRecovery });
       assert.equal(parsed.status, 'ok', oneLine);
       assert.deepEqual(format(parsed.document), { status: 'ok', source: oneLine, diagnostics: [] });

@@ -109,7 +109,9 @@ test('a container without an end is an error at its opener, and what it read sta
   }
 });
 
-test('a body reports the first fault it reads before checking Grid geometry or the matrix budget', () => {
+// Which of several faults a parser reports is no rule of the language (§7.8). This test pins the choice of this one,
+// where the first source has an empty heading and rows of unequal width: recovery reads on from the faulty block.
+test('this parser reports a faulty block before it checks Grid geometry or the matrix budget', () => {
   for (const options of modes) {
     for (const source of [':::\n#\n--\na\n==\nb\n:::\n', ':::\na\n--\n#\n:::\n']) {
       const result = parse(source, { ...options, resourceBudget: { maxMatrixSlots: 1 } });

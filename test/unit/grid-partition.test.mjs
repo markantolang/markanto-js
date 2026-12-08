@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { format, parse } from '../../src/index.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
@@ -20,12 +21,8 @@ function expected(lines) {
   return read.rows ? resolved.grid : { blocks: read.blocks };
 }
 
-function reading(result, container) {
-  if (result.status !== 'ok') {
-    assert.equal(result.status, 'invalid');
-    return { error: result.diagnostics.find(diagnostic => diagnostic.severity === 'error').category };
-  }
-  const children = container(result.document).children;
+// The kinds of the blocks of an ordinary body, or a Grid's cells with their spans and the kinds of their blocks.
+function bodyOf(children) {
   const [grid] = children;
   if (grid.type !== 'grid') return { blocks: children.map(child => child.type) };
   assert.equal(children.length, 1);
@@ -33,6 +30,12 @@ function reading(result, container) {
     return { ...geometry, content: children.map(child => child.type) };
   }));
   return { columns: grid.columns, ...(grid.header && { header: cells(grid.header) }), rows: cells(grid.rows) };
+}
+
+function reading(result, container) {
+  if (result.status === 'ok') return bodyOf(container(result.document).children);
+  assert.equal(result.status, 'invalid');
+  return { error: result.diagnostics.find(diagnostic => diagnostic.severity === 'error').category };
 }
 
 // A body without a fault is read as the reference reads it. A body with faults is rejected with the category of
@@ -57,7 +60,7 @@ for (const [name, enclose, container] of frames) {
       assertAgrees(strict, canonical ? wanted : { faults: ['noncanonical'] }, source);
       count += 1;
     }
-    assert.equal(count, 36_655);
+    assert.equal(count, 50_109);
   });
 }
 
@@ -68,18 +71,12 @@ function publishedBody(input) {
   return fencedLines[0]?.startsWith(':::') ? { body: fencedLines.slice(1), contained: lines[0] === '___' } : null;
 }
 
-// Columns and spans only. The examples hold blocks whose kinds the reference does not read.
-const spans = cells => cells.map(({ column, rowSpan, colSpan }) => ({ column, rowSpan, colSpan }));
-const geometry = (grid, cellsOf) => ({
-  columns: grid.columns,
-  header: grid.header?.map(row => spans(cellsOf(row))),
-  rows: grid.rows.map(row => spans(cellsOf(row))),
-});
-
 // The one published fault that lies in a cell's inline content, which the references do not read.
 const inlineFaults = new Set(['grid.owner.span-cut']);
 
-test('each published Grid example states the geometry or the one fault that the references find', () => {
+// A cross-check of the published examples, which certifies nothing about their number of faults: the repair of
+// each rejecting example is the evidence for that (1.5, docs/CONFORMANCE.md).
+test('each published Grid example states the body that the references read, or a fault category among theirs', () => {
   const { examples, fixtures } = loadCorpus();
   let checked = 0;
   for (const example of examples) {
@@ -89,16 +86,26 @@ test('each published Grid example states the geometry or the one fault that the 
     const wanted = expected(published.body);
     checked += 1;
     if (!fixture.semanticAst) {
-      // Every published example that rejects has exactly one fault (1.5).
       const fault = fixture.expect.normal.diagnostics.find(diagnostic => diagnostic.severity === 'error');
-      assert.deepEqual(wanted.faults ?? [], inlineFaults.has(example.id) ? [] : [fault.category], example.id);
+      if (inlineFaults.has(example.id)) assert.equal(wanted.faults, undefined, example.id);
+      else assert.ok(wanted.faults?.includes(fault.category), JSON.stringify([example.id, wanted.faults]));
       continue;
     }
-    assert.equal(wanted.faults, undefined, example.id);
     const [outer] = fixture.semanticAst.children;
-    const [child] = (published.contained ? outer.children[0] : outer).children;
-    const stated = child.type === 'grid' ? geometry(child, row => row.cells) : 'ordinary';
-    assert.deepEqual(stated, wanted.rows ? geometry(wanted, row => row) : 'ordinary', example.id);
+    assert.deepEqual(bodyOf((published.contained ? outer.children[0] : outer).children), wanted, example.id);
   }
   assert.ok(checked >= 51, String(checked));
+});
+
+test('the partition reference has no expression that JavaScript and RE2 read differently', () => {
+  // `\s` and `\S` differ on U+00A0, a dot on CR and the Unicode line separators. RE2 has no lookaround and no
+  // backreference. Each expression of the reference is a literal with the `u` flag on one line.
+  const source = readFileSync(new URL('../helpers/grid-partition.mjs', import.meta.url), 'utf8');
+  const expressions = source.match(/\/(?:\\.|[^/\\\n])+\/u/gu);
+  assert.equal(expressions.length, 10);
+  for (const expression of expressions) {
+    assert.doesNotMatch(expression, /\\[sS1-9]|\(\?[=!<]/u);
+    const outsideClasses = expression.replaceAll(/\\.|\[[^\]]*\]/gu, '');
+    assert.ok(!outsideClasses.includes('.'), expression);
+  }
 });

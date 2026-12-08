@@ -69,10 +69,11 @@ function check(slots, dividers) {
   const resolved = resolve(partitioned);
   const faults = [...read.faults, ...resolved.faults];
   if (faults.length > 0) {
-    // A refused body reports one error, with the category of a fault that the references found (7.8).
+    // A refused body is rejected, and each error has the category of a fault that the references found. How many
+    // of the faults a parser reports, and which, is not specified (7.8).
     for (const result of [normal, strict]) {
-      assert.equal(errors(result).length, 1, JSON.stringify(source));
-      assert.ok(faults.includes(errors(result)[0]), JSON.stringify([source, errors(result), faults]));
+      assert.equal(result.status, 'invalid', JSON.stringify(source));
+      assert.ok(errors(result).every(category => faults.includes(category)), JSON.stringify([source, errors(result), faults]));
     }
     return false;
   }
@@ -85,6 +86,23 @@ function check(slots, dividers) {
   else assert.deepEqual(errors(strict), ['noncanonical'], JSON.stringify(source));
   return true;
 }
+
+test('the references find every fault of a body, and no fault hides another', () => {
+  const faults = lines => {
+    const read = partition(lines);
+    return [...read.faults, ...resolve(read).faults];
+  };
+  // An arrow in the first row, and rows of unequal width.
+  assert.deepEqual(faults(['^', '==', 'A', '--', 'B']), ['semantic', 'semantic']);
+  // Two arrows in the first row.
+  assert.deepEqual(faults(['^', '--', '^']), ['semantic', 'semantic']);
+  // An arrow in the first column and, in the same region, the cell of `A`, whose rectangle includes `C`.
+  assert.deepEqual(faults(['<', '--', 'A', '--', '<', '==', 'B', '--', '^', '--', 'C']), ['semantic', 'semantic']);
+  // An arrow under a shorter row has no slot to point at, beside the unequal widths.
+  assert.deepEqual(faults(['A', '==', 'B', '--', '^']), ['semantic', 'semantic']);
+  // An ID in a cell, an empty slot and a second divider.
+  assert.deepEqual(faults(['# h {#i}', '::', '', '::', 'b']), ['semantic', 'semantic', 'syntax']);
+});
 
 // Every assignment of the given slots to rows of these widths.
 function* assignments(widths, choices) {
