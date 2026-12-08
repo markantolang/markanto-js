@@ -8,6 +8,12 @@ header/separator pairs in the body keep their data-row reading. The formatter
 writes alignment-shaped data cells directly. Up to three spaces can indent
 an outer pipe. A lone pipe supplies zero cells.
 
+Blank lines around a Grid continuation marker do not count. A slot whose only
+non-blank line is a lone `^` or `<` continues its neighbour, and the formatter
+writes the marker without the blank lines. Before, a blank line beside the
+marker made the slot a cell holding the text `^` or `<`. Write `\^` or `\<`
+for that text.
+
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.
 

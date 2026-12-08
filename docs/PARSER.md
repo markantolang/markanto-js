@@ -252,7 +252,9 @@ attach diagnostics out-of-band/in a `RecoveryDocument`.
 Grid markers are context-local exact complete lines on the fenced-container content
 baseline: `::` (header/body), `--` (next column), `==` (next row), `^` (continue
 above), `<` (continue left). The body begins `undecided`; `::`, `--`, or `==` commits
-it to Grid, while `^`/`<` alone do not.
+it to Grid, while `^`/`<` alone do not. A separator tolerates trailing ASCII
+spaces and tabs. So does a continuation marker, which is the only line with
+content of its slot: blank lines beside it do not count (§2.7.7).
 
 A container's body ends where its own sequence meets the closer: the classifier
 tests the fence by its character and run as step 1 of §15.1, for the sequence,

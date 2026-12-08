@@ -310,8 +310,12 @@ Reaching a separator commits the blocks already read as the first cell and
 decides any pending ID fault at its original line (§5.3). If another block
 fails before this decision, the slot retains the readings in source order.
 Recovery can then emit both faults with their own ranges. Each subsequent
-sequence reads one cell. A cell consisting of one `^` or `<` line continues
-an anchor. A headerless 1×1 Grid has no Grid-triggering canonical surface.
+sequence reads one cell. A slot whose only line with content is a lone `^`
+or `<` continues an anchor. The slot reader decides this before it starts
+the block sequence. It looks past blank lines to the slot's first line with
+content and, when that line is a marker, past the blank lines after it to
+the next boundary. It consumes these lines only for a continuation. A
+headerless 1×1 Grid has no Grid-triggering canonical surface.
 
 Reading reports a faulty child before the matrix check. With valid cells the
 matrix budget applies before span resolution. Geometry recovery includes the
@@ -330,3 +334,5 @@ Convert to semantic anchor cells with one-based `column` plus optional `rowSpan`
 Formatting performs the inverse transformation. Reconstruct occupancy from anchor
 rectangles; emit `<` when only the left neighbour represents the same anchor and
 otherwise `^` when above does. Thus `^` wins ambiguous continuation slots.
+A cell whose one written line would read as a marker gets a backslash from
+the paragraph line guard.

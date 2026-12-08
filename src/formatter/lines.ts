@@ -96,7 +96,8 @@ function guardLine(surface: PlannedLine, first: boolean, last: boolean, plannedN
   work.step(value.length);
   const start = writtenStart(value, null, first, context);
   if (start.kind !== 'text') return defuse(surface, start, work);
-  // Only a one-line cell can continue a neighbour (§2.7.7).
+  // A lone marker as its slot's only line with content continues a neighbour (§2.7.7, step 6). The writer
+  // puts no blank line into a one-line cell, so only that cell needs the backslash.
   if (context.soleCellBlock && first && last && gridContinuation(value, wholeLine(value), work)) {
     return insertBackslashes(surface, [0], work);
   }

@@ -166,6 +166,10 @@ test('a continuation marker needs protection only when it fills a Grid cell', ()
       ['a\n' + marker, 'a\n' + marker],
       [marker + '\n\na', marker + '\n\na'],
       ['\\' + marker, '\\' + marker],
+      // Blank lines beside the marker do not count, so the escape decides with or without them.
+      ['\n\\' + marker, '\\' + marker],
+      ['\\' + marker + '\n', '\\' + marker],
+      ['\n&#' + marker.charCodeAt(0) + ';\n\n', '\\' + marker],
     ]) {
       const read = parse(':::\n' + body + '\n--\nb\n:::\n');
       assert.equal(read.status, 'ok');

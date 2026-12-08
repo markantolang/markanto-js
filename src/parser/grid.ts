@@ -9,7 +9,7 @@ import type { DocumentBlock, FencedContainer, Grid, GridCell, GridRow, NonEmptyA
 import { checkMatrixSlots } from '../shared/resource.ts';
 import type { InlineTables } from './inline/boundaries.ts';
 import { LineFacts } from './line-facts.ts';
-import { sequenceBoundary } from './line-start.ts';
+import { sequenceBoundary, type LineScope, type LineStart } from './line-start.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
 import { onlyAsciiBlank, parseBlockSequence, sequenceScope, type BlockState, type BlockSequenceResult, type BlockWork } from './blocks.ts';
 
@@ -50,6 +50,33 @@ export function gridContinuation(text: string, line: PhysicalLine, work?: Inline
   work?.step();
   const token = text[line.start];
   return (token === '^' || token === '<') && onlyAsciiBlank(text, line.start + 1, line.contentEnd, work) ? token : null;
+}
+
+/** How far ahead, from `ahead` on, the next line with content stands. */
+function contentLineAhead(lines: LineCursor, ahead: number, work: InlineWork): number {
+  for (;; ahead += 1) {
+    work.step();
+    const line = lines.peek(ahead);
+    if (line === null || !lines.isWhitespaceOnly(line)) return ahead;
+  }
+}
+
+/**
+ * A continuation slot at the cursor: a lone `^` or `<` is its only line with content, and blank lines around
+ * that line do not count (§2.7.7, step 6). `lines` is the count of lines up to the slot's boundary, which the
+ * caller consumes. Before the first separator only a separator ends such a slot. The closer leaves the body ordinary.
+ */
+function continuationSlot(lines: LineCursor, text: string, scope: LineScope, work: InlineWork):
+  { marker: '^' | '<'; boundary: Extract<LineStart, { kind: 'boundary' }>; lines: number } | null {
+  const markerAhead = contentLineAhead(lines, 0, work);
+  const markerLine = lines.peek(markerAhead);
+  const marker = markerLine && gridContinuation(text, markerLine, work);
+  if (!marker) return null;
+  const endAhead = contentLineAhead(lines, markerAhead + 1, work);
+  const end = lines.peek(endAhead);
+  const boundary = end && sequenceBoundary(text, end, scope);
+  if (!boundary || (!boundary.separator && scope.context !== 'grid-cell')) return null;
+  return { marker, boundary, lines: endAhead };
 }
 
 /** What the continuation markers resolve: a slot that owns a rectangle, or that joins the one above or to its left. */
@@ -123,14 +150,12 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
   while (lines.current) {
     if (state.work) state.work.steps += 1;
     const first = lines.current;
-    const following = lines.peek(1);
-    const mark = gridContinuation(text, first, inlineWork);
     const slot: Slot = { first: null, last: null, marker: null, blocks: [], nodeCount: 0, rowSpan: 1, colSpan: 1 };
-    // A continuation is the one line of its cell, in a body that a separator makes a Grid.
-    let boundary = following && mark ? sequenceBoundary(text, following, scope) : null;
-    if (boundary && mark && (boundary.separator || scope.context === 'grid-cell')) {
-      slot.marker = mark;
-      lines.advance();
+    const continuation = continuationSlot(lines, text, scope, inlineWork);
+    let boundary = continuation?.boundary ?? null;
+    if (continuation) {
+      slot.marker = continuation.marker;
+      for (let line = 0; line < continuation.lines; line += 1) lines.advance();
     } else {
       const inherited = tables && first.start >= tables.start && first.contentEnd <= tables.end
         ? { facts: new LineFacts(text, first.start, first.contentEnd, inlineWork, tables) } : undefined;
