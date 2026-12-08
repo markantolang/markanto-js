@@ -157,7 +157,9 @@ block's text ends at that start. The diagnostic retains its full range.
 
 A recognized fenced opener claims through its closer, inclusive. If recovery
 resumes inside that range, a competing fenced opener reports an unclosed container.
-An opener without a closer claims only its own line.
+An opener without a closer claims only its own line. A body that fails with
+no closer ahead outside code fences and comments claims only the lines it
+read, and the next fenced opener is read as what it is.
 
 ### `CanonicalFormatResult`, `ValidationResult`
 
