@@ -151,15 +151,30 @@ to the `errorRecovery` *option value*.
 
 A valid `Document` is returned **only** on `ok`. `ErrorBlock` appears **only**
 inside a `RecoveryDocument` and carries no `range` of its own — it is annotated
-by the recovery result's sidecar. Error blocks have disjoint source ranges.
-When lookahead diagnoses past the start of another error block, the earlier
-block's text ends at that start. The diagnostic retains its full range.
+by the recovery result's sidecar.
 
-A recognized fenced opener claims through its closer, inclusive. If recovery
-resumes inside that range, a competing fenced opener reports an unclosed container.
-An opener without a closer claims only its own line. A body that fails with
-no closer ahead outside code fences and comments claims only the lines it
-read, and the next fenced opener is read as what it is.
+Recovery returns no source line twice: each line belongs to at most one child
+of the recovery tree. An error block holds lines that its reader consumed and
+ends before the line that recovery reads next. A diagnostic that looked ahead
+past that line retains its full range. The children stand in source order,
+except that the error block of a duplicate footnote definition follows them.
+Every consumed line is kept, with one known loss: a `{#id}` line directly
+after a duplicate footnote definition.
+
+What a failed fenced container claims depends on how far it was read:
+
+- No later line can close the opener. It claims its own line, and the lines
+  after it are read as what they are.
+- A block of the body fails. The error block runs from the opener through the
+  last line read. Recovery resumes inside the body, and each fenced opener
+  there reports an unclosed container, up to and including the first line
+  that could close the failed one.
+- The body reaches its closer and is empty. The error block ends before the
+  closer, which reports an unclosed container as above.
+- The body reaches its closer and its Grid geometry fails. The error block
+  runs through the closer.
+- The body reaches the end of input, because every line that could close it
+  stood in a code fence or a comment. The error block runs through the end.
 
 ### `CanonicalFormatResult`, `ValidationResult`
 

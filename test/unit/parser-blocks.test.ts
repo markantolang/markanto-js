@@ -270,13 +270,13 @@ test('maxFrames counts open lists, quote levels and containers', () => {
   assert.equal(parse(nested, { resourceBudget: { maxFrames: 3 } }).status, 'ok');
 });
 
-test('recovery assigns overlapping lookahead to the next error, including duplicate definitions', () => {
+test('an error block ends before the line that recovery reads next, and a duplicate definition is one of its own', () => {
   // The diagnostic of an empty container reaches through its closer, which the scanner reads next as an error of its own.
   const source = '[^f]: one\n:::\n:::\n[^f]: two\n';
   const result = parse(source, { errorRecovery: true });
   assert.ok(result.status === 'invalid' && result.recovery && result.annotations);
   const errors = result.recovery.children.filter(node => node.type === 'errorBlock');
-  assert.deepEqual(errors.map(node => node.rawContent), [':::\n', ':::', '[^f]: two']);
+  assert.deepEqual(errors.map(node => node.rawContent), [':::', ':::', '[^f]: two']);
   const annotations = result.annotations;
   for (const node of errors) {
     const { start, end } = annotations.forNode(node)!.range;

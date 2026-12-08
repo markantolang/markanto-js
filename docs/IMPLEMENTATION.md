@@ -324,16 +324,11 @@ as its paragraph, and then the rest of the slot. A headerless 1×1 Grid has
 no Grid-triggering canonical surface.
 
 Which of several faults is reported is this reader's choice (§7.8). A faulty
-child ends the reading at its line, and recovery resumes inside the body.
-The body claims the lines through its closer only if a closer stands ahead
-outside code fences and comments. Otherwise the next fenced opener is read
-as what it is. After the closer come a second `::`, whose diagnostic points
-at its line, an empty slot, unequal widths and the spans, in that order.
-With valid cells the matrix budget applies before span resolution. Recovery
-from these faults includes the closer in the container's error block. When
-no later fence is long enough to close a container, recovery resumes after
-its opener. When all candidates belong to literals, the error block includes
-the body through end of input.
+child ends the reading at its line. After the closer come a second `::`,
+whose diagnostic points at its line, an empty slot, unequal widths and the
+spans, in that order. With valid cells the matrix budget applies before span
+resolution. `docs/PARSER_CONTRACT.md` states what a failed container claims
+in recovery.
 
 `::` occurs at most once and partitions a non-empty header from a non-empty body.
 Header and body are independent matrices, so rowspan cannot cross the boundary.

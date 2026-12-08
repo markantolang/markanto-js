@@ -13,10 +13,9 @@ import { prefixLimit, matrixSlotLimit, totalMatrixLimit, resourceFailure } from 
 import { utf8ByteLength } from '../source/utf8.ts';
 import { DEFAULT_MAX_FRAMES } from '../ast.ts';
 
-interface RecoveryRange {
+interface SourceRange {
   start: number;
   end: number;
-  error?: ErrorBlock;
 }
 
 const OFFSET_UNIT = 'utf16-code-unit' as const;
@@ -63,23 +62,22 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
   const children: DocumentBlock[] = [];
   const recoveryChildren: Array<DocumentBlock | ErrorBlock> = [];
   const footnoteDefinitions: FootnoteDefinition[] = [];
-  // Keep source order here. Duplicate definitions become error blocks later, in diagnostic order.
-  const recoveryRanges: RecoveryRange[] = [];
-  const footnoteRanges = new Map<FootnoteDefinition, RecoveryRange>();
+  // A duplicate definition becomes an error block after the last line, in diagnostic order.
+  const footnoteRanges = new Map<FootnoteDefinition, SourceRange>();
   let failed = false;
   let nodeCount = 0;
   let separatedByBlank = true;
   // Definitions are extracted. A recovered error still separates the blocks on either side.
   let previousBlock: DocumentBlock | undefined;
 
-  function addError(reason: string, range: RecoveryRange): void {
-    range.error = { type: 'errorBlock', reason, rawContent: '' };
-    recoveryChildren.push(range.error);
+  /** An error block holds lines that the scanner has consumed, so no two blocks of a recovery share a line. */
+  function addError(reason: string, { start, end }: SourceRange): void {
+    const error: ErrorBlock = { type: 'errorBlock', reason, rawContent: text.slice(start, end) };
+    annotations.set(error, start, end);
+    recoveryChildren.push(error);
   }
   function recover(reason: string, start: number, end: number): void {
-    const range = { start, end };
-    recoveryRanges.push(range);
-    addError(reason, range);
+    addError(reason, { start, end });
     previousBlock = undefined;
     failed = true;
     nodeCount += 1;
@@ -147,9 +145,7 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
         recover(footnote.error, footnote.start, footnote.end);
       } else {
         if (options.errorRecovery === true) {
-          const range = { start: current.start, end: footnote.end };
-          recoveryRanges.push(range);
-          footnoteRanges.set(footnote.node, range);
+          footnoteRanges.set(footnote.node, { start: current.start, end: footnote.end });
         }
         const suffixLine = lines.current;
         if (suffixLine !== null) {
@@ -182,6 +178,9 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
       // a recogniser that failed without reading on would be asked about the same line forever (review 2026-11-09):
       // the scanner goes forward
       if (lines.current !== null && lines.current.number === current.number) lines.advance();
+      // Recovery reads on at the cursor. A diagnostic can look ahead past it and keeps its range. The error block
+      // ends before it, so that no line is returned twice.
+      const consumedEnd = lines.lineAt(lines.current ? lines.current.number - 1 : lines.lineCount)!.contentEnd;
       for (const part of [result, ...(result.following ?? [])]) {
         if (part.status === 'ok') {
           recoveryChildren.push(part.node);
@@ -190,7 +189,7 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
         }
         diagnostics.report(part.category ?? 'syntax', 'error', { message: part.message, range: spanFor(part.start, part.safeEnd) });
         if (!state.recovery) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
-        recover(part.message, part.from ?? part.start, part.recoveryEnd ?? part.safeEnd);
+        recover(part.message, part.from ?? part.start, Math.min(part.recoveryEnd ?? part.safeEnd, consumedEnd));
       }
       separatedByBlank = false;
     } else {
@@ -243,17 +242,6 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
     }
     for (const duplicate of footnoteResolution.duplicates) {
       addError(`duplicate footnote definition [^${duplicate.identifier}]`, footnoteRanges.get(duplicate)!);
-    }
-    // Lookahead can diagnose through a closer the scanner has yet to consume. Give the
-    // next error its own source, slicing only after all owners (including duplicates) are known.
-    let nextStart = text.length;
-    for (let i = recoveryRanges.length - 1; i >= 0; i -= 1) {
-      const { error, start, end } = recoveryRanges[i]!;
-      if (error === undefined) continue;
-      const ownedEnd = Math.min(end, nextStart);
-      error.rawContent = text.slice(start, ownedEnd);
-      annotations.set(error, start, ownedEnd);
-      nextStart = start;
     }
     const recovery: RecoveryDocument = { type: 'recoveryDocument', children: recoveryChildren, footnotes: footnoteResolution.footnotes };
     annotations.set(recovery, 0, text.length);

@@ -97,16 +97,10 @@ export function readFencedContainer(
   if (body.status === 'resource') return body;
   if (body.status === 'error') {
     // A geometry fault owns the matching closer. Recovery from a block fault resumes inside the failed body.
-    let recoveryEnd = body.recoveryEnd;
     if (body.atCloser) lines.advance();
-    else if (state.recovery && lines.current) {
-      // With its closer ahead the opener claims through it, and a competing opener reports an unclosed container.
-      // Without one it claims only what was read: the line under the cursor is read again as what it is.
-      if (index.exposedFencedFrom[lines.current.number]! >= start.run) state.recovery.failedFenced = start.run;
-      else recoveryEnd = Math.min(recoveryEnd ?? body.safeEnd, lines.current.start);
-    }
+    else if (state.recovery && !lines.atEnd) state.recovery.failedFenced = start.run;
     // the body's lines before the error were consumed and stay in the recovery, from the opener (spec 7.5)
-    return { ...body, from: opener.start, ...(recoveryEnd !== undefined && { recoveryEnd }) };
+    return { ...body, from: opener.start };
   }
   const closer = lines.advance()!; // The body stopped on the matching fence.
   const node: FencedContainer = { type: 'container', form: 'fenced', containerType, title, children: body.children };

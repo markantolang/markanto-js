@@ -29,9 +29,13 @@ the line as content. `":::\n`x\n--\ny`\n:::"` is now a Grid whose two cells
 each hold an unclosed code span, a syntax error. Write the span on one line,
 as in `` `x -- y` ``, or use a code block.
 
-The diagnostic for a second `::` in a Grid points at that line. In recovery,
-a fenced container that fails in its body no longer hides the containers
-after it when its only closing fence stands in a code fence or a comment.
+The diagnostic for a second `::` in a Grid points at that line.
+
+With `errorRecovery`, an error block ends before the line that recovery reads
+next, and its diagnostic keeps the full range. Before, a lined container
+nested where none may stand was returned twice: its header and fence closed
+the failed container's error block, and recovery read them again as a
+container of their own.
 
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.
