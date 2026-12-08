@@ -7,11 +7,9 @@
 import type { InlineWork } from './inline/work.ts';
 import type { DocumentBlock, FencedContainer, Grid, GridCell, GridRow, NonEmptyArray } from '../ast.ts';
 import { checkMatrixSlots } from '../shared/resource.ts';
-import type { InlineTables } from './inline/boundaries.ts';
-import { LineFacts } from './line-facts.ts';
 import { sequenceBoundary, type LineScope } from './line-start.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
-import { onlyAsciiBlank, parseBlockSequence, sequenceScope, type BlockState, type BlockSequenceResult, type BlockWork, type NextLine } from './blocks.ts';
+import { onlyAsciiBlank, parseBlockSequence, sequenceScope, type BlockState, type BlockSequenceResult, type BlockWork } from './blocks.ts';
 
 export type GridSeparator = '::' | '==' | '--';
 
@@ -137,7 +135,7 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
   const rows: Slot[][] = [];
   let row: Slot[] = [];
   let headerRows = 0;
-  let tables: InlineTables | undefined;
+  let secondDivider: PhysicalLine | undefined;
   while (lines.current) {
     if (state.work) state.work.steps += 1;
     const first = lines.current;
@@ -150,17 +148,12 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
     if (lone && boundary && (boundary.separator || scope.context === 'grid-cell')) {
       slot.marker = lone.marker;
     } else {
-      const inherited = (line: PhysicalLine | null): NextLine | undefined =>
-        tables && line && line.start >= tables.start && line.contentEnd <= tables.end
-          ? { facts: new LineFacts(text, line.start, line.contentEnd, inlineWork, tables) } : undefined;
       // The marker line was no continuation: it is read now, once, as the paragraph it is.
-      const paragraph = lone && parseBlockSequence(lines.region(lone.line.number, lone.line.number), state, scope, depth,
-        inherited(lone.line));
+      const paragraph = lone && parseBlockSequence(lines.region(lone.line.number, lone.line.number), state, scope, depth);
       if (paragraph && paragraph.status !== 'ok') return paragraph;
-      const parsed = parseBlockSequence(lines, state, scope, depth, inherited(lines.current));
+      const parsed = parseBlockSequence(lines, state, scope, depth);
       if (parsed.status !== 'ok') return parsed;
       boundary = parsed.boundary ?? null;
-      tables = parsed.next?.facts.tables;
       slot.blocks = paragraph ? [...paragraph.blocks, ...parsed.blocks] : parsed.blocks;
       slot.nodeCount = (paragraph ? paragraph.nodeCount : 0) + parsed.nodeCount;
     }
@@ -181,26 +174,31 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
       rows.push(row);
       row = [];
     }
-    if (!boundary.separator) return finishGrid(rows, headerRows, opener, line, state);
-    lines.advance();
+    if (!boundary.separator) return finishGrid(rows, headerRows, secondDivider, opener, line, state);
     if (boundary.separator === '::') {
-      // The grammar admits one divider. A second one is a fault at its own line (§2.7.7, step 7).
-      if (headerRows > 0) return error('duplicate grid header separator', 'syntax', line.contentEnd);
-      headerRows = rows.length;
+      if (headerRows > 0) secondDivider ??= line;
+      else headerRows = rows.length;
     }
     if (scope.context === 'fenced-body') scope = sequenceScope(state, 'grid-cell', end);
+    lines.advance();
   }
   return error('unclosed fenced container', 'syntax', lines.lineAt(lines.lineCount)!.contentEnd);
 }
 
 /**
- * Every slot has been read. The checks follow in the order of §2.7.7, steps 7 to 10: a block in every anchor slot,
- * one width, then the spans. A region that the divider leaves empty is an empty slot like any other.
+ * Every slot has been read. The checks take the order of the steps in §2.7.7: one divider, a block in every anchor
+ * slot, one width, then the spans. A region that the divider leaves empty is an empty slot like any other. Which of
+ * several faults is reported is this reader's choice, not a rule of the language (§7.8).
  */
-function finishGrid(rows: Slot[][], headerRows: number, opener: PhysicalLine,
+function finishGrid(rows: Slot[][], headerRows: number, secondDivider: PhysicalLine | undefined, opener: PhysicalLine,
   closer: PhysicalLine, state: BlockState): FencedBody {
   function geometryError(message: string): FencedBody {
     return { status: 'error', message, category: 'semantic', start: opener.start, safeEnd: closer.contentEnd, atCloser: true };
+  }
+  // The grammar admits one divider. The diagnostic points at the second one, and recovery keeps the whole container.
+  if (secondDivider) {
+    return { status: 'error', message: 'duplicate grid header separator', category: 'syntax', start: secondDivider.start,
+      safeEnd: secondDivider.contentEnd, recoveryEnd: closer.contentEnd, atCloser: true };
   }
   let hasSpans = false;
   for (const cells of rows) {

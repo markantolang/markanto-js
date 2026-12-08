@@ -48,7 +48,7 @@ export class OpenBrackets {
  * What a `[`, `![` or `]` at `position` does to the open brackets of its sequence, and where reading goes on: -1
  * where none of them stands. A group `[^identifier]` that no `(` follows is a footnote reference and opens nothing.
  */
-export function bracketAt(tables: InlineTables, brackets: OpenBrackets, position: number, end: number,
+function bracketAt(tables: InlineTables, brackets: OpenBrackets, position: number, end: number,
   decided?: (opener: number, candidate: Candidate) => void): number {
   const { text, work } = tables;
   const code = text.charCodeAt(position);
@@ -73,12 +73,11 @@ function bodyStart(tables: InlineTables, opener: number): number {
   return tables.text.charCodeAt(opener) === 0x21 ? opener + 2 : opener + 1;
 }
 
-/** Where a wrapper that opens with this tag ends, null for one the reader does not enter (unclosed, or empty). */
-export function wrapperExtent(tables: InlineTables, token: Lexeme, end: number, tableCell = tables.tableCell): { body: number; end: number; after: number } | null {
+/** The offset after a wrapper that opens with this tag, null for one the reader does not enter (unclosed, or empty). */
+export function wrapperAfter(tables: InlineTables, token: Lexeme, end: number, tableCell = tables.tableCell): number | null {
   if (token.kind !== 'tag' && token.kind !== 'metadata') return null;
   const close = tables.wrapperEnd(token.kind === 'tag' ? token.tag : '<m', token.end, tableCell);
-  return close < token.end || close + 4 > end || token.kind === 'tag' && close === token.end
-    ? null : { body: token.end, end: close, after: close + 4 };
+  return close < token.end || close + 4 > end || token.kind === 'tag' && close === token.end ? null : close + 4;
 }
 
 /**
@@ -155,7 +154,7 @@ class BracketPass {
     const word = code === 0x68 && characterClass(codePointBefore(text, position, sequence.start)) === 'W';
     const token = word ? null : tokenAt(tables, position, end, wasOpen);
     this.cursor = token === null ? position + 1
-      : wrapperExtent(tables, token, end)?.after ?? Math.max(position + 1, token.end);
+      : wrapperAfter(tables, token, end) ?? Math.max(position + 1, token.end);
   }
 }
 

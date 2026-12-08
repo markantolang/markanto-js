@@ -248,7 +248,8 @@ The outcome forms use exactly the spacing and case shown here.
   mean normal mode accepts and strict mode rejects. Formatting the document
   parsed in normal mode gives exactly the bytes of the written lines.
 - `syntax error` and `semantic error` mean both modes reject. Each mode's
-  diagnostics include the named category with severity `error`.
+  diagnostics include the named category with severity `error`. Every
+  published example that rejects contains exactly one fault.
 
 `with advisory warning` requires normal mode's diagnostics
 to include category `advisory` with severity `warning`. A mode that accepts
@@ -796,7 +797,7 @@ into **slots**, one for each position of a row. A slot holds the blocks of
 one cell and is then the **anchor** of that cell, or it holds a continuation
 marker that joins it to a neighbouring cell.
 
-| Marker | Line | Role by step 3 | Effect by steps 5, 6 and 9 |
+| Marker | Line | Role by step 2 | Effect by steps 4, 5 and 8 |
 | --- | --- | --- | --- |
 | Header divider `::` | `::` at the baseline, then any ASCII spaces or tabs | Trigger | Ends the current slot, its row and the header region |
 | Row separator `==` | `==` at the baseline, then any ASCII spaces or tabs | Trigger | Ends the current slot and its row |
@@ -837,45 +838,36 @@ line. This is deferred commitment, not general parser backtracking: an
 implementation may retain uncommitted lines or candidate blocks until the
 decision, but it must not read the same lines as two competing constructs.
 
-1. Find the owner of each line before testing it for a marker. An open
-  code or math fence or comment owns every line up to its own closer,
-  including one with the form of a marker or of this container's closer
-  (2.4, 2.4.1, 14.3). A quote prefix or the indentation of a list item
-  gives the line to that quote or item (3.9, 9.6). Of the remaining
-  lines, the matching closer ends the body (2.7.3). An inline code span
-  never holds the closer.
-2. Keep a separator-shaped line in an open paragraph when it lies inside an
-  inline code span of that paragraph (10.9). The backtick run that opens
-  the span stands on an earlier line of the paragraph, the next run of
-  the same length stands on a later line, and every line ending between
-  the two runs is a soft break (7.1). The inline sequence ends before the
-  closing run at a hard break in either spelling, at a blank line, at the
-  closer and at the first line of another block, such as a table or a
-  standalone resource. Two trailing spaces on the separator-shaped line
-  itself are such a hard break. The line is then exposed and the opening
-  run is unclosed (10.9). A backtick that the inline grammar gives to another
-  token opens no span: an escaped backtick, or one in a link destination
-  or title (10.5.1). A code span inside a link label shields like any
-  other. A label without one shields nothing.
-3. Call a line exposed when steps 1 and 2 leave it to the body's own
-  sequence. Test an exposed line for a separator together with the closer,
-  before any other reading of the line (15.1). An exposed separator is a
+1. Find the owner of each line before testing it for a marker. Only a
+  block owns a line. An open code or math fence or comment owns every line
+  up to its own closer, including one with the form of a marker or of
+  this container's closer (2.4, 2.4.1, 14.3). A quote prefix or the
+  indentation of a list item gives the line to that quote or item (3.9,
+  9.6). Inline content owns no line, because block structure takes
+  precedence over inline structure (15.1). A code span, a link label or
+  any other inline construct that seems to run across a separator or the
+  closer ends there with its paragraph. Of the remaining lines, the
+  matching closer ends the body (2.7.3).
+2. Call a line exposed when step 1 leaves it to the body's own sequence.
+  Test an exposed line for a separator together with the closer, before
+  any other reading of the line (15.1). An exposed separator is a
   trigger. A `^` or `<` line is never a trigger. When the closer comes
   before any trigger, the body is ordinary content: its blocks are the
   container's children, and the remaining steps do not apply.
-4. Commit the whole body to a Grid at the first trigger, including the
+3. Commit the whole body to a Grid at the first trigger, including the
   lines before it. Those lines are the first slot. Read every slot with
   Grid-cell scope. A block ID that the same lines carry in an ordinary
   fenced body is a semantic error in the first slot, as in any other
   (5.1). A committed body has no ordinary reading, so an error in it
   stays an error.
-5. End the current slot at each exposed separator and begin the next one.
-  The closer ends the last slot. The marker table gives what else each
-  separator ends. A slot holds the lines between two of these boundaries,
-  read once as one sequence of ordinary blocks. The end of the slot is a
-  boundary of that sequence, so a block ends there without a blank line
-  in both modes (2.5).
-6. Classify each complete slot. A slot whose only non-blank line is a `^`
+4. End the current slot at each exposed separator and begin the next one.
+  `--` ends the slot. `==` ends the slot and its row. `::` ends the slot,
+  its row and the header region. The closer ends the last slot. A slot
+  holds the lines between two of these boundaries, read once as one
+  sequence of ordinary blocks. The end of the slot is a boundary of that
+  sequence, so a block ends there without a blank line in both modes
+  (2.5).
+5. Classify each complete slot. A slot whose only non-blank line is a `^`
   or `<` marker is a continuation slot, whatever blank lines stand before
   or after that line within the slot. Every other slot is an anchor
   slot, and a marker-shaped line in it is ordinary content. A second
@@ -883,14 +875,11 @@ decision, but it must not read the same lines as two competing constructs.
   reference or a nonbreaking space each prevent the continuation. The
   first slot is classified like any other, so a lone `^` before the first
   trigger is a continuation once the body commits.
-7. Report the first fault in reading order. A fault in the blocks of a
-  slot is found as its lines are read. So is a second `::`: the grammar
-  admits the divider at most once, and the second one is a syntax error at
-  its own line. The checks after the closer follow in the order of their
-  steps, from this one to step 10. The first of them is that every anchor
-  slot has a block. A slot without one is a semantic error, whether it has
-  no line or only blank lines, as for an empty container (2.7.6). A header
-  or body region that the divider leaves empty is such a slot.
+6. Check the divider and the slots. A second `::` is a syntax error, since
+  the grammar admits the divider at most once. An anchor slot without a
+  block is a semantic error, whether it has no line or only blank lines,
+  as for an empty container (2.7.6). A header or body region that the
+  divider leaves empty is such a slot.
 
 `--` ends the current cell and begins the next column in the same row. `==` ends
 the current cell and begins the first column of the next row. This body has
@@ -1008,167 +997,35 @@ grid.owner.closer-in-code-block
 canonical
 ````
 
-An inline code span holds a separator-shaped line between its two backtick
-runs. It does not hold the closer: the second example ends its body at the
-first `:::`, where the span is still open. A span that held that line would
-make the whole example one valid container.
+Inline content holds no line. In the first example below the code span
+would run from the first cell into the second. The separator ends the first
+cell with the span unclosed, and the two backtick runs of the second cell
+pair with each other. On one line the same characters are content of the
+span. In the third example the brackets of a would-be link label are text
+in two cells.
 
 ```markanto-example
-containers.fenced.grid-marker-in-multiline-inline-code-literal
-::: X
+grid.owner.span-cut
+:::
 `a
 --
-b`
-:::
-.
-normal mode only, written:
-::: X
-`a -- b`
-:::
-```
-
-```markanto-example
-grid.owner.closer-in-code-span
-:::
-`a
-:::
-b`
+b` c`
 :::
 .
 syntax error
 ```
 
-The next examples each begin with a heading that carries an ID. The ID is
-valid while the body stays ordinary and a semantic error once a trigger
-commits the body (step 4), so the outcome shows that `--` is exposed. In the
-first three the inline sequence ends at a hard break: on the opening line,
-below the separator, and on the separator line itself, which ends in two
-spaces.
-
 ```markanto-example
-grid.shield.hard-break
+grid.owner.span-one-line
 :::
-# Title {#top}
-`a\
---
-b`
-:::
-.
-semantic error
-```
-
-```markanto-example
-grid.shield.hard-break-below
-:::
-# Title {#top}
-`a
---
-b\
-c`
-:::
-.
-semantic error
-```
-
-```markanto-example
-grid.shield.hard-break-on-separator
-:::
-# Title {#top}
-`a
-⟨2D 2D 20 20 0A⟩
-b`
-:::
-.
-semantic error
-```
-
-In the next four it ends at a blank line and at the first line of another
-block: a heading, a table and a standalone image.
-
-```markanto-example
-grid.shield.blank-line
-:::
-# Title {#top}
-`a
---
-
-b`
-:::
-.
-semantic error
-```
-
-```markanto-example
-grid.shield.block-boundary
-:::
-# Title {#top}
-`a
---
-# Heading
-b`
-:::
-.
-semantic error
-```
-
-```markanto-example
-grid.shield.table-below
-:::
-# Title {#top}
-`a
---
-| A |
-| --- |
-b`
-:::
-.
-semantic error
-```
-
-```markanto-example
-grid.shield.resource-below
-:::
-# Title {#top}
-`a
---
-![x](u)
-b`
-:::
-.
-semantic error
-```
-
-A backtick in a link title opens no span, so each of these two links stays
-in its own cell. A code span that begins inside a link label shields the
-separator. The label alone does not: its brackets become text in two cells.
-
-```markanto-example
-grid.shield.link-title
-:::
-[a](u "`")
---
-[b](v "`")
+`a -- b`
 :::
 .
 canonical
 ```
 
 ```markanto-example
-grid.shield.label-code
-:::
-[a `b
---
-c`](u)
-:::
-.
-normal mode only, written:
-:::
-[a `b -- c`](u)
-:::
-```
-
-```markanto-example
-grid.shield.label-without-code
+grid.owner.label-cut
 :::
 [a
 --
@@ -1314,7 +1171,7 @@ semantic error
 ```
 
 Commitment also reclassifies a lone `^` that came before the trigger. It
-is then a continuation in the first row, which step 9 rejects.
+is then a continuation in the first row, which step 8 rejects.
 
 ```markanto-example
 container.fenced.grid.deferred-caret-first-cell-invalid
@@ -1477,10 +1334,10 @@ D
 
 A marker-shaped line with leading space keeps its ordinary reading, and the
 section of that reading decides the outcome. Under a paragraph line an
-indented `--` is paragraph text and an indented `==` is the Setext error
-(2.1). An indented `::` is a definition-list marker without its space
-(9.18.5). An indented `^` alone in its slot is the text of a paragraph
-(10.11).
+indented `--` is paragraph text. An `==` there is the Setext error with at
+most three leading spaces and paragraph text with four or more (2.1). An
+indented `::` is a definition-list marker without its space (9.18.5). An
+indented `^` alone in its slot is the text of a paragraph (10.11).
 
 ```markanto-example
 grid.marker.indented-separator
@@ -1507,6 +1364,22 @@ B
 :::
 .
 syntax error
+```
+
+```markanto-example
+grid.marker.indented-four-spaces
+:::
+A
+    ==
+B
+:::
+.
+normal mode only, written:
+:::
+A
+\==
+B
+:::
 ```
 
 ```markanto-example
@@ -1668,75 +1541,31 @@ B
 semantic error
 ```
 
-The first fault in reading order is the one reported. In the first example
-below the second divider is read before the ID in the slot after it, and in
-the second the ID is read first. In the third both checks follow the
-closer: the empty body slot of step 7 comes before the unequal widths of
-step 8.
-
-```markanto-example
-grid.fault.divider-before-slot
-:::
-A
-::
-B
-::
-# Title {#top}
-:::
-.
-syntax error
-```
-
-```markanto-example
-grid.fault.slot-before-divider
-:::
-A
-::
-# Title {#top}
-::
-C
-:::
-.
-semantic error
-```
-
-```markanto-example
-grid.fault.empty-before-width
-:::
-A
---
-B
-::
-:::
-.
-semantic error
-```
-
 **Span resolution and canonical writing.** The partition gives rows of
 slots. The following steps turn them into cells and back into source.
 
-8. Take the number of slots in the first row as the Grid's width. A row
+7. Take the number of slots in the first row as the Grid's width. A row
   with another number of slots is a semantic error. The divider does not
   change the width. The rows before `::` form the header region and the
   rows after it the body region. Without a divider all rows form the
   body.
-9. Resolve each region on its own in row-major order, starting with no
+8. Resolve each region on its own in row-major order, starting with no
   owner. An anchor slot owns itself. A `^` slot takes the owner of the
   slot directly above it in its region, and a `<` slot the owner of the
   slot directly to its left. A `^` in the first row of a region or a `<`
   in the first column is a semantic error, so no span crosses the
   divider.
-10. Require the slots of each owner to fill one rectangle. The anchor is
+9. Require the slots of each owner to fill one rectangle. The anchor is
   its top-left corner, and every slot of the smallest rectangle around
   the owner's slots belongs to that owner. An L-shaped or otherwise
   incomplete set is a semantic error. Combined rowspan and colspan
   therefore need no numeric source syntax.
-11. Store each anchor as a cell of its row, in column order, with its
+10. Store each anchor as a cell of its row, in column order, with its
   one-based `column`. Store `rowSpan` and `colSpan` only for values
   greater than one. A row all of whose slots continue cells from above
   stays in place with no cells. `header` is present exactly when the
   source has a divider.
-12. Write the regions, rows and slots in order, with a bare `::`, `==` or
+11. Write the regions, rows and slots in order, with a bare `::`, `==` or
   `--` line between them. Write an anchor slot as its blocks, with no
   blank line at either end. Write a covered slot as `^` when the slot
   above it in its region has the same owner, and as `<` otherwise. So
@@ -1751,11 +1580,11 @@ well (2.7.8).
 
 | Invariant | Holds for every Grid | Consequence of |
 | --- | --- | --- |
-| Equal widths | Every row of the header and the body covers exactly `columns` slots. | Step 8 |
-| Rectangular coverage | Each slot of a region belongs to exactly one cell, and each cell covers one filled rectangle inside its region. | Steps 9 and 10 |
-| Nonempty regions | The body has at least one row, and so has a header when present. Every cell has at least one block. | Steps 5 and 7 |
-| Placement | A Grid is the sole child of a fenced container. Its cells hold ordinary blocks: no container, no Grid and no block with an ID. | Steps 4 and 5, and 2.7.6 |
-| Omitted unit spans | `rowSpan` and `colSpan` are stored only for values of two or more. An omitted field means one. | Step 11 |
+| Equal widths | Every row of the header and the body covers exactly `columns` slots. | Step 7 |
+| Rectangular coverage | Each slot of a region belongs to exactly one cell, and each cell covers one filled rectangle inside its region. | Steps 8 and 9 |
+| Nonempty regions | The body has at least one row, and so has a header when present. Every cell has at least one block. | Steps 4 and 6 |
+| Placement | A Grid is the sole child of a fenced container. Its cells hold ordinary blocks: no container, no Grid and no block with an ID. | Steps 3 and 4, and 2.7.6 |
+| Omitted unit spans | `rowSpan` and `colSpan` are stored only for values of two or more. An omitted field means one. | Step 10 |
 
 A headerless one-column, one-body-row value is **not** a semantic Grid: it would
 require none of the three Grid-trigger markers and therefore has no canonical Grid
@@ -3064,7 +2893,7 @@ sections that decide it and examples, without adding a rule of its own.
 | Table header | Heading, quote, list or document footnote before confirmation, resource or paragraph after it | 3, 4.3, 4.4, 9, 11.2, 11.3, 12.3.1, 15.1 | `table.confirmation.heading`, `table.owner.lost-prefix`, `table.confirmation.list-before-alignment`, `table.confirmation.footnote`, `table.confirmation.resource` |
 | Table separator | Alignment marker or list opener on line two | 9.3, 12.3.1 | `table.confirmation.list-like-separator` |
 | Open table | Data row with a malformed marker or interruption by a block opener or ID | 2.5, 5.1, 12.3.1, 15.1 | `table.body.malformed-markers`, `table.body.heading`, `table.body.resource`, `table.with-id` |
-| Fenced body | Grid separator or closer and a line owned by a literal, a list item or an inline code span | 2.7.7, 2.4, 2.4.1, 14.3, 3.9, 9.6, 10.5.1, 10.7, 10.9 | `containers.fenced.grid-marker-in-code-literal`, `container.fenced.grid-marker-in-list`, `grid.owner.hidden-then-exposed`, `grid.owner.closer-in-code-span`, `containers.fenced.grid-marker-in-multiline-inline-code-literal`, `grid.shield.hard-break`, `grid.shield.link-title` |
+| Fenced body | Grid separator or closer and a line owned by a literal or a list item, or inline content that seems to run across it | 2.7.7, 2.4, 2.4.1, 14.3, 3.9, 9.6, 10.9, 15.1 | `containers.fenced.grid-marker-in-code-literal`, `container.fenced.grid-marker-in-list`, `grid.owner.hidden-then-exposed`, `grid.owner.span-cut`, `grid.owner.span-one-line`, `grid.owner.label-cut` |
 | Grid boundary | Separator and container closer, definition list, Setext underline, inline markup, paragraph text, quote attribution or lazy-quote warning, and a table ending in a cell | 2.7.7, 2.1, 2.7.3, 3.7, 3.17, 9.18, 10.2, 10.11, 12.3.1, 15.1 | `container.fenced.grid.header-1x1`, `grid.boundary.definition-list`, `grid.boundary.inline-delimiters`, `block.setext.two-dashes-stay-paragraph`, `grid.boundary.attribution-shaped`, `grid.boundary.attribution`, `quotes.lazy.grid-marker-no-warning`, `table.owner.grid-cell` |
 | Grid cell | No trigger, continuation, anchor text or table cell text, the owner above or to the left, a fresh owner per region, and a block ID before commitment | 2.7.7, 2.7.8, 5.1, 10.8, 12.3.2, 12.5 | `containers.fenced.grid-caret-only-no-trigger`, `grid.slot.blank-before-marker`, `grid.slot.marker-with-content`, `grid.slot.escaped-marker`, `grid.cell.table`, `grid.span.combined-left`, `container.fenced.grid.header-rowspan-crosses-boundary-invalid`, `grid.commitment.id-committed` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
@@ -3072,7 +2901,7 @@ sections that decide it and examples, without adding a rule of its own.
 | Container fence | Underscore fence and escaped text | 2.7.3, 10.8 | `containers.lined.escaped-first-underscore-literal` |
 | Inline delimiters | Escaped star and emphasis opener | 10.8 | `inline.escape.star-before-emphasis` |
 | Row tokenisation | Pipe parity, entity and independent cell scopes | 10.5.1, 10.8, 10.8.1, 12.3.2 | `table.delimiter.paired-backslashes`, `table.cell.entities`, `table.delimiter.before-label-pairing` |
-| Cell end | Cut committed token, literal delimiter or script, bracketed or bare URL | 4.7, 10.9, 10.10, 10.11, 12.3.2, 13.2, 13.2a, 14.2 | `table.delimiter.cut-code-in-header`, `table.span-shaped-markers-literal`, `tables.delimiter.raw-pipe-in-sup-splits`, `table.delimiter.cut-url-angle` |
+| Cell end | Cut committed token, literal delimiter or script, bracketed or bare URL | 4.7, 10.5.1, 10.9, 10.10, 10.11, 12.3.2, 13.2, 13.2a, 14.2 | `table.delimiter.cut-destination`, `table.span-shaped-markers-literal`, `tables.delimiter.raw-pipe-in-sup-splits`, `table.delimiter.cut-url-angle` |
 | Writing | Paragraph over a separator, apparent link close across cells | 10.5.1, 10.8, 12.3.2, 12.4 | `table.paragraph.separator-after-paired-backslashes`, `table.escape.independent-cell-close` |
 | Wrapper content | Bracket in a wrapper and surrounding label | 10.5.1 | `inline.label.bracket-in-strong-wrapper` |
 | Inline opening | Strong and emphasis openers | 10.4 | `inline.strong-em.stack-aware` |
@@ -3426,6 +3255,9 @@ but it is never evidence that the document is syntactically invalid.
 
 Neither category nor severity becomes document semantics or is stored in the
 semantic AST.
+
+An input with several faults is rejected. Which of its faults a parser
+reports is not specified.
 
 **Warnings normal mode reports.** Besides syntax and semantic errors, a
 conforming parser reports these tolerated surfaces, each `advisory`/`warning`,
@@ -4877,9 +4709,9 @@ Rules:
 - A physical line ending inside inline code is accepted only when it is a
   `SoftBreak` of the same open block, and collapses to one ASCII space in
   `InlineCode.value`; canonical output is therefore always one line.
-- In a fenced body, a line with the form of a Grid separator between the
-  two delimiter runs is content of the span under the conditions of 2.7.7,
-  step 2. The container's closer is never content of a span.
+- In a fenced body, an exposed Grid separator or the container's closer
+  between the two delimiter runs ends the paragraph, and the opening run
+  stays unclosed (2.7.7, step 1).
 - An opener without a matching closer of the same length is a syntax error;
   the diagnostic says that `` \` `` writes a literal backtick (7.8).
 - The scanner first determines the length of the opening run and then
@@ -5911,8 +5743,8 @@ canonical
 ```
 
 ```markanto-example
-table.delimiter.cut-code-in-header
-| `a|b` |
+table.delimiter.cut-destination
+| [x](a|b) |
 | --- | --- |
 .
 syntax error
@@ -6331,7 +6163,7 @@ for the current container/literal context cannot simultaneously serve as
 lookahead confirmation for a nested typed lined container or any competing
 opener. For a table already open at this baseline, apply the body-row
 test of 12.3.1, step 5. In a fenced body, an exposed Grid separator ends
-the current slot at step 1, together with the closer (2.7.7, step 3).
+the current slot at step 1, together with the closer (2.7.7, step 2).
 
 ### 15.2 Container summary
 

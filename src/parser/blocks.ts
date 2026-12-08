@@ -10,10 +10,8 @@ import { FirstFencedSlot } from './first-slot.ts';
 import type { ContainerIndex } from './container-index.ts';
 import { commentCloseOnLine } from './literal-lines.ts';
 import { attachStandaloneId, trimAsciiBlankEnd } from './block-id.ts';
-import { blockResourceLine, hardBreakStart, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
+import { blockResourceLine, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
 import { parseInline, readRun } from './inline/scanner.ts';
-import { GridCodeSpans } from './inline/grid-code-spans.ts';
-import { findInSlice } from '../source/search.ts';
 import { readFencedContainer, readLinedContainer } from './containers.ts';
 import { readBlockResource, resourceLine, type ResourceClaim } from './resources.ts';
 import { recognizeQuote } from './quotes.ts';
@@ -232,18 +230,16 @@ function interruptsTable(start: LineStart): boolean {
 
 export type BlockSequenceResult =
   | BlockResource
-  // `next` is the line that ended the sequence, when a text range reaches past it: a Grid's next cell reads on in it.
-  | { readonly status: 'ok'; readonly blocks: DocumentBlock[]; readonly nodeCount: number; readonly next?: NextLine; readonly boundary?: Extract<LineStart, { kind: 'boundary' }> }
+  | { readonly status: 'ok'; readonly blocks: DocumentBlock[]; readonly nodeCount: number; readonly boundary?: Extract<LineStart, { kind: 'boundary' }> }
   | (BlockFault & { readonly next?: NextLine; following?: RecoveryPart[] });
 
 /** Read to a boundary of this scope or the end of its logical lines. The owner consumes the boundary. */
-export function parseBlockSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number,
-  first?: NextLine): BlockSequenceResult {
-  return finishFrames(readSequence(lines, state, scope, depth, undefined, first), state);
+export function parseBlockSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number): BlockSequenceResult {
+  return finishFrames(readSequence(lines, state, scope, depth), state);
 }
 
 function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number,
-  onBlock?: SequenceRequest['onBlock'], inherited?: NextLine): BlockFrame<BlockSequenceResult> {
+  onBlock?: SequenceRequest['onBlock']): BlockFrame<BlockSequenceResult> {
   const { context } = scope;
   const { text, annotations } = state;
   const blocks: DocumentBlock[] = [];
@@ -262,7 +258,7 @@ function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, d
     return undefined;
   }
   let boundary: Extract<LineStart, { kind: 'boundary' }> | undefined;
-  let next = inherited;
+  let next: NextLine | undefined;
   while (!lines.atEnd) {
     const first = next;
     next = undefined;
@@ -275,7 +271,6 @@ function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, d
     }
     if (start.kind === 'boundary') {
       boundary = start;
-      next = first;
       break;
     }
     if (start.kind === 'suffix') {
@@ -341,7 +336,7 @@ function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, d
     const fault = slot.resolve(boundary?.separator !== undefined, lines.lineAt(last)!.contentEnd, state.inlineWork);
     if (fault) return fault;
   }
-  return { status: 'ok', blocks, nodeCount, ...(next && { next }), ...(boundary && { boundary }) };
+  return { status: 'ok', blocks, nodeCount, ...(boundary && { boundary }) };
 }
 
 function readComment(lines: LineCursor, text: string, valueStart: number): BlockResult {
@@ -461,44 +456,12 @@ function readHeading(lines: LineCursor, state: BlockState, heading: Extract<Line
   return { status: 'ok', node, start: line.start, end: line.contentEnd, nodeCount: 1 + inline.nodeCount };
 }
 
-/** Only a soft-break run containing a backtick could cross the first Grid separator it meets. */
-function gridSpansBefore(first: LineFacts, consumed: ParagraphLine[], separator: PhysicalLine): GridCodeSpans | null {
-  const { text, work } = first;
-  let from = consumed.length;
-  while (from > 0 && hardBreakStart(text, consumed[from - 1]!, consumed[from - 1]!.contentEnd, work) === null) from -= 1;
-  work.step(consumed.length - from);
-  if (from === consumed.length) return null;
-  const runStart = consumed[from]!.start;
-  work.step(separator.start - runStart);
-  if (findInSlice(text, '`', runStart, separator.start) < 0) return null;
-  const spans = new GridCodeSpans(first.tables);
-  for (let i = from; i < consumed.length; i += 1) spans.scanLine(consumed[i]!.start, consumed[i]!.contentEnd);
-  return spans;
-}
-
-/**
- * Whether the paragraph's inline sequence runs on from the separator line under the cursor to the closing run that
- * ends at `close`. A hard break at a line's end stops it, and so does a line that starts a table or a resource.
- */
-function sequenceRunsOn(lines: LineCursor, first: LineFacts, close: number): boolean {
-  const { text, work, tables } = first;
-  for (let ahead = 0; ; ahead += 1) {
-    work.step();
-    const line = lines.peek(ahead)!;
-    const facts = new LineFacts(text, line.start, line.contentEnd, work, tables);
-    if (ahead > 0 && textBlockStart(facts, lines.peek(ahead + 1))) return false;
-    if (close <= line.contentEnd) return true;
-    if (hardBreakStart(text, facts, line.contentEnd, work) !== null) return false;
-  }
-}
-
 /** A paragraph goes on while its next line is text to the classifier and to the two inline questions (§15.1). */
 function recognizeParagraph(lines: LineCursor, state: BlockState, first: LineFacts, take: TakeLine,
   startOf: StartOf): BlockResult {
   const { text, annotations, onAdvisory, inlineWork } = state;
   const opener = lines.advance()!;
   const consumed: ParagraphLine[] = [{ ...opener, inlineStart: first.inlineStart, inlineEnd: first.inlineEnd }];
-  let spans: GridCodeSpans | null = null;
   let next: NextLine | undefined;
   while (!lines.atEnd) {
     inlineWork.step();
@@ -509,21 +472,12 @@ function recognizeParagraph(lines: LineCursor, state: BlockState, first: LineFac
       lines.advance();
       return { status: 'error', message: 'setext heading not permitted', start: opener.start, safeEnd: line.contentEnd };
     }
-    let inCode = false;
-    if (start.kind === 'boundary' && start.separator) {
-      spans ??= gridSpansBefore(first, consumed, line);
-      inCode = spans?.crosses(line.start, close => sequenceRunsOn(lines, first, close)) === true;
-    }
-    if (start.kind !== 'text' && !inCode) break;
+    if (start.kind !== 'text') break;
     const facts = take();
-    const block = inCode ? null : textBlockStart(facts, following);
+    const block = textBlockStart(facts, following);
     if (block) { next = { facts, block }; break; }
-    consumed.push({ ...line, inlineStart: facts.inlineStart, inlineEnd: facts.inlineEnd, ...(inCode && { inCode }) });
+    consumed.push({ ...line, inlineStart: facts.inlineStart, inlineEnd: facts.inlineEnd });
     lines.advance();
-    if (spans !== null) {
-      spans.scanLine(line.start, line.contentEnd);
-      if (hardBreakStart(text, facts, line.contentEnd, inlineWork) !== null) spans = null;
-    }
   }
   const start = opener.start;
   const end = consumed[consumed.length - 1]!.contentEnd;

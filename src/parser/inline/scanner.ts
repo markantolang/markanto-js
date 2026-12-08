@@ -80,11 +80,7 @@ const CLOSE: Beginning = { kind: 'close' };
 const OPEN: Readonly<Record<string, Beginning>> = Object.fromEntries(['*', '_', '**', '__', '~~', '--', '++', '=='].map(
   delimiter => [delimiter, { kind: 'open', delimiter, frame: delimiterKind(delimiter) }]));
 interface SoftBreak { position: number; next: number }
-export interface ParagraphBreak extends SoftBreak {
-  sourceStart: number; sourceEnd: number;
-  /** The line after this break is a Grid separator that its paragraph took as code-span content (§2.7.7). */
-  inCode?: boolean;
-}
+export interface ParagraphBreak extends SoftBreak { sourceStart: number; sourceEnd: number }
 
 /** Shared by all scopes in one paragraph run. Successive ranges start in nondecreasing source order. */
 class ForwardBreakCursor {
@@ -303,9 +299,6 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     const softBreak = breakCursor?.advance(cursor, end);
     if (softBreak?.position === cursor) {
       visit?.(cursor);
-      // The paragraph asked the code-span lookup of these tables. A reader that stands outside a span here has
-      // read another token order than that lookup assumed, and the separator would become paragraph text.
-      if (softBreak.inCode) throw new Error('a Grid separator was taken into a paragraph outside inline code');
       while (frames.length > 1) {
         work.step();
         const active = frames[frames.length - 1]!;

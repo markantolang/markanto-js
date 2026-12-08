@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { format, parse } from '../../src/index.ts';
-import { rejection } from '../helpers/grid-faults.mjs';
 import { partition } from '../helpers/grid-partition.mjs';
 import { resolve, write } from '../helpers/grid-spans.mjs';
 
 const frame = lines => ':::\n' + lines.map(line => line + '\n').join('') + ':::\n';
+const errors = result => result.diagnostics.filter(diagnostic => diagnostic.severity === 'error').map(d => d.category);
 
-// A slot has its source lines and, for an anchor, the lines its blocks are written with.
+// A slot is built as a marker or as an anchor with the lines its blocks are written with.
 const anchor = (row, column) => ({ source: ['r' + row + 'c' + column], written: ['r' + row + 'c' + column] });
-const up = { source: ['^'] };
-const left = { source: ['<'] };
+const up = { source: ['^'], marker: '^' };
+const left = { source: ['<'], marker: '<' };
 
 // The body lines of rows of slots. A divider stands before each listed row, or after the last one.
 function bodyLines(slots, dividers) {
@@ -55,14 +55,25 @@ function check(slots, dividers) {
   const normal = parse(source);
   const strict = parse(source, { strict: true });
   const read = partition(lines);
-  // The first procedure classifies each slot. An anchor then carries the lines its label names.
-  const partitioned = read.error ? null : {
-    headerRows: read.headerRows,
-    rows: read.rows.map((row, r) => row.map((slot, c) => typeof slot === 'string' ? slot : slots[r][c].written)),
-  };
-  const resolved = partitioned ? resolve(partitioned) : read;
-  if (resolved.error) {
-    for (const result of [normal, strict]) assert.deepEqual(rejection(result), resolved, JSON.stringify(source));
+  let resolved = read;
+  let partitioned;
+  if (!read.faults) {
+    // Step 5 by itself: each slot holds the marker it was built with, or an anchor.
+    const markers = rows => rows.map(row => row.map(slot => typeof slot === 'string' ? slot : null));
+    const built = slots.map(row => row.map(slot => slot.marker ?? null));
+    assert.deepEqual(markers(read.rows), built, JSON.stringify(source));
+    // An anchor then carries the lines its label names.
+    const written = (slot, r, c) => typeof slot === 'string' ? slot : slots[r][c].written;
+    const rows = read.rows.map((row, r) => row.map((slot, c) => written(slot, r, c)));
+    partitioned = { headerRows: read.headerRows, rows };
+    resolved = resolve(partitioned);
+  }
+  if (resolved.faults) {
+    // A refused body reports one error, with the category of a fault that the references found.
+    for (const result of [normal, strict]) {
+      assert.equal(errors(result).length, 1, JSON.stringify(source));
+      assert.ok(resolved.faults.includes(errors(result)[0]), JSON.stringify([source, errors(result), resolved.faults]));
+    }
     return false;
   }
   assert.equal(normal.status, 'ok', JSON.stringify(source));
@@ -71,7 +82,7 @@ function check(slots, dividers) {
   assert.equal(format(normal.document).source, canonical, JSON.stringify(source));
   // Strict mode accepts exactly the canonical bytes.
   if (source === canonical) assert.deepEqual(strict.document, normal.document, JSON.stringify(source));
-  else assert.deepEqual(rejection(strict), { error: 'noncanonical' }, JSON.stringify(source));
+  else assert.deepEqual(errors(strict), ['noncanonical'], JSON.stringify(source));
   return true;
 }
 
@@ -106,7 +117,7 @@ test('span resolution and canonical writing agree with the reference on every sm
   assert.deepEqual([count, valid], [62_991, 925]);
 });
 
-test('rows of different widths are refused before any span is resolved', limit, () => {
+test('rows of different widths are refused', limit, () => {
   let count = 0;
   const ragged = [[1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2],
     [1, 1, 2], [1, 2, 1], [2, 1, 1], [1, 2, 2], [2, 1, 2], [2, 2, 1]];
@@ -138,8 +149,8 @@ test('anchors of other block kinds keep their place, their spans and their writt
 
 // What stands in a slot besides a bare marker or plain text.
 const malformed = [
-  { source: ['', '^'] }, { source: ['<', '', ''] }, { source: [' ', '^', '\t'] },
-  { source: ['^ \t'] }, { source: ['< '] },
+  { source: ['', '^'], marker: '^' }, { source: ['<', '', ''], marker: '<' }, { source: [' ', '^', '\t'], marker: '^' },
+  { source: ['^ \t'], marker: '^' }, { source: ['< '], marker: '<' },
   { source: [' ^'], written: ['^'] }, { source: [' <'], written: ['<'] }, { source: ['^\u00a0'], written: ['^'] },
   { source: ['\\^'], written: ['^'] }, { source: ['\\<'], written: ['<'] }, { source: ['', '\\^', ''], written: ['^'] },
   { source: ['&#94;'], written: ['^'] }, { source: ['&lt;'], written: ['<'] },

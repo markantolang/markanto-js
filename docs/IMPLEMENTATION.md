@@ -304,11 +304,12 @@ node — is defined in `src/parser-contract.ts` and documented in
 
 A fenced body starts as ordinary blocks with a possible Grid boundary on its
 baseline (§2.7.7). Its sequence reads to the first visible `::`, `--`, `==`
-or matching closer. A paragraph asks `GridCodeSpans` whether a separator lies
-in inline code. The tables of its text range can find a closing run beyond a
-hard break, a table or a resource, so the paragraph confirms once per span
-that its inline sequence runs on to that run. Reaching the closer first
-yields ordinary fenced content.
+or matching closer. A separator on the baseline ends the paragraph above it
+like the closer, whatever inline content stands open there: only a code or
+math fence, a comment, a quote prefix or a list item's indentation hides a
+separator-shaped line. A text range and its tables therefore end before a
+separator, and each cell reads its own. Reaching the closer first yields
+ordinary fenced content.
 Reaching a separator commits the blocks already read as the first cell and
 decides any pending ID fault at its original line (§5.3). If another block
 fails before this decision, the slot retains the readings in source order.
@@ -322,14 +323,17 @@ continuation. Before anything else the block sequence reads that one line
 as its paragraph, and then the rest of the slot. A headerless 1×1 Grid has
 no Grid-triggering canonical surface.
 
-The first fault in reading order is the one reported (§2.7.7, step 7). A
-faulty child and a second `::` end the reading at their line, and recovery
-resumes inside the body. After the closer come an empty slot, unequal
-widths and the spans, in that order. With valid cells the matrix budget
-applies before span resolution. Recovery from these faults includes the
-closer in the container's error block. When no later fence is long enough to
-close a container, recovery resumes after its opener. When all candidates
-belong to literals, the error block includes the body through end of input.
+Which of several faults is reported is this reader's choice (§7.8). A faulty
+child ends the reading at its line, and recovery resumes inside the body.
+The body claims the lines through its closer only if a closer stands ahead
+outside code fences and comments. Otherwise the next fenced opener is read
+as what it is. After the closer come a second `::`, whose diagnostic points
+at its line, an empty slot, unequal widths and the spans, in that order.
+With valid cells the matrix budget applies before span resolution. Recovery
+from these faults includes the closer in the container's error block. When
+no later fence is long enough to close a container, recovery resumes after
+its opener. When all candidates belong to literals, the error block includes
+the body through end of input.
 
 `::` occurs at most once and partitions a non-empty header from a non-empty body.
 Header and body are independent matrices, so rowspan cannot cross the boundary.

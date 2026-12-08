@@ -3,12 +3,9 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format, parse, validate } from '../../src/index.ts';
-import { InlineTables } from '../../src/parser/inline/boundaries.ts';
-import { readRun } from '../../src/parser/inline/scanner.ts';
 import { assertFragmentClosure } from '../helpers/block-closure.ts';
 import { blockOutsideParent, separatorAsText } from '../helpers/block-ranges.ts';
 import { closerFragments, ownerFragments } from '../helpers/container-fragments.ts';
-import { workFor } from '../helpers/measure-work.ts';
 
 const modes = [
   { strict: false, errorRecovery: false }, { strict: false, errorRecovery: true },
@@ -177,7 +174,7 @@ test('adjacent lined fences distinguish a nested lined header from the last para
 });
 
 for (const seed of [20261130, 7, 11]) {
-  test(`every block lies inside the block that holds it, and no separator is paragraph text outside inline code (seed ${seed})`, { timeout: 120_000 }, () => {
+  test(`every block lies inside the block that holds it, and no separator is paragraph text (seed ${seed})`, { timeout: 120_000 }, () => {
     let accepted = 0;
     for (const generate of [closerFragments, ownerFragments]) {
       for (const source of generate(6000, seed)) {
@@ -202,17 +199,6 @@ for (const strict of [false, true]) {
     }
   });
 }
-
-test('the inline reader refuses a separator that its paragraph took for code-span content', () => {
-  // The paragraph asks the tables' code-span lookup before it takes a separator line. A reader that then stands
-  // outside a span at that line has read another token order, and the separator would become text.
-  const text = 'a\n--\nb';
-  const breaks = [{ position: 1, next: 2, sourceStart: 1, sourceEnd: 2, inCode: true },
-    { position: 4, next: 5, sourceStart: 4, sourceEnd: 5 }];
-  const tables = new InlineTables(text, 0, text.length, workFor(text));
-  assert.throws(() => readRun(tables, 0, text.length, { set() {} }, {}, { breaks }),
-    /a Grid separator was taken into a paragraph outside inline code/u);
-});
 
 test('the opener index calls no classifier, table reader or list marker test', () => {
   const root = join(import.meta.dirname, '../../src/parser');
@@ -311,22 +297,10 @@ test('the first cell decides its ID fault even when another block fails before t
   }
 });
 
-test('Grid lookahead reads an image alt across a separator within a link and its wrapper', () => {
-  const alt = [{ type: 'inlineCode', value: '^ b -- c' }];
-  const image = { type: 'inlineImage', src: 's', alt };
-  for (const wrapped of [false, true]) {
-    const before = wrapped ? '<i>' : '';
-    const after = wrapped ? '</i>' : '';
+test('a separator ends its cell inside a label, an image alt and a wrapper', () => {
+  for (const [before, after, message] of [['', '', /unclosed inline code/u], ['<i>', '</i>', /unclosed inline wrapper/u]] as const) {
     const read = parse(':::\n[a ' + before + '^x![`^ b\n--\nc`](s)' + after + ' d](u)\n:::\n');
-    if (wrapped) {
-      // The superscript in the wrapper consumes the backtick. The separator ends the cell.
-      assert.equal(read.status, 'invalid');
-      assert.match(read.diagnostics[0]!.message!, /unclosed inline wrapper/u);
-      continue;
-    }
-    assert.equal(read.status, 'ok');
-    const children = [{ type: 'text', value: 'a ^x' }, image];
-    assert.deepEqual(read.document.children, [{ type: 'container', form: 'fenced', containerType: null, title: null,
-      children: [{ type: 'paragraph', children: [{ type: 'link', href: 'u', children: [...children, { type: 'text', value: ' d' }] }] }] }]);
+    assert.equal(read.status, 'invalid');
+    assert.match(read.diagnostics[0]!.message!, message);
   }
 });

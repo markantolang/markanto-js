@@ -45,16 +45,14 @@ export function blockOutsideParent(result: Ok, length: number): string | null {
 }
 
 /**
- * The first line `::`, `--` or `==` on the baseline of a fenced container that a paragraph holds outside inline
- * code (§2.7.7), or null. Such a line is a Grid separator, or content of a literal or of a code span.
+ * The first line `::`, `--` or `==` on the baseline of a fenced container that a paragraph holds (§2.7.7), or
+ * null. Such a line is a Grid separator or content of a literal block, whatever inline content stands around it.
  */
 export function separatorAsText(result: Ok, source: string): string | null {
   const paragraphs: [number, number][] = [];
-  const code: [number, number][] = [];
   const fenced: [number, number][] = [];
   walk(result, result.document as unknown as Node, 0, source.length, 'document', (child, start, end) => {
     if (child['type'] === 'paragraph') paragraphs.push([start, end]);
-    if (child['type'] === 'inlineCode') code.push([start, end]);
     if (child['type'] === 'container' && child['form'] === 'fenced') fenced.push([start, end]);
   });
   const inside = (ranges: readonly [number, number][], start: number, end: number): boolean =>
@@ -62,7 +60,7 @@ export function separatorAsText(result: Ok, source: string): string | null {
   let offset = 0;
   for (const line of source.split('\n')) {
     const end = offset + line.length;
-    if (/^(?:::|--|==)[ \t]*$/u.test(line) && inside(fenced, offset, end) && inside(paragraphs, offset, end) && !inside(code, offset, end)) {
+    if (/^(?:::|--|==)[ \t]*$/u.test(line) && inside(fenced, offset, end) && inside(paragraphs, offset, end)) {
       return `the line ${JSON.stringify(line)} at ${offset} is paragraph text`;
     }
     offset = end + 1;

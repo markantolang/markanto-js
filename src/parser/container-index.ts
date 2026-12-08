@@ -38,6 +38,9 @@ export class ContainerIndex {
   readonly linedAfter: Uint32Array;
   /** The same for the lines that can close a fenced container. */
   readonly fencedAfter: Uint32Array;
+  /** The longest line that can close a fenced container from this line on, outside the code fences and comments
+   * that a reading from this line meets on the baseline. Recovery asks it where it resumes. */
+  readonly exposedFencedFrom: Uint32Array;
   /** Whether a lined fence directly followed by its outer closer stands on a later line, outside the code
    * fences and comments of the baseline. It tells a nested lined container from a last line of text. */
   readonly doubleLined: Uint8Array;
@@ -51,6 +54,7 @@ export class ContainerIndex {
     let atTail = true;
     this.linedAfter = new Uint32Array(end);
     this.fencedAfter = new Uint32Array(end);
+    this.exposedFencedFrom = new Uint32Array(end + 1);
     this.doubleLined = new Uint8Array(end);
 
     const first = lines.current!.number;
@@ -58,9 +62,10 @@ export class ContainerIndex {
       inlineWork.step();
       const line = lines.lineAt(i)!;
       const lined = linedFenceRun(text, line, inlineWork);
+      const fenced = fencedCloserRun(text, line, inlineWork);
       if (i > first) {
         this.linedAfter[i - 1] = Math.max(lined, this.linedAfter[i]!);
-        this.fencedAfter[i - 1] = Math.max(fencedCloserRun(text, line, inlineWork), this.fencedAfter[i]!);
+        this.fencedAfter[i - 1] = Math.max(fenced, this.fencedAfter[i]!);
       }
 
       let next = i + 1;
@@ -78,6 +83,8 @@ export class ContainerIndex {
         next = Math.min(commentEnd + 1, end);
       }
       if (commentCloseOnLine(text, line, line.start) >= 0) commentEnd = i;
+      // A literal that opens here hides its lines. Reading goes on after it.
+      this.exposedFencedFrom[i] = Math.max(next === i + 1 ? fenced : 0, this.exposedFencedFrom[next]!);
 
       // Two adjacent lined fences count only when the second is followed by another fence or EOF.
       const pair = lined >= 3 && (followingFences >= 2 || (atTail && followingFences >= 1));

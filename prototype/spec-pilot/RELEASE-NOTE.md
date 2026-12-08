@@ -13,30 +13,29 @@
 - Blank lines around a Grid continuation marker do not count. A slot whose
   only non-blank line is a lone `^` or `<` is a continuation slot, whatever
   blank lines stand before or after that line within the slot (2.7.7,
-  step 6). In 0.3.2 a blank line beside the marker made the slot a cell
+  step 5). In 0.3.2 a blank line beside the marker made the slot a cell
   holding the text `^` or `<`. A `^` in the first row of a region and a `<`
   in the first column therefore fail with or without such a blank line.
   The canonical form writes the marker without blank lines, and strict
   mode rejects them as it rejects any blank line at the edge of a slot. A
   cell that holds the text `^` or `<` is written `\^` or `\<`, as before.
 - An empty Grid header or body is a `semantic` error, whether the region
-  has no line or only blank lines (2.7.7, step 7). The divider is
+  has no line or only blank lines (2.7.7, step 6). The divider is
   recognised, and the invariant “Nonempty regions” fails. The reference
   implementation of 0.3.2 reported `syntax` for a `::` directly after the
   opener or directly before the closer. A second `::` stays a `syntax`
   error.
-- The first Grid fault in reading order is the one reported (2.7.7, step 7).
-  A second `::` is a fault at its own line and comes before a fault in a
-  later slot. The reference implementation of 0.3.2 reported the later
-  slot's fault. After the closer an empty slot comes before unequal widths.
-- Correction: a code span shields a Grid separator only when it closes
-  within the paragraph's inline sequence (2.7.7, step 2). Markanto-js
-  0.5.1, the reference implementation of 0.3.2, also accepted a
-  closing run beyond a hard break below the separator, beyond two trailing
-  spaces on the separator line and beyond the first line of a table or a
-  standalone resource. It kept the separator as content and reported the
-  unclosed span, where the exposed separator commits the body and an
-  earlier fault, such as an ID, comes first.
+- Block structure wins in a fenced body, and there is no inline shield. A
+  Grid separator line (`--`, `==` or `::` with optional trailing ASCII
+  blanks) on the body's baseline is a separator even when a code span, a
+  link label or other inline content seems to run across it (2.7.7,
+  step 1). Only lines that a block owns are hidden: those of an open code
+  fence, math fence or comment, and those that a quote prefix or a list
+  item's indentation gives to that block. In 0.3.2 a code span that opened
+  above such a line and closed below it held the line as content. That
+  source is now a Grid whose two cells each hold an unclosed code span, a
+  syntax error. The author writes the span on one line, as in
+  `` `x -- y` ``, or uses a code block.
 
 Section 1.2 and the CommonMark divergence catalogue record the table and
 encoding differences. The parser contract tells byte-reading hosts to decode strictly before
@@ -50,6 +49,9 @@ pairs. An example can require an advisory warning in normal mode. An accepting
 mode may report only warnings. The normal-only outcome requires strict rejection.
 Further diagnostics in a rejecting mode and the order in every mode are free.
 Each accepted reading round-trips through strict parsing and formatting.
+Every published example that rejects contains exactly one fault. Section 7.8
+adds that an input with several faults is rejected and that which of them a
+parser reports is not specified.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks
@@ -57,14 +59,13 @@ and failure reports documented in `docs/CONFORMANCE.md`. The examples stand
 alone for other implementations. For readers who also want the reference
 snapshots, publish the matching records or identify their immutable revision.
 
-Section 2.7.7 states Grid composition as two procedures with twelve
+Section 2.7.7 states Grid composition as two procedures with eleven
 continuously numbered steps, a table of the five markers and a table of
 invariants. Apart from the Grid changes above, they state what the reference
 implementation of 0.3.2 already does. The marker table gives the whitespace each
-marker tolerates. Step 2 states which backtick shields a separator, and
-step 7 the order of faults with the errors for a second divider and for an
-empty slot or region. The marker table and the invariants name the steps
-that decide what they repeat.
+marker tolerates. Step 1 states which lines a block owns, and step 6 the
+errors for a second divider and for an empty slot or region. The marker
+table and the invariants name the steps that decide what they repeat.
 Sections 2.5, 10.9 and 15.1 each gain the sentence that points to these
 steps. The three worked Grid displays are executable examples. The third
 uses the text of its conformance case, `Vergleich` and `Alpha`, in place of
@@ -100,13 +101,13 @@ opening words.
 | Passage in 0.3.2 | Where the decision lives |
 | --- | --- |
 | The display “The five structural marker lines are:” | The marker table of §2.7.7. |
-| “A fenced container begins with its body classification **undecided**.” through “it does not parse a slice twice.” | Steps 1 to 3. The paragraph before step 1 keeps deferred commitment. |
-| “Once a Grid trigger occurs, the complete fenced body” through “otherwise it remains ordinary cell content.” | Steps 4 to 6. |
-| “The rows before and after it are resolved as two independent span geometries” and “Both regions must contain at least one row when `::` is present.” | Steps 7 and 9 and the invariant “Nonempty regions”. |
+| “A fenced container begins with its body classification **undecided**.” through “it does not parse a slice twice.” | Steps 1 and 2. The paragraph before step 1 keeps deferred commitment. The sentence on a still-open inline code span is withdrawn by the language change above. |
+| “Once a Grid trigger occurs, the complete fenced body” through “otherwise it remains ordinary cell content.” | Steps 3 to 5. |
+| “The rows before and after it are resolved as two independent span geometries” and “Both regions must contain at least one row when `::` is present.” | Steps 6 and 8 and the invariant “Nonempty regions”. |
 | “Here `::` is a structural Grid marker rather than a general-purpose section separator.” with the sentence after it | Step 1. |
-| “Every parsed row must have the same logical number of slots.” through the two list items on `^` and `<` | Steps 6, 8 and 9. |
-| “Continuation resolution proceeds in row-major order.” through “without adding numeric source syntax.” | Steps 9 and 10. |
-| “When a continuation slot could be expressed either as `^` or `<`” through “exactly one canonical surface form.” | Step 12. |
+| “Every parsed row must have the same logical number of slots.” through the two list items on `^` and `<` | Steps 5, 7 and 8. |
+| “Continuation resolution proceeds in row-major order.” through “without adding numeric source syntax.” | Steps 8 and 9. |
+| “When a continuation slot could be expressed either as `^` or `<`” through “exactly one canonical surface form.” | Step 11. |
 | “Omitted span fields mean `1`; canonical semantic ASTs do not store `rowSpan: 1` or `colSpan: 1`.” | The invariant “Omitted unit spans”. |
 | “A `Grid` may occur only as the sole child of a fenced container.” in §2.7.8 | The invariant “Placement”, to which §2.7.8 now refers. |
 

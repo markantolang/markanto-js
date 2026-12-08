@@ -5,8 +5,8 @@
  *
  * For a fenced body it tries every choice of "these marker lines are separators, the others are content". A choice is
  * consistent when every cell, read by the plain block reader with its content markers replaced by an inert word of
- * the same length, is `ok`, and every content marker lies inside a node that makes it literal: an inline code span,
- * a code block, a math block or a comment. The plain block reader is `parse` of the cell wrapped in a fenced
+ * the same length, is `ok`, and every content marker lies inside a block that makes it literal: a code block, a
+ * math block or a comment. No inline content hides a marker. The plain block reader is `parse` of the cell wrapped in a fenced
  * container that holds no marker line, so its blocks are ordinary fenced content.
  *
  * The expectation for the body is then: the Grid of the one consistent choice, an ordinary body when that choice
@@ -17,7 +17,7 @@ import type { Container, Document } from '../../src/ast.ts';
 
 type Separator = '::' | '--' | '==';
 const placeholder: Record<Separator, string> = { '::': 'QC', '--': 'QD', '==': 'QE' };
-const literalTypes = new Set(['inlineCode', 'codeBlock', 'mathBlock', 'commentBlock']);
+const literalTypes = new Set(['codeBlock', 'mathBlock', 'commentBlock']);
 
 /** The fenced container of a probe source: a child of the document, or of the lined container around it. */
 function fencedContainer(document: Document): Container | null {

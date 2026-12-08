@@ -224,6 +224,26 @@ test('a fenced container that fails in its body keeps every consumed line in the
   }
 });
 
+test('a failed fenced body whose only closer stands in a comment leaves the next container to recovery', () => {
+  // The four-colon line in the comment lets the body reader start. No such line is exposed, so the opener claims
+  // only what was read, and the sibling keeps its opener and closer (docs/PARSER_CONTRACT.md).
+  const source = ':::: Outer\nA\n::\nB\n::\n<!--\n::::\n-->\n\n::: Sibling\nkept\n:::\n';
+  for (const strict of [false, true]) {
+    const result = parse(source, { strict, errorRecovery: true });
+    assert.equal(result.status, 'invalid');
+    if (result.status !== 'invalid' || result.recovery === undefined) throw new Error('expected a recovery');
+    assert.equal(result.diagnostics.filter(diagnostic => diagnostic.severity === 'error').length, 1);
+    const sibling = result.recovery.children.at(-1);
+    assert.deepEqual(sibling?.type === 'container' && [sibling.containerType, sibling.children.length], ['Sibling', 1]);
+    let end = 0;
+    for (const child of result.recovery.children) {
+      const range = result.annotations!.forNode(child)!.range;
+      assert.ok(range.start.offset >= end, JSON.stringify(range));
+      end = range.end.offset;
+    }
+  }
+});
+
 test('a lined container that fails in its body keeps every consumed line in the recovery', () => {
   const result = parse('Outer\n___\n\nKept before.\n\nInner\n___\n\nNested.\n___\n___\n', { errorRecovery: true });
   assert.equal(result.status, 'invalid');

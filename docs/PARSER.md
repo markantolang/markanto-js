@@ -185,8 +185,7 @@ Paired delimiters close within their label or outside it. The reader applies
 the nested-anchor and nonempty-link restrictions to the resulting label.
 
 The standalone resource recognizer asks the pass for the primary opener's
-fate. Grid separator recognition uses the same bracket step while it follows
-multiline code spans.
+fate.
 
 At the start of paragraph or footnote content, `definitionLabelClose` reads
 the raw reference label before inline recognition (§10.5). It admits up to
@@ -262,14 +261,9 @@ paragraph continuation and quote postfix recognition. A line inside a
 code fence or a comment is read by that literal alone and is never asked. A
 fenced body is read once, cell by cell. Its sequence stops at a `::`, `--` or
 `==` line of its baseline, and a body in which it met none is ordinary content.
-Only a baseline paragraph can carry inline code across a separator: it asks the
-inline reader's bounded code-span lookup, over the tables of its text range,
-whether the reader stands inside a span at that line. The paragraph then
-confirms that no hard break, table or resource ends its inline sequence
-before the span's closing run. The text range of a
-fenced body reaches across its separators, so each cell reads a part of one
-table set. A complete single-line carrier can be skipped. A multiline carrier
-exposes its label or wrapper body and resumes after its closing syntax.
+No inline content carries across a separator: the line ends its paragraph as
+the closer does, and a text range with its tables ends before it. Each cell
+reads its own lines with its own tables.
 
 Before a body is read, an opener may know only whether any later line can
 close it. With none, the opener alone is the error and the lines after it are
@@ -284,8 +278,9 @@ that point a recorded block ID raises the §5.3 error at its original range.
 When a later block fails in that slot, the reader keeps the fault and
 continues to the boundary to decide the ID's scope. Recovery preserves each
 fault's diagnostic and consumed source. If the closer comes first, ordinary
-fenced-body ID rules apply. A second `::` is an error at its own line. After the
-closer, check for an empty slot, then the width, then the cell matrix budget
+fenced-body ID rules apply. After the
+closer, check for a second `::`, whose diagnostic points at its line, then
+for an empty slot, then the width, then the cell matrix budget
 before resolving spans. A geometry
 error consumes the closer and recovery keeps the entire container as one
 error block. `::` creates independent

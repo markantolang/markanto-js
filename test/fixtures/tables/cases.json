@@ -3941,8 +3941,10 @@
       "rules": [
         "12.3.2/step-4/end-all-inline-state"
       ],
+      "input": "| `a|b` |\n| --- | --- |\n",
       "expect": {
         "normal": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3951,6 +3953,7 @@
           ]
         },
         "strict": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -7207,6 +7210,31 @@
       "section": "12.3.2",
       "rules": [
         "12.3.2/step-1/discard-trailing-ascii-spaces"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "table.delimiter.cut-destination",
+      "section": "10.5.1, 12.3.2",
+      "rules": [
+        "12.3.2/step-4/end-all-inline-state"
       ],
       "expect": {
         "normal": {

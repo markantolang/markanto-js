@@ -93,8 +93,8 @@ test('the tables of a text range are built once, whatever block recognition asks
   }
 });
 
-test('successive Grid cells share one set of tables over their text range', () => {
-  const source = ':::\na [b](u) `x\n--\ny`\n--\nc [d](v)\n==\ne `f`\n--\ng [h](w)\n:::\n';
+test('each Grid cell reads its lines with one set of tables', () => {
+  const source = ':::\na [b](u) `x`\nmore `y`\n--\nc [d](v)\n==\ne `f`\n--\ng [h](w)\n:::\n';
   assert.equal(parse(source).status, 'ok');
   for (const recovery of [false, true]) assert.equal(Math.max(...sweptBy(source, recovery).ranges), 1);
 });

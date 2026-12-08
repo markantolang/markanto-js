@@ -4,7 +4,7 @@ import type { LineCursor, PhysicalLine } from '../source/index.ts';
 import type { BlockResult, BlockState, NextLine } from './blocks.ts';
 import { parseInline } from './inline/scanner.ts';
 import { tokenAt } from './inline/lexemes.ts';
-import { wrapperExtent } from './inline/brackets.ts';
+import { wrapperAfter } from './inline/brackets.ts';
 import type { InlineWork } from './inline/work.ts';
 import { isAsciiBlankCode } from './inline/unicode.ts';
 import { trimAsciiBlankEnd } from './block-id.ts';
@@ -118,8 +118,8 @@ function cutToken(facts: LineFacts, start: number, cut: number, end: number): st
   const token = tokenAt(tables, start, end, false, true);
   if (!token) return null;
   if (token.kind === 'metadata' && token.end > cut) return 'resource opener';
-  const wrapper = wrapperExtent(tables, token, end, true);
-  if (wrapper && wrapper.after > cut) return token.kind === 'metadata' ? 'metadata wrapper' : 'inline wrapper';
+  const after = wrapperAfter(tables, token, end, true);
+  if (after !== null && after > cut) return token.kind === 'metadata' ? 'metadata wrapper' : 'inline wrapper';
   if ((token.kind === 'code' || token.kind === 'math') && token.close >= cut && token.end > cut) {
     return token.kind === 'code' ? 'inline code' : 'inline math';
   }

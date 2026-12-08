@@ -18,15 +18,20 @@ An empty Grid header or body is a `semantic` error, with or without blank
 lines in it. Before, a `::` directly after the opener or directly before the
 closer was a `syntax` error. A second `::` stays a `syntax` error.
 
-Grid faults are reported in reading order. A second `::` is reported at its
-own line, before a fault in a later slot, and recovery resumes after that
-line. After the closer an empty slot is reported before unequal widths.
+Block structure wins in a fenced body, and there is no inline shield. A Grid
+separator line (`--`, `==` or `::` with optional trailing spaces or tabs) on
+the body's baseline is a separator even when a code span, a link label or
+other inline content seems to run across it. Only lines that a block owns
+are hidden: those of an open code fence, math fence or comment, and those
+that a quote prefix or a list item's indentation gives to that block.
+Before, a code span that opened above such a line and closed below it held
+the line as content. `":::\n`x\n--\ny`\n:::"` is now a Grid whose two cells
+each hold an unclosed code span, a syntax error. Write the span on one line,
+as in `` `x -- y` ``, or use a code block.
 
-A code span holds a Grid separator only when it closes within the paragraph's
-inline sequence. A closing run after a hard break, or after the first line of
-a table or a standalone resource, no longer keeps the separator as content.
-In `":::\n# H {#i}\n`x\n--\nz\\\ny`\n:::"` the separator is exposed, and the
-ID is the first fault.
+The diagnostic for a second `::` in a Grid points at that line. In recovery,
+a fenced container that fails in its body no longer hides the containers
+after it when its only closing fence stands in a code fence or a comment.
 
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.

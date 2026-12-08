@@ -15,8 +15,6 @@ export type ParagraphInlineResult = { status: 'ok'; children: Paragraph['childre
 export interface ParagraphLine extends PhysicalLine {
   inlineStart: number;
   inlineEnd: number;
-  /** A Grid separator that the paragraph took as content of a code span (§2.7.7). */
-  inCode?: boolean;
 }
 
 /** Parse one paragraph's physical slices; Phase 3+ reuses this entry point. */
@@ -43,7 +41,7 @@ export function parseParagraphInline(text: string, lines: readonly ParagraphLine
     origin[offset] = line.end;
     logical.push({ number: line.number, start, contentEnd: start + line.contentEnd - line.start,
       inlineStart: start + line.inlineStart - line.start, inlineEnd: start + line.inlineEnd - line.start,
-      end: offset, terminated: line.terminated, ...(line.inCode && { inCode: true }) });
+      end: offset, terminated: line.terminated });
   }
   return readParagraph(parts.join(''), logical, {
     set: (node, start, end) => annotations.set(node, origin[start]!, origin[end]!),
@@ -77,8 +75,7 @@ function readParagraph(text: string, lines: readonly ParagraphLine[], annotation
       const current = lines[inner]!;
       const next = lines[inner + 1]!;
       work.step();
-      breaks.push({ position: current.inlineEnd, next: next.inlineStart, sourceStart: current.contentEnd, sourceEnd: next.start,
-        ...(next.inCode && { inCode: true }) });
+      breaks.push({ position: current.inlineEnd, next: next.inlineStart, sourceStart: current.contentEnd, sourceEnd: next.start });
     }
     const firstStart = lines[chunkStart]!.inlineStart;
     if (onAdvisory !== undefined) context.onAdvisory = onAdvisory;

@@ -39,8 +39,7 @@ export type TakeLine = () => LineFacts;
 export type StartOf = (line: PhysicalLine, next: PhysicalLine | null, position: 'first' | 'continuation') => LineStart;
 
 /** Take up the current line after any outer prefixes have been removed. Consecutive
- * text lines share tables until a line that is not text to the classifier, or a prefix, intervenes.
- * In a fenced body the tables reach across the Grid's separators, and each cell reads its part of them. */
+ * text lines share tables until a line that is not text to the classifier, or a prefix, intervenes. */
 export function takeLine(lines: LineCursor, text: string, work: InlineWork, startOf: StartOf, range?: InlineTables): LineFacts {
   const line = lines.current!;
   if (!range || line.start < range.start || line.contentEnd > range.end) {
@@ -51,9 +50,7 @@ export function takeLine(lines: LineCursor, text: string, work: InlineWork, star
       work.step();
       const next = lines.peek(ahead);
       if (next === null || next.start !== last.end) break;
-      // A Grid separator can be content of a code span that this range's tables find (§2.7.7).
-      const start = startOf(next, lines.peek(ahead + 1), 'continuation');
-      if (start.kind !== 'text' && !(start.kind === 'boundary' && start.separator !== undefined)) break;
+      if (startOf(next, lines.peek(ahead + 1), 'continuation').kind !== 'text') break;
       last = next;
     }
     range = new InlineTables(text, line.start, last.contentEnd, work);

@@ -880,8 +880,8 @@
       "rules": [
         "2.7.7/marker-2/row-separator",
         "2.7.7/marker-3/column-separator",
-        "2.7.7/step-5/end-the-current-slot",
-        "2.7.7/step-11/store-each-anchor-as"
+        "2.7.7/step-4/end-the-current-slot",
+        "2.7.7/step-10/store-each-anchor-as"
       ],
       "expect": {
         "normal": {},
@@ -983,7 +983,7 @@
       "section": "2.7.7",
       "rules": [
         "2.7.7/marker-5/colspan-continuation",
-        "2.7.7/step-11/store-each-anchor-as"
+        "2.7.7/step-10/store-each-anchor-as"
       ],
       "input": "::: Vergleich\nAlpha\n--\n<\n:::\n",
       "expect": {
@@ -1044,7 +1044,7 @@
       "section": "2.7.7",
       "rules": [
         "2.7.7/marker-4/rowspan-continuation",
-        "2.7.7/step-11/store-each-anchor-as"
+        "2.7.7/step-10/store-each-anchor-as"
       ],
       "input": "::: Vergleich\nAlpha\n==\n^\n:::\n",
       "expect": {
@@ -1108,9 +1108,9 @@
       "id": "container.fenced.grid.combined-span",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-10/require-the-slots-of",
-        "2.7.7/step-11/store-each-anchor-as",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-9/require-the-slots-of",
+        "2.7.7/step-10/store-each-anchor-as",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -1168,7 +1168,7 @@
       "id": "container.fenced.grid.rowspan-with-neighbor",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-11/store-each-anchor-as",
+        "2.7.7/step-10/store-each-anchor-as",
         "2.7.7/invariant-5/omitted-unit-spans"
       ],
       "input": "::: Vergleich\nAlpha\n--\nBeta\n==\n^\n--\nGamma\n:::\n",
@@ -1408,7 +1408,7 @@
       "id": "container.fenced.grid.ragged-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-8/take-the-number-of",
+        "2.7.7/step-7/take-the-number-of",
         "2.7.7/invariant-1/equal-widths"
       ],
       "input": "::: Vergleich\nA\n--\nB\n==\nC\n:::\n",
@@ -1438,7 +1438,7 @@
       "id": "container.fenced.grid.rowspan-first-row-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-9/resolve-each-region-on"
+        "2.7.7/step-8/resolve-each-region-on"
       ],
       "expect": {
         "normal": {
@@ -1464,7 +1464,7 @@
       "id": "container.fenced.grid.colspan-first-column-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-9/resolve-each-region-on"
+        "2.7.7/step-8/resolve-each-region-on"
       ],
       "input": "::: Vergleich\n<\n--\nB\n:::\n",
       "expect": {
@@ -1493,7 +1493,7 @@
       "id": "container.fenced.grid.nonrectangular-span-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-10/require-the-slots-of",
+        "2.7.7/step-9/require-the-slots-of",
         "2.7.7/invariant-2/rectangular-coverage"
       ],
       "expect": {
@@ -1521,7 +1521,7 @@
       "section": "2.7.7",
       "rules": [
         "2.7.7/marker-1/header-divider",
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -1596,7 +1596,7 @@
       "section": "2.7.7",
       "rules": [
         "2.7.7/marker-1/header-divider",
-        "2.7.7/step-8/take-the-number-of"
+        "2.7.7/step-7/take-the-number-of"
       ],
       "expect": {
         "normal": {},
@@ -1829,7 +1829,7 @@
       "id": "container.fenced.grid.header-rowspan-internal",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-9/resolve-each-region-on"
+        "2.7.7/step-8/resolve-each-region-on"
       ],
       "input": "::: Vergleich\nGruppe\n--\nA\n==\n^\n--\nB\n::\nX\n--\nY\n:::\n",
       "expect": {
@@ -1961,7 +1961,7 @@
       "id": "container.fenced.grid.header-rowspan-crosses-boundary-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-9/resolve-each-region-on"
+        "2.7.7/step-8/resolve-each-region-on"
       ],
       "expect": {
         "normal": {
@@ -1987,7 +1987,7 @@
       "id": "container.fenced.grid.header-duplicate-separator-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/report-the-first-fault"
+        "2.7.7/step-6/check-the-divider-and"
       ],
       "expect": {
         "normal": {
@@ -2013,7 +2013,7 @@
       "id": "container.fenced.grid.header-empty-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/report-the-first-fault",
+        "2.7.7/step-6/check-the-divider-and",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -2040,7 +2040,7 @@
       "id": "container.fenced.grid.body-empty-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/report-the-first-fault",
+        "2.7.7/step-6/check-the-divider-and",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -2146,8 +2146,8 @@
       "id": "container.fenced.grid.deferred-caret-first-cell-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-4/commit-the-whole-body",
-        "2.7.7/step-6/classify-each-complete-slot"
+        "2.7.7/step-3/commit-the-whole-body",
+        "2.7.7/step-5/classify-each-complete-slot"
       ],
       "expect": {
         "normal": {
@@ -2173,8 +2173,8 @@
       "id": "container.fenced.grid.deferred-angle-first-cell-invalid",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-4/commit-the-whole-body",
-        "2.7.7/step-6/classify-each-complete-slot"
+        "2.7.7/step-3/commit-the-whole-body",
+        "2.7.7/step-5/classify-each-complete-slot"
       ],
       "input": "::: X\n<\n==\nB\n:::\n",
       "expect": {
@@ -2637,7 +2637,7 @@
       "id": "containers.fenced.grid-caret-only-no-trigger",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -2817,72 +2817,57 @@
       "id": "containers.fenced.grid-marker-in-multiline-inline-code-literal",
       "section": "2.7.7, 10.9",
       "rules": [
+        "2.7.7/step-1/find-the-owner-of",
         "10.9/codeChar"
       ],
+      "input": "::: X\n`a\n--\nb`\n:::\n",
       "expect": {
-        "normal": {},
-        "strict": {
+        "normal": {
+          "valid": false,
           "diagnostics": [
             {
-              "category": "noncanonical",
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
               "severity": "error"
             }
           ]
         }
       },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "container",
-            "form": "fenced",
-            "containerType": "X",
-            "title": null,
-            "children": [
-              {
-                "type": "paragraph",
-                "children": [
-                  {
-                    "type": "inlineCode",
-                    "value": "a -- b"
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "footnotes": []
-      },
-      "notes": "A multi-line inline code span (§10.9) holds a separator-shaped line between its backtick runs as content (§2.7.7, step 2), so this body stays ordinary fenced-container content. Canonical form collapses the span to one line."
+      "notes": "Inline content owns no line (§2.7.7, step 1): the separator ends the first cell inside the would-be code span. Each of the two cells then holds an unclosed backtick run, and this parser reports the first."
     },
     {
       "id": "containers.fenced.grid-marker-after-inline-code-span-reopens-shorter",
       "section": "2.7.7",
       "input": "::: X\n`` a\n`` b `c\n`` d\n--\nc `\n:::\n",
       "expect": {
-        "normal": { "valid": true, "canonical": "::: X\n` a ` b ```c `` d -- c ```\n:::\n" },
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
         "strict": {
           "valid": false,
-          "diagnostics": [{ "category": "noncanonical", "severity": "error" }]
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
         }
       },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "container", "form": "fenced", "containerType": "X", "title": null,
-            "children": [
-              { "type": "paragraph", "children": [
-                { "type": "inlineCode", "value": " a " },
-                { "type": "text", "value": " b " },
-                { "type": "inlineCode", "value": "c `` d -- c " }
-              ] }
-            ]
-          }
-        ],
-        "footnotes": []
-      },
-      "notes": "The Grid pre-scan tracks the *current* open backtick-run length, not the length it first saw. Line 3 closes the two-backtick span and opens a one-backtick span on the same line; line 4's `` `` `` (two backticks) is then content, not a closer, so the span is still open when `--` arrives on line 5 and that line stays content. Regression guard: tracking the stale entry length made line 4 look like a closer and committed `--` as a Grid marker (parse failed as `unclosed inline code`)."
+      "notes": "Inline content owns no line (§2.7.7, step 1): the separator on line 5 ends the first cell, whatever backtick runs stand open above it. Both cells then hold an unclosed run."
     },
     {
       "id": "containers.lined.block-resource-before-anonymous-fence",
@@ -3506,7 +3491,7 @@
       "rules": [
         "2.7.7/marker-3/column-separator",
         "2.7.7/step-1/find-the-owner-of",
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -3598,8 +3583,10 @@
       "rules": [
         "2.7.7/step-1/find-the-owner-of"
       ],
+      "input": ":::\n`a\n:::\nb`\n:::\n",
       "expect": {
         "normal": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3608,6 +3595,7 @@
           ]
         },
         "strict": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -3615,222 +3603,14 @@
             }
           ]
         }
-      }
+      },
+      "notes": "The first `:::` ends the body inside the would-be code span. The span in the body, the paragraph after it and the last fence are each a fault, and this parser reports the first."
     },
     {
-      "id": "grid.shield.hard-break",
-      "section": "2.7.7, 5.1, 7.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.blank-line",
-      "section": "2.5, 2.7.7, 5.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.block-boundary",
-      "section": "2.5, 2.7.7, 5.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.link-title",
+      "id": "grid.owner.label-cut",
       "section": "2.7.7, 10.5.1",
       "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped"
-      ],
-      "expect": {
-        "normal": {},
-        "strict": {}
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "container",
-            "form": "fenced",
-            "containerType": null,
-            "title": null,
-            "children": [
-              {
-                "type": "grid",
-                "columns": 2,
-                "rows": [
-                  {
-                    "type": "gridRow",
-                    "cells": [
-                      {
-                        "type": "gridCell",
-                        "column": 1,
-                        "children": [
-                          {
-                            "type": "paragraph",
-                            "children": [
-                              {
-                                "type": "link",
-                                "href": "u",
-                                "title": "`",
-                                "children": [
-                                  {
-                                    "type": "text",
-                                    "value": "a"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "gridCell",
-                        "column": 2,
-                        "children": [
-                          {
-                            "type": "paragraph",
-                            "children": [
-                              {
-                                "type": "link",
-                                "href": "v",
-                                "title": "`",
-                                "children": [
-                                  {
-                                    "type": "text",
-                                    "value": "b"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "footnotes": []
-      }
-    },
-    {
-      "id": "grid.shield.label-code",
-      "section": "2.7.7, 10.5.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped"
-      ],
-      "expect": {
-        "normal": {},
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "noncanonical",
-              "severity": "error"
-            }
-          ]
-        }
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "container",
-            "form": "fenced",
-            "containerType": null,
-            "title": null,
-            "children": [
-              {
-                "type": "paragraph",
-                "children": [
-                  {
-                    "type": "link",
-                    "href": "u",
-                    "children": [
-                      {
-                        "type": "text",
-                        "value": "a "
-                      },
-                      {
-                        "type": "inlineCode",
-                        "value": "b -- c"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "footnotes": []
-      }
-    },
-    {
-      "id": "grid.shield.label-without-code",
-      "section": "2.7.7, 10.5.1",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped"
+        "2.7.7/step-1/find-the-owner-of"
       ],
       "expect": {
         "normal": {},
@@ -3897,7 +3677,7 @@
       "section": "2.1, 2.7.7, 10.2",
       "rules": [
         "2.7.7/marker-2/row-separator",
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -3979,7 +3759,7 @@
       "section": "2.7.7, 9.18",
       "rules": [
         "2.7.7/marker-1/header-divider",
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -4064,7 +3844,7 @@
       "section": "2.7.7, 3.17",
       "rules": [
         "2.7.7/marker-3/column-separator",
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -4145,7 +3925,7 @@
       "id": "grid.boundary.attribution",
       "section": "2.7.7, 3.17",
       "rules": [
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -4225,7 +4005,7 @@
       "id": "grid.commitment.id-ordinary",
       "section": "2.7.7, 5.1",
       "rules": [
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -4261,7 +4041,7 @@
       "id": "grid.commitment.id-committed",
       "section": "2.7.7, 5.1",
       "rules": [
-        "2.7.7/step-4/commit-the-whole-body",
+        "2.7.7/step-3/commit-the-whole-body",
         "2.7.7/invariant-4/placement"
       ],
       "expect": {
@@ -4287,7 +4067,7 @@
       "id": "grid.commitment.id-contained-ordinary",
       "section": "2.7.6, 2.7.7, 5.1",
       "rules": [
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
@@ -4331,7 +4111,7 @@
       "id": "grid.commitment.id-contained-committed",
       "section": "2.7.6, 2.7.7, 5.1",
       "rules": [
-        "2.7.7/step-4/commit-the-whole-body"
+        "2.7.7/step-3/commit-the-whole-body"
       ],
       "expect": {
         "normal": {
@@ -4357,8 +4137,8 @@
       "section": "2.5, 2.7.7",
       "rules": [
         "2.7.7/marker-4/rowspan-continuation",
-        "2.7.7/step-6/classify-each-complete-slot",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-5/classify-each-complete-slot",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -4422,8 +4202,8 @@
       "section": "2.5, 2.7.7",
       "rules": [
         "2.7.7/marker-5/colspan-continuation",
-        "2.7.7/step-6/classify-each-complete-slot",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-5/classify-each-complete-slot",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -4482,8 +4262,8 @@
       "id": "grid.slot.blank-after-first-marker",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-6/classify-each-complete-slot",
-        "2.7.7/step-9/resolve-each-region-on"
+        "2.7.7/step-5/classify-each-complete-slot",
+        "2.7.7/step-8/resolve-each-region-on"
       ],
       "expect": {
         "normal": {
@@ -4508,7 +4288,7 @@
       "id": "grid.slot.marker-with-content",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-6/classify-each-complete-slot"
+        "2.7.7/step-5/classify-each-complete-slot"
       ],
       "expect": {
         "normal": {},
@@ -4586,8 +4366,8 @@
       "id": "grid.slot.escaped-marker",
       "section": "2.7.7, 10.8",
       "rules": [
-        "2.7.7/step-6/classify-each-complete-slot",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-5/classify-each-complete-slot",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -4658,8 +4438,8 @@
       "id": "grid.slot.escaped-marker-blank-lines",
       "section": "2.5, 2.7.7, 10.8",
       "rules": [
-        "2.7.7/step-6/classify-each-complete-slot",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-5/classify-each-complete-slot",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -4737,8 +4517,8 @@
       "id": "grid.slot.entity-marker",
       "section": "2.7.7, 10.8.1",
       "rules": [
-        "2.7.7/step-6/classify-each-complete-slot",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-5/classify-each-complete-slot",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -4988,7 +4768,7 @@
       "section": "2.7.7, 10.8",
       "rules": [
         "2.7.7/marker-4/rowspan-continuation",
-        "2.7.7/step-6/classify-each-complete-slot"
+        "2.7.7/step-5/classify-each-complete-slot"
       ],
       "expect": {
         "normal": {},
@@ -5122,7 +4902,7 @@
       "section": "2.7.7, 7.7, 10.8",
       "rules": [
         "2.7.7/marker-4/rowspan-continuation",
-        "2.7.7/step-6/classify-each-complete-slot"
+        "2.7.7/step-5/classify-each-complete-slot"
       ],
       "expect": {
         "normal": {},
@@ -5200,7 +4980,7 @@
       "id": "grid.region.blank-header",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/report-the-first-fault",
+        "2.7.7/step-6/check-the-divider-and",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -5226,7 +5006,7 @@
       "id": "grid.region.empty-slot",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/report-the-first-fault",
+        "2.7.7/step-6/check-the-divider-and",
         "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
@@ -5252,8 +5032,8 @@
       "id": "grid.span.combined-left",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-10/require-the-slots-of",
-        "2.7.7/step-12/write-the-regions-rows"
+        "2.7.7/step-9/require-the-slots-of",
+        "2.7.7/step-11/write-the-regions-rows"
       ],
       "expect": {
         "normal": {},
@@ -5317,8 +5097,8 @@
       "id": "grid.cell.table",
       "section": "2.5, 2.7.7, 12.3.2",
       "rules": [
-        "2.7.7/step-5/end-the-current-slot",
-        "2.7.7/step-11/store-each-anchor-as",
+        "2.7.7/step-4/end-the-current-slot",
+        "2.7.7/step-10/store-each-anchor-as",
         "12.3.2/step-4/end-all-inline-state"
       ],
       "expect": {
@@ -5445,140 +5225,6 @@
         }
       },
       "notes": "A fenced opener in a Grid cell is forbidden container nesting."
-    },
-    {
-      "id": "grid.shield.hard-break-below",
-      "section": "2.7.7, 5.1, 7.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.hard-break-on-separator",
-      "section": "2.7.7, 5.1, 7.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.table-below",
-      "section": "2.5, 2.7.7, 5.1, 10.9, 12.3.1",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.resource-below",
-      "section": "2.5, 2.7.7, 4.3, 5.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "expect": {
-        "normal": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.shield.hard-break-spaces-below",
-      "section": "2.7.7, 5.1, 7.1, 10.9",
-      "rules": [
-        "2.7.7/step-2/keep-a-separator-shaped",
-        "2.7.7/step-4/commit-the-whole-body"
-      ],
-      "input": ":::\n# Title {#top}\n`a\n--\nb  \nc`\n:::\n",
-      "expect": {
-        "normal": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "semantic",
-              "severity": "error"
-            }
-          ]
-        }
-      },
-      "notes": "Two trailing spaces below the separator end the inline sequence before the closing run, so the separator is exposed."
     },
     {
       "id": "grid.marker.indented-row-separator",
@@ -5731,36 +5377,10 @@
     {
       "id": "grid.fault.divider-before-slot",
       "section": "2.7.7, 5.1",
-      "rules": [
-        "2.7.7/step-7/report-the-first-fault"
-      ],
+      "input": ":::\nA\n::\nB\n::\n# Title {#top}\n:::\n",
       "expect": {
         "normal": {
-          "diagnostics": [
-            {
-              "category": "syntax",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "diagnostics": [
-            {
-              "category": "syntax",
-              "severity": "error"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "grid.fault.slot-before-divider",
-      "section": "2.7.7, 5.1",
-      "rules": [
-        "2.7.7/step-7/report-the-first-fault"
-      ],
-      "expect": {
-        "normal": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -5769,6 +5389,7 @@
           ]
         },
         "strict": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -5776,17 +5397,16 @@
             }
           ]
         }
-      }
+      },
+      "notes": "Two faults: a second divider and an ID in a Grid cell. Which one a parser reports is not specified (§7.8). This parser reads the cell before it checks the dividers at the closer."
     },
     {
       "id": "grid.fault.empty-before-width",
       "section": "2.7.7",
-      "rules": [
-        "2.7.7/step-7/report-the-first-fault",
-        "2.7.7/step-8/take-the-number-of"
-      ],
+      "input": ":::\nA\n--\nB\n::\n:::\n",
       "expect": {
         "normal": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -5795,6 +5415,7 @@
           ]
         },
         "strict": {
+          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -5802,6 +5423,121 @@
             }
           ]
         }
+      },
+      "notes": "Two faults of one category: an empty body slot and rows of unequal width."
+    },
+    {
+      "id": "grid.owner.span-cut",
+      "section": "2.7.7, 10.9, 15.1",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.owner.span-one-line",
+      "section": "2.7.7, 10.9",
+      "rules": [
+        "2.7.7/marker-3/column-separator"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "inlineCode",
+                    "value": "a -- b"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.indented-four-spaces",
+      "section": "2.1, 2.7.7",
+      "rules": [
+        "2.7.7/marker-2/row-separator"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "A"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "=="
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "B"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
       }
     }
   ]

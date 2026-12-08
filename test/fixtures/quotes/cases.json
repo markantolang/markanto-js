@@ -1875,7 +1875,7 @@
       "id": "quotes.lazy.grid-marker-no-warning",
       "section": "3.7, 2.7.7",
       "rules": [
-        "2.7.7/step-3/call-a-line-exposed"
+        "2.7.7/step-2/call-a-line-exposed"
       ],
       "expect": {
         "normal": {},
