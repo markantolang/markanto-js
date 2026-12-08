@@ -9,7 +9,7 @@
     {
       "path": "test/fixtures/containers/cases.json",
       "group": "containers",
-      "cases": 99
+      "cases": 133
     },
     {
       "path": "test/fixtures/footnotes/cases.json",
@@ -58,5 +58,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 922
+  "caseCount": 956
 }

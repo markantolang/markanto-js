@@ -877,16 +877,15 @@
     {
       "id": "container.fenced.grid.basic-2x2",
       "section": "2.7.7",
-      "input": "::: Vergleich\nAlpha\n--\nBeta\n==\nGamma\n--\nDelta\n:::\n",
+      "rules": [
+        "2.7.7/marker-2/row-separator",
+        "2.7.7/marker-3/column-separator",
+        "2.7.7/step-5/end-the-current-slot",
+        "2.7.7/step-11/store-each-anchor-as"
+      ],
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "::: Vergleich\nAlpha\n--\nBeta\n==\nGamma\n--\nDelta\n:::\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "::: Vergleich\nAlpha\n--\nBeta\n==\nGamma\n--\nDelta\n:::\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -982,6 +981,10 @@
     {
       "id": "container.fenced.grid.colspan",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/marker-5/colspan-continuation",
+        "2.7.7/step-11/store-each-anchor-as"
+      ],
       "input": "::: Vergleich\nAlpha\n--\n<\n:::\n",
       "expect": {
         "normal": {
@@ -1039,6 +1042,10 @@
     {
       "id": "container.fenced.grid.rowspan",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/marker-4/rowspan-continuation",
+        "2.7.7/step-11/store-each-anchor-as"
+      ],
       "input": "::: Vergleich\nAlpha\n==\n^\n:::\n",
       "expect": {
         "normal": {
@@ -1100,16 +1107,14 @@
     {
       "id": "container.fenced.grid.combined-span",
       "section": "2.7.7",
-      "input": "::: Vergleich\nAlpha\n--\n<\n==\n^\n--\n^\n:::\n",
+      "rules": [
+        "2.7.7/step-10/require-the-slots-of",
+        "2.7.7/step-11/store-each-anchor-as",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "::: Vergleich\nAlpha\n--\n<\n==\n^\n--\n^\n:::\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "::: Vergleich\nAlpha\n--\n<\n==\n^\n--\n^\n:::\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1162,6 +1167,10 @@
     {
       "id": "container.fenced.grid.rowspan-with-neighbor",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-11/store-each-anchor-as",
+        "2.7.7/invariant-5/omitted-unit-spans"
+      ],
       "input": "::: Vergleich\nAlpha\n--\nBeta\n==\n^\n--\nGamma\n:::\n",
       "expect": {
         "normal": {
@@ -1398,6 +1407,10 @@
     {
       "id": "container.fenced.grid.ragged-invalid",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-8/take-the-number-of",
+        "2.7.7/invariant-1/equal-widths"
+      ],
       "input": "::: Vergleich\nA\n--\nB\n==\nC\n:::\n",
       "expect": {
         "normal": {
@@ -1424,6 +1437,9 @@
     {
       "id": "container.fenced.grid.rowspan-first-row-invalid",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-9/resolve-each-region-on"
+      ],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -1447,6 +1463,9 @@
     {
       "id": "container.fenced.grid.colspan-first-column-invalid",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-9/resolve-each-region-on"
+      ],
       "input": "::: Vergleich\n<\n--\nB\n:::\n",
       "expect": {
         "normal": {
@@ -1473,10 +1492,12 @@
     {
       "id": "container.fenced.grid.nonrectangular-span-invalid",
       "section": "2.7.7",
-      "input": "::: Vergleich\nA\n--\n<\n==\n^\n--\nB\n:::\n",
+      "rules": [
+        "2.7.7/step-10/require-the-slots-of",
+        "2.7.7/invariant-2/rectangular-coverage"
+      ],
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -1485,7 +1506,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -1499,16 +1519,13 @@
     {
       "id": "container.fenced.grid.header-1x1",
       "section": "2.7.7",
-      "input": "::: Karte\nHeader\n::\nBody\n:::\n",
+      "rules": [
+        "2.7.7/marker-1/header-divider",
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "::: Karte\nHeader\n::\nBody\n:::\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "::: Karte\nHeader\n::\nBody\n:::\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1577,16 +1594,13 @@
     {
       "id": "container.fenced.grid.header-2x2",
       "section": "2.7.7",
-      "input": "::: Vergleich\nName\n--\nPlattform\n::\nBun\n--\nLinux\n==\nNode.js\n--\nLinux\n:::\n",
+      "rules": [
+        "2.7.7/marker-1/header-divider",
+        "2.7.7/step-8/take-the-number-of"
+      ],
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "::: Vergleich\nName\n--\nPlattform\n::\nBun\n--\nLinux\n==\nNode.js\n--\nLinux\n:::\n"
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "::: Vergleich\nName\n--\nPlattform\n::\nBun\n--\nLinux\n==\nNode.js\n--\nLinux\n:::\n"
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",
@@ -1814,6 +1828,9 @@
     {
       "id": "container.fenced.grid.header-rowspan-internal",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-9/resolve-each-region-on"
+      ],
       "input": "::: Vergleich\nGruppe\n--\nA\n==\n^\n--\nB\n::\nX\n--\nY\n:::\n",
       "expect": {
         "normal": {
@@ -1943,10 +1960,11 @@
     {
       "id": "container.fenced.grid.header-rowspan-crosses-boundary-invalid",
       "section": "2.7.7",
-      "input": "::: Vergleich\nA\n::\n^\n:::\n",
+      "rules": [
+        "2.7.7/step-9/resolve-each-region-on"
+      ],
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -1955,7 +1973,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -1969,10 +1986,11 @@
     {
       "id": "container.fenced.grid.header-duplicate-separator-invalid",
       "section": "2.7.7",
-      "input": "::: Vergleich\nA\n::\nB\n::\nC\n:::\n",
+      "rules": [
+        "2.7.7/step-7/check-the-divider-and"
+      ],
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -1981,7 +1999,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -1995,10 +2012,12 @@
     {
       "id": "container.fenced.grid.header-empty-invalid",
       "section": "2.7.7",
-      "input": "::: Vergleich\n::\nBody\n:::\n",
+      "rules": [
+        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/invariant-3/nonempty-regions"
+      ],
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -2007,7 +2026,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "syntax",
@@ -2021,6 +2039,10 @@
     {
       "id": "container.fenced.grid.body-empty-invalid",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/invariant-3/nonempty-regions"
+      ],
       "input": "::: Vergleich\nHeader\n::\n:::\n",
       "expect": {
         "normal": {
@@ -2126,10 +2148,12 @@
     {
       "id": "container.fenced.grid.deferred-caret-first-cell-invalid",
       "section": "2.7.7",
-      "input": "::: X\n^\n--\nB\n:::\n",
+      "rules": [
+        "2.7.7/step-4/commit-the-whole-body",
+        "2.7.7/step-6/classify-each-complete-slot"
+      ],
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -2138,7 +2162,6 @@
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
               "category": "semantic",
@@ -2152,6 +2175,10 @@
     {
       "id": "container.fenced.grid.deferred-angle-first-cell-invalid",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-4/commit-the-whole-body",
+        "2.7.7/step-6/classify-each-complete-slot"
+      ],
       "input": "::: X\n<\n==\nB\n:::\n",
       "expect": {
         "normal": {
@@ -2612,6 +2639,9 @@
     {
       "id": "containers.fenced.grid-caret-only-no-trigger",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -2727,6 +2757,9 @@
     {
       "id": "containers.fenced.grid-marker-in-code-literal",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -2789,27 +2822,41 @@
       "rules": [
         "10.9/codeChar"
       ],
-      "input": "::: X\n`a\n--\nb`\n:::\n",
       "expect": {
-        "normal": { "valid": true, "canonical": "::: X\n`a -- b`\n:::\n" },
+        "normal": {},
         "strict": {
-          "valid": false,
-          "diagnostics": [{ "category": "noncanonical", "severity": "error" }]
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
         }
       },
       "semanticAst": {
         "type": "document",
         "children": [
           {
-            "type": "container", "form": "fenced", "containerType": "X", "title": null,
+            "type": "container",
+            "form": "fenced",
+            "containerType": "X",
+            "title": null,
             "children": [
-              { "type": "paragraph", "children": [{ "type": "inlineCode", "value": "a -- b" }] }
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "inlineCode",
+                    "value": "a -- b"
+                  }
+                ]
+              }
             ]
           }
         ],
         "footnotes": []
       },
-      "notes": "A multi-line inline code span (§10.9) is a literal region for the Grid commitment scan (§2.7.7): a physical `--`/`==`/`::` line inside the still-open span is content, not a Grid marker, so this body stays ordinary fenced-container content. The `partitionBody` pre-scan tracks the open backtick run across lines — a single forward pass, no second parse. Canonical form collapses the span to one line."
+      "notes": "A multi-line inline code span (§10.9) holds a separator-shaped line between its backtick runs as content (§2.7.7, step 2), so this body stays ordinary fenced-container content. Canonical form collapses the span to one line."
     },
     {
       "id": "containers.fenced.grid-marker-after-inline-code-span-reopens-shorter",
@@ -3400,6 +3447,9 @@
     {
       "id": "container.fenced.grid-marker-in-list",
       "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
       "expect": {
         "normal": {},
         "strict": {}
@@ -3452,6 +3502,1922 @@
         ],
         "footnotes": []
       }
+    },
+    {
+      "id": "grid.owner.hidden-then-exposed",
+      "section": "2.4, 2.7.7",
+      "rules": [
+        "2.7.7/marker-3/column-separator",
+        "2.7.7/step-1/find-the-owner-of",
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "codeBlock",
+                            "value": "--"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.owner.closer-in-code-block",
+      "section": "2.4, 2.7.3, 2.7.7",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "codeBlock",
+                "value": ":::"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.owner.closer-in-code-span",
+      "section": "2.7.3, 2.7.7, 10.9",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.hard-break",
+      "section": "2.7.7, 7.1, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.blank-line",
+      "section": "2.5, 2.7.7, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.block-boundary",
+      "section": "2.5, 2.7.7, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.shield.link-title",
+      "section": "2.7.7, 10.5.1",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "link",
+                                "href": "u",
+                                "title": "`",
+                                "children": [
+                                  {
+                                    "type": "text",
+                                    "value": "a"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "link",
+                                "href": "v",
+                                "title": "`",
+                                "children": [
+                                  {
+                                    "type": "text",
+                                    "value": "b"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.shield.label-code",
+      "section": "2.7.7, 10.5.1, 10.9",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "link",
+                    "href": "u",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "a "
+                      },
+                      {
+                        "type": "inlineCode",
+                        "value": "b -- c"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.shield.label-without-code",
+      "section": "2.7.7, 10.5.1",
+      "rules": [
+        "2.7.7/step-2/keep-a-separator-shaped"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "[a"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "b](u)"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.boundary.inline-delimiters",
+      "section": "2.1, 2.7.7, 10.2",
+      "rules": [
+        "2.7.7/marker-2/row-separator",
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "mark",
+                                "children": [
+                                  {
+                                    "type": "text",
+                                    "value": "a"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "obsolete",
+                                "children": [
+                                  {
+                                    "type": "text",
+                                    "value": "b"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.boundary.definition-list",
+      "section": "2.7.7, 9.18",
+      "rules": [
+        "2.7.7/marker-1/header-divider",
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "header": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "list",
+                            "kind": "definition",
+                            "items": [
+                              {
+                                "type": "listItem",
+                                "children": [
+                                  {
+                                    "type": "paragraph",
+                                    "children": [
+                                      {
+                                        "type": "text",
+                                        "value": "Term"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "Body"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.boundary.attribution-shaped",
+      "section": "2.7.7, 3.17",
+      "rules": [
+        "2.7.7/marker-3/column-separator",
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "quoteRegion",
+                            "children": [
+                              {
+                                "level": 1,
+                                "block": {
+                                  "type": "paragraph",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "Quote."
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "Cell."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.boundary.attribution",
+      "section": "2.7.7, 3.17",
+      "rules": [
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "quoteRegion",
+                            "children": [
+                              {
+                                "level": 1,
+                                "block": {
+                                  "type": "paragraph",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "Quote."
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "attribution": [
+                              {
+                                "type": "text",
+                                "value": "Author"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "Cell."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.commitment.id-ordinary",
+      "section": "2.7.7, 5.1",
+      "rules": [
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "heading",
+                "level": 1,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Title"
+                  }
+                ],
+                "id": "top"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.commitment.id-committed",
+      "section": "2.7.7, 5.1",
+      "rules": [
+        "2.7.7/step-4/commit-the-whole-body",
+        "2.7.7/invariant-4/placement"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.commitment.id-contained-ordinary",
+      "section": "2.7.6, 2.7.7, 5.1",
+      "rules": [
+        "2.7.7/step-3/call-a-line-exposed"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "lined",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "container",
+                "form": "fenced",
+                "containerType": null,
+                "title": null,
+                "children": [
+                  {
+                    "type": "heading",
+                    "level": 1,
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "Title"
+                      }
+                    ],
+                    "id": "top"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.commitment.id-contained-committed",
+      "section": "2.7.6, 2.7.7, 5.1",
+      "rules": [
+        "2.7.7/step-4/commit-the-whole-body"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.slot.blank-before-marker",
+      "section": "2.5, 2.7.7",
+      "rules": [
+        "2.7.7/marker-4/rowspan-continuation",
+        "2.7.7/step-6/classify-each-complete-slot",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "rowSpan": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.slot.blank-after-marker",
+      "section": "2.5, 2.7.7",
+      "rules": [
+        "2.7.7/marker-5/colspan-continuation",
+        "2.7.7/step-6/classify-each-complete-slot",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "colSpan": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.slot.blank-after-first-marker",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-6/classify-each-complete-slot",
+        "2.7.7/step-9/resolve-each-region-on"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.slot.marker-with-content",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-6/classify-each-complete-slot"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "^"
+                              },
+                              {
+                                "type": "softBreak"
+                              },
+                              {
+                                "type": "text",
+                                "value": "more"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.slot.escaped-marker",
+      "section": "2.7.7, 10.8",
+      "rules": [
+        "2.7.7/step-6/classify-each-complete-slot",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "^"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.slot.escaped-marker-blank-lines",
+      "section": "2.5, 2.7.7, 10.8",
+      "rules": [
+        "2.7.7/step-6/classify-each-complete-slot",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "^"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.slot.entity-marker",
+      "section": "2.7.7, 10.8.1",
+      "rules": [
+        "2.7.7/step-6/classify-each-complete-slot",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "<"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.trailing-blanks",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/marker-3/column-separator",
+        "2.7.7/marker-4/rowspan-continuation"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "rowSpan": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "C"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.indented-separator",
+      "section": "2.7.7, 10.8",
+      "rules": [
+        "2.7.7/marker-3/column-separator"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "A"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "--"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "B"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.indented-continuation",
+      "section": "2.7.7, 10.8",
+      "rules": [
+        "2.7.7/marker-4/rowspan-continuation",
+        "2.7.7/step-6/classify-each-complete-slot"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "^"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.nbsp-separator",
+      "section": "2.7.7, 7.7, 10.8",
+      "rules": [
+        "2.7.7/marker-3/column-separator"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "A"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "--"
+                  },
+                  {
+                    "type": "softBreak"
+                  },
+                  {
+                    "type": "text",
+                    "value": "B"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.marker.nbsp-continuation",
+      "section": "2.7.7, 7.7, 10.8",
+      "rules": [
+        "2.7.7/marker-4/rowspan-continuation",
+        "2.7.7/step-6/classify-each-complete-slot"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "^"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.region.blank-header",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-7/check-the-divider-and"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.region.empty-slot",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/invariant-3/nonempty-regions"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grid.span.combined-left",
+      "section": "2.7.7",
+      "rules": [
+        "2.7.7/step-10/require-the-slots-of",
+        "2.7.7/step-12/write-the-regions-rows"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": "Vergleich",
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "rowSpan": 2,
+                        "colSpan": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "Alpha"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.cell.table",
+      "section": "2.5, 2.7.7, 12.3.2",
+      "rules": [
+        "2.7.7/step-5/end-the-current-slot",
+        "2.7.7/step-11/store-each-anchor-as",
+        "12.3.2/step-4/end-all-inline-state"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 1,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "rowSpan": 2,
+                        "children": [
+                          {
+                            "type": "table",
+                            "alignments": [
+                              "default",
+                              "default"
+                            ],
+                            "head": {
+                              "type": "tableRow",
+                              "cells": [
+                                {
+                                  "type": "tableCell",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "A"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "tableCell",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "B"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "body": [
+                              {
+                                "type": "tableRow",
+                                "cells": [
+                                  {
+                                    "type": "tableCell",
+                                    "children": [
+                                      {
+                                        "type": "text",
+                                        "value": "^"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "tableCell",
+                                    "children": [
+                                      {
+                                        "type": "text",
+                                        "value": "<"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "grid.cell.container-invalid",
+      "section": "2.7.6, 2.7.7",
+      "rules": [
+        "2.7.7/invariant-4/placement"
+      ],
+      "input": ":::\nA\n--\n::: Box\nB\n:::\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "notes": "A fenced opener in a Grid cell is forbidden container nesting."
     }
   ]
 }

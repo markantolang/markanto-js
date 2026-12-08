@@ -1492,18 +1492,9 @@
     {
       "id": "block.setext.two-dashes-stay-paragraph",
       "section": "2.1, 2.7.7",
-      "input": "Para.\n--\n",
       "expect": {
-        "normal": {
-          "valid": true,
-          "canonical": "Para.\n--\n",
-          "diagnostics": []
-        },
-        "strict": {
-          "valid": true,
-          "canonical": "Para.\n--\n",
-          "diagnostics": []
-        }
+        "normal": {},
+        "strict": {}
       },
       "semanticAst": {
         "type": "document",

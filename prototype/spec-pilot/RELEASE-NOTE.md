@@ -10,6 +10,15 @@
   A lone pipe supplies zero cells and ends an open table.
 - Markanto input is UTF-8. Both modes report `syntax`/`error` for
   ill-formed bytes, including an encoded surrogate (7.4).
+- Blank lines around a Grid continuation marker do not count. A slot whose
+  only non-blank line is a lone `^` or `<` is a continuation slot, whatever
+  blank lines stand before or after that line within the slot (2.7.7,
+  step 6). In 0.3.2 a blank line beside the marker made the slot a cell
+  holding the text `^` or `<`. A `^` or `<` in the first row or column
+  therefore fails with or without such a blank line. The canonical form
+  writes the marker without blank lines, and strict mode rejects them as
+  it rejects any blank line at the edge of a slot. A cell that holds the
+  text `^` or `<` is written `\^` or `\<`, as before.
 
 Section 1.2 and the CommonMark divergence catalogue record the table and
 encoding differences. The parser contract tells byte-reading hosts to decode strictly before
@@ -30,7 +39,20 @@ and failure reports documented in `docs/CONFORMANCE.md`. The examples stand
 alone for other implementations. For readers who also want the reference
 snapshots, publish the matching records or identify their immutable revision.
 
+Section 2.7.7 states Grid composition as two procedures with twelve
+continuously numbered steps, a table of the five markers and a table of
+invariants. Apart from the blank lines above, they state what the reference
+implementation of 0.3.2 already does. The marker table gives the whitespace each
+marker tolerates. Step 2 states which backtick shields a separator, and
+step 7 which empty region is a syntax error and which a semantic one.
+Sections 2.5, 10.9 and 15.1 each gain the sentence that points to these
+steps. The three worked Grid displays are executable examples. The third
+uses the text of its conformance case, `Vergleich` and `Alpha`, in place of
+`Feature` and `One cell`. The CommonMark divergence catalogue does not
+change, because Grid has no counterpart in CommonMark or GFM.
+
 Section 7.3.1 indexes collisions and ties each row to examples in the draft by id.
+Its Grid rows are “Fenced body”, “Grid boundary” and “Grid cell”.
 Its opening sentence assigns decisions to the cited sections. The postfix
 row cites §5.1 for block-ID placement, and the tilde row cites §§2.4, 10.11
 and 15.1 for fence recognition, the unclosed-fence error and block priority.
@@ -51,6 +73,22 @@ The following four sentences leave the paragraph after the list in §15.1.
 | “A paragraph in progress checks a Setext underline (2.1) before it lets a thematic break (step 8) or a list marker (step 9) end it.” | §2.1 gives the paragraph check, including the whitespace boundary. |
 | “Table and typed-lined confirmation each use at most one logical line of lookahead.” | §§12.3 and 2.7.1 give each confirmation procedure and its first-line conditions. |
 | “A later table separator never retroactively overrides a structural opener recognised at step 8.” | The list in §15.1 places thematic breaks at step 8, structural openers at step 9 and tables at step 10. Section 12.3 gives the structural-opener and context checks. |
+
+The following passages leave §§2.7.7 and 2.7.8. Each is named by its
+opening words.
+
+| Passage in 0.3.2 | Where the decision lives |
+| --- | --- |
+| The display “The five structural marker lines are:” | The marker table of §2.7.7. |
+| “A fenced container begins with its body classification **undecided**.” through “it does not parse a slice twice.” | Steps 1 to 3. The paragraph before step 1 keeps deferred commitment. |
+| “Once a Grid trigger occurs, the complete fenced body” through “otherwise it remains ordinary cell content.” | Steps 4 to 6. |
+| “The rows before and after it are resolved as two independent span geometries” and “Both regions must contain at least one row when `::` is present.” | Steps 7 and 9 and the invariant “Nonempty regions”. |
+| “Here `::` is a structural Grid marker rather than a general-purpose section separator.” with the sentence after it | Step 1. |
+| “Every parsed row must have the same logical number of slots.” through the two list items on `^` and `<` | Steps 6, 8 and 9. |
+| “Continuation resolution proceeds in row-major order.” through “without adding numeric source syntax.” | Steps 9 and 10. |
+| “When a continuation slot could be expressed either as `^` or `<`” through “exactly one canonical surface form.” | Step 12. |
+| “Omitted span fields mean `1`; canonical semantic ASTs do not store `rowSpan: 1` or `colSpan: 1`.” | The invariant “Omitted unit spans”. |
+| “A `Grid` may occur only as the sole child of a fenced container.” in §2.7.8 | The invariant “Placement”, to which §2.7.8 now refers. |
 
 The following sentence on active closers stays in §15.1, alongside the block
 order. Chapter 15 retains its description as a summary. Section 10.4 keeps

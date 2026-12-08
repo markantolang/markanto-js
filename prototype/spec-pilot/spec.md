@@ -515,9 +515,10 @@ More precisely:
 - In strict mode, exactly one canonical blank line is required between
   sibling blocks in their owning sequence, subject to its specific rules
   (for example the tight nested list of 9.7). A boundary or a postfix of
-  the owner does not introduce a sibling.
+  the owner does not introduce a sibling. A Grid separator is such a
+  boundary for the blocks of its slot (2.7.7).
 - A blank line closes the current leaf block. It never closes a fenced
-  container; that ends only at its closer.
+  container; that ends only at its closer. Nor does it end a Grid slot.
 - An unprefixed blank line ends a quote region. An empty line within the
   quote carries the full quote prefix.
 - Within a list item, a further paragraph needs a blank line. In normal
@@ -527,6 +528,9 @@ More precisely:
   (9.6).
 - Several consecutive blank lines are semantically equivalent to one in
   normal mode; the formatter normalises them.
+- In a Grid slot, blank lines before the first block and after the last
+  separate nothing. Normal mode ignores them, also beside a continuation
+  marker, and the canonical form has none (2.7.7).
 - An immediate block-ID suffix `{#id}` must never be separated from its
   block by a blank line.
 
@@ -786,15 +790,24 @@ containers or at document level. This is an intentional exception to graceful
 degradation: the fenced form is already explicit Markanto syntax and may
 therefore host denser Markanto-specific structure.
 
-The five structural marker lines are:
+A Grid has five markers. Each is a complete logical line on the content
+baseline of the fenced body (7.3). The three separators divide the body
+into **slots**, one for each position of a row. A slot holds the blocks of
+one cell and is then the **anchor** of that cell, or it holds a continuation
+marker that joins it to a neighbouring cell.
 
-```text
-::    header/body separator
-==    row separator
---    column separator
-^     rowspan continuation
-<     colspan continuation
-```
+| Marker | Role | Ends | Line |
+| --- | --- | --- | --- |
+| Header divider `::` | Trigger and transition | The current slot, its row and the header region | `::` at the baseline, then any ASCII spaces or tabs |
+| Row separator `==` | Trigger and transition | The current slot and its row | `==` at the baseline, then any ASCII spaces or tabs |
+| Column separator `--` | Trigger and transition | The current slot | `--` at the baseline, then any ASCII spaces or tabs |
+| Rowspan continuation `^` | Continuation, never a trigger | Nothing. It fills its slot and joins the cell above | `^` at the baseline, then any ASCII spaces or tabs |
+| Colspan continuation `<` | Continuation, never a trigger | Nothing. It fills its slot and joins the cell to its left | `<` at the baseline, then any ASCII spaces or tabs |
+
+A marker tolerates trailing ASCII spaces and tabs and nothing else. A line
+with leading space, with a nonbreaking space or any other character after
+the marker, or with the marker written as an escape or a character reference
+is no marker. It keeps its ordinary reading (15.1).
 
 The marker vocabulary follows a deliberate visual weight hierarchy:
 
@@ -808,42 +821,76 @@ The marker vocabulary follows a deliberate visual weight hierarchy:
 This **3:2:1** progression is design rationale, not a numeric grammar rule.
 Structural depth is reflected by decreasing syntactic weight.
 
-A fenced container begins with its body classification **undecided**. A forward
-structural scan observes complete logical lines on the container content baseline,
-outside literal/code/math/comment regions. Those regions include a still-open
-inline code span (10.9): once a backtick run opens a span that a later line has
-not yet closed, an intervening physical `::`, `--`, or `==` line is span content,
-not a Grid marker. The first `::`, `--`, or `==` marker outside every such region
-commits the fenced body to Grid interpretation; if no such marker occurs before the
-matching outer closer, the body is ordinary fenced-container content. `^` and `<`
-alone never trigger Grid recognition. The scan tracks these regions in one forward
-pass; it does not parse a slice twice.
+Grid cells contain one or more ordinary
+container blocks; they are not restricted to inline-only table-cell content. A
+Grid cell may therefore contain paragraphs, headings, lists, block resources,
+quotes, tables, code, and other ordinary non-container blocks permitted in a
+fenced container. A Grid cell may not contain a Markanto container or another
+Grid.
 
-This is deferred commitment, not general parser backtracking. Before the decision,
-an implementation may retain uncommitted source slices / cell candidates, but it
-must not deeply parse the same slice as two competing constructs. Once a Grid
-trigger occurs, the complete fenced body — including source before the trigger — is
-partitioned by the Grid subgrammar and each resulting ordinary cell body is block
-parsed once. A pre-trigger line containing only `^` or `<` therefore becomes a
-continuation only when its **complete resolved cell** consists solely of that marker;
-otherwise it remains ordinary cell content.
+**Classification and partition.** A fenced body starts as one sequence of
+ordinary blocks with its classification undecided. Read it once, by logical
+line. This is deferred commitment, not general parser backtracking: an
+implementation may retain uncommitted lines or candidate blocks until the
+decision, but it must not read the same lines as two competing constructs.
 
-`::` may occur at most once. It ends the optional Grid header and begins the body.
-The rows before and after it are resolved as two independent span geometries: a
-rowspan may exist wholly inside the header or wholly inside the body, but may never
-cross the `::` boundary. A Grid created only by `::` is valid; the trivial case is a
-1x1 header plus a 1x1 body. Both regions must contain at least one row when `::` is
-present.
-
-A headerless one-column, one-body-row value is **not** a semantic Grid: it would
-require none of the three Grid-trigger markers and therefore has no canonical Grid
-surface distinct from ordinary fenced-container content. Consequently every valid
-headerless Grid has either `columns > 1` or more than one body row.
+1. Find the owner of each line before testing it for a marker. An open
+  code or math fence or comment owns every line up to its own closer,
+  including one with the form of a marker or of this container's closer
+  (2.4, 2.4.1, 14.3). A quote prefix or the indentation of a list item
+  gives the line to that quote or item (3.9, 9.6). Of the remaining
+  lines, the matching closer ends the body (2.7.3). An inline code span
+  never holds the closer.
+2. Keep a separator-shaped line in an open paragraph when it lies inside an
+  inline code span of that paragraph (10.9). The backtick run that opens
+  the span stands on an earlier line of the paragraph, the next run of
+  the same length stands on a later line, and every line ending between
+  the two runs is a soft break (7.1). A hard break, a blank line, the
+  closer or the first line of another block before the closing run ends
+  the inline sequence. The line is then exposed and the opening run is
+  unclosed (10.9). A backtick that the inline grammar gives to another
+  token opens no span: an escaped backtick, or one in a link destination
+  or title (10.5.1). A code span inside a link label shields like any
+  other. A label without one shields nothing.
+3. Call a line exposed when steps 1 and 2 leave it to the body's own
+  sequence. Test an exposed line for a separator together with the closer,
+  before any other reading of the line (15.1). An exposed separator is a
+  trigger. A `^` or `<` line is never a trigger. When the closer comes
+  before any trigger, the body is ordinary content: its blocks are the
+  container's children, and the remaining steps do not apply.
+4. Commit the whole body to a Grid at the first trigger, including the
+  lines before it. Those lines are the first slot. Read every slot with
+  Grid-cell scope. A block ID that the same lines carry in an ordinary
+  fenced body is a semantic error in the first slot, as in any other
+  (5.1). A committed body has no ordinary reading, so an error in it
+  stays an error.
+5. End the current slot at each exposed separator and begin the next one.
+  The closer ends the last slot. The marker table gives what else each
+  separator ends. A slot holds the lines between two of these boundaries,
+  read once as one sequence of ordinary blocks. The end of the slot is a
+  boundary of that sequence, so a block ends there without a blank line
+  in both modes (2.5).
+6. Classify each complete slot. A slot whose only non-blank line is a `^`
+  or `<` marker is a continuation slot, whatever blank lines stand before
+  or after that line within the slot. Every other slot is an anchor
+  slot, and a marker-shaped line in it is ordinary content. A second
+  non-blank line in the slot, leading space, an escape, a character
+  reference or a nonbreaking space each prevent the continuation. The
+  first slot is classified like any other, so a lone `^` before the first
+  trigger is a continuation once the body commits.
+7. Check the divider and the slots after the closer, in this order. A
+  second `::` is a syntax error. A `::` on the first line of the body or
+  on the line directly before the closer is a syntax error, because its
+  header or body region has no line. An anchor slot without a block is a
+  semantic error, whether it has no line or only blank lines, as for an
+  empty container (2.7.6).
 
 `--` ends the current cell and begins the next column in the same row. `==` ends
-the current cell and begins the first column of the next row. Thus:
+the current cell and begins the first column of the next row. This body has
+two rows of two columns:
 
-```text
+```markanto-example
+container.fenced.grid.basic-2x2
 ::: Vergleich
 Alpha
 --
@@ -853,12 +900,15 @@ Gamma
 --
 Delta
 :::
+.
+canonical
 ```
 
-represents a two-column, two-row Grid.
+`::` may occur at most once. It ends the optional Grid header and begins the body.
 A header may use the same row, column, and continuation syntax as the body:
 
-```text
+```markanto-example
+container.fenced.grid.header-2x2
 ::: Vergleich
 Name
 --
@@ -872,42 +922,675 @@ Node.js
 --
 Linux
 :::
+.
+canonical
 ```
 
-Here `::` is a structural Grid marker rather than a general-purpose section
-separator. It is recognised only at the direct Grid baseline; an identical line
-inside code, math, comments, or other literal regions remains content.
+A Grid created only by `::` is valid; the trivial case is a 1x1 header plus a
+1x1 body. A `^` or `<` line alone leaves the body ordinary.
 
-Grid cells contain one or more ordinary
-container blocks; they are not restricted to inline-only table-cell content. A
-Grid cell may therefore contain paragraphs, headings, lists, block resources,
-quotes, tables, code, and other ordinary non-container blocks permitted in a
-fenced container. A Grid cell may not contain a Markanto container or another
-Grid.
+```markanto-example
+container.fenced.grid.header-1x1
+::: Karte
+Header
+::
+Body
+:::
+.
+canonical
+```
 
-Every parsed row must have the same logical number of slots. An ordinary cell
-slot contains one or more blocks. A continuation slot contains exactly one
-continuation marker and no other semantic content:
+```markanto-example
+containers.fenced.grid-caret-only-no-trigger
+::: X
+A
+^
+:::
+.
+canonical
+```
 
-- `^` assigns the current slot to the same anchor cell as the slot immediately
-  above it. It therefore extends that anchor's **rowspan**. It is invalid in the
-  first row or when no resolvable slot exists directly above.
-- `<` assigns the current slot to the same anchor cell as the slot immediately
-  to its left. It therefore extends that anchor's **colspan**. It is invalid in
-  the first column or when no resolvable slot exists directly to the left.
+A code block and a list item own their lines. In the third example the
+first `--` belongs to the code block and the second one is exposed. In the
+fourth the code block holds a line with the form of the closer.
 
-Continuation resolution proceeds in row-major order. Every logical slot resolves
-to exactly one anchor cell. The complete set of slots assigned to an anchor must
-form one filled axis-aligned rectangle; L-shaped, disconnected, overlapping, or
-otherwise non-rectangular spans are semantic errors. This permits combined
-rowspan/colspan without adding numeric source syntax.
+````markanto-example
+containers.fenced.grid-marker-in-code-literal
+::: X
+```
+::
+--
+```
+:::
+.
+canonical
+````
 
-For example, a cell spanning two rows and two columns may be written canonically
-as:
+```markanto-example
+container.fenced.grid-marker-in-list
+::: Box
+- first
+  --
+  second
+:::
+.
+canonical
+```
 
-```text
-::: Feature
-One cell
+````markanto-example
+grid.owner.hidden-then-exposed
+:::
+```
+--
+```
+--
+B
+:::
+.
+canonical
+````
+
+````markanto-example
+grid.owner.closer-in-code-block
+:::
+```
+:::
+```
+:::
+.
+canonical
+````
+
+An inline code span holds a separator-shaped line between its two backtick
+runs. It does not hold the closer: the second example ends its body at the
+first `:::`, where the span is still open.
+
+```markanto-example
+containers.fenced.grid-marker-in-multiline-inline-code-literal
+::: X
+`a
+--
+b`
+:::
+.
+normal mode only, written:
+::: X
+`a -- b`
+:::
+```
+
+```markanto-example
+grid.owner.closer-in-code-span
+:::
+`a
+:::
+b`
+.
+syntax error
+```
+
+A hard break, a blank line or another block's first line before the closing
+run leaves the separator exposed and the opening run unclosed.
+
+```markanto-example
+grid.shield.hard-break
+:::
+`a\
+--
+b`
+:::
+.
+syntax error
+```
+
+```markanto-example
+grid.shield.blank-line
+:::
+`a
+--
+
+b`
+:::
+.
+syntax error
+```
+
+```markanto-example
+grid.shield.block-boundary
+:::
+`a
+--
+# Heading
+b`
+:::
+.
+syntax error
+```
+
+A backtick in a link title opens no span, so each of these two links stays
+in its own cell. A code span that begins inside a link label shields the
+separator. The label alone does not: its brackets become text in two cells.
+
+```markanto-example
+grid.shield.link-title
+:::
+[a](u "`")
+--
+[b](v "`")
+:::
+.
+canonical
+```
+
+```markanto-example
+grid.shield.label-code
+:::
+[a `b
+--
+c`](u)
+:::
+.
+normal mode only, written:
+:::
+[a `b -- c`](u)
+:::
+```
+
+```markanto-example
+grid.shield.label-without-code
+:::
+[a
+--
+b](u)
+:::
+.
+canonical
+```
+
+A separator is tested before the other readings of its line. Inside a fenced
+body `==` under a paragraph line is a row separator, and outside one it is
+the Setext error of 2.1. A line that opens with `==` or `--` and has further
+content is inline markup (10.2, 10.11). `::` after a definition list is
+the divider (9.18).
+
+```markanto-example
+grid.boundary.inline-delimiters
+:::
+==a==
+==
+--b--
+:::
+.
+canonical
+```
+
+```markanto-example
+grid.boundary.definition-list
+:::
+: Term
+::
+Body
+:::
+.
+canonical
+```
+
+Two hyphens under a paragraph line outside a fenced body are paragraph text.
+
+```markanto-example
+block.setext.two-dashes-stay-paragraph
+Para.
+--
+.
+canonical
+```
+
+After a quote, a line of `--` and blanks is a column separator. The first
+example below has a space and a tab after its two hyphens. An attribution
+has content after `-- ` (3.17). The separator also ends the quote without
+the warning of 3.7.
+
+```markanto-example
+grid.boundary.attribution-shaped
+:::
+> Quote.
+-- →
+Cell.
+:::
+.
+normal mode only, written:
+:::
+> Quote.
+--
+Cell.
+:::
+```
+
+```markanto-example
+grid.boundary.attribution
+:::
+> Quote.
+-- Author
+--
+Cell.
+:::
+.
+canonical
+```
+
+```markanto-example
+quotes.lazy.grid-marker-no-warning
+:::
+> Quote.
+--
+Cell.
+:::
+.
+canonical
+```
+
+An ordinary fenced body gives its blocks their IDs, standalone or as the
+child of a lined container. The first trigger withdraws that eligibility
+from the lines already read.
+
+```markanto-example
+grid.commitment.id-ordinary
+:::
+# Title {#top}
+:::
+.
+canonical
+```
+
+```markanto-example
+grid.commitment.id-committed
+:::
+# Title {#top}
+--
+Cell.
+:::
+.
+semantic error
+```
+
+```markanto-example
+grid.commitment.id-contained-ordinary
+___
+
+:::
+# Title {#top}
+:::
+___
+.
+canonical
+```
+
+```markanto-example
+grid.commitment.id-contained-committed
+___
+
+:::
+# Title {#top}
+--
+Cell.
+:::
+___
+.
+semantic error
+```
+
+Commitment also reclassifies a lone `^` that came before the trigger. It
+is then a continuation in the first row, which step 9 rejects.
+
+```markanto-example
+container.fenced.grid.deferred-caret-first-cell-invalid
+::: X
+^
+--
+B
+:::
+.
+semantic error
+```
+
+Blank lines beside a continuation marker do not count. The first of these
+three examples has a blank line before its marker, the second one after it.
+In the third the blank line follows a `^` in the first slot, which is still
+a continuation.
+
+```markanto-example
+grid.slot.blank-before-marker
+:::
+A
+==
+
+^
+:::
+.
+normal mode only, written:
+:::
+A
+==
+^
+:::
+```
+
+```markanto-example
+grid.slot.blank-after-marker
+:::
+A
+--
+<
+
+:::
+.
+normal mode only, written:
+:::
+A
+--
+<
+:::
+```
+
+```markanto-example
+grid.slot.blank-after-first-marker
+:::
+^
+
+--
+B
+:::
+.
+semantic error
+```
+
+A marker with other content in its slot is the text of an anchor. So is an
+escaped marker, with or without blank lines beside it, and a marker written
+as a character reference.
+
+```markanto-example
+grid.slot.marker-with-content
+:::
+A
+==
+^
+more
+:::
+.
+canonical
+```
+
+```markanto-example
+grid.slot.escaped-marker
+:::
+A
+==
+\^
+:::
+.
+canonical
+```
+
+```markanto-example
+grid.slot.escaped-marker-blank-lines
+:::
+A
+==
+
+\^
+
+:::
+.
+normal mode only, written:
+:::
+A
+==
+\^
+:::
+```
+
+```markanto-example
+grid.slot.entity-marker
+:::
+A
+--
+&lt;
+:::
+.
+normal mode only, written:
+:::
+A
+--
+\<
+:::
+```
+
+Trailing ASCII spaces and tabs are tolerated. The next example has a space
+and a tab after `--` and a tab after `^`.
+
+```markanto-example
+grid.marker.trailing-blanks
+:::
+A
+-- →
+B
+==
+^→
+--
+C
+:::
+.
+normal mode only, written:
+:::
+A
+--
+B
+==
+^
+--
+C
+:::
+```
+
+Leading space makes either kind of marker ordinary text.
+
+```markanto-example
+grid.marker.indented-separator
+:::
+A
+ --
+B
+:::
+.
+normal mode only, written:
+:::
+A
+\--
+B
+:::
+```
+
+```markanto-example
+grid.marker.indented-continuation
+:::
+A
+==
+ ^
+:::
+.
+normal mode only, written:
+:::
+A
+==
+\^
+:::
+```
+
+So does a nonbreaking space after the marker. In these two examples it
+follows `--` and `^`.
+
+```markanto-example
+grid.marker.nbsp-separator
+:::
+A
+⟨2D 2D C2 A0 0A⟩
+B
+:::
+.
+normal mode only, written:
+:::
+A
+\--
+B
+:::
+```
+
+```markanto-example
+grid.marker.nbsp-continuation
+:::
+A
+==
+⟨5E C2 A0 0A⟩
+:::
+.
+normal mode only, written:
+:::
+A
+==
+\^
+:::
+```
+
+A second divider is a syntax error. So is a divider with no line on one
+side. With a blank line on that side the region has a slot, and the slot
+has no block: a semantic error, as for any slot left empty between two
+separators.
+
+```markanto-example
+container.fenced.grid.header-duplicate-separator-invalid
+::: Vergleich
+A
+::
+B
+::
+C
+:::
+.
+syntax error
+```
+
+```markanto-example
+container.fenced.grid.header-empty-invalid
+::: Vergleich
+::
+Body
+:::
+.
+syntax error
+```
+
+```markanto-example
+grid.region.blank-header
+:::
+
+::
+Body
+:::
+.
+semantic error
+```
+
+```markanto-example
+grid.region.empty-slot
+:::
+A
+--
+--
+B
+:::
+.
+semantic error
+```
+
+**Span resolution and canonical writing.** The partition gives rows of
+slots. The following steps turn them into cells and back into source.
+
+8. Take the number of slots in the first row as the Grid's width. A row
+  with another number of slots is a semantic error. The divider does not
+  change the width. The rows before `::` form the header region and the
+  rows after it the body region. Without a divider all rows form the
+  body.
+9. Resolve each region on its own in row-major order, starting with no
+  owner. An anchor slot owns itself. A `^` slot takes the owner of the
+  slot directly above it in its region, and a `<` slot the owner of the
+  slot directly to its left. A `^` in the first row of a region or a `<`
+  in the first column is a semantic error, so no span crosses the
+  divider.
+10. Require the slots of each owner to fill one rectangle. The anchor is
+  its top-left corner, and every slot of the smallest rectangle around
+  the owner's slots belongs to that owner. An L-shaped or otherwise
+  incomplete set is a semantic error. Combined rowspan and colspan
+  therefore need no numeric source syntax.
+11. Store each anchor as a cell of its row, in column order, with its
+  one-based `column`. Store `rowSpan` and `colSpan` only for values
+  greater than one. A row all of whose slots continue cells from above
+  stays in place with no cells. `header` is present exactly when the
+  source has a divider.
+12. Write the regions, rows and slots in order, with a bare `::`, `==` or
+  `--` line between them. Write an anchor slot as its blocks, with no
+  blank line at either end. Write a covered slot as `^` when the slot
+  above it in its region has the same owner, and as `<` otherwise. So
+  `^` wins where both neighbours share the owner, and every Grid has one
+  canonical form. A cell holding only the text `^` or `<` is written
+  `\^` or `\<` (10.8).
+
+| Invariant | Holds for every Grid |
+| --- | --- |
+| Equal widths | Every row of the header and the body covers exactly `columns` slots. |
+| Rectangular coverage | Each slot of a region belongs to exactly one cell, and each cell covers one filled rectangle inside its region. |
+| Nonempty regions | The body has at least one row, and so has a header when present. Every cell has at least one block. |
+| Placement | A Grid is the sole child of a fenced container. Its cells hold ordinary blocks: no container, no Grid and no block with an ID. |
+| Omitted unit spans | `rowSpan` and `colSpan` are stored only for values of two or more. An omitted field means one. |
+
+A headerless one-column, one-body-row value is **not** a semantic Grid: it would
+require none of the three Grid-trigger markers and therefore has no canonical Grid
+surface distinct from ordinary fenced-container content. Consequently every valid
+headerless Grid has either `columns > 1` or more than one body row.
+
+A cell spanning two rows and two columns is written canonically with `<`
+in the first row and `^` below. The bottom-right slot could name either
+neighbour, and the second example writes its `<` as `^`.
+
+```markanto-example
+container.fenced.grid.combined-span
+::: Vergleich
+Alpha
+--
+<
+==
+^
+--
+^
+:::
+.
+canonical
+```
+
+```markanto-example
+grid.span.combined-left
+::: Vergleich
+Alpha
+--
+<
+==
+^
+--
+<
+:::
+.
+normal mode only, written:
+::: Vergleich
+Alpha
 --
 <
 ==
@@ -917,14 +1600,69 @@ One cell
 :::
 ```
 
-When a continuation slot could be expressed either as `^` or `<` because both
-neighbours already resolve to the same anchor, canonical serialization chooses
-`^`. This gives every valid semantic Grid exactly one canonical surface form.
+An owner's slots must fill their rectangle. Here `A` would own three slots
+of a square whose fourth holds `B`.
+
+```markanto-example
+container.fenced.grid.nonrectangular-span-invalid
+::: Vergleich
+A
+--
+<
+==
+^
+--
+B
+:::
+.
+semantic error
+```
+
+A `^` in the first row has no slot above it. Each region starts with no
+owner, so a `^` in the first body row cannot continue a header cell.
+
+```markanto-example
+container.fenced.grid.rowspan-first-row-invalid
+::: Vergleich
+^
+--
+B
+:::
+.
+semantic error
+```
+
+```markanto-example
+container.fenced.grid.header-rowspan-crosses-boundary-invalid
+::: Vergleich
+A
+::
+^
+:::
+.
+semantic error
+```
+
+A pipe table in a cell keeps its own cells: `^` and `<` are text there
+(12.3.2). The table ends at the row separator without a blank line, and the
+`^` below it continues the cell that holds the table.
+
+```markanto-example
+grid.cell.table
+:::
+| A | B |
+| --- | --- |
+| ^ | < |
+==
+^
+:::
+.
+canonical
+```
 
 The separator and continuation markers are surface syntax only. The semantic AST
 stores rectangular cell geometry (`column`, `rowSpan`, `colSpan`) rather than the
-marker lines themselves. Omitted span fields mean `1`; canonical semantic ASTs do
-not store `rowSpan: 1` or `colSpan: 1`.
+marker lines themselves.
 
 #### 2.7.8 Semantic model
 
@@ -955,8 +1693,9 @@ GridCell {
 }
 ```
 
-A `Grid` may occur only as the sole child of a fenced container. Lined containers
-never contain a Grid directly. `header` is present if and only if the source Grid
+Every `Grid` satisfies the invariants of 2.7.7, whether it was read from source or
+supplied as a tree. Lined containers never contain a Grid directly.
+`header` is present if and only if the source Grid
 contains `::`; header and body span geometry are independent and no anchor may span
 across their boundary. A valid Grid is canonically triggerable: `header` is present,
 or `columns > 1`, or the body has more than one row. `fenceLength`, Grid
@@ -2120,8 +2859,9 @@ sections that decide it and examples, without adding a rule of its own.
 | Table header | Heading, quote, list or document footnote before confirmation, resource or paragraph after it | 3, 4.3, 4.4, 9, 11.2, 11.3, 12.3.1, 15.1 | `table.confirmation.heading`, `table.owner.lost-prefix`, `table.confirmation.list-before-alignment`, `table.confirmation.footnote`, `table.confirmation.resource` |
 | Table separator | Alignment marker or list opener on line two | 9.3, 12.3.1 | `table.confirmation.list-like-separator` |
 | Open table | Data row with a malformed marker or interruption by a block opener or ID | 2.5, 5.1, 12.3.1, 15.1 | `table.body.malformed-markers`, `table.body.heading`, `table.body.resource`, `table.with-id` |
-| Fenced body | Grid separator, list content and literal content | 2.7.7 | `container.fenced.grid-marker-in-list`, `containers.fenced.grid-marker-in-code-literal` |
-| Grid cell | Grid continuation and ordinary fenced content | 2.7.7 | `container.fenced.grid.rowspan-first-row-invalid`, `containers.fenced.grid-caret-only-no-trigger` |
+| Fenced body | Grid separator or closer and a line owned by a literal, a list item or an inline code span | 2.7.7, 2.4, 2.4.1, 14.3, 3.9, 9.6, 10.5.1, 10.7, 10.9 | `containers.fenced.grid-marker-in-code-literal`, `container.fenced.grid-marker-in-list`, `grid.owner.hidden-then-exposed`, `grid.owner.closer-in-code-span`, `containers.fenced.grid-marker-in-multiline-inline-code-literal`, `grid.shield.hard-break`, `grid.shield.link-title` |
+| Grid boundary | Separator and container closer, definition list, Setext underline, inline markup, paragraph text, quote attribution or lazy-quote warning, and a table ending in a cell | 2.7.7, 2.1, 2.7.3, 3.7, 3.17, 9.18, 10.2, 10.11, 12.3.1, 15.1 | `container.fenced.grid.header-1x1`, `grid.boundary.definition-list`, `grid.boundary.inline-delimiters`, `block.setext.two-dashes-stay-paragraph`, `grid.boundary.attribution-shaped`, `grid.boundary.attribution`, `quotes.lazy.grid-marker-no-warning`, `table.owner.grid-cell` |
+| Grid cell | No trigger, continuation, anchor text or table cell text, the owner above or to the left, a fresh owner per region, and a block ID before commitment | 2.7.7, 2.7.8, 5.1, 10.8, 12.3.2, 12.5 | `containers.fenced.grid-caret-only-no-trigger`, `grid.slot.blank-before-marker`, `grid.slot.marker-with-content`, `grid.slot.escaped-marker`, `grid.cell.table`, `grid.span.combined-left`, `container.fenced.grid.header-rowspan-crosses-boundary-invalid`, `grid.commitment.id-committed` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |
 | Block and inline | Tilde fence, deletion and subscript | 2.4, 10.11, 15.1 | `inline.deletion-sub.line-start-is-fence` |
 | Container fence | Underscore fence and escaped text | 2.7.3, 10.8 | `containers.lined.escaped-first-underscore-literal` |
@@ -2207,50 +2947,6 @@ ___
 
 Content
 ___
-```
-
-```markanto-example
-container.fenced.grid-marker-in-list
-::: Box
-- first
-  --
-  second
-:::
-.
-canonical
-```
-
-````markanto-example
-containers.fenced.grid-marker-in-code-literal
-::: X
-```
-::
---
-```
-:::
-.
-canonical
-````
-
-```markanto-example
-container.fenced.grid.rowspan-first-row-invalid
-::: Vergleich
-^
---
-B
-:::
-.
-semantic error
-```
-
-```markanto-example
-containers.fenced.grid-caret-only-no-trigger
-::: X
-A
-^
-:::
-.
-canonical
 ```
 
 ```markanto-example
@@ -3976,6 +4672,9 @@ Rules:
 - A physical line ending inside inline code is accepted only when it is a
   `SoftBreak` of the same open block, and collapses to one ASCII space in
   `InlineCode.value`; canonical output is therefore always one line.
+- In a fenced body, a line with the form of a Grid separator between the
+  two delimiter runs is content of the span under the conditions of 2.7.7,
+  step 2. The container's closer is never content of a span.
 - An opener without a matching closer of the same length is a syntax error;
   the diagnostic says that `` \` `` writes a literal backtick (7.8).
 - The scanner first determines the length of the opening run and then
@@ -5426,7 +6125,8 @@ See 7.3.1 for the collisions in this order. A line that is the active closer
 for the current container/literal context cannot simultaneously serve as
 lookahead confirmation for a nested typed lined container or any competing
 opener. For a table already open at this baseline, apply the body-row
-test of 12.3.1, step 5.
+test of 12.3.1, step 5. In a fenced body, an exposed Grid separator ends
+the current slot at step 1, together with the closer (2.7.7, step 3).
 
 ### 15.2 Container summary
 
