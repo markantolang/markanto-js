@@ -158,17 +158,18 @@ of the recovery tree. An error block holds lines that its reader consumed and
 ends before the line that recovery reads next. A diagnostic that looked ahead
 past that line retains its full range. The children stand in source order,
 except that the error block of a duplicate footnote definition follows them.
-Every consumed line is kept, with one known loss: a `{#id}` line directly
-after a duplicate footnote definition.
+Every line with content is kept, in a child or a footnote definition of the
+recovery document, with one known loss: a `{#id}` line directly after a
+duplicate footnote definition.
 
 What a failed fenced container claims depends on how far it was read:
 
 - No later line can close the opener. It claims its own line, and the lines
   after it are read as what they are.
-- A block of the body fails. The error block runs from the opener through the
-  last line read. Recovery resumes inside the body, and each fenced opener
-  there reports an unclosed container, up to and including the first line
-  that could close the failed one.
+- A block of the body fails. The error block runs from the opener through
+  that block, as far as it was read. Recovery resumes inside the body, and
+  each fenced opener there reports an unclosed container, up to and
+  including the first fence long enough to close the failed one.
 - The body reaches its closer and is empty. The error block ends before the
   closer, which reports an unclosed container as above.
 - The body reaches its closer and its Grid geometry fails. The error block
