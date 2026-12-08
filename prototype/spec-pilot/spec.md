@@ -879,11 +879,10 @@ decision, but it must not read the same lines as two competing constructs.
   first slot is classified like any other, so a lone `^` before the first
   trigger is a continuation once the body commits.
 7. Check the divider and the slots after the closer, in this order. A
-  second `::` is a syntax error. A `::` on the first line of the body or
-  on the line directly before the closer is a syntax error, because its
-  header or body region has no line. An anchor slot without a block is a
-  semantic error, whether it has no line or only blank lines, as for an
-  empty container (2.7.6).
+  second `::` is a syntax error, since the grammar admits the divider at
+  most once. An anchor slot without a block is a semantic error, whether
+  it has no line or only blank lines, as for an empty container (2.7.6).
+  A header or body region that the divider leaves empty is such a slot.
 
 `--` ends the current cell and begins the next column in the same row. `==` ends
 the current cell and begins the first column of the next row. This body has
@@ -1461,10 +1460,9 @@ A
 :::
 ```
 
-A second divider is a syntax error. So is a divider with no line on one
-side. With a blank line on that side the region has a slot, and the slot
-has no block: a semantic error, as for any slot left empty between two
-separators.
+A second divider is a syntax error. A region that the divider leaves empty
+is a semantic error, whether it has no line or only blank lines. So is any
+slot left empty between two separators.
 
 ```markanto-example
 container.fenced.grid.header-duplicate-separator-invalid
@@ -1486,7 +1484,7 @@ container.fenced.grid.header-empty-invalid
 Body
 :::
 .
-syntax error
+semantic error
 ```
 
 ```markanto-example
@@ -1495,6 +1493,16 @@ grid.region.blank-header
 
 ::
 Body
+:::
+.
+semantic error
+```
+
+```markanto-example
+container.fenced.grid.body-empty-invalid
+::: Vergleich
+Header
+::
 :::
 .
 semantic error

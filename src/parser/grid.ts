@@ -184,14 +184,14 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
       row = [];
     }
     if (!boundary.separator) return finishGrid(rows, header, opener, line, state);
-    if (boundary.separator === '::') header = header ? 'duplicate' : { rows: rows.length, line };
+    if (boundary.separator === '::') header = header ? 'duplicate' : { rows: rows.length };
     if (scope.context === 'fenced-body') scope = sequenceScope(state, 'grid-cell', end);
     lines.advance();
   }
   return error('unclosed fenced container', 'syntax', lines.lineAt(lines.lineCount)!.contentEnd);
 }
 
-type HeaderDivider = { rows: number; line: PhysicalLine } | 'duplicate' | undefined;
+type HeaderDivider = { rows: number } | 'duplicate' | undefined;
 
 /** Every slot has been read. Check the row boundaries and matrix budget before resolving spans. */
 function finishGrid(rows: Slot[][], divider: HeaderDivider, opener: PhysicalLine,
@@ -199,9 +199,8 @@ function finishGrid(rows: Slot[][], divider: HeaderDivider, opener: PhysicalLine
   function geometryError(message: string, category: 'syntax' | 'semantic'): FencedBody {
     return { status: 'error', message, category, start: opener.start, safeEnd: closer.contentEnd, atCloser: true };
   }
+  // The grammar admits one divider. A region it leaves empty is an empty slot like any other (§2.7.7, step 7).
   if (divider === 'duplicate') return geometryError('duplicate grid header separator', 'syntax');
-  if (divider?.line.number === opener.number + 1) return geometryError('empty grid header', 'syntax');
-  if (divider?.line.number === closer.number - 1) return geometryError('empty grid body', 'syntax');
   const headerRows = divider?.rows ?? 0;
   let hasSpans = false;
   const columns = rows[0]!.length;

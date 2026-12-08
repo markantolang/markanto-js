@@ -19,6 +19,12 @@
   writes the marker without blank lines, and strict mode rejects them as
   it rejects any blank line at the edge of a slot. A cell that holds the
   text `^` or `<` is written `\^` or `\<`, as before.
+- An empty Grid header or body is a `semantic` error, whether the region
+  has no line or only blank lines (2.7.7, step 7). The divider is
+  recognised, and the invariant “Nonempty regions” fails. The reference
+  implementation of 0.3.2 reported `syntax` for a `::` directly after the
+  opener or directly before the closer. A second `::` stays a `syntax`
+  error.
 
 Section 1.2 and the CommonMark divergence catalogue record the table and
 encoding differences. The parser contract tells byte-reading hosts to decode strictly before
@@ -41,10 +47,10 @@ snapshots, publish the matching records or identify their immutable revision.
 
 Section 2.7.7 states Grid composition as two procedures with twelve
 continuously numbered steps, a table of the five markers and a table of
-invariants. Apart from the blank lines above, they state what the reference
+invariants. Apart from the two Grid changes above, they state what the reference
 implementation of 0.3.2 already does. The marker table gives the whitespace each
 marker tolerates. Step 2 states which backtick shields a separator, and
-step 7 which empty region is a syntax error and which a semantic one.
+step 7 the errors for a second divider and for an empty slot or region.
 Sections 2.5, 10.9 and 15.1 each gain the sentence that points to these
 steps. The three worked Grid displays are executable examples. The third
 uses the text of its conformance case, `Vergleich` and `Alpha`, in place of

@@ -62,9 +62,9 @@ function readBody(input) {
     } else if (owner === 'item' || (owner === 'quote' && open?.kind === 'quoteRegion')) open.lines.push(source);
     else if (owner === 'quote') start('quoteRegion', source);
     else if (isBlank(source)) open = null;
-    else if (isCloser(source)) return { slots, end: at };
+    else if (isCloser(source)) return slots;
     else if (separator(source) && !(open?.kind === 'paragraph' && shielded(input, open.lines, at))) {
-      Object.assign(slots.at(-1), { separator: separator(source), at });
+      slots.at(-1).separator = separator(source);
       slots.push({ blocks: [] });
       open = null;
     } else if (open?.kind === 'quoteRegion' && /^-- \S/u.test(source)) open = null;
@@ -80,7 +80,7 @@ function readBody(input) {
     if (open && !holdsText.has(open.kind)) open = null;
   }
   if (closesLiteral !== null) slots.at(-1).blocks.at(-1).unclosed = true;
-  return { slots, end: input.length };
+  return slots;
 }
 
 // A block's fault in its scope: an unclosed literal or code span, an ID in a Grid, an ID line that follows no block.
@@ -92,7 +92,7 @@ function faultOf(block, gridScope) {
 }
 
 export function partition(input) {
-  const { slots, end } = readBody(input);
+  const slots = readBody(input);
   // Step 4: the first trigger gives every slot Grid scope, the first one included.
   const gridScope = slots.length > 1;
   for (const block of slots.flatMap(slot => slot.blocks)) {
@@ -104,19 +104,19 @@ export function partition(input) {
   const rows = [[]];
   const dividers = [];
   let emptyAnchor = false;
-  for (const { blocks, separator: ending, at } of slots) {
+  for (const { blocks, separator: ending } of slots) {
     // Step 6: one paragraph of one line is the slot's only content. Blank lines made no block.
     const lone = blocks.length === 1 && blocks[0].kind === 'paragraph' && blocks[0].lines.length === 1;
     const marker = lone ? continuation(blocks[0].lines[0]) : undefined;
     if (blocks.length === 0) emptyAnchor = true;
     rows.at(-1).push(marker ?? kindsOf(blocks));
-    if (ending === '::') dividers.push({ at, rows: rows.length });
+    if (ending === '::') dividers.push(rows.length);
     if (ending === '==' || ending === '::') rows.push([]);
   }
-  // Step 7, in its order: one divider, a line on each side of it, a block in every anchor.
-  if (dividers.length > 1 || dividers[0]?.at === 0 || dividers[0]?.at === end - 1) return { error: 'syntax' };
+  // Step 7, in its order: one divider, then a block in every anchor. An empty region is an empty anchor.
+  if (dividers.length > 1) return { error: 'syntax' };
   if (emptyAnchor) return { error: 'semantic' };
-  return { headerRows: dividers[0]?.rows ?? 0, rows };
+  return { headerRows: dividers[0] ?? 0, rows };
 }
 
 const item = source => ({ owner: 'item', source });

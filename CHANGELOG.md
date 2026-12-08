@@ -14,6 +14,10 @@ writes the marker without the blank lines. Before, a blank line beside the
 marker made the slot a cell holding the text `^` or `<`. Write `\^` or `\<`
 for that text.
 
+An empty Grid header or body is a `semantic` error, with or without blank
+lines in it. Before, a `::` directly after the opener or directly before the
+closer was a `syntax` error. A second `::` stays a `syntax` error.
+
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.
 

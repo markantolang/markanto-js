@@ -2020,7 +2020,7 @@
         "normal": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -2028,7 +2028,7 @@
         "strict": {
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -2043,22 +2043,19 @@
         "2.7.7/step-7/check-the-divider-and",
         "2.7.7/invariant-3/nonempty-regions"
       ],
-      "input": "::: Vergleich\nHeader\n::\n:::\n",
       "expect": {
         "normal": {
-          "valid": false,
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
         },
         "strict": {
-          "valid": false,
           "diagnostics": [
             {
-              "category": "syntax",
+              "category": "semantic",
               "severity": "error"
             }
           ]
@@ -5174,7 +5171,8 @@
       "id": "grid.region.blank-header",
       "section": "2.7.7",
       "rules": [
-        "2.7.7/step-7/check-the-divider-and"
+        "2.7.7/step-7/check-the-divider-and",
+        "2.7.7/invariant-3/nonempty-regions"
       ],
       "expect": {
         "normal": {
