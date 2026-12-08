@@ -305,20 +305,28 @@ node — is defined in `src/parser-contract.ts` and documented in
 A fenced body starts as ordinary blocks with a possible Grid boundary on its
 baseline (§2.7.7). Its sequence reads to the first visible `::`, `--`, `==`
 or matching closer. A paragraph asks `GridCodeSpans` whether a separator lies
-in inline code. Reaching the closer first yields ordinary fenced content.
+in inline code. The tables of its text range can find a closing run beyond a
+hard break, a table or a resource, so the paragraph confirms once per span
+that its inline sequence runs on to that run. Reaching the closer first
+yields ordinary fenced content.
 Reaching a separator commits the blocks already read as the first cell and
 decides any pending ID fault at its original line (§5.3). If another block
 fails before this decision, the slot retains the readings in source order.
 Recovery can then emit both faults with their own ranges. Each subsequent
 sequence reads one cell. A slot whose only line with content is a lone `^`
-or `<` continues an anchor. The slot reader decides this before it starts
-the block sequence. It looks past blank lines to the slot's first line with
-content and, when that line is a marker, past the blank lines after it to
-the next boundary. It consumes these lines only for a continuation. A
-headerless 1×1 Grid has no Grid-triggering canonical surface.
+or `<` continues an anchor. The slot reader decides this with a preview of
+one line. It takes the blank lines at the start of the slot. A marker line
+that a blank line or a boundary follows is then taken without a reading,
+together with the blank lines after it. Before a boundary it is a
+continuation. Before anything else the block sequence reads that one line
+as its paragraph, and then the rest of the slot. A headerless 1×1 Grid has
+no Grid-triggering canonical surface.
 
-Reading reports a faulty child before the matrix check. With valid cells the
-matrix budget applies before span resolution. Geometry recovery includes the
+The first fault in reading order is the one reported (§2.7.7, step 7). A
+faulty child and a second `::` end the reading at their line, and recovery
+resumes inside the body. After the closer come an empty slot, unequal
+widths and the spans, in that order. With valid cells the matrix budget
+applies before span resolution. Recovery from these faults includes the
 closer in the container's error block. When no later fence is long enough to
 close a container, recovery resumes after its opener. When all candidates
 belong to literals, the error block includes the body through end of input.

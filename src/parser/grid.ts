@@ -9,9 +9,9 @@ import type { DocumentBlock, FencedContainer, Grid, GridCell, GridRow, NonEmptyA
 import { checkMatrixSlots } from '../shared/resource.ts';
 import type { InlineTables } from './inline/boundaries.ts';
 import { LineFacts } from './line-facts.ts';
-import { sequenceBoundary, type LineScope, type LineStart } from './line-start.ts';
+import { sequenceBoundary, type LineScope } from './line-start.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
-import { onlyAsciiBlank, parseBlockSequence, sequenceScope, type BlockState, type BlockSequenceResult, type BlockWork } from './blocks.ts';
+import { onlyAsciiBlank, parseBlockSequence, sequenceScope, type BlockState, type BlockSequenceResult, type BlockWork, type NextLine } from './blocks.ts';
 
 export type GridSeparator = '::' | '==' | '--';
 
@@ -52,31 +52,22 @@ export function gridContinuation(text: string, line: PhysicalLine, work?: Inline
   return (token === '^' || token === '<') && onlyAsciiBlank(text, line.start + 1, line.contentEnd, work) ? token : null;
 }
 
-/** How far ahead, from `ahead` on, the next line with content stands. */
-function contentLineAhead(lines: LineCursor, ahead: number, work: InlineWork): number {
-  for (;; ahead += 1) {
-    work.step();
-    const line = lines.peek(ahead);
-    if (line === null || !lines.isWhitespaceOnly(line)) return ahead;
-  }
-}
-
 /**
- * A continuation slot at the cursor: a lone `^` or `<` is its only line with content, and blank lines around
- * that line do not count (§2.7.7, step 6). `lines` is the count of lines up to the slot's boundary, which the
- * caller consumes. Before the first separator only a separator ends such a slot. The closer leaves the body ordinary.
+ * A lone `^` or `<` line with only blank lines after it, up to the line the cursor then stands on. The marker line
+ * is consumed without a reading, which waits for that line: a continuation before a boundary, a paragraph before
+ * anything else (§2.7.7, step 6). The preview is one line, and each blank line is passed once.
  */
-function continuationSlot(lines: LineCursor, text: string, scope: LineScope, work: InlineWork):
-  { marker: '^' | '<'; boundary: Extract<LineStart, { kind: 'boundary' }>; lines: number } | null {
-  const markerAhead = contentLineAhead(lines, 0, work);
-  const markerLine = lines.peek(markerAhead);
-  const marker = markerLine && gridContinuation(text, markerLine, work);
-  if (!marker) return null;
-  const endAhead = contentLineAhead(lines, markerAhead + 1, work);
-  const end = lines.peek(endAhead);
-  const boundary = end && sequenceBoundary(text, end, scope);
-  if (!boundary || (!boundary.separator && scope.context !== 'grid-cell')) return null;
-  return { marker, boundary, lines: endAhead };
+function takeLoneMarker(lines: LineCursor, text: string, scope: LineScope, work: InlineWork):
+  { marker: '^' | '<'; line: PhysicalLine } | null {
+  const line = lines.current;
+  const marker = line && gridContinuation(text, line, work);
+  const next = marker ? lines.peek(1) : null;
+  if (!line || !marker || !next) return null;
+  const blank = lines.isWhitespaceOnly(next);
+  if (!blank && !sequenceBoundary(text, next, scope)) return null;
+  lines.advance();
+  if (blank) lines.takeBlankLines();
+  return { marker, line };
 }
 
 /** What the continuation markers resolve: a slot that owns a rectangle, or that joins the one above or to its left. */
@@ -145,26 +136,33 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
   let scope = sequenceScope(state, 'fenced-body', end);
   const rows: Slot[][] = [];
   let row: Slot[] = [];
-  let header: HeaderDivider;
+  let headerRows = 0;
   let tables: InlineTables | undefined;
   while (lines.current) {
     if (state.work) state.work.steps += 1;
     const first = lines.current;
     const slot: Slot = { first: null, last: null, marker: null, blocks: [], nodeCount: 0, rowSpan: 1, colSpan: 1 };
-    const continuation = continuationSlot(lines, text, scope, inlineWork);
-    let boundary = continuation?.boundary ?? null;
-    if (continuation) {
-      slot.marker = continuation.marker;
-      for (let line = 0; line < continuation.lines; line += 1) lines.advance();
+    // Blank lines before a slot's first line with content belong to it under either reading.
+    if (lines.isWhitespaceOnly(first)) lines.takeBlankLines();
+    const lone = takeLoneMarker(lines, text, scope, inlineWork);
+    let boundary = lone && lines.current ? sequenceBoundary(text, lines.current, scope) : null;
+    // A continuation needs a body that a separator makes a Grid. The closer alone leaves the body ordinary.
+    if (lone && boundary && (boundary.separator || scope.context === 'grid-cell')) {
+      slot.marker = lone.marker;
     } else {
-      const inherited = tables && first.start >= tables.start && first.contentEnd <= tables.end
-        ? { facts: new LineFacts(text, first.start, first.contentEnd, inlineWork, tables) } : undefined;
-      const parsed = parseBlockSequence(lines, state, scope, depth, inherited);
+      const inherited = (line: PhysicalLine | null): NextLine | undefined =>
+        tables && line && line.start >= tables.start && line.contentEnd <= tables.end
+          ? { facts: new LineFacts(text, line.start, line.contentEnd, inlineWork, tables) } : undefined;
+      // The marker line was no continuation: it is read now, once, as the paragraph it is.
+      const paragraph = lone && parseBlockSequence(lines.region(lone.line.number, lone.line.number), state, scope, depth,
+        inherited(lone.line));
+      if (paragraph && paragraph.status !== 'ok') return paragraph;
+      const parsed = parseBlockSequence(lines, state, scope, depth, inherited(lines.current));
       if (parsed.status !== 'ok') return parsed;
       boundary = parsed.boundary ?? null;
       tables = parsed.next?.facts.tables;
-      slot.blocks = parsed.blocks;
-      slot.nodeCount = parsed.nodeCount;
+      slot.blocks = paragraph ? [...paragraph.blocks, ...parsed.blocks] : parsed.blocks;
+      slot.nodeCount = (paragraph ? paragraph.nodeCount : 0) + parsed.nodeCount;
     }
     if (!boundary) break; // The sequence exhausted its lines without finding a closer.
     const line = lines.current!;
@@ -183,41 +181,45 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
       rows.push(row);
       row = [];
     }
-    if (!boundary.separator) return finishGrid(rows, header, opener, line, state);
-    if (boundary.separator === '::') header = header ? 'duplicate' : { rows: rows.length };
-    if (scope.context === 'fenced-body') scope = sequenceScope(state, 'grid-cell', end);
+    if (!boundary.separator) return finishGrid(rows, headerRows, opener, line, state);
     lines.advance();
+    if (boundary.separator === '::') {
+      // The grammar admits one divider. A second one is a fault at its own line (§2.7.7, step 7).
+      if (headerRows > 0) return error('duplicate grid header separator', 'syntax', line.contentEnd);
+      headerRows = rows.length;
+    }
+    if (scope.context === 'fenced-body') scope = sequenceScope(state, 'grid-cell', end);
   }
   return error('unclosed fenced container', 'syntax', lines.lineAt(lines.lineCount)!.contentEnd);
 }
 
-type HeaderDivider = { rows: number } | 'duplicate' | undefined;
-
-/** Every slot has been read. Check the row boundaries and matrix budget before resolving spans. */
-function finishGrid(rows: Slot[][], divider: HeaderDivider, opener: PhysicalLine,
+/**
+ * Every slot has been read. The checks follow in the order of §2.7.7, steps 7 to 10: a block in every anchor slot,
+ * one width, then the spans. A region that the divider leaves empty is an empty slot like any other.
+ */
+function finishGrid(rows: Slot[][], headerRows: number, opener: PhysicalLine,
   closer: PhysicalLine, state: BlockState): FencedBody {
-  function geometryError(message: string, category: 'syntax' | 'semantic'): FencedBody {
-    return { status: 'error', message, category, start: opener.start, safeEnd: closer.contentEnd, atCloser: true };
+  function geometryError(message: string): FencedBody {
+    return { status: 'error', message, category: 'semantic', start: opener.start, safeEnd: closer.contentEnd, atCloser: true };
   }
-  // The grammar admits one divider. A region it leaves empty is an empty slot like any other (§2.7.7, step 7).
-  if (divider === 'duplicate') return geometryError('duplicate grid header separator', 'syntax');
-  const headerRows = divider?.rows ?? 0;
   let hasSpans = false;
-  const columns = rows[0]!.length;
   for (const cells of rows) {
     if (state.work) state.work.steps += 1 + cells.length;
-    if (cells.length !== columns) return geometryError('ragged grid', 'semantic');
     for (const slot of cells) {
       if (slot.marker) hasSpans = true;
-      else if (!slot.blocks.length) return geometryError('empty grid cell', 'semantic');
+      else if (!slot.blocks.length) return geometryError('empty grid cell');
     }
+  }
+  const columns = rows[0]!.length;
+  for (const cells of rows) {
+    if (cells.length !== columns) return geometryError('ragged grid');
   }
   const slots = columns * rows.length;
   checkMatrixSlots(slots, slots, state.matrixLimit, state.remainingSlots);
   state.remainingSlots -= slots;
   if (hasSpans) {
     const spanError = resolveRegion(rows, 0, headerRows, state.work) ?? resolveRegion(rows, headerRows, rows.length, state.work);
-    if (spanError !== null) return geometryError(spanError, 'semantic');
+    if (spanError !== null) return geometryError(spanError);
   }
 
   const header: GridRow[] = [];

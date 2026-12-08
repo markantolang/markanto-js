@@ -476,6 +476,22 @@ function gridSpansBefore(first: LineFacts, consumed: ParagraphLine[], separator:
   return spans;
 }
 
+/**
+ * Whether the paragraph's inline sequence runs on from the separator line under the cursor to the closing run that
+ * ends at `close`. A hard break at a line's end stops it, and so does a line that starts a table or a resource.
+ */
+function sequenceRunsOn(lines: LineCursor, first: LineFacts, close: number): boolean {
+  const { text, work, tables } = first;
+  for (let ahead = 0; ; ahead += 1) {
+    work.step();
+    const line = lines.peek(ahead)!;
+    const facts = new LineFacts(text, line.start, line.contentEnd, work, tables);
+    if (ahead > 0 && textBlockStart(facts, lines.peek(ahead + 1))) return false;
+    if (close <= line.contentEnd) return true;
+    if (hardBreakStart(text, facts, line.contentEnd, work) !== null) return false;
+  }
+}
+
 /** A paragraph goes on while its next line is text to the classifier and to the two inline questions (§15.1). */
 function recognizeParagraph(lines: LineCursor, state: BlockState, first: LineFacts, take: TakeLine,
   startOf: StartOf): BlockResult {
@@ -496,7 +512,7 @@ function recognizeParagraph(lines: LineCursor, state: BlockState, first: LineFac
     let inCode = false;
     if (start.kind === 'boundary' && start.separator) {
       spans ??= gridSpansBefore(first, consumed, line);
-      inCode = spans?.crosses(line.start) === true;
+      inCode = spans?.crosses(line.start, close => sequenceRunsOn(lines, first, close)) === true;
     }
     if (start.kind !== 'text' && !inCode) break;
     const facts = take();

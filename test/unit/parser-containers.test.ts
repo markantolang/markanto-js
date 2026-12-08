@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { format, parse } from '../../src/index.ts';
 import type { Document } from '../../src/ast.ts';
+import { LineCursor } from '../../src/source/lines.ts';
 
 function parseOk(source: string): Document {
   const result = parse(source);
@@ -159,6 +160,32 @@ test('grid separators expose empty cells to semantic validation', () => {
 test('a deferred grid trigger re-commits pre-trigger continuation markers', () => {
   assert.equal(firstCategory('::: X\n^\n--\nB\n:::\n'), 'semantic');
   assert.equal(firstCategory('::: X\n<\n==\nB\n:::\n'), 'semantic');
+});
+
+/** The farthest line that one parse previews from its line cursor. */
+function largestPreview(source: string): number {
+  const peek = LineCursor.prototype.peek;
+  let largest = 0;
+  LineCursor.prototype.peek = function (this: LineCursor, ahead = 1) {
+    largest = Math.max(largest, ahead);
+    return peek.call(this, ahead);
+  };
+  try {
+    parse(source);
+  } finally {
+    LineCursor.prototype.peek = peek;
+  }
+  return largest;
+}
+
+test('a continuation slot is decided without a preview that grows with the blank lines around it', () => {
+  for (const [separator, content] of [['==', '^'], ['--', '<'], ['==', 'B'], ['==', '^\n\nB'], ['==', '\\^']] as const) {
+    const body = (blanks: number): string =>
+      ':::\nA\n' + separator + '\n' + '\n'.repeat(blanks) + content + '\n' + '\n'.repeat(blanks) + ':::\n';
+    assert.equal(parse(body(2_000)).status, 'ok', content);
+    assert.equal(largestPreview(body(2_000)), largestPreview(body(1)), content);
+    assert.ok(largestPreview(body(2_000)) <= 3, content);
+  }
 });
 
 test('the deferred scan ignores markers inside a code fence', () => {

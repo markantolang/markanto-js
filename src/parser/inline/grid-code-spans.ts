@@ -15,13 +15,25 @@ export class GridCodeSpans {
   private readonly brackets = new OpenBrackets();
   private readonly tables: InlineTables;
   private cursor: number;
+  /** The end of the last closing run that the inline sequence is known to reach. */
+  private confirmed = 0;
 
   constructor(tables: InlineTables) {
     this.tables = tables;
     this.cursor = tables.start;
   }
 
-  crosses(start: number): boolean { return this.cursor > start; }
+  /**
+   * Whether a code span opened on the scanned lines holds the line at `start`. The range's tables can find a
+   * closing run beyond the end of the paragraph's inline sequence, so `runsOnTo` must confirm that the sequence
+   * reaches the end of that run (§2.7.7, step 2). A later line inside the same span needs no second answer.
+   */
+  crosses(start: number, runsOnTo: (close: number) => boolean): boolean {
+    if (this.cursor <= start) return false;
+    if (this.cursor > this.confirmed && !runsOnTo(this.cursor)) return false;
+    this.confirmed = this.cursor;
+    return true;
+  }
 
   scanLine(start: number, end: number): void {
     const { tables, scopes } = this;

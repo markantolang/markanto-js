@@ -18,6 +18,16 @@ An empty Grid header or body is a `semantic` error, with or without blank
 lines in it. Before, a `::` directly after the opener or directly before the
 closer was a `syntax` error. A second `::` stays a `syntax` error.
 
+Grid faults are reported in reading order. A second `::` is reported at its
+own line, before a fault in a later slot, and recovery resumes after that
+line. After the closer an empty slot is reported before unequal widths.
+
+A code span holds a Grid separator only when it closes within the paragraph's
+inline sequence. A closing run after a hard break, or after the first line of
+a table or a standalone resource, no longer keeps the separator as content.
+In `":::\n# H {#i}\n`x\n--\nz\\\ny`\n:::"` the separator is exposed, and the
+ID is the first fault.
+
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.
 
