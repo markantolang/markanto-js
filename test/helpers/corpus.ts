@@ -54,11 +54,14 @@ function outcome(example: Expectation, supplement: Supplement['expect']['normal'
 function join(record: Fixture | Supplement, example: SpecExample | undefined): Fixture {
   if ('input' in record) {
     assert.ok(!example, `${record.id}: complete record also has a specification example`);
+    assert.ok(!record.repair, `${record.id}: only a specification example takes a repair`);
     return record;
   }
   assert.ok(example, `${record.id}: supplement without a specification example`);
   if (example.expect.normal.valid || example.expect.strict.valid) {
     assert.ok(record.semanticAst, `${record.id}: accepting example requires a semanticAst`);
+  } else {
+    assert.ok(record.repair, `${record.id}: rejecting example requires a repair`);
   }
   return {
     ...record,

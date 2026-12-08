@@ -249,7 +249,8 @@ The outcome forms use exactly the spacing and case shown here.
   parsed in normal mode gives exactly the bytes of the written lines.
 - `syntax error` and `semantic error` mean both modes reject. Each mode's
   diagnostics include the named category with severity `error`. Every
-  published example that rejects contains exactly one fault.
+  published example with outcome `syntax error` or `semantic error` contains
+  exactly one fault.
 
 `with advisory warning` requires normal mode's diagnostics
 to include category `advisory` with severity `warning`. A mode that accepts
@@ -1001,15 +1002,28 @@ Inline content holds no line. In the first example below a code span
 would run from the backtick of the first cell to that of the second. The
 separator ends the first cell with the span unclosed (10.9). The second
 cell is read on its own, where the backslash makes its backtick text
-(10.8). In the second example the span stands on one line, and its two
-hyphens are content. In the third the brackets of a would-be link label
-are text in two cells.
+(10.8). In the second example the closer ends a container in the same way,
+and the three lines after it are a second container. In the third the span
+stands on one line, and its two hyphens are content. In the fourth the
+brackets of a would-be link label are text in two cells.
 
 ```markanto-example
 grid.owner.span-cut
 :::
 `a
 --
+b\`
+:::
+.
+syntax error
+```
+
+```markanto-example
+grid.owner.span-cut-by-closer
+:::
+`a
+:::
+:::
 b\`
 :::
 .
@@ -1337,8 +1351,10 @@ A marker-shaped line with leading space keeps its ordinary reading, and the
 section of that reading decides the outcome. Under a paragraph line an
 indented `--` is paragraph text. An `==` there is the Setext error with at
 most three leading spaces and paragraph text with four or more (2.1). An
-indented `::` is a definition-list marker without its space (9.18.5). An
-indented `^` alone in its slot is the text of a paragraph (10.11).
+indented `::` is a definition-list marker without its space (9.18.5). Under
+a paragraph line the indentation of that list is a second fault (9.13), so
+its example nests the line in a list item. An indented `^` alone in its slot
+is the text of a paragraph (10.11).
 
 ```markanto-example
 grid.marker.indented-separator
@@ -1386,9 +1402,8 @@ B
 ```markanto-example
 grid.marker.indented-divider
 :::
-A
- ::
-B
+- item
+  ::
 :::
 .
 syntax error
@@ -2894,7 +2909,7 @@ sections that decide it and examples, without adding a rule of its own.
 | Table header | Heading, quote, list or document footnote before confirmation, resource or paragraph after it | 3, 4.3, 4.4, 9, 11.2, 11.3, 12.3.1, 15.1 | `table.confirmation.heading`, `table.owner.lost-prefix`, `table.confirmation.list-before-alignment`, `table.confirmation.footnote`, `table.confirmation.resource` |
 | Table separator | Alignment marker or list opener on line two | 9.3, 12.3.1 | `table.confirmation.list-like-separator` |
 | Open table | Data row with a malformed marker or interruption by a block opener or ID | 2.5, 5.1, 12.3.1, 15.1 | `table.body.malformed-markers`, `table.body.heading`, `table.body.resource`, `table.with-id` |
-| Fenced body | Grid separator or closer and a line owned by a literal or a list item, or inline content that seems to run across it | 2.7.7, 2.4, 2.4.1, 14.3, 3.9, 9.6, 10.9, 15.1 | `containers.fenced.grid-marker-in-code-literal`, `container.fenced.grid-marker-in-list`, `grid.owner.hidden-then-exposed`, `grid.owner.span-cut`, `grid.owner.span-one-line`, `grid.owner.label-cut` |
+| Fenced body | Grid separator or closer and a line owned by a literal or a list item, or inline content that seems to run across it | 2.7.7, 2.4, 2.4.1, 14.3, 3.9, 9.6, 10.9, 15.1 | `containers.fenced.grid-marker-in-code-literal`, `container.fenced.grid-marker-in-list`, `grid.owner.hidden-then-exposed`, `grid.owner.span-cut`, `grid.owner.span-cut-by-closer`, `grid.owner.span-one-line`, `grid.owner.label-cut` |
 | Grid boundary | Separator and container closer, definition list, Setext underline, inline markup, paragraph text, quote attribution or lazy-quote warning, and a table ending in a cell | 2.7.7, 2.1, 2.7.3, 3.7, 3.17, 9.18, 10.2, 10.11, 12.3.1, 15.1 | `container.fenced.grid.header-1x1`, `grid.boundary.definition-list`, `grid.boundary.inline-delimiters`, `block.setext.two-dashes-stay-paragraph`, `grid.boundary.attribution-shaped`, `grid.boundary.attribution`, `quotes.lazy.grid-marker-no-warning`, `table.owner.grid-cell` |
 | Grid cell | No trigger, continuation, anchor text or table cell text, the owner above or to the left, a fresh owner per region, and a block ID before commitment | 2.7.7, 2.7.8, 5.1, 10.8, 12.3.2, 12.5 | `containers.fenced.grid-caret-only-no-trigger`, `grid.slot.blank-before-marker`, `grid.slot.marker-with-content`, `grid.slot.escaped-marker`, `grid.cell.table`, `grid.span.combined-left`, `container.fenced.grid.header-rowspan-crosses-boundary-invalid`, `grid.commitment.id-committed` |
 | Block and paragraph | Standalone resource and inline resource | 4.3, 4.4, 15.1 | `inline.tag-like.image-block-alt`, `inline.tag-like.image-paragraph-once` |

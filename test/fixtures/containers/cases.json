@@ -1458,6 +1458,11 @@
           ]
         }
       },
+      "repair": {
+        "line": 2,
+        "from": "^",
+        "to": "A"
+      },
       "notes": "^ has no resolvable slot above in the first row."
     },
     {
@@ -1513,6 +1518,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 4,
+        "from": "<",
+        "to": "C"
       },
       "notes": "A would own an L-shaped set of slots; span ownership must be rectangular."
     },
@@ -1981,6 +1991,11 @@
           ]
         }
       },
+      "repair": {
+        "line": 4,
+        "from": "^",
+        "to": "B"
+      },
       "notes": "The first body slot cannot continue a header anchor; rowspan never crosses ::."
     },
     {
@@ -2006,6 +2021,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 5,
+        "from": "::",
+        "to": "=="
       },
       "notes": "A fenced Grid may contain at most one :: header/body separator."
     },
@@ -2034,6 +2054,11 @@
           ]
         }
       },
+      "repair": {
+        "line": 2,
+        "from": "::",
+        "to": "Head"
+      },
       "notes": "When :: is present, the header row group is non-empty."
     },
     {
@@ -2060,6 +2085,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 3,
+        "from": "::",
+        "to": "Body"
       },
       "notes": "When :: is present, the body row group is non-empty."
     },
@@ -2166,6 +2196,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 2,
+        "from": "^",
+        "to": "A"
       },
       "notes": "-- commits the whole fenced body to Grid; the pre-trigger ^ then resolves as an invalid first-row continuation cell."
     },
@@ -3141,6 +3176,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "| A",
+        "to": "A"
       }
     },
     {
@@ -3188,6 +3228,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "\\___",
+        "to": "___"
       }
     },
     {
@@ -4061,6 +4106,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 2,
+        "from": " {#top}",
+        "to": ""
       }
     },
     {
@@ -4130,6 +4180,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 4,
+        "from": " {#top}",
+        "to": ""
       }
     },
     {
@@ -4282,6 +4337,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 2,
+        "from": "^",
+        "to": "A"
       }
     },
     {
@@ -5000,6 +5060,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 3,
+        "from": "::",
+        "to": "Head"
       }
     },
     {
@@ -5026,6 +5091,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 4,
+        "from": "--",
+        "to": "C"
       }
     },
     {
@@ -5249,12 +5319,18 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 3,
+        "from": " ==",
+        "to": "=="
       }
     },
     {
       "id": "grid.marker.indented-divider",
       "section": "2.7.7, 9.18.5",
       "rules": [
+        "2.7.7/step-1/find-the-owner-of",
         "2.7.7/marker-1/header-divider"
       ],
       "expect": {
@@ -5274,6 +5350,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 3,
+        "from": "::",
+        "to": ": term"
       }
     },
     {
@@ -5347,6 +5428,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 3,
+        "from": "-:",
+        "to": "--"
       }
     },
     {
@@ -5372,6 +5458,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 3,
+        "from": ":=",
+        "to": "::"
       }
     },
     {
@@ -5427,6 +5518,32 @@
       "notes": "Two faults of one category: an empty body slot and rows of unequal width."
     },
     {
+      "id": "grid.faults.divider-unspaced-and-indented",
+      "section": "2.7.7, 9.13, 9.18.5",
+      "input": ":::\nA\n ::\nB\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "notes": "Two faults of one category: the definition-list marker lacks its space, and a list that stands in no list item is indented. Supplying the space leaves the second fault."
+    },
+    {
       "id": "grid.owner.span-cut",
       "section": "2.7.7, 10.8, 10.9, 15.1",
       "rules": [
@@ -5449,6 +5566,41 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 2,
+        "from": "`a",
+        "to": "`a`"
+      }
+    },
+    {
+      "id": "grid.owner.span-cut-by-closer",
+      "section": "2.7.3, 2.7.7, 10.8, 10.9, 15.1",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "repair": {
+        "line": 2,
+        "from": "`a",
+        "to": "`a`"
       }
     },
     {

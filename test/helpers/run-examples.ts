@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { decodeSource } from '../../src/source/decode.ts';
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
 import type { Diagnostic, Document, ParseResult } from '../../src/index.ts';
+import type { Repair } from './case-schema.ts';
 import type { Fixture } from './corpus.ts';
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 
@@ -13,8 +14,32 @@ export function parseInput(input: Fixture['input'], strict: boolean, read = pars
   return { status: 'invalid', diagnostics: [text] };
 }
 
-/** Check §1.5 against the implementation and the snapshot, including §7.2 on each accepted surface. */
-export function runExample(example: SpecExample, tree: Document | undefined, section: string, read = parse): string[] {
+/** Latin-1 gives each byte one character, so one replacement serves text and ill-formed UTF-8 alike. */
+function byteString(value: string | readonly number[]): string {
+  return (typeof value === 'string' ? Buffer.from(value) : Buffer.from(value)).toString('latin1');
+}
+
+/** The input after its one replacement, which names one place in one line and leaves that line with content. */
+export function repairInput(input: Fixture['input'], { line, from, to }: Repair): number[] {
+  const lines = byteString(input).split('\n');
+  const text = lines[line - 1];
+  const old = byteString(from);
+  const at = text?.indexOf(old) ?? -1;
+  if (text === undefined || at < 0 || at !== text.lastIndexOf(old)) {
+    throw new Error(`repair: ${JSON.stringify(from)} must occur exactly once in line ${line}`);
+  }
+  const repaired = text.slice(0, at) + byteString(to) + text.slice(at + old.length);
+  if (/^[ \t\r]*$/u.test(repaired)) throw new Error(`repair: line ${line} must keep content`);
+  lines[line - 1] = repaired;
+  return Array.from(Buffer.from(lines.join('\n'), 'latin1'));
+}
+
+/**
+ * Check §1.5 against the implementation and the supplement: the snapshot, with §7.2 on each accepted surface, and
+ * the repair of an example that rejects.
+ */
+export function runExample(example: SpecExample, { semanticAst: tree, repair }: Pick<Fixture, 'semanticAst' | 'repair'>,
+  section: string, read = parse): string[] {
   const failures: string[] = [];
   const compare = (mode: string, check: string, expected: unknown, actual: unknown): void => {
     if (!isDeepStrictEqual(expected, actual)) {
@@ -57,6 +82,10 @@ export function runExample(example: SpecExample, tree: Document | undefined, sec
     checkTree(mode, 'canonical AST', result.document, reparsed.document);
     const again = format(reparsed.document);
     compare(mode, 'byte stability', formatted.source, again.status === 'ok' ? again.source : again.status);
+  }
+  if (repair) {
+    const repaired = parseInput(repairInput(example.input, repair), false, read);
+    compare('normal', 'repaired input', 'ok', repaired.status === 'ok' ? 'ok' : repaired.diagnostics.map(d => d.message));
   }
   return failures;
 }

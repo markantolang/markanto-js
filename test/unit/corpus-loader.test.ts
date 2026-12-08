@@ -18,6 +18,9 @@ const supplement = { id, section, semanticAst, notes: 'Two advisories in normal 
 const accepted = { valid: true, canonical: '\n' };
 const complete = { id, section, input: '\n', expect: { normal: accepted, strict: accepted } };
 const draft = ['```markanto-example', id, '', '.', 'canonical with advisory warning', '```', ''].join('\n');
+const repair = { line: 1, from: 'a', to: 'b' };
+const rejected = { valid: false };
+const repaired = (value: unknown) => ({ ...complete, expect: { normal: rejected, strict: rejected }, repair: value });
 
 function readSample(t: TestContext, cases: unknown[], specification: string, expectedForms: string[] = []) {
   return loadCorpus(sampleCorpus(t, cases, specification), expectedForms);
@@ -49,6 +52,15 @@ test('an accepting published example requires a semantic snapshot', t => {
   assert.throws(() => readSample(t, [withoutTree], draft), /text.sample: accepting example requires a semanticAst/u);
 });
 
+test('a rejecting published example requires a repair, and no other record takes one', t => {
+  const rejecting = draft.replace('canonical with advisory warning', 'syntax error');
+  const { semanticAst: _, ...withoutTree } = supplement;
+  assert.throws(() => readSample(t, [withoutTree], rejecting), /text.sample: rejecting example requires a repair/u);
+  assert.deepEqual(readSample(t, [{ ...withoutTree, repair }], rejecting).fixtures.get(id)?.repair, repair);
+  assert.throws(() => readSample(t, [{ ...supplement, repair }], draft), /forbidden schema .*repair/u);
+  assert.throws(() => readSample(t, [repaired(repair)], ''), /text.sample: only a specification example takes a repair/u);
+});
+
 test('a family file cannot repeat a case id', t => {
   assert.throws(() => readSample(t, [complete, complete], ''), /duplicate case id text.sample/u);
 });
@@ -59,6 +71,7 @@ test('the schema accepts both record shapes and the transport input channels', (
     { ...complete, input: '\uD800' },
     { ...complete, input: [0, 255], expect: { normal: { valid: false }, strict: { valid: false, diagnostics: [] } } },
     { ...supplement, expect: { normal: {}, strict: {} } },
+    repaired(repair), repaired({ line: 2, from: [237, 160, 128], to: '' }), { ...supplement, repair },
   ]) validateRecord(record, 'sample');
 });
 
@@ -101,7 +114,6 @@ function rejectingKeywords(root: unknown): Set<string> {
 test('every rejecting keyword in the case schema has a record failing at that keyword', () => {
   const mode = (normal: unknown) => ({ ...complete, expect: { normal, strict: accepted } });
   const diagnostics = (values: unknown) => mode({ ...accepted, diagnostics: values });
-  const rejected = { valid: false };
   const witnesses: Record<string, unknown> = {
     '#/type': null,
     '#/additionalProperties': { ...complete, unexpected: 1 },
@@ -123,8 +135,21 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/$defs/byte/minimum': { ...complete, input: [-1] },
     '#/$defs/byte/maximum': { ...complete, input: [256] },
     '#/properties/semanticAst/type': { ...complete, semanticAst: [] },
+    '#/properties/repair/type': repaired([]),
+    '#/properties/repair/additionalProperties': repaired({ ...repair, column: 1 }),
+    '#/properties/repair/required': repaired({ line: 1, from: 'a' }),
+    '#/properties/repair/properties/line/type': repaired({ ...repair, line: 1.5 }),
+    '#/properties/repair/properties/line/minimum': repaired({ ...repair, line: 0 }),
+    '#/properties/repair/properties/from/minLength': repaired({ ...repair, from: '' }),
+    '#/properties/repair/properties/from/minItems': repaired({ ...repair, from: [] }),
+    '#/$defs/fragment/oneOf': repaired({ ...repair, to: false }),
+    '#/$defs/fragment/oneOf/0/type': repaired({ ...repair, to: 42 }),
+    '#/$defs/fragment/oneOf/0/pattern': repaired({ ...repair, to: 'a\nb' }),
+    '#/$defs/fragment/oneOf/1/type': repaired({ ...repair, to: {} }),
+    '#/$defs/fragment/oneOf/1/items/not': repaired({ ...repair, to: [10] }),
     '#/properties/notes/type': { ...complete, notes: false },
     '#/then/then/not': { ...complete, semanticAst, expect: { normal: rejected, strict: rejected } },
+    '#/then/else/not': { ...complete, repair },
     '#/$defs/complete/type': { ...complete, expect: null },
     '#/$defs/complete/additionalProperties': { ...complete, expect: { ...complete.expect, other: {} } },
     '#/$defs/complete/required': { ...complete, expect: { strict: accepted } },
@@ -194,12 +219,11 @@ test('the manifest accounts for the inline math subset', t => {
 });
 
 test('complete and supplemented cases can carry a snapshot only if a mode accepts', t => {
-  const rejects = { valid: false };
-  const record = { ...complete, semanticAst, expect: { normal: rejects, strict: rejects } };
+  const record = { ...complete, semanticAst, expect: { normal: rejected, strict: rejected } };
   assert.throws(() => readSample(t, [record], ''), /forbidden schema .*semanticAst/u);
-  assert.throws(() => readSample(t, [supplement], draft.replace('canonical with advisory warning', 'syntax error')),
+  assert.throws(() => readSample(t, [{ ...supplement, repair }], draft.replace('canonical with advisory warning', 'syntax error')),
     /forbidden schema .*semanticAst/u);
-  for (const expect of [{ normal: rejects, strict: accepted }, { normal: accepted, strict: rejects }]) {
+  for (const expect of [{ normal: rejected, strict: accepted }, { normal: accepted, strict: rejected }]) {
     readSample(t, [{ ...record, expect }], '');
   }
 });

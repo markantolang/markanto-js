@@ -140,7 +140,8 @@
       "expect": {
         "normal": { "diagnostics": [{ "category": "syntax", "severity": "error" }] },
         "strict": { "diagnostics": [{ "category": "syntax", "severity": "error" }] }
-      }
+      },
+      "repair": { "line": 1, "from": [237, 160, 128], "to": "\uFFFD" }
     }
   ]
 }

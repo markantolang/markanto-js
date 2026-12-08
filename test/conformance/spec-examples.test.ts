@@ -4,7 +4,7 @@ import test from 'node:test';
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
 import { readCaseSchema } from '../helpers/case-schema.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
-import { runExample as compareExample } from '../helpers/run-examples.ts';
+import { repairInput, runExample as compareExample } from '../helpers/run-examples.ts';
 import { extractExamples as scan, type DiagnosticKind, type SpecExample } from '../helpers/spec-examples.ts';
 import { readSpecRules } from '../helpers/spec-rules.ts';
 import { sectionNumbers, specificationHeadings } from '../helpers/spec-sections.ts';
@@ -15,7 +15,7 @@ const extractExamples = (source: string) => scan(source, validId);
 const { draft, examples, fixtures, rules } = loadCorpus();
 
 function runExample(example: SpecExample, section: string, read = parse): string[] {
-  return compareExample(example, fixtures.get(example.id)!.semanticAst, section, read);
+  return compareExample(example, fixtures.get(example.id)!, section, read);
 }
 
 function parseSpecification(source: string) {
@@ -203,6 +203,31 @@ test('a wrong outcome fails at its physical source lines', () => {
   }
 });
 
+test('a repair that leaves a second fault fails the example', () => {
+  // Under a paragraph line an indented `::` lacks its marker space, and it indents a list that stands in no item.
+  const body = ['grid.marker.indented-divider', ':::', 'A', ' ::', 'B', ':::', '.', 'syntax error'];
+  const [example] = extractExamples(heading + fence(...body) + '\n');
+  const failures = compareExample(example!, { repair: { line: 3, from: '::', to: ': term' } }, '1.5');
+  assert.equal(failures.length, 1);
+  assert.match(failures[0]!, /lines 3-12\), normal: repaired input\n  expected "ok"\n  actual   \["list marker indented 1 space/u);
+});
+
+test('a repair names one place in one line and leaves the line with content', () => {
+  const input = ':::\n^\n--\nB\n:::\n';
+  assert.equal(Buffer.from(repairInput(input, { line: 2, from: '^', to: 'A' })).toString(), ':::\nA\n--\nB\n:::\n');
+  assert.deepEqual(repairInput([0xed, 0xa0, 0x80, 0x0a], { line: 1, from: [0xed, 0xa0, 0x80], to: 'é' }), [0xc3, 0xa9, 0x0a]);
+  for (const [repair, reason] of [
+    [{ line: 1, from: ':', to: '' }, /":" must occur exactly once in line 1/u],
+    [{ line: 1, from: '::', to: '' }, /"::" must occur exactly once in line 1/u],
+    [{ line: 2, from: 'A', to: 'B' }, /"A" must occur exactly once in line 2/u],
+    [{ line: 7, from: '^', to: 'A' }, /"\^" must occur exactly once in line 7/u],
+    [{ line: 2, from: '^', to: '' }, /line 2 must keep content/u],
+    [{ line: 2, from: '^', to: ' \t' }, /line 2 must keep content/u],
+  ] as const) {
+    assert.throws(() => repairInput(input, repair), reason);
+  }
+});
+
 for (const [scope, body, reason] of [
   ['quote', right.split('\n').map(line => '> ' + line).join('\n'), /must be at the top level/u],
   ['container', '::: Box\n' + right + '\n:::', /must be at the top level/u],
@@ -248,7 +273,7 @@ test('both fence lines must match the parsed block even when the id matches', ()
 });
 
 test('accepted sources must match the snapshot and preserve it on strict reparse', () => {
-  const failures = compareExample(example, { type: 'document', children: [], footnotes: [] }, '1.5');
+  const failures = compareExample(example, { semanticAst: { type: 'document', children: [], footnotes: [] } }, '1.5');
   for (const mode of ['normal', 'strict']) {
     assert.ok(failures.some(message => message.includes(`${mode}: source AST`)));
   }

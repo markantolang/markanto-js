@@ -18,16 +18,17 @@ An empty Grid header or body is a `semantic` error, with or without blank
 lines in it. Before, a `::` directly after the opener or directly before the
 closer was a `syntax` error. A second `::` stays a `syntax` error.
 
-Block structure wins in a fenced body, and there is no inline shield. A Grid
-separator line (`--`, `==` or `::` with optional trailing spaces or tabs) on
-the body's baseline is a separator even when a code span, a link label or
-other inline content seems to run across it. Only lines that a block owns
-are hidden: those of an open code fence, math fence or comment, and those
-that a quote prefix or a list item's indentation gives to that block.
-Before, a code span that opened above such a line and closed below it held
-the line as content. `":::\n`x\n--\ny`\n:::"` is now a Grid whose two cells
-each hold an unclosed code span, a syntax error. Write the span on one line,
-as in `` `x -- y` ``, or use a code block.
+In a fenced container, a line that holds only `--`, `==` or `::` at the
+body's baseline always separates Grid cells, as the closing fence always
+ended the container. Trailing spaces and tabs do not count. Before, a code
+span that opened on a line above and closed on a line below kept such a line
+as its content, so backticks elsewhere in the body decided what the line
+was. Now only a block keeps a separator-shaped line from its role: a code
+fence, a math fence or a comment that is open there, or a quote prefix or a
+list item's indentation in front of it.
+`":::\n`x\n--\ny`\n:::"` is therefore a Grid whose two cells each hold an
+unclosed code span, a syntax error. To have `--` in code, write the span on
+one line, as in `` `x -- y` ``, or use a code block.
 
 The diagnostic for a second `::` in a Grid points at that line.
 

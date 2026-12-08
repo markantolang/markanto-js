@@ -71,8 +71,8 @@ function publishedBody(input) {
   return fencedLines[0]?.startsWith(':::') ? { body: fencedLines.slice(1), contained: lines[0] === '___' } : null;
 }
 
-// The one published fault that lies in a cell's inline content, which the references do not read.
-const inlineFaults = new Set(['grid.owner.span-cut']);
+// The published faults that lie in a cell's inline content, which the references do not read.
+const inlineFaults = new Set(['grid.owner.span-cut', 'grid.owner.span-cut-by-closer']);
 
 // A cross-check of the published examples, which certifies nothing about their number of faults: the repair of
 // each rejecting example is the evidence for that (1.5, docs/CONFORMANCE.md).
@@ -94,7 +94,7 @@ test('each published Grid example states the body that the references read, or a
     const [outer] = fixture.semanticAst.children;
     assert.deepEqual(bodyOf((published.contained ? outer.children[0] : outer).children), wanted, example.id);
   }
-  assert.ok(checked >= 51, String(checked));
+  assert.ok(checked >= 52, String(checked));
 });
 
 test('the partition reference has no expression that JavaScript and RE2 read differently', () => {

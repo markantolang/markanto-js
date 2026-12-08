@@ -25,17 +25,16 @@
   implementation of 0.3.2 reported `syntax` for a `::` directly after the
   opener or directly before the closer. A second `::` stays a `syntax`
   error.
-- Block structure wins in a fenced body, and there is no inline shield. A
-  Grid separator line (`--`, `==` or `::` with optional trailing ASCII
-  blanks) on the body's baseline is a separator even when a code span, a
-  link label or other inline content seems to run across it (2.7.7,
-  step 1). Only lines that a block owns are hidden: those of an open code
-  fence, math fence or comment, and those that a quote prefix or a list
-  item's indentation gives to that block. In 0.3.2 a code span that opened
-  above such a line and closed below it held the line as content. That
-  source is now a Grid whose two cells each hold an unclosed code span, a
-  syntax error. The author writes the span on one line, as in
-  `` `x -- y` ``, or uses a code block.
+- In a fenced body, a line that holds only `--`, `==` or `::` at the
+  baseline is always a Grid separator (2.7.7, step 1), as the closing fence
+  always ended the container. Trailing ASCII blanks do not count. Inline
+  content cannot keep such a line: in 0.3.2 a code span that opened above
+  the line and closed below it held the line as content. Only a block does:
+  an open code fence, math fence or comment, or the quote prefix or list
+  item indentation in front of the line. That source of 0.3.2 is now a Grid
+  whose two cells each hold an unclosed code span, a syntax error. The
+  author writes the span on one line, as in `` `x -- y` ``, or uses a code
+  block.
 
 Section 1.2 and the CommonMark divergence catalogue record the table and
 encoding differences. The parser contract tells byte-reading hosts to decode strictly before
@@ -49,12 +48,17 @@ pairs. An example can require an advisory warning in normal mode. An accepting
 mode may report only warnings. The normal-only outcome requires strict rejection.
 Further diagnostics in a rejecting mode and the order in every mode are free.
 Each accepted reading round-trips through strict parsing and formatting.
-Every published example that rejects contains exactly one fault. Section 7.8
-adds that an input with several faults is rejected and that which of them a
-parser reports is not specified. Two examples change for that: the cut table
-cell of 12.3.2 cuts a link destination, where a cut code span left a second
-backtick unclosed, and the nested footnote reference of 10.5.1 has its
-definition.
+Every published example with outcome `syntax error` or `semantic error`
+contains exactly one fault. Section 7.8 adds that an input with several
+faults is rejected and that which of them a parser reports is not specified.
+Three examples change for that: the cut table cell of 12.3.2 cuts a link
+destination, where a cut code span left a second backtick unclosed, the
+nested footnote reference of 10.5.1 has its definition, and the indented
+`::` of 2.7.7 stands in a list item, because under a paragraph line the
+indentation of its list was a second fault. For each such example the corpus
+holds one replacement inside one line after which normal mode accepts the
+input (`docs/CONFORMANCE.md`). Section 2.7.7 gains the example of a closing
+fence that ends its container inside a would-be code span.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks

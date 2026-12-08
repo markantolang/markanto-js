@@ -23,6 +23,17 @@
     },
     "expect": {},
     "semanticAst": { "type": "object", "description": "A semantic document snapshot, checked by the AST validator." },
+    "repair": {
+      "description": "One replacement that makes a rejected example valid: `from` occurs once in the input's line `line` and gives way to `to`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "from", "to"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "from": { "$ref": "#/$defs/fragment", "minLength": 1, "minItems": 1 },
+        "to": { "$ref": "#/$defs/fragment" }
+      }
+    },
     "notes": { "type": "string" }
   },
   "if": { "required": ["input"] },
@@ -38,11 +49,19 @@
         }
       }
     },
-    "then": { "not": { "required": ["semanticAst"] } }
+    "then": { "not": { "required": ["semanticAst"] } },
+    "else": { "not": { "required": ["repair"] } }
   },
   "else": { "properties": { "expect": { "$ref": "#/$defs/supplement" } } },
   "$defs": {
     "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+    "fragment": {
+      "description": "Text or bytes inside one line.",
+      "oneOf": [
+        { "type": "string", "pattern": "^[^\\n\\r]*$" },
+        { "type": "array", "items": { "$ref": "#/$defs/byte", "not": { "enum": [10, 13] } } }
+      ]
+    },
     "complete": {
       "type": "object",
       "additionalProperties": false,

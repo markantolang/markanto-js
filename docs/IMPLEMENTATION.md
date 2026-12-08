@@ -346,5 +346,8 @@ the paragraph line guard.
 
 Two tests model the procedures of §2.7.7 without code from `src/`:
 `grid-partition` for classification and partition, `grid-spans` for span
-resolution and canonical writing. `grid-oracle` is a probe: it reads cell
-contents with `parse`.
+resolution and canonical writing. They cross-check the parser: they collect
+every fault of a body, and the tests require the parser's category to be
+among them. They do not certify that a published example has one fault. Its
+repair is the evidence for that (`docs/CONFORMANCE.md`). `grid-oracle` is a
+probe: it reads cell contents with `parse`.

@@ -1852,6 +1852,11 @@
           ]
         }
       },
+      "repair": {
+        "line": 1,
+        "from": "~~~x",
+        "to": "\\~~~x"
+      },
       "notes": "Block recognition wins over inline (15.1): a line beginning with three or more tildes is a code/math fence (2.4) with info token 'x~~~', not the inline ~~~x~~~ edge case. Unclosed, so a syntax error -- never an inline fallback."
     },
     {
@@ -4051,6 +4056,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "*b",
+        "to": "b"
       }
     },
     {
@@ -4515,6 +4525,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "<https",
+        "to": "\\<https"
       }
     },
     {
@@ -4542,6 +4557,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "[^n]",
+        "to": "\\[^n]"
       }
     },
     {
@@ -5172,6 +5192,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "](u)",
+        "to": "\\](u)"
       }
     },
     {
@@ -6329,6 +6354,11 @@
             }
           ]
         }
+      },
+      "repair": {
+        "line": 1,
+        "from": "left right",
+        "to": "left%20right"
       }
     },
     {

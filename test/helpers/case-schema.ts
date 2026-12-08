@@ -5,11 +5,19 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Document } from '../../src/ast.ts';
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 
+/** One replacement inside one line of the input. A fragment is text, or bytes where it is no UTF-8. */
+export interface Repair {
+  line: number;
+  from: string | readonly number[];
+  to: string | readonly number[];
+}
+
 interface CaseFields {
   id: string;
   section: string;
   rules?: string[];
   semanticAst?: Document;
+  repair?: Repair;
   notes?: string;
 }
 

@@ -35,7 +35,8 @@ a supplement keyed by the same id.
   "expect": {
     "normal": { "diagnostics": [{ "category": "syntax", "severity": "error" }] },
     "strict": { "diagnostics": [{ "category": "syntax", "severity": "error" }] }
-  }
+  },
+  "repair": { "line": 2, "from": "----", "to": "---- x" }
 }
 ```
 
@@ -47,6 +48,15 @@ duplicates. An omitted `diagnostics` list means an empty list. The family also
 owns optional `notes` and `semanticAst`. Accepting published examples and
 accepting tolerance cases require a snapshot. A case that rejects in both
 modes must omit it.
+
+A published example that rejects in both modes requires a `repair`, and no
+other record takes one. It is one replacement: `from` occurs exactly once in
+line `line` of the input, counted from one, and gives way to `to`. Both are
+text, or byte arrays where the input is no UTF-8, and neither holds a line
+break. The replacement may rewrite a line and may not remove or empty it.
+The example runner requires normal mode to accept the repaired input. This
+is evidence that one edit fixes the input, not a proof that the input holds
+one fault (§1.5), and review reads each repair.
 
 ## Rule identifiers
 
@@ -76,13 +86,15 @@ A runner in any language can implement the procedure used by the
 3. For each supplement, take `input` from the example with the same id.
    For each mode, take `valid` and any `canonical` bytes from its outcome,
    and take the exact diagnostic list from the supplement. Keep the
-   supplement's `section`, `rules`, `semanticAst` and `notes`.
+   supplement's `section`, `rules`, `semanticAst`, `repair` and `notes`.
    Validate the joined case against the complete-record schema.
 4. Reject a repeated family record id, a complete record with an example,
-   a supplement without an example, an example without a record, or an
-   accepting example without a snapshot. Check manifest groups, versions
-   and counts. The section audit checks each citation against the numbered
-   headings in the same specification draft that supplied the examples.
+   a supplement without an example, an example without a record, an
+   accepting example without a snapshot, an example that rejects in both
+   modes without a repair, or a complete record with one. Check manifest
+   groups, versions and counts. The section audit checks each citation
+   against the numbered headings in the same specification draft that
+   supplied the examples.
 5. Derive the rule identifiers from that draft. Every form must match a
    classification entry and every entry must match a form. Each cited rule
    must exist and its section must appear in the case's `section` field.
