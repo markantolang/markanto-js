@@ -3961,7 +3961,8 @@
             }
           ]
         }
-      }
+      },
+      "notes": "Two faults of one category: the delimiter cuts the code span, and each of the two cells holds an unclosed backtick run."
     },
     {
       "id": "table.delimiter.cut-emphasis-wrapper",

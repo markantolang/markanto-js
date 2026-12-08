@@ -4336,6 +4336,8 @@ A syntax error: the alt holds the footnote reference `[^n]` (rules 5 and 2):
 ```markanto-example
 inline.label.script-and-reference
 ![^[^n]&](u)
+
+[^n]: Note.
 .
 syntax error
 ```

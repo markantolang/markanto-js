@@ -51,7 +51,10 @@ Further diagnostics in a rejecting mode and the order in every mode are free.
 Each accepted reading round-trips through strict parsing and formatting.
 Every published example that rejects contains exactly one fault. Section 7.8
 adds that an input with several faults is rejected and that which of them a
-parser reports is not specified.
+parser reports is not specified. Two examples change for that: the cut table
+cell of 12.3.2 cuts a link destination, where a cut code span left a second
+backtick unclosed, and the nested footnote reference of 10.5.1 has its
+definition.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks
