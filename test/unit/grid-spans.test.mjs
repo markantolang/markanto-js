@@ -55,24 +55,24 @@ function check(slots, dividers) {
   const normal = parse(source);
   const strict = parse(source, { strict: true });
   const read = partition(lines);
-  let resolved = read;
-  let partitioned;
-  if (!read.faults) {
+  let partitioned = read;
+  if (read.faults.length === 0) {
     // Step 5 by itself: each slot holds the marker it was built with, or an anchor.
     const markers = rows => rows.map(row => row.map(slot => typeof slot === 'string' ? slot : null));
     const built = slots.map(row => row.map(slot => slot.marker ?? null));
     assert.deepEqual(markers(read.rows), built, JSON.stringify(source));
-    // An anchor then carries the lines its label names.
+    // An anchor then carries the lines it is written with.
     const written = (slot, r, c) => typeof slot === 'string' ? slot : slots[r][c].written;
     const rows = read.rows.map((row, r) => row.map((slot, c) => written(slot, r, c)));
     partitioned = { headerRows: read.headerRows, rows };
-    resolved = resolve(partitioned);
   }
-  if (resolved.faults) {
-    // A refused body reports one error, with the category of a fault that the references found.
+  const resolved = resolve(partitioned);
+  const faults = [...read.faults, ...resolved.faults];
+  if (faults.length > 0) {
+    // A refused body reports one error, with the category of a fault that the references found (7.8).
     for (const result of [normal, strict]) {
       assert.equal(errors(result).length, 1, JSON.stringify(source));
-      assert.ok(resolved.faults.includes(errors(result)[0]), JSON.stringify([source, errors(result), resolved.faults]));
+      assert.ok(faults.includes(errors(result)[0]), JSON.stringify([source, errors(result), faults]));
     }
     return false;
   }

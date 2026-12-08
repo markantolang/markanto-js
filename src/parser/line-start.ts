@@ -31,7 +31,7 @@ export interface LineScope {
 
 export type LineStart =
   | { readonly kind: 'blank' | 'setext' }
-  /** The line ends the sequence. A Grid separator ends a cell unless the paragraph above holds it in a code span. */
+  /** The line ends the sequence: the closer of its scope or, in a fenced body, a Grid separator that ends a cell. */
   | { readonly kind: 'boundary'; readonly separator?: GridSeparator }
   | { readonly kind: 'text'; readonly underline?: boolean }
   | { readonly kind: 'suffix'; readonly id?: string }

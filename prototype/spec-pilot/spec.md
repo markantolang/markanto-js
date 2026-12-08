@@ -997,19 +997,20 @@ grid.owner.closer-in-code-block
 canonical
 ````
 
-Inline content holds no line. In the first example below the code span
-would run from the first cell into the second. The separator ends the first
-cell with the span unclosed, and the two backtick runs of the second cell
-pair with each other. On one line the same characters are content of the
-span. In the third example the brackets of a would-be link label are text
-in two cells.
+Inline content holds no line. In the first example below a code span
+would run from the backtick of the first cell to that of the second. The
+separator ends the first cell with the span unclosed (10.9). The second
+cell is read on its own, where the backslash makes its backtick text
+(10.8). In the second example the span stands on one line, and its two
+hyphens are content. In the third the brackets of a would-be link label
+are text in two cells.
 
 ```markanto-example
 grid.owner.span-cut
 :::
 `a
 --
-b` c`
+b\`
 :::
 .
 syntax error
@@ -3256,7 +3257,7 @@ but it is never evidence that the document is syntactically invalid.
 Neither category nor severity becomes document semantics or is stored in the
 semantic AST.
 
-An input with several faults is rejected. Which of its faults a parser
+An input with several faults is rejected, and which of its faults a parser
 reports is not specified.
 
 **Warnings normal mode reports.** Besides syntax and semantic errors, a

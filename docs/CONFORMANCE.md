@@ -94,8 +94,8 @@ Section 1.5 constrains diagnostic *presence*. The example runner checks
 each required pair against the implementation and checks that accepted
 parses, including strict reparses, report only warnings. The corpus sweep
 compares the whole ordered diagnostic list for every case and mode. These
-exact lists are regression data for this implementation. Which of several
-faults a parser reports is no rule of the language (§7.8).
+exact lists are regression data for this implementation, because which of
+several faults a parser reports is no rule of the language (§7.8).
 
 ## Transport inputs
 

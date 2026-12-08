@@ -53,7 +53,7 @@ export function gridContinuation(text: string, line: PhysicalLine, work?: Inline
 /**
  * A lone `^` or `<` line with only blank lines after it, up to the line the cursor then stands on. The marker line
  * is consumed without a reading, which waits for that line: a continuation before a boundary, a paragraph before
- * anything else (§2.7.7, step 6). The preview is one line, and each blank line is passed once.
+ * anything else (§2.7.7, step 5). The preview is one line, and each blank line is passed once.
  */
 function takeLoneMarker(lines: LineCursor, text: string, scope: LineScope, work: InlineWork):
   { marker: '^' | '<'; line: PhysicalLine } | null {
@@ -122,8 +122,9 @@ interface Slot extends Span {
 
 /**
  * Read a fenced body once, as the cells its own sequence finds (§2.7.7). A cell ends where that sequence, on the
- * body's baseline, meets a separator or the closer; the classifier names both, and a line that a literal or a code
- * span holds is never asked. A body in which no separator was met is ordinary content.
+ * body's baseline, meets a separator or the closer; the classifier names both, and a line that a literal, a quote
+ * or a list item holds is never asked. No inline content holds one. A body in which no separator was met is
+ * ordinary content.
  */
 export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: number, state: BlockState, depth: number): FencedBody {
   const { text, inlineWork } = state;

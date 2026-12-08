@@ -5375,7 +5375,7 @@
       }
     },
     {
-      "id": "grid.fault.divider-before-slot",
+      "id": "grid.faults.second-divider-and-id",
       "section": "2.7.7, 5.1",
       "input": ":::\nA\n::\nB\n::\n# Title {#top}\n:::\n",
       "expect": {
@@ -5401,7 +5401,7 @@
       "notes": "Two faults: a second divider and an ID in a Grid cell. Which one a parser reports is not specified (§7.8). This parser reads the cell before it checks the dividers at the closer."
     },
     {
-      "id": "grid.fault.empty-before-width",
+      "id": "grid.faults.empty-slot-and-width",
       "section": "2.7.7",
       "input": ":::\nA\n--\nB\n::\n:::\n",
       "expect": {
@@ -5428,7 +5428,7 @@
     },
     {
       "id": "grid.owner.span-cut",
-      "section": "2.7.7, 10.9, 15.1",
+      "section": "2.7.7, 10.8, 10.9, 15.1",
       "rules": [
         "2.7.7/step-1/find-the-owner-of"
       ],

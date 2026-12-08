@@ -121,8 +121,8 @@ export const lineFamilies: readonly Family[] = [
 
 export const readerFamilies: readonly Family[] = [
   ['Grid: literal backticks in many cells', n => ':::\n' + lines('p [a](u "`") ^`^\n--', n) + 'c\n:::\n'],
-  ['Grid: one code span across many markers', n => ':::\n`code\n' + lines('--\n==\n::', n) + 'end`\n--\nc\n:::\n'],
-  ['Grid: code in a multiline label', n => ':::\n' + lines('p [a `x\n--\ny` b](u "`")\n--', n) + 'c\n:::\n'],
+  ['Grid: a backtick left open before many markers', n => ':::\n`code\n' + lines('--\n==\n::', n) + 'end`\n--\nc\n:::\n'],
+  ['Grid: a label and a backtick left open before each separator', n => ':::\n' + lines('p [a `x\n--\ny` b](u "`")\n--', n) + 'c\n:::\n'],
   ['Grid: a list before each separator', n => ':::\n' + lines('- a `x\n  y`\n--', n) + 'c\n:::\n'],
   ['Grid: table rows that resemble literal openers', n => ':::\n| a | b |\n| - | - |\n' + lines('~~~ | `x`\n<!-- | x', n) + '--\nc\n:::\n'],
   ['List: siblings and thematic breaks', n => lines('- a\n \n- b\n- - -', n)],

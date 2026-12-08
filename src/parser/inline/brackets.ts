@@ -23,7 +23,7 @@ export interface InlineClosers {
 
 /**
  * The brackets that are open in one inline sequence: the whole rule of who owns a bracket (§10.5.1). The reader's
- * pass, the Grid walk and the writer's plan change it by these three operations and by no other.
+ * pass and the writer's plan change it by these three operations and by no other.
  */
 export class OpenBrackets {
   /** The position of each `[` or `![` that no `]` has answered, the last one last. */
@@ -49,14 +49,14 @@ export class OpenBrackets {
  * where none of them stands. A group `[^identifier]` that no `(` follows is a footnote reference and opens nothing.
  */
 function bracketAt(tables: InlineTables, brackets: OpenBrackets, position: number, end: number,
-  decided?: (opener: number, candidate: Candidate) => void): number {
+  decided: (opener: number, candidate: Candidate) => void): number {
   const { text, work } = tables;
   const code = text.charCodeAt(position);
   if (code === 0x5d) {
     const opener = brackets.answer();
     if (opener === undefined) return position + 1;
     const target = tables.destinations.afterLabel(position, end);
-    decided?.(opener, { start: bodyStart(tables, opener), close: position, target });
+    decided(opener, { start: bodyStart(tables, opener), close: position, target });
     if (target && 'value' in target) return target.end;
     return position + 1;
   }

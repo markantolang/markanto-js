@@ -138,6 +138,19 @@ test('a Grid geometry error consumes its closer and leaves the following contain
   }
 });
 
+test('the diagnostic for a second divider points at its line, and recovery keeps the container whole', () => {
+  const grid = ':::\nA\n::\nB\n::\nC\n:::';
+  for (const options of modes) {
+    const result = parse(grid + '\n\n::: Box\nx\n:::\n', options);
+    assert.equal(result.status, 'invalid');
+    assert.deepEqual(result.diagnostics.map(d => [d.category, d.message, d.range?.start.line, d.range?.end.line]),
+      [['syntax', 'duplicate grid header separator', 5, 5]]);
+    if (options.errorRecovery) {
+      assert.deepEqual(result.recovery?.children.map(node => node.type === 'errorBlock' ? node.rawContent : node.type), [grid, 'container']);
+    }
+  }
+});
+
 test('the first separator decides the ID scope of the blocks already read', () => {
   for (const options of modes) {
     for (const [body, message] of [

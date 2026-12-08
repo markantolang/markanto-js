@@ -6,8 +6,8 @@
  * For a fenced body it tries every choice of "these marker lines are separators, the others are content". A choice is
  * consistent when every cell, read by the plain block reader with its content markers replaced by an inert word of
  * the same length, is `ok`, and every content marker lies inside a block that makes it literal: a code block, a
- * math block or a comment. No inline content hides a marker. The plain block reader is `parse` of the cell wrapped in a fenced
- * container that holds no marker line, so its blocks are ordinary fenced content.
+ * math block or a comment. No inline content hides a marker. The plain block reader is `parse` of the cell wrapped
+ * in a fenced container that holds no marker line, so its blocks are ordinary fenced content.
  *
  * The expectation for the body is then: the Grid of the one consistent choice, an ordinary body when that choice
  * has no separator, `invalid` when no choice is consistent, and "ambiguous" when more than one is.
@@ -37,7 +37,7 @@ export function separatorKind(line: string): Separator | null {
   return kind;
 }
 
-/** A continuation slot: a lone `^` or `<` is its only line with content (spec 2.7.7, step 6). */
+/** A continuation slot: a lone `^` or `<` is its only line with content (spec 2.7.7, step 5). */
 function isContinuation(lines: readonly string[]): boolean {
   const content = lines.filter(line => !/^[ \t]*$/.test(line));
   return content.length === 1 && /^[<^][ \t]*$/.test(content[0]!);

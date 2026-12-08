@@ -10,14 +10,14 @@ const frames = [
   ['contained', body => '___\n\n:::\n' + body + ':::\n___\n', document => document.children[0].children[0]],
 ];
 
-// What the two procedures give for these lines: every fault they find, an ordinary body's blocks, or the Grid.
+// What the two procedures give for these lines: the category of every fault they find or, for a body without a
+// fault, its blocks or its Grid.
 function expected(lines) {
   const read = partition(lines);
-  if (!read.rows) return read;
-  const resolved = resolve(read);
-  // Step 5 by itself: which slots hold a marker, before any span is resolved.
-  const markers = read.rows.map(row => row.map(slot => typeof slot === 'string'));
-  return resolved.faults ? resolved : { ...resolved.grid, markers };
+  const resolved = read.rows ? resolve(read) : { faults: [] };
+  const faults = [...read.faults, ...resolved.faults];
+  if (faults.length > 0) return { faults };
+  return read.rows ? resolved.grid : { blocks: read.blocks };
 }
 
 function reading(result, container) {
@@ -32,11 +32,7 @@ function reading(result, container) {
   const cells = rows => rows.map(row => row.cells.map(({ type, children, ...geometry }) => {
     return { ...geometry, content: children.map(child => child.type) };
   }));
-  // A slot with no cell anchored at it held a marker.
-  const markers = [...grid.header ?? [], ...grid.rows].map(row => {
-    return Array.from({ length: grid.columns }, (_, c) => !row.cells.some(cell => cell.column === c + 1));
-  });
-  return { columns: grid.columns, ...(grid.header && { header: cells(grid.header) }), rows: cells(grid.rows), markers };
+  return { columns: grid.columns, ...(grid.header && { header: cells(grid.header) }), rows: cells(grid.rows) };
 }
 
 // A body without a fault is read as the reference reads it. A body with faults is rejected with the category of
