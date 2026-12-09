@@ -27,6 +27,12 @@ test('column counts scalar values, not UTF-16 code units', () => {
   assert.equal(map.pointAt(3).line, 1);
 });
 
+test('a tab is one column', () => {
+  const map = new LineMap('\ta\tb\n');
+  assert.equal(map.pointAt(1).column, 2); // 'a' after the leading tab
+  assert.equal(map.pointAt(3).column, 4); // 'b' after the tab inside the line
+});
+
 test('clamps out-of-range offsets', () => {
   const map = new LineMap('abc\n');
   assert.equal(map.pointAt(-5).offset, 0);

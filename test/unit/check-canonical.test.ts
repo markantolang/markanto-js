@@ -73,6 +73,8 @@ test('canonical checking reports the same failed reading as formatting', () => {
     assert.equal(checked.annotations?.forNode(error)?.range.end.offset, source.length);
     assert.deepEqual(checkCanonical(source), written);
     assert.deepEqual(parse(source, { strict: true }).diagnostics, written.diagnostics);
+    // The formatter knows no source, so this error has no range: short of §7.9 (docs/PARSER_CONTRACT.md).
+    assert.deepEqual(written.diagnostics.map(({ category, severity, range }) => [category, severity, range]), [['semantic', 'error', undefined]]);
   }
 });
 
