@@ -36,12 +36,13 @@ function checkFixture(fixture: Fixture, group: string, recover: typeof parse = p
     assert.equal(errorStartFault(first.diagnostics, lengths), null, `${mode} error start`);
     if (typeof fixture.input === 'string' && !expected.valid) {
       const recovered = recover(fixture.input, { strict: mode === 'strict', errorRecovery: true });
-      // Recovery reads on and may report more. The one fault that a record states starts where the record says,
-      // and every further error starts in the input.
+      // Recovery reads on and may report more. The one fault that a record states is the first error of the
+      // recovery, with its category, its severity and its start, and every further error starts in the input.
       const faults = stated.filter(item => item.severity === 'error');
       if (faults.length === 1 && faults[0]!.start) {
         const fault = recovered.diagnostics.find(item => item.severity === 'error');
-        assert.deepEqual(lineColumns(fault?.range)?.start, faults[0]!.start, `${mode} recovery start of the stated error`);
+        const told = fault && { category: fault.category, severity: fault.severity, start: lineColumns(fault.range)?.start };
+        assert.deepEqual(told, faults[0], `${mode} recovery of the stated error`);
       }
       assert.equal(errorStartFault(recovered.diagnostics, lengths), null, `${mode} recovery error start`);
       if (recovered.status === 'invalid' && recovered.recovery) {
@@ -112,7 +113,17 @@ test('the sweep catches a recovery that starts the stated error elsewhere', () =
     const start = { line: 1, column: 1, offset: 0 };
     return { ...result, diagnostics: result.diagnostics.map(entry => entry.range ? { ...entry, range: { ...entry.range, start } } : entry) };
   };
-  assert.throws(() => checkFixture(rejected, 'positions', moved), { message: /^normal recovery start of the stated error/u });
+  assert.throws(() => checkFixture(rejected, 'positions', moved), { message: /^normal recovery of the stated error/u });
+});
+
+test('the sweep catches a recovery that reports another error at the stated start', () => {
+  // The stated fault of `> Text.\n> >\n` is a syntax error. A semantic error at the same start is another fault.
+  const rejected = fixtures.get('position.error.quote-line')!;
+  const renamed: typeof parse = (source, options) => {
+    const result = parse(source, options);
+    return { ...result, diagnostics: result.diagnostics.map(entry => entry.category === 'syntax' ? { ...entry, category: 'semantic' as const } : entry) };
+  };
+  assert.throws(() => checkFixture(rejected, 'positions', renamed), { message: /^normal recovery of the stated error/u });
 });
 
 test('the range laws hold for footnote definitions out of source order and name each kind of breach', () => {
