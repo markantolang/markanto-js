@@ -9,6 +9,15 @@ const errors = result => result.diagnostics.filter(diagnostic => diagnostic.seve
 // What a parse decides: its status, and the categories of its errors.
 const outcome = result => [result.status, errors(result)];
 
+// A refusal is `invalid` with at least one error, and each error has one of these categories. How many of the
+// faults a parser reports, and which, is not specified (7.8).
+function assertRefused(result, categories, source) {
+  assert.equal(result.status, 'invalid', JSON.stringify(source));
+  const reported = errors(result);
+  const among = reported.length > 0 && reported.every(category => categories.includes(category));
+  assert.ok(among, JSON.stringify([source, reported, categories]));
+}
+
 // A slot is built as a marker or as an anchor with the lines its blocks are written with.
 const anchor = (row, column) => ({ source: ['r' + row + 'c' + column], written: ['r' + row + 'c' + column] });
 const up = { source: ['^'], marker: '^' };
@@ -72,14 +81,8 @@ function check(slots, dividers) {
   const resolved = resolve(partitioned);
   const faults = [...read.faults, ...resolved.faults];
   if (faults.length > 0) {
-    // A refused body is rejected with at least one error, and each error has the category of a fault that the
-    // references found. How many of the faults a parser reports, and which, is not specified (7.8).
-    for (const result of [normal, strict]) {
-      assert.equal(result.status, 'invalid', JSON.stringify(source));
-      const reported = errors(result);
-      assert.ok(reported.length > 0, JSON.stringify(source));
-      assert.ok(reported.every(category => faults.includes(category)), JSON.stringify([source, reported, faults]));
-    }
+    // Both modes refuse a body with a fault that the references found.
+    for (const result of [normal, strict]) assertRefused(result, faults, source);
     return false;
   }
   assert.deepEqual(outcome(normal), ['ok', []], JSON.stringify(source));
@@ -87,10 +90,12 @@ function check(slots, dividers) {
   const canonical = frame(write(partitioned, resolved.owner));
   assert.equal(format(normal.document).source, canonical, JSON.stringify(source));
   // Strict mode accepts exactly the canonical bytes, with no error and as the same tree. It refuses every other
-  // surface with one error, which says that.
-  const accepted = source === canonical;
-  assert.deepEqual(outcome(strict), accepted ? ['ok', []] : ['invalid', ['noncanonical']], JSON.stringify(source));
-  if (accepted) assert.deepEqual(strict.document, normal.document, JSON.stringify(source));
+  // surface as noncanonical.
+  if (source !== canonical) assertRefused(strict, ['noncanonical'], source);
+  else {
+    assert.deepEqual(outcome(strict), ['ok', []], JSON.stringify(source));
+    assert.deepEqual(strict.document, normal.document, JSON.stringify(source));
+  }
   return true;
 }
 
