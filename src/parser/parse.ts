@@ -251,12 +251,13 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
   const document: Document = { type: 'document', children, footnotes: footnoteResolution.footnotes };
   annotations.set(document, 0, text.length);
   if (options.strict === true || options.readBack === true) {
-    const canonical = checkParsedCanonical(raw, document, options.resourceBudget, transport);
+    const canonical = checkParsedCanonical(raw, document, annotations, options.resourceBudget, transport);
     if (canonical.status === 'resource') return { status: 'resource', offsetUnit: OFFSET_UNIT, diagnostics: canonical.diagnostics };
     if (canonical.status === 'invalid' && options.strict !== true) {
-      const reason = canonical.diagnostics.find(entry => entry.severity === 'error')?.message;
-      const message = reason ? 'source has no canonical form: ' + reason : 'source has no canonical form';
-      diagnostics.semanticError({ message, range: spanFor(0, text.length) });
+      // The check names the block that has no spelling. The error keeps that range, and one error block owns the document.
+      const fault = canonical.diagnostics.find(entry => entry.severity === 'error');
+      const message = fault?.message ? 'source has no canonical form: ' + fault.message : 'source has no canonical form';
+      diagnostics.semanticError({ message, ...(fault?.range && { range: fault.range }) });
       return documentFault(message);
     }
     if (options.strict === true && canonical.status !== 'canonical') {

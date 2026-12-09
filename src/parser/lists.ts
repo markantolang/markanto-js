@@ -82,7 +82,11 @@ function scanMarkerAt(text: string, line: PhysicalLine, markerStart: number, wor
   }
   const task = kind === 'definition' ? undefined : taskState(text, cursor, line.contentEnd);
   if (task !== undefined) {
-    if (text.charCodeAt(cursor + 3) !== 0x20 || cursor + TASK_PREFIX_LENGTH >= line.contentEnd) return { error: 'task marker requires one space and content', punctuation };
+    // The content of a task item stands on its marker line (§9.3.2). Spaces and tabs alone leave it empty, as they
+    // leave an item without a task marker.
+    if (text.charCodeAt(cursor + 3) !== 0x20 || onlyAsciiBlank(text, cursor + TASK_PREFIX_LENGTH, line.contentEnd, work)) {
+      return { error: 'task marker requires one space and content', punctuation };
+    }
     cursor += TASK_PREFIX_LENGTH;
   }
   return { punctuation, indent, kind, contentStart: cursor, ...(number === undefined ? {} : { number }), ...(task === undefined ? {} : { task }) };

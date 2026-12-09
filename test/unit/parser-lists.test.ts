@@ -256,3 +256,23 @@ test('a nested marker can move inward without lowering the item continuation bas
     assert.deepEqual(result.diagnostics.map(d => d.category), ['advisory']);
   }
 });
+
+test('a task marker takes its content from its own line, as a list marker does (§9.3.2)', () => {
+  // Spaces and tabs alone after the task marker leave the item empty, also when a line of the item follows.
+  for (const source of ['- [x]  \n  abc\n', '- [ ] \t\n  abc\n', '1. [x]   \n   abc\n', '- [x] \n  abc\n', '- [x]  \n', '- a\n  - [ ]  \n    abc\n']) {
+    for (const strict of [false, true]) {
+      const result = parse(source, { strict });
+      assert.equal(result.status, 'invalid', JSON.stringify(source));
+      assert.deepEqual(result.diagnostics.map(({ category, message }) => [category, message]),
+        [['syntax', 'task marker requires one space and content']], JSON.stringify(source));
+    }
+  }
+  // The item without a task marker fails in the same place.
+  assert.equal(parse('-  \n  abc\n').diagnostics[0]?.message, 'empty list item');
+  // Content on the marker line keeps the lines after it.
+  const read = parse('- [x] a\n  abc\n');
+  assert.equal(read.status, 'ok');
+  if (read.status !== 'ok') return;
+  assert.deepEqual(read.document.children, [{ type: 'list', kind: 'unordered', items: [{ type: 'listItem', task: 'done',
+    children: [{ type: 'paragraph', children: [{ type: 'text', value: 'a' }, { type: 'softBreak' }, { type: 'text', value: 'abc' }] }] }] }]);
+});

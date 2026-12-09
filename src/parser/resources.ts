@@ -10,7 +10,7 @@ import type {
 import type { LineCursor } from '../source/index.ts';
 import type { BlockResult, BlockState } from './blocks.ts';
 import { trimAsciiBlankEnd } from './block-id.ts';
-import { skipLeadingWhitespace } from './inline/text-edges.ts';
+import { BLANK_BEFORE_REFERENCE, blankBeforeReference, skipLeadingWhitespace } from './inline/text-edges.ts';
 import type { LineFacts, LineSpan } from './line-facts.ts';
 import { parseInline, readDirectResource, readRun, recognizeDirectResource, type DirectResource } from './inline/scanner.ts';
 import { scanEntity } from './inline/entities.ts';
@@ -383,6 +383,8 @@ export function readBlockResource(lines: LineCursor, state: BlockState, facts: L
     if (parsed.nodes.length === 0) {
       return fail('invalid resource caption', 'semantic');
     }
+    // A caption keeps the whitespace at its start, as an attribution does, so the scanner left this edge to it.
+    if (blankBeforeReference(parsed.nodes[0], parsed.nodes[1])) return fail(BLANK_BEFORE_REFERENCE, 'semantic');
     caption = parsed.nodes as InlineWithoutBreak[]; captionNodes = parsed.nodeCount;
   }
   const node = makeBlock(open?.kind ?? null, read.node, attrs, caption) as DocumentBlock;

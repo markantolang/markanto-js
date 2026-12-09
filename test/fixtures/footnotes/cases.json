@@ -2173,6 +2173,72 @@
           }
         ]
       }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-caption-start-invalid",
+      "section": "4.5, 11.7",
+      "input": "![Alt](image.png)\\\n*&#32;[^n]*\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-tab-typed-caption-start-invalid",
+      "section": "4.5, 11.7",
+      "input": "Intro.\n\n<m video>[Talk](talk.mp4)\\\n*&#9;[^n]*</m>\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

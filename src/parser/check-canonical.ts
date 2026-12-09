@@ -8,5 +8,5 @@ export function checkCanonical(source: string): CanonicalCheckResult {
   if (parsed.status !== 'ok') {
     return { status: parsed.status, diagnostics: parsed.diagnostics };
   }
-  return checkParsedCanonical(source, parsed.document);
+  return checkParsedCanonical(source, parsed.document, parsed.annotations);
 }

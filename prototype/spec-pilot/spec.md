@@ -3843,6 +3843,18 @@ recognised as task syntax on definition-list items: after the definition marker
 valid definition-list `ListItem` carries `task`. Interactivity is renderer /
 application territory.
 
+The content of a task item stands on its marker line. A task marker with
+nothing after it on that line, or with only spaces and tabs, is a syntax
+error, also when a further line of the item follows:
+
+```markanto-example
+list.task.blank-marker-line-invalid
+⟨2D 20 5B 78 5D 20 20 0A⟩
+  abc
+.
+syntax error
+```
+
 ### 9.4 List levels and indentation
 
 The canonical indentation is exactly **2 ASCII spaces per level**.

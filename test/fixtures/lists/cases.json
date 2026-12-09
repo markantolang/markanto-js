@@ -3126,6 +3126,123 @@
           ]
         }
       }
+    },
+    {
+      "id": "list.task.blank-marker-line-invalid",
+      "section": "9.3.2",
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      },
+      "repair": {
+        "line": 1,
+        "from": "[x]  ",
+        "to": "[x] Task"
+      }
+    },
+    {
+      "id": "list.task.tab-after-marker-invalid",
+      "section": "9.3.2",
+      "input": "- [ ] \t\n  abc\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "list.task.content-on-marker-line",
+      "section": "9.3.2",
+      "input": "- [x] Task\n  abc\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "- [x] Task\n  abc\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "- [x] Task\n  abc\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "task": "done",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "Task"
+                      },
+                      {
+                        "type": "softBreak"
+                      },
+                      {
+                        "type": "text",
+                        "value": "abc"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
     }
   ]
 }
