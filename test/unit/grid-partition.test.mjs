@@ -107,6 +107,11 @@ test('the reference gives no verdict on a body with a line whose owner it does n
     [['| <m |', '| - |'], 'a pipe outside the rows of a table'],
     [['`a', '--', 'b`'], 'a line begins no block of the domain'],
     [['A', '--', '==a --b== c--'], 'a line begins no block of the domain'],
+    // The two halves of a link, which nest in one paragraph where each stands twice. Then a thematic break of
+    // hyphens around a tab, which a broken list marker begins as well, at the baseline and under a list item.
+    [['[a', '[a', 'b](u)', 'b](u)', '--', 'B'], 'a line begins no block of the domain'],
+    [['-\t--', '--', 'B'], 'a line begins no block of the domain'],
+    [['- a', '  -\t--'], 'a list item holds more than text'],
   ]) {
     assert.deepEqual(partition(lines), { unknown: reason }, JSON.stringify(lines));
   }
@@ -135,8 +140,9 @@ function publishedBody(input) {
   return fencedLines[0]?.startsWith(':::') ? { body: fencedLines.slice(1), contained: lines[0] === '___' } : null;
 }
 
-// The published examples outside the reference's domain: their fault lies in inline content, which it does not read.
-const outsideModel = new Set(['grid.owner.span-cut', 'grid.owner.span-cut-by-closer']);
+// The published examples outside the reference's domain. Each holds half of a code span or of a link, which is
+// inline content that can fail or go on in another line, and which the reference does not read.
+const outsideModel = new Set(['grid.owner.label-cut', 'grid.owner.span-cut', 'grid.owner.span-cut-by-closer']);
 
 // A cross-check of the published examples, which certifies nothing about their number of faults: the repair of
 // each rejecting example is the evidence for that (1.5, docs/CONFORMANCE.md).
@@ -159,7 +165,7 @@ test('each published Grid example in the model states the body that the referenc
     const [outer] = fixture.semanticAst.children;
     assert.deepEqual(bodyOf((published.contained ? outer.children[0] : outer).children), wanted, example.id);
   }
-  assert.ok(judged >= 50, String(judged));
+  assert.ok(judged >= 49, String(judged));
 });
 
 test('the expressions of the partition reference use no dot outside a class, no group with a question mark and five escapes', () => {

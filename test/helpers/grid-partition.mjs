@@ -39,10 +39,11 @@ const isWords = text => /^[A-Za-z][A-Za-z0-9 .]*$/u.test(text);
 // a marker only when it stands alone in its slot (step 5).
 const isMarkerShape = line => /^ {0,4}([<^]|--|==)[ \t]*$/u.test(line);
 // The other spellings that are no marker (2.7.7): before a no-break space, a tab or a word, behind a backslash,
-// as a character reference, or with another second character. Then inline content that fails on no line.
+// as a character reference, or with another second character. Then inline content that is whole on its line:
+// no lines of these make a construct together, as the two halves of a link do.
 const inertSpellings = new Set([
   '^\u00a0', '--\u00a0', '^ x', '-- who', '--\twho', '\\^', '\\<', '\\--', '&#94;', '&lt;', '&#45;-', '=-', '=:',
-  '`x -- y`', '`a -- b`', '--b--', '==a==', '[a', 'b](u)',
+  '`x -- y`', '`a -- b`', '--b--', '==a==',
 ]);
 const isText = line => isWords(line) || isMarkerShape(line) || inertSpellings.has(line);
 // A line of `=` under a paragraph line is the Setext error (2.1), with at most three spaces before it.
@@ -57,8 +58,8 @@ const isRow = line => /^\|( ([A-Za-z0-9]+|-+|[<^]) \|)+$/u.test(line);
 const isHyphenRow = line => /^\|( -+ \|)+$/u.test(line);
 const cellCount = row => row.split('|').length - 2;
 // A `-` or `:` without the space of a list marker is that marker's error (9.13, 9.18.5). Two hyphens are text,
-// and three colons are a fence.
-const isBrokenMarker = line => /^ {0,3}(-([^ -]|$)|::?([^ :]|$))/u.test(line);
+// and three colons are a fence. A hyphen before a tab can begin a thematic break (2.2), which is outside the domain.
+const isBrokenMarker = line => /^ {0,3}(-([^ \t-]|$)|::?([^ :]|$))/u.test(line);
 
 const pipeOutsideTable = 'a pipe outside the rows of a table';
 
