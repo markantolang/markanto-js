@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
 import { format, parse } from '../../src/index.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
 import { inertSpellings, partition, partitionCases } from '../helpers/grid-partition.mjs';
@@ -176,20 +177,23 @@ function publishedBody(input) {
 
 // The published examples outside the reference's domain. Each holds half of a code span or of a link, which is
 // inline content that can fail or go on in another line, and which the reference does not read.
-const outsideModel = new Set(['grid.owner.label-cut', 'grid.owner.span-cut', 'grid.owner.span-cut-by-closer']);
+const outsideModel = ['grid.owner.label-cut', 'grid.owner.span-cut', 'grid.owner.span-cut-by-closer'];
 
 // A cross-check of the published examples, which certifies nothing about their number of faults: the repair of
 // each rejecting example is the evidence for that (1.5, docs/CONFORMANCE.md).
 test('each published Grid example in the model states the body that the references read, or a fault category among theirs', () => {
   const { examples, fixtures } = loadCorpus();
   let judged = 0;
+  const outside = [];
   for (const example of examples) {
     const fixture = fixtures.get(example.id);
     const published = fixture.section.split(', ').includes('2.7.7') ? publishedBody(example.input) : null;
     if (!published) continue;
     const wanted = expected(published.body);
-    assert.equal(wanted.unknown !== undefined, outsideModel.has(example.id), JSON.stringify([example.id, wanted.unknown]));
-    if (wanted.unknown) continue;
+    if (wanted.unknown) {
+      outside.push(example.id);
+      continue;
+    }
     judged += 1;
     if (!fixture.semanticAst) {
       const fault = fixture.expect.normal.diagnostics.find(diagnostic => diagnostic.severity === 'error');
@@ -199,19 +203,27 @@ test('each published Grid example in the model states the body that the referenc
     const [outer] = fixture.semanticAst.children;
     assert.deepEqual(bodyOf((published.contained ? outer.children[0] : outer).children), wanted, example.id);
   }
+  // The listed examples are the ones outside: each of them is published and has no verdict, and no other is.
+  assert.deepEqual(outside.sort(), outsideModel);
   assert.ok(judged >= 49, String(judged));
 });
 
-test('the expressions of the partition reference use no dot outside a class, no group with a question mark and four escapes', () => {
+test('each expression of the partition reference is a literal with the `u` flag, no dot outside a class, no group with a question mark and four escapes', () => {
   // This test holds these rules and claims no general equivalence of the two engines. `\s` and `\S` differ
   // between JavaScript and RE2 on U+00A0, and a dot on CR and the Unicode line separators. RE2 has no lookaround,
-  // no backreference and no `\u` escape. The escapes in use are `\t` and an escaped brace or pipe. Each
-  // expression of the reference is a literal with the `u` flag on one line.
+  // no backreference and no `\u` escape. The escapes in use are `\t` and an escaped brace or pipe. The parser of
+  // TypeScript finds every literal of the reference, whatever its flags, and no constructor builds another.
   const source = readFileSync(new URL('../helpers/grid-partition.mjs', import.meta.url), 'utf8');
   assert.ok(!source.includes('RegExp'));
-  const expressions = source.match(/\/(?:\\.|[^/\\\n])+\/u/gu);
-  assert.equal(expressions.length, 12);
+  const expressions = [];
+  const collect = node => {
+    if (node.kind === ts.SyntaxKind.RegularExpressionLiteral) expressions.push(node.getText());
+    ts.forEachChild(node, collect);
+  };
+  collect(ts.createSourceFile('grid-partition.mjs', source, ts.ScriptTarget.Latest, true));
+  assert.ok(expressions.length > 0);
   for (const expression of expressions) {
+    assert.ok(expression.endsWith('/u'), expression);
     for (const [escape] of expression.matchAll(/\\./gu)) assert.match(escape, /^\\[t{}|]$/u, expression);
     assert.doesNotMatch(expression, /\(\?/u);
     const outsideClasses = expression.replaceAll(/\\.|\[[^\]]*\]/gu, '');

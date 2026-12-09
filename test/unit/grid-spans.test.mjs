@@ -94,25 +94,20 @@ function check(slots, dividers) {
   return true;
 }
 
-test('the references go on after a fault and give the category of each one they find', () => {
-  // The other tests rest on the set of these categories, which needs the search to reach the end: a later fault
-  // can have another category. The lists are no count of a body's faults, as the last body shows.
-  const faults = lines => {
+test('the references give the set of fault categories of a body, with a later fault of another category in it', () => {
+  // The other tests rest on this set, which needs the search to go on where a later fault can have another
+  // category. It is no count: a reference may name a category once or for each fault.
+  const categories = lines => {
     const read = partition(lines);
-    return [...read.faults, ...resolve(read).faults];
+    return new Set([...read.faults, ...resolve(read).faults]);
   };
-  // An arrow in the first row, and rows of unequal width.
-  assert.deepEqual(faults(['^', '==', 'A', '--', 'B']), ['semantic', 'semantic']);
-  // Two arrows in the first row.
-  assert.deepEqual(faults(['^', '--', '^']), ['semantic', 'semantic']);
-  // An arrow in the first column and, in the same region, the cell of `A`, whose rectangle includes `C`.
-  assert.deepEqual(faults(['<', '--', 'A', '--', '<', '==', 'B', '--', '^', '--', 'C']), ['semantic', 'semantic']);
-  // An arrow under a shorter row has no slot to point at, beside the unequal widths.
-  assert.deepEqual(faults(['A', '==', 'B', '--', '^']), ['semantic', 'semantic']);
-  // An ID in a cell, an empty slot and a second divider.
-  assert.deepEqual(faults(['# h {#i}', '::', '', '::', 'b']), ['semantic', 'semantic', 'syntax']);
-  // Two broken markers in the items of one list are one entry.
-  assert.deepEqual(faults(['- i', '  :bad', '- j', '  :oops', '--', 'B']), ['syntax']);
+  // Two arrows in the first row, and two broken markers in the items of one list.
+  assert.deepEqual(categories(['^', '--', '^']), new Set(['semantic']));
+  assert.deepEqual(categories(['- i', '  :bad', '- j', '  :oops', '--', 'B']), new Set(['syntax']));
+  // An ID in a cell and an empty slot, and then a second divider.
+  assert.deepEqual(categories(['# h {#i}', '::', '', '::', 'b']), new Set(['semantic', 'syntax']));
+  // A broken marker, which the partition finds, and then an arrow in the first row, which the spans find.
+  assert.deepEqual(categories(['-:', '--', '^']), new Set(['semantic', 'syntax']));
 });
 
 // Every assignment of the given slots to rows of these widths.
