@@ -5691,6 +5691,363 @@
         ],
         "footnotes": []
       }
+    },
+    {
+      "id": "grid.cell.table-escaped-pipe",
+      "section": "2.7.7, 12.3.1, 12.3.2",
+      "rules": [
+        "12.3.1/step-5/for-each-further-line",
+        "12.3.2/step-2/cut-at-each-exposed"
+      ],
+      "input": ":::\n| a\\|b |\n| - |\n--\nB\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\n| a\\|b |\n| --- |\n--\nB\n:::\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "table",
+                            "alignments": [
+                              "default"
+                            ],
+                            "head": {
+                              "type": "tableRow",
+                              "cells": [
+                                {
+                                  "type": "tableCell",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "a|b"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "body": []
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "The escaped pipe is content of the one header cell, so the row of one hyphen cell confirms a table of one column. The separator after it ends the table with its slot."
+    },
+    {
+      "id": "grid.owner.item-code-fence",
+      "section": "2.4, 2.7.7, 9.8",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
+      "input": ":::\n- i\n\n  ~~~\n  ::\n  ~~~\n--\nB\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\n- i\n\n  ```\n  ::\n  ```\n--\nB\n:::\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "list",
+                            "kind": "unordered",
+                            "items": [
+                              {
+                                "type": "listItem",
+                                "children": [
+                                  {
+                                    "type": "paragraph",
+                                    "children": [
+                                      {
+                                        "type": "text",
+                                        "value": "i"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "codeBlock",
+                                    "value": "::"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "The indentation gives the three lines to the list item, where a tilde fence holds the divider-shaped line as code."
+    },
+    {
+      "id": "grid.owner.item-comment",
+      "section": "2.4.1, 2.7.7, 9.8",
+      "rules": [
+        "2.7.7/step-1/find-the-owner-of"
+      ],
+      "input": ":::\n- i\n\n  <!--\n  ::\n  -->\n--\nB\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\n- i\n\n  <!--\n  ::\n  -->\n--\nB\n:::\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": ":::\n- i\n\n  <!--\n  ::\n  -->\n--\nB\n:::\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "list",
+                            "kind": "unordered",
+                            "items": [
+                              {
+                                "type": "listItem",
+                                "children": [
+                                  {
+                                    "type": "paragraph",
+                                    "children": [
+                                      {
+                                        "type": "text",
+                                        "value": "i"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "commentBlock",
+                                    "value": "\n::\n"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "As grid.owner.item-code-fence, with a comment in the list item."
+    },
+    {
+      "id": "grid.cell.table-unconfirmed",
+      "section": "2.7.7, 12.3.1",
+      "rules": [
+        "12.3.1/step-3/inspect-only-the-next",
+        "12.3.1/step-4/if-either-line-fails"
+      ],
+      "input": ":::\n| a |\n| : |\n--\nB\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\n| a |\n| : |\n--\nB\n:::\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": ":::\n| a |\n| : |\n--\nB\n:::\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "| a |"
+                              },
+                              {
+                                "type": "softBreak"
+                              },
+                              {
+                                "type": "text",
+                                "value": "| : |"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "A separator cell needs a hyphen, so the second line confirms no table and both lines are one paragraph."
     }
   ]
 }
