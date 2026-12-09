@@ -51,8 +51,8 @@ const isWords = text => /^[A-Za-z][A-Za-z0-9 .]*$/u.test(text);
 const isMarkerShape = line => /^ {0,4}([<^]|--|==)[ \t]*$/u.test(line);
 // The other spellings that are no marker (2.7.7): before a no-break space, a tab or a word, behind a backslash,
 // as a character reference, or with another second character. Then inline content that is whole on its line:
-// no lines of these make a construct together, as the two halves of a link do.
-const inertSpellings = new Set([
+// no lines of these make a construct together, as the two halves of a link do. A test puts them together.
+export const inertSpellings = new Set([
   '^\u00a0', '--\u00a0', '^ x', '-- who', '--\twho', '\\^', '\\<', '\\--', '&#94;', '&lt;', '&#45;-', '=-', '=:',
   '`x -- y`', '`a -- b`', '--b--', '==a==',
 ]);

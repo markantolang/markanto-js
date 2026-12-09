@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { format, parse } from '../../src/index.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
-import { partition, partitionCases } from '../helpers/grid-partition.mjs';
+import { inertSpellings, partition, partitionCases } from '../helpers/grid-partition.mjs';
 import { resolve } from '../helpers/grid-spans.mjs';
 
 const frames = [
@@ -82,6 +82,28 @@ for (const frame of frames) {
     assert.deepEqual({ judged, outside: outside.length }, { judged: 50_109, outside: 0 }, JSON.stringify(outside.slice(0, 3)));
   });
 }
+
+// One line of each text form that the reference admits: words, the shape of a marker at each indentation and
+// before a blank, and the listed spellings.
+const markerShapes = [0, 1, 2, 3, 4].flatMap(spaces => ['^', '<', '--', '=='].map(marker => ' '.repeat(spaces) + marker));
+const textForms = ['a', ...markerShapes, '^ ', '<\t', ...inertSpellings];
+// Where text lines stand together: in a paragraph, in a Grid cell and under a list item.
+const places = [lines => lines, lines => [...lines, '--', 'B'], lines => ['- i', ...lines.map(line => '  ' + line)]];
+
+test('parser and reference agree on every ordered pair of text forms in a paragraph, a Grid cell and a list item, wherever the reference gives a verdict', () => {
+  // The reference admits a text line by its own form, and its verdict is on the assembled body. A pair stands in
+  // sequence, where one line can open what the other closes, and doubled, where such a construct stands in
+  // itself: the two halves of a link are one link in sequence, and doubled a nested link, which is a fault.
+  let composed = 0;
+  let judged = 0;
+  for (const first of textForms) for (const second of textForms) {
+    for (const lines of [[first, second], [first, first, second, second]]) for (const place of places) {
+      if (check(place(lines), frames[0])) judged += 1;
+      composed += 1;
+    }
+  }
+  assert.deepEqual({ composed, judged }, { composed: 9_600, judged: 6_418 });
+});
 
 test('the reference gives no verdict on a body with a line whose owner it does not model', () => {
   for (const [lines, reason] of [
