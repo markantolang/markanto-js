@@ -2363,6 +2363,264 @@
       }
     },
     {
+      "id": "position.container.id-after-fence",
+      "section": "2.7, 5.1, 7.9",
+      "rules": [
+        "7.9/rule-6/container",
+        "7.9/rule-18/id-suffix"
+      ],
+      "input": ":::\nText\n:::\n{#c1}\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\nText\n:::\n{#c1}\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": ":::\nText\n:::\n{#c1}\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "containerType": null,
+            "title": null,
+            "form": "fenced",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Text"
+                  }
+                ]
+              }
+            ],
+            "id": "c1"
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 5,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 6
+          }
+        },
+        "/children/0/children/0": {
+          "start": {
+            "line": 2,
+            "column": 1
+          },
+          "end": {
+            "line": 2,
+            "column": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "position.grid.continuation-trailing-space",
+      "section": "2.7.7, 7.9",
+      "rules": [
+        "7.9/rule-14/grid",
+        "7.9/rule-15/grid-row",
+        "7.9/rule-16/grid-cell"
+      ],
+      "input": ":::\nA\n--\nB\n==\nC\n--\n^  \n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\nA\n--\nB\n==\nC\n--\n^\n:::\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "containerType": null,
+            "title": null,
+            "form": "fenced",
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "rowSpan": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "C"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 10,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 9,
+            "column": 4
+          }
+        },
+        "/children/0/children/0": {
+          "start": {
+            "line": 2,
+            "column": 1
+          },
+          "end": {
+            "line": 8,
+            "column": 4
+          }
+        },
+        "/children/0/children/0/rows/0": {
+          "start": {
+            "line": 2,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 2
+          }
+        },
+        "/children/0/children/0/rows/0/cells/0": {
+          "start": {
+            "line": 2,
+            "column": 1
+          },
+          "end": {
+            "line": 2,
+            "column": 2
+          }
+        },
+        "/children/0/children/0/rows/0/cells/1": {
+          "start": {
+            "line": 4,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 2
+          }
+        },
+        "/children/0/children/0/rows/1": {
+          "start": {
+            "line": 6,
+            "column": 1
+          },
+          "end": {
+            "line": 8,
+            "column": 4
+          }
+        },
+        "/children/0/children/0/rows/1/cells/0": {
+          "start": {
+            "line": 6,
+            "column": 1
+          },
+          "end": {
+            "line": 6,
+            "column": 2
+          }
+        }
+      }
+    },
+    {
       "id": "position.block.start-paragraph",
       "section": "2.2, 7.4, 7.9",
       "rules": [
