@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { format, parse } from '../../src/index.ts';
+import { format, parse, validate } from '../../src/index.ts';
 
 function firstCategory(source: string): string | undefined {
   const result = parse(source);
@@ -110,4 +110,64 @@ test('unused footnotes sharing a prefix keep byte order in both definitions and 
   const expected = [...ids].sort();
   assert.deepEqual(result.document.footnotes.map(note => note.identifier), expected);
   assert.deepEqual(result.diagnostics.map(d => d.message), expected.map(id => `unused footnote definition [^${id}]`));
+});
+
+const definition = '\n\n[^n]: Note.\n';
+
+test('a space or tab written as a character reference before a reference is a semantic error in both modes', () => {
+  const blanks = ['&#32;', '&#x20;', '&#X20;', '&#032;', '&#9;', '&#x9;', '&Tab;', '&#32; ', ' &#32;', '&#32;\t', '&nbsp;&#9;'];
+  const contexts: readonly (readonly [string, (blank: string) => string])[] = [
+    ['paragraph', blank => `Text${blank}[^n]`],
+    ['heading', blank => `# Title${blank}[^n]`],
+    ['table cell', blank => `| Cell${blank}[^n] |\n| --- |`],
+    ['list item', blank => `- Item${blank}[^n]`],
+    ['definition', blank => `Term\n: Detail${blank}[^n]`],
+    ['quote', blank => `> Quote${blank}[^n]`],
+    ['attribution', blank => `> Quote\n-- Author${blank}[^n]`],
+    ['start of an attribution', blank => `> Quote\n-- ${blank}[^n]`],
+    ['caption', blank => `![Alt](image.png)\\\nCaption${blank}[^n]`],
+    ['container', blank => `::: Box\nText${blank}[^n]\n:::`],
+    ['Grid cell', blank => `:::\nA${blank}[^n]\n--\nB\n:::`],
+    ['emphasis', blank => `Text *a${blank}[^n]* more`],
+    ['start of an emphasis', blank => `Text <i>${blank}[^n]</i> more`],
+    ['strong emphasis', blank => `Text **a${blank}[^n]** more`],
+    ['mark', blank => `Text ==a${blank}[^n]== more`],
+    ['metadata span', blank => `Text <m data-a="b">a${blank}[^n]</m> more`],
+    ['after a code span', blank => `Text \`a\`${blank}[^n]`],
+    ['after another reference', blank => `Text[^n]${blank}[^n]`],
+    ['after an unclosed delimiter', blank => `Text *${blank}[^n]`],
+  ];
+  for (const [name, write] of contexts) {
+    for (const blank of blanks) {
+      const source = write(blank) + definition;
+      for (const strict of [false, true]) {
+        const result = parse(source, { strict });
+        assert.equal(result.status, 'invalid', `${name}: ${JSON.stringify(source)}`);
+        assert.deepEqual(result.diagnostics.map(({ category, severity, range }) => [category, severity, range !== undefined]),
+          [['semantic', 'error', true]], `${name}: ${JSON.stringify(source)}`);
+        assert.match(result.diagnostics[0]!.message!, /character reference before a footnote reference/u);
+      }
+      // Without the character reference the same source is accepted.
+      assert.equal(parse(write('') + definition).status, 'ok', name);
+    }
+  }
+});
+
+test('before a reference, other whitespace is content and an edge drops what a character reference wrote', () => {
+  for (const [source, first] of [
+    ['Text&nbsp;[^n]', { type: 'paragraph', children: [{ type: 'text', value: 'Text ' }, { type: 'footnoteReference', identifier: 'n' }] }],
+    ['Text&#32;&#160;[^n]', { type: 'paragraph', children: [{ type: 'text', value: 'Text  ' }, { type: 'footnoteReference', identifier: 'n' }] }],
+    ['Text&amp;#32;[^n]', { type: 'paragraph', children: [{ type: 'text', value: 'Text&#32;' }, { type: 'footnoteReference', identifier: 'n' }] }],
+    ['&#32;[^n]', { type: 'paragraph', children: [{ type: 'footnoteReference', identifier: 'n' }] }],
+    ['&nbsp;&Tab;[^n]', { type: 'paragraph', children: [{ type: 'footnoteReference', identifier: 'n' }] }],
+    ['# &#9;[^n]', { type: 'heading', level: 1, children: [{ type: 'footnoteReference', identifier: 'n' }] }],
+    ['Text\n&#32;[^n]', { type: 'paragraph', children: [{ type: 'text', value: 'Text' }, { type: 'softBreak' }, { type: 'footnoteReference', identifier: 'n' }] }],
+  ] as const) {
+    const result = parse(source + definition);
+    assert.equal(result.status, 'ok', source);
+    if (result.status !== 'ok') continue;
+    assert.deepEqual(result.document.children[0], first, source);
+    assert.equal(validate(result.document).status, 'ok', source);
+    assert.equal(format(result.document).status, 'ok', source);
+  }
 });

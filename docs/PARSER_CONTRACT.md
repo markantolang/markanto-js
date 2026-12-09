@@ -244,11 +244,8 @@ is exactly **one** diagnostic list per operation — the one on the result.
 
 `Diagnostic.range`, when present, is a `Span` (mandatory `line`/`column`/
 `offset`) in the `ParseResult.offsetUnit` coordinate space — the same public
-raw space as the sidecar. A `syntax` or `semantic` error that `parse` reports
-while it reads the source has one, and §7.9 fixes the line and column of its
-start. One error falls short of §7.9: when strict mode reads a document that
-the formatter cannot write, such as `"x&#32;[^n]\n\n[^n]: y\n"`, it passes on
-the formatter's `semantic` error, which has no range. `Diagnostic` lives in
+raw space as the sidecar. Every `syntax` and `semantic` error of `parse` has
+one, and §7.9 fixes the line and column of its start. `Diagnostic` lives in
 `src/diagnostics.ts`, not `src/ast.ts`.
 
 ## The sidecar: read-only view vs. builder

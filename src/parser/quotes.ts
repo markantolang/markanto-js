@@ -4,6 +4,7 @@ import type { LineCursor, PhysicalLine } from '../source/index.ts';
 import { frameLimitExceeded, onlyAsciiBlank, sequenceScope, type BlockFrame, type BlockResult, type BlockState } from './blocks.ts';
 import { listsJoin } from './lists.ts';
 import { parseInline } from './inline/scanner.ts';
+import { BLANK_BEFORE_REFERENCE, blankBeforeReference } from './inline/text-edges.ts';
 import { lineStart, type LineScope, type LineStart } from './line-start.ts';
 
 export interface QuotePrefix { readonly depth: number; readonly contentStart: number; readonly empty: boolean }
@@ -107,6 +108,10 @@ export function* recognizeQuote(lines: LineCursor, state: BlockState, outerDepth
     const parsed = parseInline(text, start.contentStart, postfix.contentEnd, annotations, { onAdvisory }, state.inlineWork);
     if (parsed.status === 'error' || parsed.nodes.length === 0 || parsed.nodes.some((node) => node.type === 'softBreak' || node.type === 'hardBreak')) {
       lines.advance(); return error(parsed.status === 'error' ? parsed.message : 'invalid quote attribution', opener.start, postfix.contentEnd, parsed.status === 'error' ? parsed.category ?? 'syntax' : 'semantic');
+    }
+    // An attribution keeps the whitespace at its start (§3.17), so the scanner left this edge to it.
+    if (blankBeforeReference(parsed.nodes[0], parsed.nodes[1])) {
+      lines.advance(); return error(BLANK_BEFORE_REFERENCE, opener.start, postfix.contentEnd, 'semantic');
     }
     attribution = parsed.nodes as InlineWithoutBreak[]; nodeCount += parsed.nodeCount; regionEnd = postfix.contentEnd; lines.advance();
   } else if (postfix !== null && start !== null) {

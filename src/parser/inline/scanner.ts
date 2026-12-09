@@ -11,7 +11,7 @@ import { InternalRangeError } from '../../shared/internal-range-error.ts';
 import { InlineTables } from './boundaries.ts';
 import { passOf, type InlineClosers, type Sequence } from './brackets.ts';
 import { at, isInlineStart, ordinaryEnd, literalDelimiterEscape, delimiterAt, canOpen, canClose, escapable } from './tokens.ts';
-import { trimText } from './text-edges.ts';
+import { BLANK_BEFORE_REFERENCE, blankBeforeReference, skipLeadingWhitespace, trimText } from './text-edges.ts';
 import { scanEntity } from './entities.ts';
 import { asciiAlnum, isAsciiBlankCode, characterClass, codePointAt, codePointBefore, isUnicodeWhitespace } from './unicode.ts';
 
@@ -362,6 +362,12 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
                 annotations.set(previous, span.start, triviaStart);
               }
             }
+            // A space or tab that is left came from a character reference. It is content, and no surface keeps it
+            // there (§11.7). Whitespace alone at the start of the run is an edge, which the run's reader drops or
+            // refuses.
+            const edge = parents.length === 0 && frames.length === 1 && nodes.length === 1
+              && skipLeadingWhitespace(previous.value, 0, previous.value.length, work) === previous.value.length;
+            if (!edge && blankBeforeReference(previous, found.node)) return { ...error(BLANK_BEFORE_REFERENCE), category: 'semantic' };
           }
         }
         append(found.node, cursor, found.end);

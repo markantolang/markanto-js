@@ -23,6 +23,16 @@ of `"\nA\n"`, and now it has that of `A`. An editor that replaces a cell by
 its range now leaves those blank lines in place. Canonical documents have no
 such blank lines, so their ranges do not change.
 
+A space or tab written as a character reference directly before a footnote
+reference is a `semantic` error in both modes: `x&#32;[^n]`, and the same
+with `&#x20;`, `&#9;` or `&Tab;`, in a paragraph, a heading, a table cell, an
+attribution or inside any inline span. Before, normal mode accepted it and
+returned a tree that `validate` and `format` refused, and strict mode
+reported an error without a range. Remove the character reference: source
+whitespace before a reference is discarded anyway (§11.7). The same
+reference at the start of a paragraph, a heading or a cell stays accepted,
+because those drop whitespace at their edges.
+
 A pipe-bearing block opener, including a document footnote definition or a
 standalone resource, ends an open table. Malformed openers and apparent
 header/separator pairs in the body keep their data-row reading. The formatter

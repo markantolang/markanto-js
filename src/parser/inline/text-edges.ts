@@ -1,7 +1,18 @@
 import type { Inline, Text } from '../../ast.ts';
 import type { InlineWork } from './work.ts';
 import type { InlineText } from './text.ts';
-import { isUnicodeWhitespace } from './unicode.ts';
+import { isAsciiBlankCode, isUnicodeWhitespace } from './unicode.ts';
+
+export const BLANK_BEFORE_REFERENCE = 'space or tab written as a character reference before a footnote reference — remove the character reference';
+
+/**
+ * Whether `node` is a footnote reference directly after a Text that ends in a space or tab. A reader discards such
+ * whitespace of the source (§11.7), so no surface writes this sequence and it is not a valid semantic AST.
+ */
+export function blankBeforeReference(before: Inline | undefined, node: Inline | undefined): boolean {
+  return node?.type === 'footnoteReference' && before?.type === 'text'
+    && isAsciiBlankCode(before.value.charCodeAt(before.value.length - 1));
+}
 
 export function skipLeadingWhitespace(text: string, start: number, end: number, work: InlineWork): number {
   let cursor = start;

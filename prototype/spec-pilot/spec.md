@@ -5315,10 +5315,23 @@ It was created by Michael Kortstiege[^mko].
   `sentence. [^1]`. In normal mode, ASCII whitespace immediately before a
   footnote reference is tolerated source trivia and is discarded before the
   semantic AST is built; both spellings therefore produce the same AST.
+  A space or tab written as a character reference is content, and no surface
+  keeps it there: a `Text` that ends in a space or tab directly before a
+  `FootnoteReference` is not a valid semantic AST, and a source that would
+  give one is a **semantic error** in both modes.
 - Definitions at the end of the document — order:
   1. Referenced definitions: in order of their first reference in the text
   2. Unreferenced definitions: ascending lexicographic order by Unicode scalar value of the identifier. Because identifiers are ASCII-only this is exactly ASCII byte order; they remain at the end and produce a validator warning.
 - Exactly one space after the colon in the definition.
+
+```markanto-example
+footnotes.reference.character-reference-space-invalid
+Text.&#32;[^note]
+
+[^note]: Note.
+.
+semantic error
+```
 
 `Document.footnotes` is itself in this canonical order. A differently ordered
 array is not a valid semantic AST; the formatter does not reorder or repair it,

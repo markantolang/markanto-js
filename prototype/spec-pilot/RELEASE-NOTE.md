@@ -10,6 +10,10 @@
   A lone pipe supplies zero cells and ends an open table.
 - Markanto input is UTF-8. Both modes report `syntax`/`error` for
   ill-formed bytes, including an encoded surrogate (7.4).
+- A space or tab written as a character reference directly before a
+  footnote reference, as in `Text.&#32;[^note]`, is a `semantic` error in
+  both modes (11.7). The reference implementation of 0.3.2 accepted it in
+  normal mode and gave a tree that has no canonical form.
 - Blank lines around a Grid continuation marker do not count. A slot whose
   only non-blank line is a lone `^` or `<` is a continuation slot, whatever
   blank lines stand before or after that line within the slot (2.7.7,

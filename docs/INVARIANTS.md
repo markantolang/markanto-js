@@ -78,7 +78,9 @@ format(parse(S).document).source == S
 - literal delimiter-looking `Text` is valid; the formatter escapes any
   flanking `*`, `_`, `~~`, `--`, `++`, or `==` opener needed to keep it literal
 - spaces and tabs tolerated immediately before a footnote reference are source
-  trivia. A Text node ending in either directly before a reference is invalid
+  trivia. A Text node ending in either directly before a reference is invalid,
+  and `parse` reports a `semantic` error for a source that would give one: a
+  character reference such as `&#32;` or `&Tab;` wrote the space or tab
 - `CommentBlock.value` contains no literal `-->`
 - `InlineMath.value` is non-empty, contains no LF, and contains no literal
   closing sequence `` `$ ``

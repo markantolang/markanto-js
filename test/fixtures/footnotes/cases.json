@@ -1844,6 +1844,335 @@
           }
         ]
       }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-invalid",
+      "section": "11.7",
+      "expect": {
+        "normal": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      },
+      "repair": {
+        "line": 1,
+        "from": "&#32;",
+        "to": ""
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-tab-heading-invalid",
+      "section": "11.7",
+      "input": "Intro.\n\n# Title&#9;[^n]\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-cell-invalid",
+      "section": "11.7",
+      "input": "Intro.\n\n| A&#x20;[^n] |\n| --- |\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.named-tab-attribution-invalid",
+      "section": "3.17, 11.7",
+      "input": "> Quote.\n-- Author&Tab;[^n]\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-attribution-start-invalid",
+      "section": "3.17, 11.7",
+      "input": "> Quote.\n-- &#32;[^n]\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-emphasis-invalid",
+      "section": "11.7",
+      "input": "Text *&#32;[^n]* more.\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-before-trivia-invalid",
+      "section": "11.7",
+      "input": "Text.&#32; [^n]\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "footnotes.reference.no-break-space-valid",
+      "section": "11.7",
+      "input": "Text.&nbsp;[^n]\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "Text. [^n]\n\n[^n]: Note.\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Text. "
+              },
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "Note."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "footnotes.reference.character-reference-space-paragraph-start-valid",
+      "section": "11.7",
+      "input": "&#32;[^n]\n\n[^n]: Note.\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "[^n]\n\n[^n]: Note.\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "footnoteReference",
+                "identifier": "n"
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          {
+            "type": "footnoteDefinition",
+            "identifier": "n",
+            "children": [
+              {
+                "type": "text",
+                "value": "Note."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

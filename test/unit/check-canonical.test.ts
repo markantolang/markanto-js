@@ -54,28 +54,17 @@ test('all canonical corpus targets are classified canonical', () => {
   assert.ok(checked > 250, `expected all normally valid corpus cases, got ${checked}`);
 });
 
-test('canonical checking reports the same failed reading as formatting', () => {
-  for (const [source, reason] of [
-    ['x&#32;[^n]\n\n[^n]: y\n', /invalid inline sequence/u],
-  ] as const) {
-    const read = parse(source);
-    assert.equal(read.status, 'ok');
-    const written = format(read.document);
-    assert.equal(written.status, 'invalid');
-    assert.match(written.diagnostics.find(d => d.severity === 'error')!.message!, reason);
-    const checked = parse(source, { readBack: true, errorRecovery: true });
-    assert.equal(checked.status, 'invalid');
-    const error = checked.recovery?.children[0];
-    assert.ok(error?.type === 'errorBlock');
-    assert.match(error.reason, /source has no canonical form/u);
-    assert.match(error.reason, reason);
-    assert.equal(error.rawContent, source);
-    assert.equal(checked.annotations?.forNode(error)?.range.end.offset, source.length);
-    assert.deepEqual(checkCanonical(source), written);
-    assert.deepEqual(parse(source, { strict: true }).diagnostics, written.diagnostics);
-    // The formatter knows no source, so this error has no range: short of §7.9 (docs/PARSER_CONTRACT.md).
-    assert.deepEqual(written.diagnostics.map(({ category, severity, range }) => [category, severity, range]), [['semantic', 'error', undefined]]);
+test('a source whose tree could not be written is refused by every reader, with a range', () => {
+  // A space written as a character reference is content before the footnote reference (§11.7).
+  const source = 'x&#32;[^n]\n\n[^n]: y\n';
+  const read = parse(source);
+  assert.equal(read.status, 'invalid');
+  assert.deepEqual(read.diagnostics.map(({ category, severity, range }) => [category, severity, range?.start.line, range?.start.column]),
+    [['semantic', 'error', 1, 1]]);
+  for (const options of [{ strict: true }, { readBack: true }, { strict: true, readBack: true }]) {
+    assert.deepEqual(parse(source, options), read);
   }
+  assert.deepEqual(checkCanonical(source), { status: 'invalid', diagnostics: read.diagnostics });
 });
 
 test('readBack accepts a tolerated spelling with its original annotations and advisories', () => {
