@@ -94,20 +94,38 @@ function check(slots, dividers) {
   return true;
 }
 
-test('the references give the set of fault categories of a body, with a later fault of another category in it', () => {
-  // The other tests rest on this set, which needs the search to go on where a later fault can have another
-  // category. It is no count: a reference may name a category once or for each fault.
+test('the references give exactly the fault categories of a body, for each kind of fault alone and for faults of both categories', () => {
+  // The other tests require each error of the parser to have one of these categories, so that a category too many
+  // passes them. Here each kind of fault stands alone and has its one category. Where a later fault can have the
+  // other category, the search goes on. The set is no count: a reference may name a category once or for each
+  // fault.
   const categories = lines => {
     const read = partition(lines);
-    return new Set([...read.faults, ...resolve(read).faults]);
+    return new Set([...read.faults, ...(read.rows ? resolve(read).faults : [])]);
   };
-  // Two arrows in the first row, and two broken markers in the items of one list.
-  assert.deepEqual(categories(['^', '--', '^']), new Set(['semantic']));
-  assert.deepEqual(categories(['- i', '  :bad', '- j', '  :oops', '--', 'B']), new Set(['syntax']));
-  // An ID in a cell and an empty slot, and then a second divider.
-  assert.deepEqual(categories(['# h {#i}', '::', '', '::', 'b']), new Set(['semantic', 'syntax']));
-  // A broken marker, which the partition finds, and then an arrow in the first row, which the spans find.
-  assert.deepEqual(categories(['-:', '--', '^']), new Set(['semantic', 'syntax']));
+  for (const [lines, expected] of [
+    // In the spans: rows of unequal width, an anchor whose slots leave a gap in its rectangle, and two arrows with
+    // no slot to point at.
+    [['A', '==', 'B', '--', 'C'], ['semantic']],
+    [['A', '--', '<', '==', '^', '--', 'B'], ['semantic']],
+    [['^', '--', '^'], ['semantic']],
+    // In the partition of a Grid: an empty slot, an ID, and a second divider.
+    [['A', '--', ''], ['semantic']],
+    [['# h {#i}', '--', 'B'], ['semantic']],
+    [['A', '::', 'B', '::', 'C'], ['syntax']],
+    // In a block: a broken marker at the baseline and in two items of one list, an underline, a table row of
+    // another width, and a literal without its closing line. In an ordinary body: an ID line that follows no block.
+    [['-:', '--', 'B'], ['syntax']],
+    [['- i', '  :bad', '- j', '  :oops', '--', 'B'], ['syntax']],
+    [['a', ' ==', '--', 'B'], ['syntax']],
+    [['| A |', '| - | - |', '--', 'B'], ['syntax']],
+    [['A', '--', '```'], ['syntax']],
+    [['a', '', '{#i}'], ['syntax']],
+    // An ID in a cell and an empty slot, and then a second divider. A broken marker, which the partition finds,
+    // and then an arrow in the first row, which the spans find.
+    [['# h {#i}', '::', '', '::', 'b'], ['semantic', 'syntax']],
+    [['-:', '--', '^'], ['semantic', 'syntax']],
+  ]) assert.deepEqual(categories(lines), new Set(expected), JSON.stringify(lines));
 });
 
 // Every assignment of the given slots to rows of these widths.
