@@ -3454,6 +3454,10 @@ position.block.fences
 code
 ```
 
+```math
+x^2
+```
+
 <!--
 note
 -->
