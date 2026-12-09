@@ -9,7 +9,11 @@ import { lineStart, type LineScope } from './line-start.ts';
 const TASK_PREFIX_LENGTH = 4;
 
 export interface ListMarker {
-  readonly punctuation: number; readonly indent: number; readonly kind: ListKind; readonly contentStart: number;
+  readonly punctuation: number; readonly indent: number; readonly kind: ListKind;
+  /** Where the first content line starts: after the marker, a task marker and all the spaces that follow them. */
+  readonly contentStart: number;
+  /** The column after the list marker and its spaces. A task marker does not move it (§9.4). */
+  readonly contentColumn: number;
   readonly number?: number; readonly task?: 'open' | 'done';
 }
 /** A marker at a line start, or the error of a malformed one: either way the line is a list's, not a paragraph's. */
@@ -74,9 +78,8 @@ function scanMarkerAt(text: string, line: PhysicalLine, markerStart: number, wor
   const punctuation = cursor - 1;
   if (text.charCodeAt(cursor) !== 0x20) return missingSpace(text, line, punctuation);
   // more than one space is read as one (§9.3); the content column lies after all of them (§9.4)
-  const spacesStart = cursor;
-  while (cursor < line.contentEnd && text.charCodeAt(cursor) === 0x20) cursor += 1;
-  work?.step(cursor - spacesStart);
+  cursor = afterSpaces(text, cursor, line.contentEnd, work);
+  const contentColumn = cursor - line.start;
   if (cursor >= line.contentEnd || text.charCodeAt(cursor) === 0x09 && onlyAsciiBlank(text, cursor, line.contentEnd, work)) {
     return { error: kind === 'definition' ? 'invalid definition marker spacing' : 'empty list item', punctuation };
   }
@@ -87,9 +90,17 @@ function scanMarkerAt(text: string, line: PhysicalLine, markerStart: number, wor
     if (text.charCodeAt(cursor + 3) !== 0x20 || onlyAsciiBlank(text, cursor + TASK_PREFIX_LENGTH, line.contentEnd, work)) {
       return { error: 'task marker requires one space and content', punctuation };
     }
-    cursor += TASK_PREFIX_LENGTH;
+    // More than one space is read as one here too (§9.3.2): the first content line is classified where it starts.
+    cursor = afterSpaces(text, cursor + TASK_PREFIX_LENGTH, line.contentEnd, work);
   }
-  return { punctuation, indent, kind, contentStart: cursor, ...(number === undefined ? {} : { number }), ...(task === undefined ? {} : { task }) };
+  return { punctuation, indent, kind, contentStart: cursor, contentColumn, ...(number === undefined ? {} : { number }), ...(task === undefined ? {} : { task }) };
+}
+
+function afterSpaces(text: string, start: number, end: number, work?: InlineWork): number {
+  let cursor = start;
+  while (cursor < end && text.charCodeAt(cursor) === 0x20) cursor += 1;
+  work?.step(cursor - start);
+  return cursor;
 }
 
 function missingSpace(text: string, line: PhysicalLine, punctuation: number): ScannedMarker {
@@ -101,7 +112,7 @@ function missingSpace(text: string, line: PhysicalLine, punctuation: number): Sc
 /** Project the next line of an open item at its logical baseline (§9.4, §9.6, §9.8).
  * The child reader asks for literal lines only after it has taken a literal opener. */
 function itemPrefix(text: string, first: PhysicalLine, marker: ListMarker, outer: LineScope): PrefixedLine {
-  const contentColumn = marker.contentStart - first.start - (marker.task === undefined ? 0 : TASK_PREFIX_LENGTH);
+  const { contentColumn } = marker;
   // The first nested marker can move the continuation base. Later nested markers can
   // stand on a different column. Keep both columns until the nested item ends (§9.8).
   interface Columns { base: number; nested: number | null; sawNested: boolean }

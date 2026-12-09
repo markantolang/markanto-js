@@ -102,7 +102,13 @@ canonical item, as before.
 Sections 9.3 and 9.3.2 now state a tolerance that normal mode already had:
 two or more spaces after a task marker are read as one, as after a list
 marker. The formatter writes one, and strict mode reports more than one as
-`noncanonical`. In `"- [x]  a"` the paragraph starts at column 8.
+`noncanonical`. In `"- [x]  a"` the paragraph starts at column 8. All of
+these spaces are consumed before the first content line is classified:
+`"- [x]  > q"` is the `syntax` error that `"- [x] > q"` is, and
+`"- [x]  {#i}"` the `semantic` error that `"- [x] {#i}"` is. Before, normal
+mode accepted both as literal text and wrote `- [x] \> q` and
+`- [x] \{#i}`. The continuation column of an item stays anchored to its
+list marker (§9.4).
 
 In strict mode, with `readBack` and from `checkCanonical`, an error for a
 tree without a canonical spelling has the range of the block that owns the

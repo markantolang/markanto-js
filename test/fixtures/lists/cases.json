@@ -3330,6 +3330,138 @@
           }
         }
       }
+    },
+    {
+      "id": "list.task.quote-on-marker-line-invalid",
+      "section": "9.3, 9.3.2",
+      "input": "- [x] > q\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "list.task.multi-space.quote-on-marker-line-invalid",
+      "section": "9.3, 9.3.2",
+      "input": "- [x]  > q\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "list.task.block-id-on-marker-line-invalid",
+      "section": "9.3, 9.3.2",
+      "input": "- [x] {#i}\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "list.task.multi-space.block-id-on-marker-line-invalid",
+      "section": "9.3, 9.3.2",
+      "input": "- [x]  {#i}\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

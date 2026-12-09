@@ -276,3 +276,23 @@ test('a task marker takes its content from its own line, as a list marker does (
   assert.deepEqual(read.document.children, [{ type: 'list', kind: 'unordered', items: [{ type: 'listItem', task: 'done',
     children: [{ type: 'paragraph', children: [{ type: 'text', value: 'a' }, { type: 'softBreak' }, { type: 'text', value: 'abc' }] }] }] }]);
 });
+
+test('the spaces after a task marker are consumed before the first content line is classified (§9.3.2)', () => {
+  // One space or more: the same block opener after them gives the same error, as after a list marker (§9.3).
+  const told = (source: string) => parse(source).diagnostics.map(({ category, message, range }) =>
+    [category, message, range?.start.line, range?.start.column]);
+  for (const opener of ['> q', '{#i}', '- b', '# h', '~~~']) {
+    const one = told(`- [x] ${opener}\n`);
+    assert.equal(one.length, 1, opener);
+    assert.notEqual(one[0]![0], 'advisory', opener);
+    for (const marker of ['- [x]  ', '- [x]    ', '1. [ ]  ']) assert.deepEqual(told(`${marker}${opener}\n`), one, marker + opener);
+    assert.deepEqual(told(`-  ${opener}\n`), one, opener);
+  }
+  // The continuation column stays anchored to the list marker (§9.4): three under `1. `, and no column under the
+  // content after the task marker.
+  for (const spaces of [' ', '  ']) {
+    assert.equal(parse(`1. [x]${spaces}a\n   - b\n`).status, 'ok', spaces);
+    const under = ' '.repeat(`1. [x]${spaces}`.length);
+    assert.match(parse(`1. [x]${spaces}a\n${under}- b\n`).diagnostics[0]?.message ?? '', /^nested list marker indented/u, spaces);
+  }
+});

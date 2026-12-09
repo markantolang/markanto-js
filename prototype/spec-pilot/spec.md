@@ -3873,7 +3873,9 @@ Immediately after a valid list marker there may be a task marker:
 space and non-empty inline content. Normal mode accepts two or more ASCII
 spaces after the task marker, as it does after a list marker (9.3); the
 formatter writes exactly one, and strict mode rejects more than one as
-noncanonical. The task status is an optional property of the
+noncanonical. The first content line is classified after all of these
+spaces, as it is after the spaces of a list marker: `- [x]  > q` is the
+syntax error that `- [x] > q` is. The task status is an optional property of the
 `ListItem`, not a list type of its own; mixed normal and task items are
 permitted. Task markers are also permitted in ordered/unordered sub-lists. They are **not**
 recognised as task syntax on definition-list items: after the definition marker

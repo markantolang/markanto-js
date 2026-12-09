@@ -93,7 +93,10 @@ reference implementation took it from the next line in normal mode. Sections
 9.3 and 9.3.2 also state that normal mode reads two or more spaces after a
 task marker as one, as after a list marker, which the reference
 implementation already did. The example `- [x]  a` shows it, and its
-conformance record states that the paragraph starts in column 8.
+conformance record states that the paragraph starts in column 8. Section
+9.3.2 adds that the first content line is classified after all of these
+spaces: `- [x]  > q` is the syntax error that `- [x] > q` is. The reference
+implementation read it as text, and `- [x]  {#i}` too.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks
