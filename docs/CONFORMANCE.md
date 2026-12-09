@@ -54,9 +54,9 @@ other record takes one. It is one replacement: `from` occurs exactly once in
 line `line` of the input, counted from one, and gives way to `to`. Both are
 text, or byte arrays where the input is no UTF-8, and neither holds a line
 break. The replacement may rewrite a line and may not remove or empty it.
-The example runner requires normal mode to accept the repaired input. This
-is evidence that one edit fixes the input, not a proof that the input holds
-one fault (§1.5), and review reads each repair.
+The example runner requires normal mode to accept the repaired input and to
+report no error for it. This is evidence that one edit fixes the input, not
+a proof that the input holds one fault (§1.5), and review reads each repair.
 
 ## Rule identifiers
 

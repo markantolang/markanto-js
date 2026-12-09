@@ -208,8 +208,20 @@ test('a repair that leaves a second fault fails the example', () => {
   const body = ['grid.marker.indented-divider', ':::', 'A', ' ::', 'B', ':::', '.', 'syntax error'];
   const [example] = extractExamples(heading + fence(...body) + '\n');
   const failures = compareExample(example!, { repair: { line: 3, from: '::', to: ': term' } }, '1.5');
+  assert.equal(failures.length, 2);
+  assert.match(failures[0]!, /lines 3-12\), normal: repaired parse status\n  expected "ok"\n  actual   "invalid"/u);
+  assert.match(failures[1]!, /normal: errors on repaired input\n  expected \[\]\n  actual .*"list marker indented 1 space/u);
+});
+
+test('a repaired input that is accepted with an error fails the example', () => {
+  const example = examples.find(example => example.id === 'container.fenced.grid.header-empty-invalid')!;
+  const repaired = Buffer.from(repairInput(example.input, fixtures.get(example.id)!.repair!)).toString();
+  const failures = runExample(example, sectionOf(example), (source, options) => {
+    const result = parse(source, options);
+    return source === repaired ? { ...result, diagnostics: [{ category: 'syntax', severity: 'error' }] } : result;
+  });
   assert.equal(failures.length, 1);
-  assert.match(failures[0]!, /lines 3-12\), normal: repaired input\n  expected "ok"\n  actual   \["list marker indented 1 space/u);
+  assert.match(failures[0]!, /normal: errors on repaired input\n  expected \[\]\n  actual   \[\{"category":"syntax"/u);
 });
 
 test('a repair names one place in one line and leaves the line with content', () => {
@@ -303,10 +315,12 @@ test('a failed formatter or strict reparse fails the accepted example', () => {
   assert.match(failedReparse[0]!, /normal: strict reparse\n  expected "ok"\n  actual   "invalid"/u);
 });
 
+// The example's own input gets the given lists. Its repaired input keeps what the parser reports.
 function withReportedDiagnostics(example: SpecExample, normal: DiagnosticKind[], strict: DiagnosticKind[]): string[] {
-  return runExample(example, sectionOf(example), (source, options) => ({
-    ...parse(source, options), diagnostics: options?.strict ? strict : normal,
-  }));
+  return runExample(example, sectionOf(example), (source, options) => {
+    const result = parse(source, options);
+    return source === example.input ? { ...result, diagnostics: options?.strict ? strict : normal } : result;
+  });
 }
 
 for (const [id, category, severity] of [

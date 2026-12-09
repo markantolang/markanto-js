@@ -69,15 +69,18 @@ function check(slots, dividers) {
   const resolved = resolve(partitioned);
   const faults = [...read.faults, ...resolved.faults];
   if (faults.length > 0) {
-    // A refused body is rejected, and each error has the category of a fault that the references found. How many
-    // of the faults a parser reports, and which, is not specified (7.8).
+    // A refused body is rejected with at least one error, and each error has the category of a fault that the
+    // references found. How many of the faults a parser reports, and which, is not specified (7.8).
     for (const result of [normal, strict]) {
       assert.equal(result.status, 'invalid', JSON.stringify(source));
-      assert.ok(errors(result).every(category => faults.includes(category)), JSON.stringify([source, errors(result), faults]));
+      const reported = errors(result);
+      assert.ok(reported.length > 0, JSON.stringify(source));
+      assert.ok(reported.every(category => faults.includes(category)), JSON.stringify([source, reported, faults]));
     }
     return false;
   }
   assert.equal(normal.status, 'ok', JSON.stringify(source));
+  assert.deepEqual(errors(normal), [], JSON.stringify(source));
   assert.deepEqual(geometry(normal.document.children[0].children[0]), resolved.grid, JSON.stringify(source));
   const canonical = frame(write(partitioned, resolved.owner));
   assert.equal(format(normal.document).source, canonical, JSON.stringify(source));

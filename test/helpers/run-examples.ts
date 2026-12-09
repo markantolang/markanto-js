@@ -85,7 +85,8 @@ export function runExample(example: SpecExample, { semanticAst: tree, repair }: 
   }
   if (repair) {
     const repaired = parseInput(repairInput(example.input, repair), false, read);
-    compare('normal', 'repaired input', 'ok', repaired.status === 'ok' ? 'ok' : repaired.diagnostics.map(d => d.message));
+    compare('normal', 'repaired parse status', 'ok', repaired.status);
+    checkAccepted('normal', 'errors on repaired input', repaired.diagnostics);
   }
   return failures;
 }
