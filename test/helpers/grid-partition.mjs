@@ -9,10 +9,12 @@
 //   - A separator: `--`, `==` or `::`, and then blanks at most.
 //   - A text line: words; an arrow, `--` or `==` after at most four spaces and before blanks at most, where it is
 //     no separator; or one of the listed spellings (`inertSpellings`). Text lines make a paragraph. Under a text
-//     line, a line of `=` after at most three spaces and before blanks at most is the Setext error.
+//     line, a line of `=` after at most three spaces and before blanks at most is the Setext error, where it is
+//     no separator.
 //   - A heading: `# ` and words, and then at most a space and an ID.
-//   - A list item: `- ` or `: ` and words. From there to the next line of another form, a line after two spaces
-//     is the item's, also after blank lines. It holds words, `--`, `^` or a broken marker.
+//   - A list item: `- ` or `: ` and words. The lines after it that begin with two spaces are the item's, with
+//     the blank lines among them, up to a line of another form. After the two spaces such a line holds words,
+//     `--`, `^` or a broken marker.
 //   - A quote line: `> ` and words, or `> --`. The line under a quote line can be the attribution: `-- `, blanks
 //     and words.
 //   - A literal: a code fence of three backticks or of three tildes, or a comment from `<!--` to `-->`. The

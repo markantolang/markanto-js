@@ -86,7 +86,8 @@ for (const frame of frames) {
 
 // One line of each text form that the reference admits: words, the shape of a marker at each indentation and
 // before a blank, and the listed spellings.
-const markerShapes = [0, 1, 2, 3, 4].flatMap(spaces => ['^', '<', '--', '=='].map(marker => ' '.repeat(spaces) + marker));
+const markers = ['^', '<', '--', '=='];
+const markerShapes = [0, 1, 2, 3, 4].flatMap(spaces => markers.map(marker => ' '.repeat(spaces) + marker));
 const textForms = ['a', ...markerShapes, '^ ', '<\t', ...inertSpellings];
 // Where text lines stand together: in a paragraph, in a Grid cell and under a list item.
 const places = [lines => lines, lines => [...lines, '--', 'B'], lines => ['- i', ...lines.map(line => '  ' + line)]];
@@ -181,7 +182,7 @@ const outsideModel = ['grid.owner.label-cut', 'grid.owner.span-cut', 'grid.owner
 
 // A cross-check of the published examples, which certifies nothing about their number of faults: the repair of
 // each rejecting example is the evidence for that (1.5, docs/CONFORMANCE.md).
-test('each published Grid example in the model states the body that the references read, or a fault category among theirs', () => {
+test('each published Grid example states the body that the references read or a fault category among theirs, and only the listed ones are outside the model', () => {
   const { examples, fixtures } = loadCorpus();
   let judged = 0;
   const outside = [];
