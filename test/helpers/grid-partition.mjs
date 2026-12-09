@@ -1,26 +1,37 @@
 // Grid classification and partition (specification 2.7.7, steps 1 to 6) for the lines of one fenced body whose
 // opener has three colons, read up to its closer.
 //
-// The reference is a partial function with a fixed domain: the bodies whose every line has one of these forms.
+// The reference is a partial function with a fixed domain: the bodies whose every line has one of the forms
+// below. Words are a letter and then letters, digits, spaces and full stops. An ID is `{#`, then letters, digits,
+// underscores and hyphens, then `}` (5.2). Blanks are spaces and tabs.
 //
-//   - A blank line, the closer, or a separator `--`, `==` or `::` with trailing spaces or tabs.
-//   - A text line: words, the shape of a marker after at most four spaces, or one of the spellings listed
-//     below. Text lines make a paragraph, and a line of `=` under one is the Setext error.
-//   - A heading `# ` with words, and an ID after them.
-//   - A list item `- ` or `: ` with words. Under it, a line indented by two spaces holds words, `--`, `^` or a
-//     broken marker.
-//   - A quote line `> ` with words or `--`, and under a quote an attribution `-- ` with words.
-//   - A code fence or a comment whose opener and closer stand on lines of their own. A line between them does
-//     not hold the closer's characters.
-//   - A table: a header row, a row of hyphen cells, and further rows. A row begins and ends with a pipe, and
-//     each cell holds letters and digits, hyphens or one arrow between two spaces. No other line holds a pipe.
-//   - An ID line under a paragraph, or with no line above it in its slot. An ordinary body holds one ID at most.
-//   - A `-` or `:` without the space of a list marker, which is that marker's error.
+//   - A blank line, which holds blanks at most, or the closer: three or more colons, and then blanks at most.
+//   - A separator: `--`, `==` or `::`, and then blanks at most.
+//   - A text line: words; an arrow, `--` or `==` after at most four spaces and before blanks at most, where it is
+//     no separator; or one of the listed spellings (`inertSpellings`). Text lines make a paragraph. Under a text
+//     line, a line of `=` after at most three spaces and before blanks at most is the Setext error.
+//   - A heading: `# ` and words, and then at most a space and an ID.
+//   - A list item: `- ` or `: ` and words. From there to the next line of another form, a line after two spaces
+//     is the item's, also after blank lines. It holds words, `--`, `^` or a broken marker.
+//   - A quote line: `> ` and words, or `> --`. The line under a quote line can be the attribution: `-- `, blanks
+//     and words.
+//   - A literal: a code fence of three backticks or of three tildes, or a comment from `<!--` to `-->`. The
+//     opening and the closing line hold nothing else. A line between them holds anything but the characters of
+//     the closing line. A literal without its closing line is a fault.
+//   - A table: a header row, a row of hyphen cells, and further rows. A row begins and ends with a pipe, and each
+//     cell is a space, then letters and digits, hyphens or one arrow, then a space. A row with another number of
+//     cells than the header is a fault. Outside a literal, no other line holds a pipe.
+//   - An ID line, which holds an ID and nothing else. Under a text line it is the paragraph's. As the first line
+//     of the body, after a blank line or after a separator it follows no block, which is a fault. An ordinary
+//     body holds one ID at most, and each ID in a Grid is a fault.
+//   - A broken marker, which is the list marker's error: after at most three spaces, a `-` that ends the line or
+//     stands before a character other than a space, a tab or a hyphen, or one or two colons that end the line or
+//     stand before a character other than a space or a colon.
 //
-// Words begin with a letter and hold letters, digits, spaces and full stops, so that their inline content
-// cannot fail: the reference reads no inline content, which owns no line. A body with any other line is outside
-// the domain. `partition` then returns `{ unknown }` with the reason, and no fault and no partition. The domain
-// does not grow toward the block grammar. A body outside it that matters is a case of the corpus.
+// The reference reads no inline content, which owns no line. Words are chosen so that theirs cannot fail, and
+// each listed spelling is whole on its line. A body with any other line is outside the domain. `partition` then
+// returns `{ unknown }` with the reason, and no fault and no partition. The domain does not grow toward the
+// block grammar. A body outside it that matters is a case of the corpus.
 //
 // Inside the domain the result is an ordinary body's block kinds or a Grid's rows of slots with its number of
 // header rows, and the categories of the faults found. A slot is '^', '<' or the kinds of its anchor's blocks.
@@ -31,8 +42,8 @@ const separator = line => /^(--|==|::)[ \t]*$/u.exec(line)?.[1];
 const continuation = line => /^([<^])[ \t]*$/u.exec(line)?.[1];
 const isBlank = line => /^[ \t]*$/u.test(line);
 const isCloser = line => /^:{3,}[ \t]*$/u.test(line);
-const isId = line => /^\{#\w+\}$/u.test(line);
-const hasId = line => / \{#\w+\}$/u.test(line);
+const isId = line => /^\{#[A-Za-z0-9_-]+\}$/u.test(line);
+const hasId = line => / \{#[A-Za-z0-9_-]+\}$/u.test(line);
 const literalEnd = new Map([['```', '```'], ['~~~', '~~~'], ['<!--', '-->']]);
 const isWords = text => /^[A-Za-z][A-Za-z0-9 .]*$/u.test(text);
 // The shape of a marker after at most four spaces. At the baseline a separator was taken before, and an arrow is

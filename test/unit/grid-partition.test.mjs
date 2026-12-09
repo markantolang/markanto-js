@@ -52,28 +52,32 @@ function assertAgrees(read, wanted, source) {
   assert.ok(agrees, JSON.stringify([source, read, wanted.faults]));
 }
 
+// Holds the parser to the reference's verdict on these lines, in both modes. The result tells whether there is
+// one: a body outside the reference's domain has none, and nothing is asserted about it.
+function check(lines, [, enclose, container]) {
+  const wanted = expected(lines);
+  if (wanted.unknown) return false;
+  const source = enclose(lines.map(line => line + '\n').join(''));
+  const normal = parse(source);
+  assertAgrees(reading(normal, container), wanted, source);
+  // Strict mode reads the same body. It rejects exactly the surface that the formatter writes differently.
+  const strict = reading(parse(source, { strict: true }), container);
+  const canonical = wanted.faults || format(normal.document).source === source;
+  assertAgrees(strict, canonical ? wanted : { faults: ['noncanonical'] }, source);
+  return true;
+}
+
 // A pass covers the generated bodies and no others: for each of them the parser and the reference agree on Grid
 // classification, on the cells with their spans and block kinds, and on a fault category. A generated body
 // outside the reference's domain is a fault of the generator or of the reference, so none may be.
-for (const [name, enclose, container] of frames) {
-  const title = `parser and reference agree on every generated body in a ${name} fenced container, and none is outside the model`;
+for (const frame of frames) {
+  const title = `parser and reference agree on every generated body in a ${frame[0]} fenced container, and none is outside the model`;
   test(title, { timeout: 120_000 }, () => {
     let judged = 0;
     const outside = [];
     for (const lines of partitionCases()) {
-      const source = enclose(lines.map(line => line + '\n').join(''));
-      const wanted = expected(lines);
-      if (wanted.unknown) {
-        outside.push([lines, wanted.unknown]);
-        continue;
-      }
-      const normal = parse(source);
-      assertAgrees(reading(normal, container), wanted, source);
-      // Strict mode reads the same body. It rejects exactly the surface that the formatter writes differently.
-      const strict = reading(parse(source, { strict: true }), container);
-      const canonical = wanted.faults || format(normal.document).source === source;
-      assertAgrees(strict, canonical ? wanted : { faults: ['noncanonical'] }, source);
-      judged += 1;
+      if (check(lines, frame)) judged += 1;
+      else outside.push(lines);
     }
     assert.deepEqual({ judged, outside: outside.length }, { judged: 50_109, outside: 0 }, JSON.stringify(outside.slice(0, 3)));
   });
@@ -112,6 +116,8 @@ test('the reference gives no verdict on a body with a line whose owner it does n
     [['[a', '[a', 'b](u)', 'b](u)', '--', 'B'], 'a line begins no block of the domain'],
     [['-\t--', '--', 'B'], 'a line begins no block of the domain'],
     [['- a', '  -\t--'], 'a list item holds more than text'],
+    // A code fence of more than three characters.
+    [['~~~~', 'x', '~~~~'], 'a line begins no block of the domain'],
   ]) {
     assert.deepEqual(partition(lines), { unknown: reason }, JSON.stringify(lines));
   }
@@ -120,17 +126,19 @@ test('the reference gives no verdict on a body with a line whose owner it does n
 test('words begin no other block and fail as no inline content, in every form that takes them', () => {
   // The reference takes words on trust: with digits, full stops and spaces they look like an ordered marker, an
   // abbreviation or an address, and stay text.
-  const [, enclose, container] = frames[0];
   const samples = ['a1', 'a. b', 'I. One', 'No. 1', 'e.g. this', 'www.example.com', 'a  b', 'x 1. y'];
   const forms = [
     words => [words], words => ['# ' + words], words => ['# ' + words + ' {#i}'], words => ['- ' + words],
     words => [': ' + words], words => ['- a', '  ' + words], words => ['> ' + words], words => ['> q', '-- ' + words],
   ];
-  for (const form of forms) for (const words of samples) {
-    const lines = form(words);
-    const source = enclose(lines.map(line => line + '\n').join(''));
-    assertAgrees(reading(parse(source), container), expected(lines), source);
-  }
+  for (const form of forms) for (const words of samples) assert.ok(check(form(words), frames[0]), words);
+});
+
+test('an ID with each character of 5.2 and a literal without its closing line are inside the model', () => {
+  // The header of the reference names both, and no generated body holds an ID with a hyphen, or a tilde fence or
+  // a comment that the body does not close.
+  const bodies = [['A', '{#i-j}'], ['# h {#a_B-1}'], ['{#-}', '--', 'B'], ['~~~', 'x'], ['<!--', 'x', '--', 'B']];
+  for (const lines of bodies) assert.ok(check(lines, frames[0]), JSON.stringify(lines));
 });
 
 // A published example of 2.7.7 is one fenced container, alone or as the only child of an anonymous lined one.
@@ -168,17 +176,17 @@ test('each published Grid example in the model states the body that the referenc
   assert.ok(judged >= 49, String(judged));
 });
 
-test('the expressions of the partition reference use no dot outside a class, no group with a question mark and five escapes', () => {
+test('the expressions of the partition reference use no dot outside a class, no group with a question mark and four escapes', () => {
   // This test holds these rules and claims no general equivalence of the two engines. `\s` and `\S` differ
   // between JavaScript and RE2 on U+00A0, and a dot on CR and the Unicode line separators. RE2 has no lookaround,
-  // no backreference and no `\u` escape. The escapes in use are `\t`, `\w` and an escaped brace or pipe. Each
+  // no backreference and no `\u` escape. The escapes in use are `\t` and an escaped brace or pipe. Each
   // expression of the reference is a literal with the `u` flag on one line.
   const source = readFileSync(new URL('../helpers/grid-partition.mjs', import.meta.url), 'utf8');
   assert.ok(!source.includes('RegExp'));
   const expressions = source.match(/\/(?:\\.|[^/\\\n])+\/u/gu);
   assert.equal(expressions.length, 13);
   for (const expression of expressions) {
-    for (const [escape] of expression.matchAll(/\\./gu)) assert.match(escape, /^\\[tw{}|]$/u, expression);
+    for (const [escape] of expression.matchAll(/\\./gu)) assert.match(escape, /^\\[t{}|]$/u, expression);
     assert.doesNotMatch(expression, /\(\?/u);
     const outsideClasses = expression.replaceAll(/\\.|\[[^\]]*\]/gu, '');
     assert.ok(!outsideClasses.includes('.'), expression);
