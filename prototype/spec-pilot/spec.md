@@ -3203,13 +3203,14 @@ Conformance distinguishes three layers:
 
 1. **semantic AST** — normative document meaning; its nodes contain no source
   ranges/offsets;
-2. **source annotations** — optional parser/tooling sidecar metadata, never
-  semantic fields. Section 7.9 fixes the line and column of each block's
-  range; the ranges of inline nodes and the unit of offsets are
-  implementation/API policy;
+2. **source annotations** — parser/tooling sidecar metadata, never semantic
+  fields. A conforming parser reports the range of each block as section 7.9
+  fixes its lines and columns, in a representation of its own; the ranges of
+  inline nodes and the unit of offsets are implementation/API policy;
 3. **recovery/tooling data** — diagnostics and `ErrorBlock`-like recovery
   records for invalid input, never nodes of the semantic AST of a valid
-  document.
+  document. A conforming parser reports where each `syntax` and each
+  `semantic` error starts, as section 7.9 fixes it.
 
 Implementations may use arbitrary internal parser stacks, temporary nodes, or
 more convenient data structures. Before semantic comparison or canonical
@@ -3318,29 +3319,23 @@ of the grammar. In particular:
 
 ### 7.9 Source positions
 
-A parser that tells where a block or an error stands in its input uses the
-positions of this section. They belong to the source annotations and the
-diagnostics of 7.7: no position is a field of the semantic AST, and none
+A conforming parser reports the range of every block and the start of every
+`syntax` and every `semantic` error, as this section defines them. How its
+API represents them is its own. They belong to the source annotations and
+the diagnostics of 7.7: no position is a field of the semantic AST, and none
 takes part in semantic equality or in canonical output.
 
-**What has a position.** Every block has a range: the document, each block
-that stands in the document or in another block, each list item, each table
-row and table cell, each Grid with its rows and cells, each `QuoteBlock`
-record of a quote region (3.14) and each footnote definition. Every `syntax`
-and every `semantic` error has a start position. This specification does not
-fix the range of an inline node, the end of an error, the position of a
-warning or of a `noncanonical` or `resource` error, or an offset in bytes or
-code units. The API of a parser states those, with the unit of its offsets.
-
-**Coordinates.** The conformance record of each example in this section
-states the ranges or the error start that its row describes (1.5).
+**Coordinates.** A position is a line and a column in the coordinate space
+of the input, and a range is a pair of positions. The conformance record of
+each example in this section states the ranges or the error start that its
+row describes (1.5).
 
 | Term | Definition | Examples |
 | --- | --- | --- |
 | Coordinate space | The characters of the input (7.4) without one leading byte order mark (U+FEFF). The character after that mark has the first position. | `position.space.byte-order-mark` |
 | Line | The input is a sequence of lines, counted from 1. LF, CRLF and a CR that no LF follows each end one line. The characters after the last of them are a line, also when there are none. | `position.line.terminators` |
-| Column | The place of a character in its line, counted from 1 in Unicode scalar values. A tab is one column, whatever indentation it stands for, and so is a character outside the Basic Multilingual Plane. A line terminator stands in the column after the last character of the line it ends. | `position.column.tab`, `position.column.supplementary` |
-| Position | A line and a column. The end of the input is the position after its last character: on the last line, one column after the last character of that line. | `position.block.end`, `position.document.blank-edges` |
+| Column | The place of a character in its line, counted from 1 in Unicode scalar values. A tab is one column, whatever indentation it stands for, and so is a character outside the Basic Multilingual Plane. A line terminator stands in the column after the last character of the line it ends, and a CRLF stands there whole: in `a` before a CRLF the CR is at line 1, column 2, and no position lies between the CR and the LF. | `position.column.tab`, `position.column.supplementary`, `position.line.terminators` |
+| Position | A line and a column. The end of the input is the position on its last line in the column one after the number of scalar values of that line: column 1 when that line is empty. | `position.block.end`, `position.document.blank-edges` |
 | Range | A start position and an end position. The range holds the characters from its start up to its end, and not the character at its end. A range whose start is its end holds no character. | `position.column.supplementary`, `position.table.edges` |
 
 ```markanto-example
@@ -3381,11 +3376,33 @@ A😀B
 canonical
 ```
 
+**What has a position.** Every block has a range: the document, each block
+that stands in the document or in another block, each list item, each table
+row and table cell, each Grid with its rows and cells, each `QuoteBlock`
+record of a quote region (3.14) and each footnote definition. Every `syntax`
+and every `semantic` error has a start position. This specification does not
+fix the range of an inline node, the end of an error, the position of a
+warning or of a `noncanonical` or `resource` error, or an offset in bytes or
+code units. The API of a parser states those, with the unit of its offsets.
+
 **Ranges of blocks.** A block's range holds what makes the block: its fences
 and markers, the prefixes and separators on the lines inside it, and the
 postfix lines that attach to it. It does not hold the spaces and tabs before
 the block on its first line, the blank lines that separate the block from
 its neighbours, nor the terminator of its last line.
+
+**How the rules combine.** The rules “Block start” and “Block end” hold for
+every block for which no other row says otherwise. The row of a kind of
+block fixes the extent of such a block. A table cell lies on one line, and
+the rule “Table cell” gives both of its ends on that line, in place of the
+two general rules. A block-ID line that attaches to a block then extends the
+extent that the block's own row fixes (rule “ID suffix”): a quote region
+with an attribution line and an ID line ends with the ID line, and so does a
+container or a code block that has one. The **source extent** of a Grid slot
+(2.7.7) is the range of the cell that the slot anchors or, for a
+continuation slot, the line of its `^` or `<` from that character to the
+last character of the line. The slot of 2.7.7 holds every line between its
+separators; its source extent leaves out the blank lines at its edges.
 
 | Rule | Range | Examples |
 | --- | --- | --- |
@@ -3395,18 +3412,18 @@ its neighbours, nor the terminator of its last line.
 | Heading | The `#` run of a heading is inside its range, and so is a closing `#` run that normal mode reads (2.1). | `position.block.heading` |
 | Literal block | A code block and a math block run from the opening fence to the last character of the line of the closing fence. A comment runs from its `<!--` to the last character of the line of its `-->`. | `position.block.fences` |
 | Container | A container runs from its first line to its closing fence. Its first line is the header line of a typed lined container and the opening fence of any other. | `position.container.nested` |
-| Quote region | A quote region runs from the `>` of its first line to the end of its last quote line or, when it has one, of its attribution line. Every quote prefix on its lines is inside it. | `position.quote.prefixes` |
+| Quote region | A quote region runs from the `>` of its first line to the end of its last quote line or, when it has one, of its attribution line. Every quote prefix on its lines is inside it. | `position.quote.prefixes`, `position.quote.id-after-attribution` |
 | Quote block | A `QuoteBlock` record has the range of its block. It starts where that block starts, after the quote prefix of its first line, and the prefixes of its further lines are inside it. | `position.quote.prefixes` |
 | List | A list runs from the marker of its first item to the end of its last item. The blank lines between its items are inside the list and in no item. | `position.list.items` |
 | List item | An item starts at its marker and ends with its last block. The blank lines between its blocks are inside it, and the blank lines after its last block are not. Its first paragraph starts at the first character after the marker, a task marker and the spaces that follow them. | `position.list.items` |
-| Table | A table runs from the start of its header row to the end of its last row. The delimiter row is inside the table and in no row. | `position.table.cells` |
+| Table | A table runs from the start of its header row to the end of its last body row, or of its delimiter row when it has no body row. The delimiter row is inside the table and in no row. | `position.table.cells`, `position.table.empty-body` |
 | Table row | A header row or a body row holds its line of the table, from where a block starts on that line by the rule “Block start” to the last character of the line, with the outer pipes. | `position.table.cells` |
-| Table cell | A cell holds what stands between the pipes that delimit it (12.3.2), with the whitespace around its content: it starts after the pipe before it and ends at the pipe that ends it. In a row without a leading outer pipe the first cell starts where the row starts, and in a row without a trailing outer pipe the last cell ends where the row ends. A cell with nothing between its pipes has the empty range at the pipe that ends it. | `position.table.cells`, `position.table.edges` |
-| Grid | A Grid runs from the start of its first row to the end of its last row. The `::` and `==` lines between its rows are inside the Grid and in no row. The fences of its container are outside it, and so are blank lines beside them. | `position.grid.spans`, `position.grid.blank-lines` |
-| Grid row | A row runs from the start of its first slot to the end of its last slot. The `--` lines between its slots are inside the row and in no cell. A continuation slot is the line of its `^` or `<`, inside the row and in no cell. | `position.grid.spans` |
+| Table cell | A cell holds what stands between the pipes that delimit it (12.3.2), with the whitespace around its content: it starts after the pipe before it and ends at the pipe that ends it. In a row without a leading outer pipe the first cell starts where the row starts, and in a row without a trailing outer pipe the last cell ends where the row ends. A cell with nothing between its pipes has the empty range at the pipe that ends it, and so has a first cell with nothing between the start of its row and that pipe. | `position.table.cells`, `position.table.edges` |
+| Grid | A Grid runs from the start of its first row to the end of its last row. The `::` and `==` lines between its rows, and the blank lines beside those lines, are inside the Grid and in no row. The fences of its container are outside it, and so are the blank lines beside the fences. | `position.grid.spans`, `position.grid.blank-lines` |
+| Grid row | A row runs from the start of the source extent of its first slot to the end of the source extent of its last slot. The `--` lines between its slots, and the blank lines beside those lines, are inside the row and in no cell. The source extent of a continuation slot is inside the row and in no cell. | `position.grid.spans` |
 | Grid cell | A cell runs from the start of its first block to the end of its last block. The blank lines between its blocks are inside it. Blank lines between the cell and a separator or a fence are outside it. | `position.grid.spans`, `position.grid.blank-lines` |
 | Footnote definition | A footnote definition holds its line from `[^` to the last character. | `position.footnote.definitions` |
-| ID suffix | A block-ID line that attaches to a block or to a footnote definition (5.1) is inside the range of that block or definition. | `position.block.id-suffix`, `position.container.nested`, `position.footnote.definitions` |
+| ID suffix | A block-ID line that attaches to a block or to a footnote definition (5.1) is inside the range of that block or definition, which ends with that line. | `position.block.id-suffix`, `position.container.nested`, `position.footnote.definitions`, `position.quote.id-after-attribution` |
 | Attribution | The attribution line of a quote region (3.17) is inside the range of the region and in none of its `QuoteBlock` records. | `position.quote.prefixes` |
 | Caption | The caption line of a block resource (4.5) is inside the range of the resource. | `position.block.caption` |
 
@@ -3495,6 +3512,15 @@ canonical
 ```
 
 ```markanto-example
+position.quote.id-after-attribution
+> Quote
+-- Author
+{#q1}
+.
+canonical
+```
+
+```markanto-example
 position.list.items
 - A
 
@@ -3514,6 +3540,14 @@ position.table.cells
 | A | B |
 | --- | :---: |
 | 1 |  |
+.
+canonical
+```
+
+```markanto-example
+position.table.empty-body
+| A |
+| --- |
 .
 canonical
 ```

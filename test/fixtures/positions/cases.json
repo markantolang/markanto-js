@@ -605,6 +605,90 @@
       }
     },
     {
+      "id": "position.quote.id-after-attribution",
+      "section": "3.17, 5.1, 7.9",
+      "rules": [
+        "7.9/rule-7/quote-region",
+        "7.9/rule-18/id-suffix"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "quoteRegion",
+            "children": [
+              {
+                "level": 1,
+                "block": {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Quote"
+                    }
+                  ]
+                }
+              }
+            ],
+            "attribution": [
+              {
+                "type": "text",
+                "value": "Author"
+              }
+            ],
+            "id": "q1"
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 6
+          }
+        },
+        "/children/0/children/0": {
+          "start": {
+            "line": 1,
+            "column": 3
+          },
+          "end": {
+            "line": 1,
+            "column": 8
+          }
+        },
+        "/children/0/children/0/block": {
+          "start": {
+            "line": 1,
+            "column": 3
+          },
+          "end": {
+            "line": 1,
+            "column": 8
+          }
+        }
+      }
+    },
+    {
       "id": "position.list.items",
       "section": "9.8, 7.9",
       "rules": [
@@ -891,6 +975,87 @@
           "end": {
             "line": 3,
             "column": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "position.table.empty-body",
+      "section": "12.3.1, 7.9",
+      "rules": [
+        "7.9/rule-11/table",
+        "7.9/rule-12/table-row"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "A"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": []
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 2,
+            "column": 8
+          }
+        },
+        "/children/0/head": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 1,
+            "column": 6
+          }
+        },
+        "/children/0/head/cells/0": {
+          "start": {
+            "line": 1,
+            "column": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 5
           }
         }
       }
@@ -2141,6 +2306,58 @@
           "end": {
             "line": 11,
             "column": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "position.block.id-after-fence",
+      "section": "2.4, 5.1, 7.9",
+      "rules": [
+        "7.9/rule-5/literal-block",
+        "7.9/rule-18/id-suffix"
+      ],
+      "input": "```\ncode\n```\n{#c1}\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "```\ncode\n```\n{#c1}\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "```\ncode\n```\n{#c1}\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "codeBlock",
+            "value": "code",
+            "id": "c1"
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 5,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 6
           }
         }
       }

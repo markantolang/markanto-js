@@ -184,7 +184,7 @@
     {
       "id": "position.line.terminators",
       "section": "7.4, 7.9",
-      "rules": ["7.9/term-2/line"],
+      "rules": ["7.9/term-2/line", "7.9/term-3/column"],
       "expect": {
         "normal": {},
         "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
