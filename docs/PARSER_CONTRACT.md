@@ -401,6 +401,10 @@ the footnote definitions, then each block before the blocks in it, and the
 blocks of one sequence in source order. The commands `markanto format` and
 `markanto adopt` read a source and use the same check as
 `markanto check --strict`: each prints the start of such an error.
+`markanto adopt` writes the copy with the added IDs through the same check.
+Adoption adds nothing but IDs, so each block of the copy stands where the
+block at the same place of the parsed tree stands, and a failure that the
+IDs bring starts at the owner of that block.
 
 The option defaults to false. Strict mode already checks the spelling and
 also requires byte equality. Setting both options performs that check once

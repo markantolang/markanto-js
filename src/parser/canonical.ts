@@ -29,6 +29,16 @@ export function checkParsedSpelling(source: string, document: Document, annotati
 }
 
 /**
+ * The same check for the copy of a parsed tree to which adoption added IDs. Adoption adds nothing else, so each
+ * node of the copy stands where the node at the same place of the parsed tree stands.
+ */
+export function checkAdoptedSpelling(adopted: Document, parsed: Document, annotations: SourceAnnotations): CanonicalFormatResult {
+  const faults = new Map<Diagnostic, object>();
+  const checked = checkSpelling(adopted, {}, { faults });
+  return atSource(checked, faults, adopted, parsed, annotations);
+}
+
+/**
  * The verdict of `checked`, with a start for each error. The verdict stands before this function runs. A host that
  * refuses the search for the owners leaves every error at the document, and one that refuses even that leaves the
  * errors as the check made them: neither changes the verdict.

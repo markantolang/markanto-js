@@ -125,8 +125,9 @@ another block breaks a rule: the error of a failed spelling is dropped only
 when a rule names the same block or a block inside it, so `validate` can
 return it beside the error of a rule. `markanto format` and `markanto adopt`
 print the start too, where they printed
-`error[semantic]: invalid code language` without a position. A host that
-refuses memory while the starts are looked up changes no verdict
+`error[semantic]: invalid code language` without a position, and
+`markanto adopt` does so for a failure that only the added IDs bring. A host
+that refuses memory while the starts are looked up changes no verdict
 (`docs/PARSER_CONTRACT.md`).
 
 A heading that ends in `}` after a ` {#` in a code span or in a link title

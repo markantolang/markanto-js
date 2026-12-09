@@ -6,8 +6,10 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import type { DocumentBlock } from '../../src/ast.ts';
 import { runAdopt, runCheck, runFormat } from '../../src/cli.ts';
 import { LineCursor } from '../../src/source/lines.ts';
+import { paragraphText, withWritingFaults } from '../helpers/writer-seam.ts';
 
 const cli = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 
@@ -129,6 +131,25 @@ test('format and adopt report a document without a canonical spelling where its 
     assert.deepEqual(run('p\n\n' + fence), { output: '3:1: error[semantic]: invalid code language', exitCode: 1 });
     assert.deepEqual(run('p\n\n' + fence + '\n' + fence), { exitCode: 1,
       output: '3:1: error[semantic]: invalid code language\n6:1: error[semantic]: invalid code language' });
+  }
+});
+
+test('adopt reports a failure that the added IDs bring where the block stands in the source', () => {
+  // The seam refuses a paragraph `q` only when it has an ID: the source has its spelling, and the adopted copy has
+  // none. The copy has no positions of its own, and its blocks stand where the blocks of the parsed tree stand.
+  const withId = (block: DocumentBlock) => paragraphText(block) === 'q' && 'id' in block ? 'refused' as const : undefined;
+  for (const [source, start] of [
+    ['p\n\nq\n', '3:1'],
+    // IDs go to the blocks of a container too, and to no block of a list.
+    ['p\n\n:::\na\n\nq\n:::\n', '6:1'],
+    ['- q\n\n\nq\n', '4:1'],
+  ] as const) {
+    let ids = 0;
+    const adopt = (check: boolean) => withWritingFaults(withId, () => runAdopt(source, { check, createId: () => `id${ids += 1}` }));
+    for (const check of [false, true]) {
+      assert.deepEqual(adopt(check), { output: `${start}: error[semantic]: cannot format document`, exitCode: 1 }, source);
+    }
+    assert.equal(withWritingFaults(withId, () => runFormat(source)).exitCode, 0, source);
   }
 });
 

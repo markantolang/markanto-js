@@ -8,12 +8,11 @@ import { pathToFileURL } from 'node:url';
 
 import type { Diagnostic } from './diagnostics.ts';
 import { decodeSource } from './source/decode.ts';
-import { checkParsedSpelling, compareCanonical } from './parser/canonical.ts';
+import { checkAdoptedSpelling, checkParsedSpelling, compareCanonical } from './parser/canonical.ts';
 import { parse } from './parser/parse.ts';
 import type { IdGenerator } from './ast.ts';
 import type { AnnotatedPoint, ParseResult } from './parser-contract.ts';
 import { adoptDocument } from './validator/adopt.ts';
-import { format } from './formatter/format.ts';
 
 export interface CommandResult {
   readonly output: string;
@@ -93,8 +92,10 @@ export function runAdopt(source: string, options: AdoptOptions = {}): CommandRes
   } catch (error) {
     return { output: appendOutput(output, `error[semantic]: ${error instanceof Error ? error.message : String(error)}`), exitCode: 1 };
   }
-  const formatted = adopted.addedIds ? format(adopted.document) : validated;
-  if (adopted.addedIds) output = appendDiagnostics(output, formatted.diagnostics);
+  // The copy has no annotations of its own: a failure that the added IDs bring starts where the parsed tree says.
+  const formatted = adopted.addedIds ? checkAdoptedSpelling(adopted.document, parsed.document, parsed.annotations) : validated;
+  // The first check has printed the advisories of the tree, and adoption adds none.
+  if (adopted.addedIds && formatted.status !== 'ok') output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 
   if (options.check === true && formatted.source !== source) {
