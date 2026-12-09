@@ -6,6 +6,8 @@ import { resolve, write } from '../helpers/grid-spans.mjs';
 
 const frame = lines => ':::\n' + lines.map(line => line + '\n').join('') + ':::\n';
 const errors = result => result.diagnostics.filter(diagnostic => diagnostic.severity === 'error').map(d => d.category);
+// What a parse decides: its status, and the categories of its errors.
+const outcome = result => [result.status, errors(result)];
 
 // A slot is built as a marker or as an anchor with the lines its blocks are written with.
 const anchor = (row, column) => ({ source: ['r' + row + 'c' + column], written: ['r' + row + 'c' + column] });
@@ -80,14 +82,15 @@ function check(slots, dividers) {
     }
     return false;
   }
-  assert.equal(normal.status, 'ok', JSON.stringify(source));
-  assert.deepEqual(errors(normal), [], JSON.stringify(source));
+  assert.deepEqual(outcome(normal), ['ok', []], JSON.stringify(source));
   assert.deepEqual(geometry(normal.document.children[0].children[0]), resolved.grid, JSON.stringify(source));
   const canonical = frame(write(partitioned, resolved.owner));
   assert.equal(format(normal.document).source, canonical, JSON.stringify(source));
-  // Strict mode accepts exactly the canonical bytes.
-  if (source === canonical) assert.deepEqual(strict.document, normal.document, JSON.stringify(source));
-  else assert.deepEqual(errors(strict), ['noncanonical'], JSON.stringify(source));
+  // Strict mode accepts exactly the canonical bytes, with no error and as the same tree. It refuses every other
+  // surface with one error, which says that.
+  const accepted = source === canonical;
+  assert.deepEqual(outcome(strict), accepted ? ['ok', []] : ['invalid', ['noncanonical']], JSON.stringify(source));
+  if (accepted) assert.deepEqual(strict.document, normal.document, JSON.stringify(source));
   return true;
 }
 
