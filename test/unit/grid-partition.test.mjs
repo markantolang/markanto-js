@@ -136,7 +136,9 @@ test('the reference gives no verdict on a body with a line whose owner it does n
     [['`a', '--', 'b`'], 'a line begins no block of the domain'],
     [['A', '--', '==a --b== c--'], 'a line begins no block of the domain'],
     // The two halves of a link, which nest in one paragraph where each stands twice. Then a thematic break of
-    // hyphens around a tab, which a broken list marker begins as well, at the baseline and under a list item.
+    // hyphens around a tab, which a broken list marker begins as well, at the baseline and under a list item:
+    // the corpus holds the outcomes of these two, as grid.cell.thematic-break-tab and
+    // grid.owner.item-thematic-break-tab.
     [['[a', '[a', 'b](u)', 'b](u)', '--', 'B'], 'a line begins no block of the domain'],
     [['-\t--', '--', 'B'], 'a line begins no block of the domain'],
     [['- a', '  -\t--'], 'a list item holds more than text'],

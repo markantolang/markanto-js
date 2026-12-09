@@ -6048,6 +6048,108 @@
         "footnotes": []
       },
       "notes": "A separator cell needs a hyphen, so the second line confirms no table and both lines are one paragraph."
+    },
+    {
+      "id": "grid.cell.thematic-break-tab",
+      "section": "2.2, 2.7.7, 15.1",
+      "rules": [
+        "15.1/step-8/thematic-break"
+      ],
+      "input": ":::\n-\t--\n--\nB\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\n---\n--\nB\n:::\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "form": "fenced",
+            "containerType": null,
+            "title": null,
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "horizontalRule"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "Three hyphens with a tab among them are a thematic break in normal mode (2.2), which is found before a list marker. It is the block of the first cell, and the line of two hyphens after it is the separator."
+    },
+    {
+      "id": "grid.owner.item-thematic-break-tab",
+      "section": "2.2, 2.7.7, 9.8, 15.1",
+      "rules": [
+        "15.1/step-8/thematic-break"
+      ],
+      "input": ":::\n- a\n  -\t--\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "semantic",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "notes": "The indentation gives the second line to the list item, whose grammar reads it as the thematic break of grid.cell.thematic-break-tab. A list item admits none (9.8)."
     }
   ]
 }
