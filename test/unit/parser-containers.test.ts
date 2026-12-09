@@ -227,7 +227,9 @@ test('a fenced container that fails in its body keeps every consumed line in the
 test('recovery returns no line twice and keeps every line when a diagnostic looked ahead', () => {
   // A nested lined container is diagnosed by its header and fence and consumes neither, so recovery reads both again
   // as the container they open at document level. The failed container's error block ends before them
-  // (docs/PARSER_CONTRACT.md). The last source has an empty container, whose diagnostic reaches through its closer.
+  // (docs/PARSER_CONTRACT.md). The sixth source has an empty container, whose diagnostic reaches through its closer.
+  // In the last two a Grid cell's heading has a forbidden ID. An ID line directly after it has its own error block.
+  // An ID line after a later block of the cell shares one with that block.
   for (const body of [
     '::: Outer\nA\n::\nB\n::\nC\nTitle\n___\n\nok\n___\n:::\n',
     '::: Outer\nA\n\nTitle\n___\n\nok\n___\n:::\n',
@@ -235,6 +237,8 @@ test('recovery returns no line twice and keeps every line when a diagnostic look
     'Outer\n___\n\nKept before.\n\nInner\n___\n\nNested.\n___\n___\n',
     ':::: Outer\n\nInner\n___\n\n::: Box\nNested.\n:::\n___\n::::\n',
     'Before.\n\n:::\n:::\n\nAfter.\n',
+    ':::\n# a {#i}\n{#j}\n--\nB\n:::\n',
+    ':::\n# a {#i}\n\nB\n{#j}\n--\nC\n:::\n',
   ]) {
     for (const eol of ['\n', '\r\n']) {
       const source = body.replaceAll('\n', eol);

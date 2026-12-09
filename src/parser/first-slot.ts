@@ -51,7 +51,10 @@ export class FirstFencedSlot {
         // A block with a forbidden ID is already in the ID's error block.
         if (faults && part.start >= ownedEnd) following.push(part);
       } else {
-        if (faults) following.push({ ...part, from: Math.max(ownedEnd, part.from ?? part.start) });
+        // An error block reaches back over the block that its ID line follows. Where an earlier error block
+        // holds that block, the later one starts at the ID line, so that the two share no line.
+        const from = part.from !== undefined && part.from >= ownedEnd ? part.from : part.start;
+        if (faults) following.push({ ...part, from });
         faults += 1;
         ownedEnd = part.recoveryEnd ?? part.safeEnd;
       }

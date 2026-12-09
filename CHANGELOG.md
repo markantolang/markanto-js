@@ -36,7 +36,9 @@ With `errorRecovery`, an error block ends before the line that recovery reads
 next, and its diagnostic keeps the full range. Before, a lined container
 nested where none may stand was returned twice: its header and fence closed
 the failed container's error block, and recovery read them again as a
-container of their own.
+container of their own. An ID line directly after a Grid cell's block with a
+forbidden ID starts its error block at its own line. Before, that error
+block began with the line ending of the line above.
 
 The GFM importer pads short rows to the header width and reports each discarded
 cell of a long row with a `content-dropped` diagnostic at that cell's input location.
