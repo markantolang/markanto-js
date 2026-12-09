@@ -14,7 +14,10 @@ export function parseInput(input: Fixture['input'], strict: boolean, read = pars
   return { status: 'invalid', diagnostics: [text] };
 }
 
-/** Latin-1 gives each byte one character, so one replacement serves text and ill-formed UTF-8 alike. */
+/**
+ * Latin-1 gives each byte one character, so one replacement serves text and ill-formed UTF-8 alike. Text stands for
+ * its UTF-8 bytes, which is exact because the corpus loader admits no lone surrogate in a repair.
+ */
 function byteString(value: string | readonly number[]): string {
   return (typeof value === 'string' ? Buffer.from(value) : Buffer.from(value)).toString('latin1');
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import { decodeSource } from '../../src/source/decode.ts';
-import { readCaseSchema, type Fixture, type Supplement } from './case-schema.ts';
+import { firstLoneSurrogate } from '../../src/source/transport.ts';
+import { readCaseSchema, type Fixture, type Repair, type Supplement } from './case-schema.ts';
 import { extractExamples, type Expectation, type SpecExample } from './spec-examples.ts';
 import { readSpecRules } from './spec-rules.ts';
 import { sectionNumbers } from './spec-sections.ts';
@@ -51,6 +52,14 @@ function outcome(example: Expectation, supplement: Supplement['expect']['normal'
   return { ...result, ...supplement };
 }
 
+/** A repair is applied as it is written: its text is well-formed, and only an input given as bytes takes bytes. */
+function checkFragments(id: string, { from, to }: Repair, input: SpecExample['input']): void {
+  for (const fragment of [from, to]) {
+    if (typeof fragment === 'string') assert.ok(firstLoneSurrogate(fragment) < 0, `${id}: a repair fragment holds a lone surrogate`);
+    else assert.ok(typeof input !== 'string', `${id}: only an example given as bytes takes a byte fragment`);
+  }
+}
+
 function join(record: Fixture | Supplement, example: SpecExample | undefined): Fixture {
   if ('input' in record) {
     assert.ok(!example, `${record.id}: complete record also has a specification example`);
@@ -62,6 +71,7 @@ function join(record: Fixture | Supplement, example: SpecExample | undefined): F
     assert.ok(record.semanticAst, `${record.id}: accepting example requires a semanticAst`);
   } else {
     assert.ok(record.repair, `${record.id}: rejecting example requires a repair`);
+    checkFragments(record.id, record.repair, example.input);
   }
   return {
     ...record,

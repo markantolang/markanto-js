@@ -52,8 +52,11 @@ modes must omit it.
 A published example that rejects in both modes requires a `repair`, and no
 other record takes one. It is one replacement: `from` occurs exactly once in
 line `line` of the input, counted from one, and gives way to `to`. Both are
-text, or byte arrays where the input is no UTF-8, and neither holds a line
-break. The replacement may rewrite a line and may not remove or empty it.
+text without a lone surrogate, and neither holds a line break. Only where
+the draft gives the input as bytes may either be a byte array, and text
+there stands for its UTF-8 bytes. The loader rejects a repair that breaks
+one of these rules, so that the runner tests the replacement as it is
+written. The replacement may rewrite a line and may not remove or empty it.
 The example runner requires normal mode to accept the repaired input and to
 report no error for it. This is evidence that one edit fixes the input, not
 a proof that the input holds one fault (§1.5), and review reads each repair.
@@ -91,7 +94,9 @@ A runner in any language can implement the procedure used by the
 4. Reject a repeated family record id, a complete record with an example,
    a supplement without an example, an example without a record, an
    accepting example without a snapshot, an example that rejects in both
-   modes without a repair, or a complete record with one. Check manifest
+   modes without a repair, or a complete record with one. Reject a repair
+   whose text holds a lone surrogate and a byte fragment for an input that
+   the draft gives as text. Check manifest
    groups, versions and counts. The section audit checks each citation
    against the numbered headings in the same specification draft that
    supplied the examples.

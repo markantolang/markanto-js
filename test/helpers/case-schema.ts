@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Document } from '../../src/ast.ts';
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
 
-/** One replacement inside one line of the input. A fragment is text, or bytes where it is no UTF-8. */
+/** One replacement inside one line of the input. A fragment is text, or bytes where the input is given as bytes. */
 export interface Repair {
   line: number;
   from: string | readonly number[];

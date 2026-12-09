@@ -61,6 +61,21 @@ test('a rejecting published example requires a repair, and no other record takes
   assert.throws(() => readSample(t, [repaired(repair)], ''), /text.sample: only a specification example takes a repair/u);
 });
 
+test('a repair is text without a lone surrogate, and only an example given as bytes takes bytes', t => {
+  const example = (input: string) => ['```markanto-example', id, input, '.', 'syntax error', '```', ''].join('\n');
+  const { semanticAst: _, ...withoutTree } = supplement;
+  const read = (value: unknown, input = '') => readSample(t, [{ ...withoutTree, repair: value }], example(input));
+  for (const lone of ['\uD800', 'a\uDC00', '\uDC00\uD800']) {
+    assert.throws(() => read({ ...repair, to: lone }), /text.sample: a repair fragment holds a lone surrogate/u);
+    assert.throws(() => read({ ...repair, from: lone }), /text.sample: a repair fragment holds a lone surrogate/u);
+  }
+  assert.throws(() => read({ ...repair, from: [97] }), /text.sample: only an example given as bytes takes a byte fragment/u);
+  assert.throws(() => read({ ...repair, to: [98] }), /text.sample: only an example given as bytes takes a byte fragment/u);
+  read({ ...repair, to: '\u{1F600}' });
+  read({ line: 1, from: [0xed, 0xa0, 0x80], to: '\uFFFD' }, '⟨ED A0 80 0A⟩');
+  read({ line: 1, from: [0xed, 0xa0, 0x80], to: [0x61] }, '⟨ED A0 80 0A⟩');
+});
+
 test('a family file cannot repeat a case id', t => {
   assert.throws(() => readSample(t, [complete, complete], ''), /duplicate case id text.sample/u);
 });
