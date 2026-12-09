@@ -118,6 +118,9 @@ test('the reference gives no verdict on a body with a line whose owner it does n
     [['- a', '  -\t--'], 'a list item holds more than text'],
     // A code fence of more than three characters.
     [['~~~~', 'x', '~~~~'], 'a line begins no block of the domain'],
+    // A line that closes the body, after which the document goes on outside it.
+    [['a', ':::'], 'a line begins no block of the domain'],
+    [['a', '--', '::::\t', 'b'], 'a line begins no block of the domain'],
   ]) {
     assert.deepEqual(partition(lines), { unknown: reason }, JSON.stringify(lines));
   }
@@ -142,10 +145,11 @@ test('an ID with each character of 5.2 and a literal without its closing line ar
 });
 
 // A published example of 2.7.7 is one fenced container, alone or as the only child of an anonymous lined one.
+// Its body stands between the opener and the last line, which is the closer.
 function publishedBody(input) {
   const lines = input.split('\n').slice(0, -1);
   const fencedLines = lines[0] === '___' ? lines.slice(2, -1) : lines;
-  return fencedLines[0]?.startsWith(':::') ? { body: fencedLines.slice(1), contained: lines[0] === '___' } : null;
+  return fencedLines[0]?.startsWith(':::') ? { body: fencedLines.slice(1, -1), contained: lines[0] === '___' } : null;
 }
 
 // The published examples outside the reference's domain. Each holds half of a code span or of a link, which is
@@ -184,7 +188,7 @@ test('the expressions of the partition reference use no dot outside a class, no 
   const source = readFileSync(new URL('../helpers/grid-partition.mjs', import.meta.url), 'utf8');
   assert.ok(!source.includes('RegExp'));
   const expressions = source.match(/\/(?:\\.|[^/\\\n])+\/u/gu);
-  assert.equal(expressions.length, 13);
+  assert.equal(expressions.length, 12);
   for (const expression of expressions) {
     for (const [escape] of expression.matchAll(/\\./gu)) assert.match(escape, /^\\[t{}|]$/u, expression);
     assert.doesNotMatch(expression, /\(\?/u);

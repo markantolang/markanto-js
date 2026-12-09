@@ -1,11 +1,11 @@
-// Grid classification and partition (specification 2.7.7, steps 1 to 6) for the lines of one fenced body whose
-// opener has three colons, read up to its closer.
+// Grid classification and partition (specification 2.7.7, steps 1 to 6) for the lines of one fenced body, which
+// stand between its opener and its closer.
 //
 // The reference is a partial function with a fixed domain: the bodies whose every line has one of the forms
 // below. Words are a letter and then letters, digits, spaces and full stops. An ID is `{#`, then letters, digits,
 // underscores and hyphens, then `}` (5.2). Blanks are spaces and tabs.
 //
-//   - A blank line, which holds blanks at most, or the closer: three or more colons, and then blanks at most.
+//   - A blank line, which holds blanks at most.
 //   - A separator: `--`, `==` or `::`, and then blanks at most.
 //   - A text line: words; an arrow, `--` or `==` after at most four spaces and before blanks at most, where it is
 //     no separator; or one of the listed spellings (`inertSpellings`). Text lines make a paragraph. Under a text
@@ -29,9 +29,10 @@
 //     stand before a character other than a space or a colon.
 //
 // The reference reads no inline content, which owns no line. Words are chosen so that theirs cannot fail, and
-// each listed spelling is whole on its line. A body with any other line is outside the domain. `partition` then
-// returns `{ unknown }` with the reason, and no fault and no partition. The domain does not grow toward the
-// block grammar. A body outside it that matters is a case of the corpus.
+// each listed spelling is whole on its line. A body with any other line is outside the domain. One such line is
+// the closer where no literal holds it: it ends the body, and what follows it is no line of the body.
+// `partition` then returns `{ unknown }` with the reason, and no fault and no partition. The domain does not
+// grow toward the block grammar. A body outside it that matters is a case of the corpus.
 //
 // Inside the domain the result is an ordinary body's block kinds or a Grid's rows of slots with its number of
 // header rows, and the categories of the faults found. A slot is '^', '<' or the kinds of its anchor's blocks.
@@ -41,7 +42,6 @@
 const separator = line => /^(--|==|::)[ \t]*$/u.exec(line)?.[1];
 const continuation = line => /^([<^])[ \t]*$/u.exec(line)?.[1];
 const isBlank = line => /^[ \t]*$/u.test(line);
-const isCloser = line => /^:{3,}[ \t]*$/u.test(line);
 const isId = line => /^\{#[A-Za-z0-9_-]+\}$/u.test(line);
 const hasId = line => / \{#[A-Za-z0-9_-]+\}$/u.test(line);
 const literalEnd = new Map([['```', '```'], ['~~~', '~~~'], ['<!--', '-->']]);
@@ -106,8 +106,7 @@ function readBody(lines) {
       // A quote prefix gives the line to its quote.
       if (!isQuote(line)) return { unknown: 'a quote holds more than text' };
       if (open?.kind !== 'quoteRegion') start('quoteRegion', line);
-    } else if (isCloser(line)) return { slots };
-    else if (separator(line)) {
+    } else if (separator(line)) {
       slots.at(-1).separator = separator(line);
       slots.push({ blocks: [] });
       open = null;
@@ -187,8 +186,9 @@ const contents = [
   [' =='], ['a', ' ==', 'b'], ['a', '   ==', 'b'], ['a', '    ==', 'b'], [' ::'], ['::\u00a0'],
   // A separator repeats one of three characters: text after `=` or a letter, a broken list marker after `-` or `:`.
   ['=-'], ['=:'], ['a', '=-', 'b'], ['-:'], ['-='], [':='], [':-'], ['a', '-:', 'b'], ['xx'], ['a', 'xx', 'b'],
-  // Lines that a literal, a list item or a quote owns.
-  ['```', '--', ':::', '^', '```'], ['<!--', '==', '-->'], ['~~~', '::', '~~~'], ['```', '--'],
+  // Lines that a literal, a list item or a quote owns. The fence that holds a closer is of tildes: the unclosed
+  // fence of backticks would end at one of its own kind and leave that closer to the body.
+  ['~~~', '--', ':::', '^', '~~~'], ['<!--', '==', '-->'], ['~~~', '::', '~~~'], ['```', '--'],
   ['- i'], ['- i', '  --'], ['- i', '  ^'], ['- a', '', '  b'], ['- a', '', '  --', '', '  b'], ['- a', '- b'],
   ['- a', '', '- b'], ['- i', '  ::'], ['- i', '  -:'],
   // A definition list, beside a term-like paragraph and a list of the other kind.
