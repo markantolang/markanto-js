@@ -11,10 +11,11 @@ const frames = [
   ['contained', body => '___\n\n:::\n' + body + ':::\n___\n', document => document.children[0].children[0]],
 ];
 
-// What the two procedures give for these lines: the category of every fault they find or, for a body without a
-// fault, its blocks or its Grid.
+// What the two procedures give for these lines: no verdict outside the reference's domain, the categories of the
+// faults they find or, for a body without a fault, its blocks or its Grid.
 function expected(lines) {
   const read = partition(lines);
+  if (read.unknown) return read;
   const resolved = read.rows ? resolve(read) : { faults: [] };
   const faults = [...read.faults, ...resolved.faults];
   if (faults.length > 0) return { faults };
@@ -32,37 +33,76 @@ function bodyOf(children) {
   return { columns: grid.columns, ...(grid.header && { header: cells(grid.header) }), rows: cells(grid.rows) };
 }
 
+// An accepted body has no error. A rejected one has the categories of its errors.
 function reading(result, container) {
-  if (result.status === 'ok') return bodyOf(container(result.document).children);
+  const errors = result.diagnostics.filter(diagnostic => diagnostic.severity === 'error').map(d => d.category);
+  if (result.status === 'ok') {
+    assert.deepEqual(errors, []);
+    return bodyOf(container(result.document).children);
+  }
   assert.equal(result.status, 'invalid');
-  return { error: result.diagnostics.find(diagnostic => diagnostic.severity === 'error').category };
+  return { errors };
 }
 
-// A body without a fault is read as the reference reads it. A body with faults is rejected with the category of
-// one of them. Which one a parser reports is not specified (7.8).
+// A body without a fault is read as the reference reads it. A body with faults is rejected with at least one
+// error, each with the category of one of the faults. Which of them a parser reports is not specified (7.8).
 function assertAgrees(read, wanted, source) {
-  if (wanted.faults) assert.ok(wanted.faults.includes(read.error), JSON.stringify([source, read, wanted.faults]));
-  else assert.deepEqual(read, wanted, JSON.stringify(source));
+  if (!wanted.faults) return assert.deepEqual(read, wanted, JSON.stringify(source));
+  const agrees = read.errors?.length > 0 && read.errors.every(category => wanted.faults.includes(category));
+  assert.ok(agrees, JSON.stringify([source, read, wanted.faults]));
 }
 
+// A pass covers the generated bodies and no others: for each of them the parser and the reference agree on Grid
+// classification, on the cells with their spans and block kinds, and on a fault category. A generated body
+// outside the reference's domain is a fault of the generator or of the reference, so none may be.
 for (const [name, enclose, container] of frames) {
-  const title = `Grid classification and partition agree with the reference in a ${name} fenced body`;
+  const title = `parser and reference agree on every generated body in a ${name} fenced container, and none is outside the model`;
   test(title, { timeout: 120_000 }, () => {
-    let count = 0;
+    let judged = 0;
+    const outside = [];
     for (const lines of partitionCases()) {
       const source = enclose(lines.map(line => line + '\n').join(''));
       const wanted = expected(lines);
+      if (wanted.unknown) {
+        outside.push([lines, wanted.unknown]);
+        continue;
+      }
       const normal = parse(source);
       assertAgrees(reading(normal, container), wanted, source);
       // Strict mode reads the same body. It rejects exactly the surface that the formatter writes differently.
       const strict = reading(parse(source, { strict: true }), container);
       const canonical = wanted.faults || format(normal.document).source === source;
       assertAgrees(strict, canonical ? wanted : { faults: ['noncanonical'] }, source);
-      count += 1;
+      judged += 1;
     }
-    assert.equal(count, 50_109);
+    assert.deepEqual({ judged, outside: outside.length }, { judged: 50_109, outside: 0 }, JSON.stringify(outside.slice(0, 3)));
   });
 }
+
+test('the reference gives no verdict on a body with a line whose owner it does not model', () => {
+  for (const [lines, reason] of [
+    // An escaped pipe in a table row, a code fence and a comment in a list item, and a second table row that
+    // is no row of hyphen cells. The corpus holds what the specification gives for these four, as
+    // grid.cell.table-escaped-pipe, grid.owner.item-code-fence, grid.owner.item-comment and
+    // grid.cell.table-unconfirmed.
+    [['| a\\|b |', '| - |', '--', 'B'], 'a pipe outside the rows of a table'],
+    [['- i', '', '  ~~~', '  ::', '  ~~~', '--', 'B'], 'a list item holds more than text'],
+    [['- i', '', '  <!--', '  ::', '  -->', '--', 'B'], 'a list item holds more than text'],
+    [['| a |', '| : |', '--', 'B'], 'a pipe outside the rows of a table'],
+    // Two rows of the model make no table without a row of hyphen cells. Then one body for each other reason.
+    [['| A |', '| B |'], 'a pipe outside the rows of a table'],
+    [['```', '````', '```'], 'a literal holds another spelling of its closer'],
+    [['<!--', 'x -->'], 'a literal holds another spelling of its closer'],
+    [['> ```', '--', 'B'], 'a quote holds more than text'],
+    [['# h', '{#i}'], 'an ID line under a block that is no paragraph'],
+    [['# h {#i}', '', 'a', '{#i}'], 'an ordinary body holds two IDs'],
+    [['1. a', '--', 'B'], 'a line begins no block of the domain'],
+    [['`a', '--', 'b`'], 'a line begins no block of the domain'],
+    [['A', '--', '==a --b== c--'], 'a line begins no block of the domain'],
+  ]) {
+    assert.deepEqual(partition(lines), { unknown: reason }, JSON.stringify(lines));
+  }
+});
 
 // A published example of 2.7.7 is one fenced container, alone or as the only child of an anonymous lined one.
 function publishedBody(input) {
@@ -71,40 +111,45 @@ function publishedBody(input) {
   return fencedLines[0]?.startsWith(':::') ? { body: fencedLines.slice(1), contained: lines[0] === '___' } : null;
 }
 
-// The published faults that lie in a cell's inline content, which the references do not read.
-const inlineFaults = new Set(['grid.owner.span-cut', 'grid.owner.span-cut-by-closer']);
+// The published examples outside the reference's domain: their fault lies in inline content, which it does not read.
+const outsideModel = new Set(['grid.owner.span-cut', 'grid.owner.span-cut-by-closer']);
 
 // A cross-check of the published examples, which certifies nothing about their number of faults: the repair of
 // each rejecting example is the evidence for that (1.5, docs/CONFORMANCE.md).
-test('each published Grid example states the body that the references read, or a fault category among theirs', () => {
+test('each published Grid example in the model states the body that the references read, or a fault category among theirs', () => {
   const { examples, fixtures } = loadCorpus();
-  let checked = 0;
+  let judged = 0;
   for (const example of examples) {
     const fixture = fixtures.get(example.id);
     const published = fixture.section.split(', ').includes('2.7.7') ? publishedBody(example.input) : null;
     if (!published) continue;
     const wanted = expected(published.body);
-    checked += 1;
+    assert.equal(wanted.unknown !== undefined, outsideModel.has(example.id), JSON.stringify([example.id, wanted.unknown]));
+    if (wanted.unknown) continue;
+    judged += 1;
     if (!fixture.semanticAst) {
       const fault = fixture.expect.normal.diagnostics.find(diagnostic => diagnostic.severity === 'error');
-      if (inlineFaults.has(example.id)) assert.equal(wanted.faults, undefined, example.id);
-      else assert.ok(wanted.faults?.includes(fault.category), JSON.stringify([example.id, wanted.faults]));
+      assert.ok(wanted.faults?.includes(fault.category), JSON.stringify([example.id, wanted.faults]));
       continue;
     }
     const [outer] = fixture.semanticAst.children;
     assert.deepEqual(bodyOf((published.contained ? outer.children[0] : outer).children), wanted, example.id);
   }
-  assert.ok(checked >= 52, String(checked));
+  assert.ok(judged >= 50, String(judged));
 });
 
-test('the partition reference has no expression that JavaScript and RE2 read differently', () => {
-  // `\s` and `\S` differ on U+00A0, a dot on CR and the Unicode line separators. RE2 has no lookaround and no
-  // backreference. Each expression of the reference is a literal with the `u` flag on one line.
+test('the expressions of the partition reference use no dot outside a class, no group with a question mark and five escapes', () => {
+  // This test holds these rules and claims no general equivalence of the two engines. `\s` and `\S` differ
+  // between JavaScript and RE2 on U+00A0, and a dot on CR and the Unicode line separators. RE2 has no lookaround,
+  // no backreference and no `\u` escape. The escapes in use are `\t`, `\w` and an escaped brace or pipe. Each
+  // expression of the reference is a literal with the `u` flag on one line.
   const source = readFileSync(new URL('../helpers/grid-partition.mjs', import.meta.url), 'utf8');
+  assert.ok(!source.includes('RegExp'));
   const expressions = source.match(/\/(?:\\.|[^/\\\n])+\/u/gu);
-  assert.equal(expressions.length, 10);
+  assert.equal(expressions.length, 13);
   for (const expression of expressions) {
-    assert.doesNotMatch(expression, /\\[sS1-9]|\(\?[=!<]/u);
+    for (const [escape] of expression.matchAll(/\\./gu)) assert.match(escape, /^\\[tw{}|]$/u, expression);
+    assert.doesNotMatch(expression, /\(\?/u);
     const outsideClasses = expression.replaceAll(/\\.|\[[^\]]*\]/gu, '');
     assert.ok(!outsideClasses.includes('.'), expression);
   }
