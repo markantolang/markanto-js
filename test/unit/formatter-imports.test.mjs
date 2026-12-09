@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 // Mixed block modules also export content parsers. Authorize their local classifiers by name.
 const classifiers = {
-  'block-id': ['isIdentifier', 'headingSuffixAt'],
+  'block-id': ['isIdentifier', 'headingSuffixAt', 'splitSameLineId'],
   blocks: ['closingHashes'],
   containers: ['containerHeader'],
   'definition-label': ['labelCloses'],

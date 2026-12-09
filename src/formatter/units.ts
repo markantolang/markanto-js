@@ -1,4 +1,5 @@
 import type { AudioBlock, DownloadBlock, EmbedBlock, Heading, ImageBlock, TableRow, VideoBlock } from '../ast.ts';
+import { splitSameLineId } from '../parser/block-id.ts';
 import { hasAttrs, isBlockOnlyKind } from '../parser/resources.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { inlinePieces, type InlinePlanner } from './inline.ts';
@@ -10,9 +11,17 @@ export function writeHeading(block: Heading, work: InlineWork): string | null {
   if (!Number.isInteger(block.level) || block.level < 1 || block.level > 6) return null;
   const pieces = inlinePieces(block.children, work, { edges: true });
   if (!pieces?.length) return null;
+  const last = pieces[pieces.length - 1]!;
   pieces.unshift({ kind: 'boundary', value: '#'.repeat(block.level) + ' ' });
   if (block.id !== undefined) pieces.push({ kind: 'boundary', value: ` {#${block.id}}` });
-  return sweepPieces(pieces, false, work, { heading: { hasId: block.id !== undefined } });
+  const written = sweepPieces(pieces, false, work, { heading: { hasId: block.id !== undefined } });
+  if (written === null || block.id !== undefined || last.kind !== 'text' || !last.value.endsWith('}')) return written;
+  // The sweep escapes a ` {#` of Text before a final `}`. One that stands in code or in a title cannot be escaped,
+  // and the reader would still take what follows it for an ID (§5.1). A backslash does not keep the `}` out of
+  // that, so the `}` is written as a character reference (§10.8.1), and then no ` {#` needs an escape.
+  const suffix = splitSameLineId(written, 0, written.length, work);
+  if (suffix.id === undefined && suffix.error === undefined) return written;
+  return sweepPieces(pieces, false, work, { heading: { hasId: false }, finalReference: true });
 }
 
 export function writeRow(row: TableRow, plan: InlinePlanner): string | null {

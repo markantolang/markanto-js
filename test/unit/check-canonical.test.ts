@@ -131,6 +131,25 @@ test('a tree without a canonical spelling is reported at the block that has none
   assert.deepEqual([strict.status, strict.recovery], ['invalid', undefined]);
 });
 
+test('a heading whose final brace follows a suffix opener outside Text has a canonical spelling', () => {
+  // Written plainly, the brace would end the line in an ID suffix (§5.1). The writer spells it `&rcub;`, and the
+  // reader takes any other reference or an escaped opener in the title as a tolerated spelling of the same tree.
+  for (const [canonical, tolerated] of [
+    ['# `a {#b`&rcub;\n', ['# `a {#b`&#125;\n', '# `a {#b`&#x7d;\n']],
+    ['# [x](u "a {#b")&rcub;\n', ['# [x](u "a {#b")&#125;\n', '# [x](u "a \\{#b")}\n']],
+  ] as const) {
+    assert.deepEqual(checkCanonical(canonical), { status: 'canonical', diagnostics: [] });
+    const tree = parse(canonical, { strict: true }).document;
+    assert.ok(tree);
+    for (const source of tolerated) {
+      for (const options of [{}, { readBack: true }]) assert.deepEqual(parse(source, options).document, tree, source);
+      const checked = checkCanonical(source);
+      assert.deepEqual([checked.status, checked.status === 'noncanonical' && checked.canonical], ['noncanonical', canonical], source);
+      assert.equal(parse(source, { strict: true }).status, 'invalid', source);
+    }
+  }
+});
+
 test('a tree whose fault lies between its blocks is reported at the document', () => {
   // Two lists of one kind have no written boundary. Each alone has a spelling. The source is no witness of the
   // tree: it differs from what the writer gives.

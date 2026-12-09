@@ -16,9 +16,8 @@ does not establish that the current writer can produce a spelling.
 Default normal parsing may therefore return a tree that validation and formatting
 report as `invalid`. When no more specific rule explains a failed reading,
 the diagnostic starts with `the written source` and says whether parsing
-failed or produced another tree. For example, an ID introducer inside
-inline code can become part of a heading suffix when Text supplies the
-final closing brace.
+failed or produced another tree. No such failure of the current writer is
+known.
 With `readBack: true`, normal parsing verifies the same spelling before
 returning `ok`. An accepted input can use any tolerated surface.
 

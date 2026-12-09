@@ -123,6 +123,21 @@ test('escaping one heading suffix exposes an earlier suffix', () => {
   written(doc([heading(1, [text('{#c}')], { id: 'real' })]), '# {#c} {#real}\n');
 });
 
+test('the final brace of a heading is a reference where a suffix opener before it cannot be escaped', () => {
+  // ` {#` in code or in a link title is no Text, and no escape hides it. With a plain `}` at its end, the line
+  // would end in an ID suffix (§5.1).
+  const code: Inline = { type: 'inlineCode', value: 'a {#b' };
+  written(doc([heading(1, [code, text('}')])]), '# `a {#b`&rcub;\n');
+  written(doc([heading(1, [{ type: 'link', href: 'u', title: 'a {#b', children: [text('x')] }, text('}')])]),
+    '# [x](u "a {#b")&rcub;\n');
+  written(doc([heading(1, [text('a {#x '), code, text(' }')])]), '# a {#x `a {#b` &rcub;\n');
+  // A brace that ends no suffix, a suffix opener of Text and a real ID keep their spelling.
+  written(doc([heading(1, [text('a}')])]), '# a}\n');
+  written(doc([heading(1, [code, text('}x')])]), '# `a {#b`}x\n');
+  written(doc([heading(1, [text('a {#b}')])]), '# a \\{#b}\n');
+  written(doc([heading(1, [code, text('}')], { id: 'real' })]), '# `a {#b`} {#real}\n');
+});
+
 test('a record names the node that wrote each line, with its line ending', () => {
   // The definition moves to the end. The sublist makes the writer replace the line of `a |`, which that paragraph
   // still wrote. Marker lines and the lines between blocks belong to the node that holds them.

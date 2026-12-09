@@ -130,7 +130,7 @@ export function sweepPieces(pieces: readonly Piece[], table: boolean, work: Inli
   const first = pieces[0];
   const writeOptions = options.documentStart && first?.value.charCodeAt(0) === 0xfeff
     ? { ...options, initialReference: true } : options;
-  const units = writeOptions.initialReference ? null : ordinaryUnits(pieces, table, !!options.heading);
+  const units = writeOptions.initialReference || options.finalReference ? null : ordinaryUnits(pieces, table, !!options.heading);
   if (units !== null) {
     // The full sweep charges its own Text. Charge here only when this path writes it.
     work.step(units);
@@ -152,6 +152,8 @@ export function sweepPieces(pieces: readonly Piece[], table: boolean, work: Inli
 
 interface SweepOptions {
   heading?: { hasId: boolean }; paragraph?: ParagraphLines; footnote?: boolean; documentStart?: boolean; initialReference?: boolean;
+  /** The last character of the run is Text and is written as a character reference. */
+  finalReference?: boolean;
 }
 
 function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork, options: SweepOptions,
@@ -349,7 +351,8 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
       const note = footnoteEnd(run, before - 2, scope.sequenceEnd, work);
       escape = note >= 0 && (note === scope.sequenceEnd || run.charCodeAt(note) !== 0x28);
     }
-    const spellings: readonly Spelling[] = index === 0 && beforeOffset === 0 && options.initialReference || hide ? ['reference']
+    const final = options.finalReference && index === pieces.length - 1 && offset === piece.value.length;
+    const spellings: readonly Spelling[] = index === 0 && beforeOffset === 0 && options.initialReference || final || hide ? ['reference']
       : table && code === 0x7c || escape ? ['escape']
         : escapable(code) ? ['plain', 'escape', 'reference'] : ['plain', 'reference'];
     let moved = false;
@@ -828,6 +831,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
     const before = index > 0 ? pieces[index - 1]! : undefined;
     const least = before !== undefined && (before.kind === 'open' || before.kind === 'close' || before.kind === 'raw' && before.node !== undefined) ? 1 : 0;
     const protectFirst = index === 0 && options.initialReference;
+    if (options.finalReference && index === pieces.length - 1 && offset === value.length) return false;
     const from = ordinaryStart(value, offset, protectFirst ? 1 : least, table, !!heading);
     if (from === offset) return false;
     write(value.slice(from, offset), OWNER.text);

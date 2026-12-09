@@ -4,7 +4,7 @@
     {
       "path": "test/fixtures/blocks/cases.json",
       "group": "blocks",
-      "cases": 72
+      "cases": 77
     },
     {
       "path": "test/fixtures/containers/cases.json",
@@ -63,5 +63,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 1024
+  "caseCount": 1029
 }

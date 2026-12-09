@@ -105,6 +105,14 @@ the first. `markanto format` and `markanto adopt` print the start too, where
 they printed `error[semantic]: invalid code language` without a position
 (`docs/PARSER_CONTRACT.md`).
 
+A heading that ends in `}` after a ` {#` in a code span or in a link title
+has a canonical spelling: the formatter writes the brace as `&rcub;`, as in
+``"# `a {#b`&rcub;"``, because a plain brace would end the line in an ID
+suffix and no escape hides a ` {#` outside Text (§10.8.1). Before, `format`
+and `validate` refused the tree, and strict mode and `readBack` refused
+``"# `a {#b`&#125;"``. That spelling is now tolerated input, and so is
+`"# [x](u \"a \\{#b\")}"`.
+
 A pipe-bearing block opener, including a document footnote definition or a
 standalone resource, ends an open table. Malformed openers and apparent
 header/separator pairs in the body keep their data-row reading. The formatter

@@ -1910,6 +1910,220 @@
           ]
         }
       }
+    },
+    {
+      "id": "block.heading.brace-after-suffix-opener-in-code",
+      "section": "2.1, 5.1, 10.8.1",
+      "input": "# `a {#b`&rcub;\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "# `a {#b`&rcub;\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "# `a {#b`&rcub;\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "heading",
+            "level": 1,
+            "children": [
+              {
+                "type": "inlineCode",
+                "value": "a {#b"
+              },
+              {
+                "type": "text",
+                "value": "}"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "block.heading.brace-after-suffix-opener-in-code.reference-normalizes",
+      "section": "2.1, 5.1, 10.8.1",
+      "input": "# `a {#b`&#125;\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "# `a {#b`&rcub;\n",
+          "diagnostics": []
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "heading",
+            "level": 1,
+            "children": [
+              {
+                "type": "inlineCode",
+                "value": "a {#b"
+              },
+              {
+                "type": "text",
+                "value": "}"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "block.heading.brace-after-suffix-opener-in-title",
+      "section": "2.1, 5.1, 10.8.1",
+      "input": "# [x](u \"a {#b\")&rcub;\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "# [x](u \"a {#b\")&rcub;\n"
+        },
+        "strict": {
+          "valid": true,
+          "canonical": "# [x](u \"a {#b\")&rcub;\n"
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "heading",
+            "level": 1,
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  }
+                ],
+                "title": "a {#b"
+              },
+              {
+                "type": "text",
+                "value": "}"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "block.heading.brace-after-suffix-opener-in-title.reference-normalizes",
+      "section": "2.1, 5.1, 10.8.1",
+      "input": "# [x](u \"a {#b\")&#125;\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "# [x](u \"a {#b\")&rcub;\n",
+          "diagnostics": []
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "heading",
+            "level": 1,
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  }
+                ],
+                "title": "a {#b"
+              },
+              {
+                "type": "text",
+                "value": "}"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "block.heading.brace-after-suffix-opener-in-title.escape-normalizes",
+      "section": "2.1, 5.1, 10.8.1",
+      "input": "# [x](u \"a \\{#b\")}\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "# [x](u \"a {#b\")&rcub;\n",
+          "diagnostics": []
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "heading",
+            "level": 1,
+            "children": [
+              {
+                "type": "link",
+                "href": "u",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  }
+                ],
+                "title": "a {#b"
+              },
+              {
+                "type": "text",
+                "value": "}"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
     }
   ]
 }
