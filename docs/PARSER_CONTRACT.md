@@ -321,20 +321,39 @@ normal parsing.
 
 A failed spelling reports `semantic` errors with the reason that the check
 gave: the reason alone in strict mode and from `checkCanonical`, and
-`source has no canonical form: …` with `readBack`. The step that detects the
-failure names the node it has in hand:
+`source has no canonical form: …` with `readBack`. The step that detects a
+fault names the node it has in hand:
 
-- A rule or the writer refuses a value. It names the block or the footnote
-  definition whose value it is.
-- The candidate fails to parse. The writer names the node that wrote the
-  place of the candidate's error. For this the document is written once more,
-  with a record of the node that wrote each line. A line belongs to the block
-  or the footnote definition that wrote it, with its prefixes and its line
-  ending. A blank line between two blocks and a marker line belong to the
-  node that holds them, and the end of the output belongs to the document.
-- The candidate reads as another tree. The comparison names the node at the
-  first difference in document order. A child sequence of another length is a
-  difference of the node that holds the sequence.
+- A rule refuses a value. It names the block or the footnote definition
+  whose value it is.
+- The writer gives up. It names the block or the footnote definition at
+  which it gave up.
+- The candidate fails to parse. Its error starts where a block of the
+  candidate starts. The writer keeps a record of the node that wrote each
+  line: a line belongs to the block or the footnote definition that wrote
+  it, with its prefixes and its line ending, a blank line between two blocks
+  and a marker line belong to the node that holds them, and the end of the
+  output belongs to the document. The fault lies in the owner of the node
+  that wrote the line of that start, and the failure names this owner.
+- The candidate reads as another tree. The comparison names the block at the
+  first difference in source order. It visits the parts of a node as they
+  stand in a source, a Grid's header before its rows, whatever the order of
+  the properties of the object. A child sequence of another length is a
+  difference of the block that holds the sequence.
+
+The document is written once. The writing keeps the node at which it gave
+up and the record of its lines, and no step writes the document again to
+ask where it failed.
+
+The writer, the reader and the comparison stop at the first failure, which
+gives one error. This error is dropped only when a rule explains the same
+fault: when a rule names the node of the failure, or a node inside it. The
+rule's error is then the error of this fault. Otherwise both stand, each at
+its own owner: a block that the writer cannot write and a code block with
+an invalid language give two errors. A relation of the whole document, such
+as a duplicate block ID or a footnote reference without a definition, names
+no node and explains a failed spelling as a whole. The parser keeps these
+relations in every tree it reads.
 
 Each error has the range of the block that owns that node by §7.9, “Where an
 error starts”. The owner is the block itself when it stands in the document,
@@ -347,18 +366,28 @@ sequence. Two lists of the document that would join are a fault of the
 document, and so is a lined container whose TYPE would start the written
 document with U+FEFF. Adjacent lists in a container or in a cell of its Grid
 are a fault of the container, in a list item a fault of the list, and in a
-quote region a fault of the region.
+quote region a fault of the region. An error for which the check names no
+node starts at the document.
 
-The errors stand in source order. Each fault that a rule explains has an
-error of its own: ``"prefix\n\n~~~x`y\n~~~\n\n~~~x`y\n~~~"`` gives one
-error at line 3 and one at line 6 in strict mode and from `checkCanonical`.
-A failure that no rule explains gives one error, at the owner of the node at
-which the writer, the reader or the comparison stopped. With `readBack` the
-one error names the first of them. No block is written or read on its own to
-find a fault, so the work stays linear in the source, and finding a range
-adds no `resource` result to a verdict that the check has reached. A budget
-that runs out while the candidate is written or read, before a verdict,
-returns `resource`.
+The errors stand in the source order of their faults: by the start of the
+node that holds the fault, or of the nearest node around it that has a
+range. Each fault that a rule explains has an error of its own:
+``"prefix\n\n~~~x`y\n~~~\n\n~~~x`y\n~~~"`` gives one error at line 3 and
+one at line 6 in strict mode and from `checkCanonical`. Two faults of one
+owner have the same range and stand in the order of their blocks:
+``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives `invalid inline sequence`
+and then `invalid code language`, both at `1:1`. With `readBack` the one
+error names the first of them.
+
+No block is written or read on its own to find a fault, and the errors are
+put in order by their starts without a comparison of two of them, so the
+work stays linear in the source. Finding a start changes no verdict. A
+budget that runs out while the candidate is written or read, before a
+verdict, returns `resource`. Once the check has its verdict, a host that
+refuses a step of the search for the owners leaves the status and the
+errors as they are: the errors then start at the document, and they have no
+start only where the host refuses that range too. `checkCanonical` throws no
+such refusal.
 
 Normal parsing with `readBack` and recovery returns `invalid` with a
 recovery in which one error block owns the document, whatever the range of
@@ -367,9 +396,11 @@ no canonical form, and there is nothing to recover. Earlier block errors
 keep their own diagnostics and recovery boundaries.
 
 `validate` and `format` take a tree without a source, so their errors have
-no range. The commands `markanto format` and `markanto adopt` read a source
-and use the same check as `markanto check --strict`: each prints the start
-of such an error.
+no range, and they stand in the order in which the rules meet the blocks:
+the footnote definitions, then each block before the blocks in it, and the
+blocks of one sequence in source order. The commands `markanto format` and
+`markanto adopt` read a source and use the same check as
+`markanto check --strict`: each prints the start of such an error.
 
 The option defaults to false. Strict mode already checks the spelling and
 also requires byte equality. Setting both options performs that check once

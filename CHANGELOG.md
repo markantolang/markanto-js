@@ -114,9 +114,19 @@ In strict mode, with `readBack` and from `checkCanonical`, an error for a
 tree without a canonical spelling has the range of the block that owns the
 fault, and no longer none or that of the document: in
 ``"prefix\n\n~~~x`y\n~~~"`` it starts at the code block on line 3. Each
-such fault has an error of its own, in source order, and `readBack` names
-the first. `markanto format` and `markanto adopt` print the start too, where
-they printed `error[semantic]: invalid code language` without a position
+such fault has an error of its own, and `readBack` names the first. The
+errors stand in the source order of their faults, also where two faults
+share an owner: ``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives
+`invalid inline sequence` and then `invalid code language`, both at `1:1`.
+`validate` and `format` report the faults of the blocks of one list, quote
+region, container or Grid in source order too, where they came backwards.
+A block that the writer cannot write no longer goes unreported because
+another block breaks a rule: the error of a failed spelling is dropped only
+when a rule names the same block or a block inside it, so `validate` can
+return it beside the error of a rule. `markanto format` and `markanto adopt`
+print the start too, where they printed
+`error[semantic]: invalid code language` without a position. A host that
+refuses memory while the starts are looked up changes no verdict
 (`docs/PARSER_CONTRACT.md`).
 
 A heading that ends in `}` after a ` {#` in a code span or in a link title

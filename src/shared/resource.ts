@@ -39,3 +39,16 @@ export function resourceFailure(error: unknown) {
     error instanceof Error && error.name === 'OutOfMemoryError')) throw error;
   return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: error.message })] } as const;
 }
+
+/**
+ * The result of a step that a verdict does not wait for, or undefined when the host refuses the step. The verdict
+ * stands either way. An implementation fault still throws.
+ */
+export function attempt<T>(step: () => T): T | undefined {
+  try {
+    return step();
+  } catch (error) {
+    resourceFailure(error);
+    return undefined;
+  }
+}

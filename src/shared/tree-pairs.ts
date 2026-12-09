@@ -3,11 +3,11 @@
  * holds them once, for that function and for the search for the first difference.
  */
 
-/** Two values that stand at the same place of two trees. */
+/** Two values that stand at the same place of two trees, with the field of the object that holds them. */
 export interface Pair {
   readonly a: unknown;
   readonly b: unknown;
-  readonly dataAttrs?: boolean;
+  readonly key?: string;
 }
 
 export type PairOutcome = 'same' | 'different' | 'frame budget';
@@ -16,7 +16,7 @@ export type PairOutcome = 'same' | 'different' | 'frame budget';
  * Compare one pair without its parts, and leave the pairs of its parts on `pending`: the entries of an array in
  * their order, the fields of an object in the order of its keys.
  */
-export function comparePair({ a, b, dataAttrs }: Pair, pending: Pair[], maxFrames: number): PairOutcome {
+export function comparePair({ a, b, key: field }: Pair, pending: Pair[], maxFrames: number): PairOutcome {
   if (a === b) return 'same';
 
   const ta = typeof a;
@@ -45,8 +45,8 @@ export function comparePair({ a, b, dataAttrs }: Pair, pending: Pair[], maxFrame
 
   const objA = a as Record<string, unknown>;
   const objB = b as Record<string, unknown>;
-  const keysA = semanticKeys(objA, dataAttrs);
-  const keysB = semanticKeys(objB, dataAttrs);
+  const keysA = semanticKeys(objA, field === 'dataAttrs');
+  const keysB = semanticKeys(objB, field === 'dataAttrs');
   if (keysA.length !== keysB.length) return 'different';
   if (pending.length + keysA.length > maxFrames) return 'frame budget';
 
@@ -55,16 +55,16 @@ export function comparePair({ a, b, dataAttrs }: Pair, pending: Pair[], maxFrame
     if (!Object.prototype.hasOwnProperty.call(objB, key)) return 'different';
   }
   for (const key of keysA) {
-    pending.push({ a: objA[key], b: objB[key], dataAttrs: key === 'dataAttrs' });
+    pending.push({ a: objA[key], b: objB[key], key });
   }
   return 'same';
 }
 
-function semanticKeys(obj: Record<string, unknown>, dataAttrs = false): string[] {
+function semanticKeys(obj: Record<string, unknown>, plainMap: boolean): string[] {
   // A `range` sibling of a string `type` is node-level source-location metadata
   // (docs/INVARIANTS.md), never semantic. In a plain map — e.g. `dataAttrs`
   // carrying `data-range` — `range` is an ordinary compared value.
-  const isNode = !dataAttrs && typeof obj['type'] === 'string';
+  const isNode = !plainMap && typeof obj['type'] === 'string';
   const keys: string[] = [];
   for (const key of Object.keys(obj)) {
     if (isNode && key === 'range') continue;
@@ -75,23 +75,46 @@ function semanticKeys(obj: Record<string, unknown>, dataAttrs = false): string[]
 }
 
 /**
- * The object of `left` at the first difference between two trees in document order, or null when they are equal:
- * the object whose own value differs, and for a sequence of another length the object that holds it. Both trees
- * are bounded by their makers, so the search has no budget and no result but these.
+ * The fields that hold the parts of a node, in the order in which the parts stand in a source: a Grid's header
+ * before its rows, a quote's records before its attribution, the blocks of a document before its footnote
+ * definitions, as it is written. Every other field holds a value of the node itself, which comes before its parts.
  */
-export function firstDifference(left: object, right: object): object | null {
+export const PART_FIELDS: readonly string[] = [
+  'alt', 'label', 'children', 'block', 'items', 'head', 'body', 'header', 'rows', 'cells', 'attribution', 'caption', 'footnotes',
+];
+
+/**
+ * The holder at the first difference between two trees in source order, or null when they are equal. A holder is
+ * `left` or an object below it that `isHolder` accepts, and the one at a difference is the nearest at or around the
+ * value that differs. The order of an object's properties does not move the answer. Both trees are bounded by
+ * their makers, so the search has no budget: `count` takes one step for each pair it compares.
+ */
+export function firstDifference(left: object, right: object, isHolder: (node: object) => boolean,
+  count: () => void): object | null {
   const pending: Pair[] = [{ a: left, b: right }];
-  // The object of `left` around each pending pair.
+  // The holder around each pending pair.
   const around: object[] = [left];
-  // A stack takes the last part first, so the last difference it meets is the first in document order.
-  let first: object | null = null;
+  const parts: Pair[] = [];
   while (pending.length > 0) {
+    count();
     const pair = pending.pop()!;
     const outer = around.pop()!;
     const { a } = pair;
-    const holder = typeof a === 'object' && a !== null && !Array.isArray(a) ? a : outer;
-    if (comparePair(pair, pending, Infinity) === 'different') first = holder;
-    while (around.length < pending.length) around.push(holder);
+    // An attribute map holds the author's strings: its `type` makes it no node.
+    const holder = typeof a === 'object' && a !== null && pair.key !== 'dataAttrs' && isHolder(a) ? a : outer;
+    parts.length = 0;
+    if (comparePair(pair, parts, Infinity) === 'different') return holder;
+    // The entries of an array are in source order. A node has a handful of fields, in any order.
+    if (!Array.isArray(a)) parts.sort((first, second) => sourceRank(first.key) - sourceRank(second.key));
+    // A stack gives back the last entry first.
+    for (let index = parts.length - 1; index >= 0; index -= 1) {
+      pending.push(parts[index]!);
+      around.push(holder);
+    }
   }
-  return first;
+  return null;
+}
+
+function sourceRank(field: string | undefined): number {
+  return field === undefined ? -1 : PART_FIELDS.indexOf(field);
 }

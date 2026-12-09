@@ -34,7 +34,9 @@ function checkClosure(tree: Document, expectValid: boolean, formatted: ReturnTyp
       if (formatted.status !== 'ok') return 'rejected a tree that reads back';
     }
   }
-  if (formatted.status === 'invalid' && formatted.diagnostics.some(d => d.message?.startsWith('the written source'))) {
+  // The error of a failed reading may stand beside the error of a rule that names another block. It never stands alone.
+  const errors = formatted.diagnostics.filter(d => d.severity === 'error');
+  if (formatted.status === 'invalid' && errors.every(d => d.message?.startsWith('the written source'))) {
     return 'refused only by the reading';
   }
   if (formatted.status !== 'ok') return expectValid ? 'rejected a constructively valid tree' : null;

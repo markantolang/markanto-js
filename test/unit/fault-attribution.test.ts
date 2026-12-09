@@ -10,10 +10,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { DocumentBlock } from '../../src/ast.ts';
+import type { Container, DocumentBlock, Grid } from '../../src/ast.ts';
+import { runAdopt, runFormat } from '../../src/cli.ts';
 import * as api from '../../src/index.ts';
-import { checkCanonical, parse } from '../../src/index.ts';
-import type { Diagnostic } from '../../src/index.ts';
+import { checkCanonical, parse, validate } from '../../src/index.ts';
+import type { Diagnostic, SourceAnnotations } from '../../src/index.ts';
+import { checkParsedSpelling } from '../../src/parser/canonical.ts';
+import { PART_FIELDS } from '../../src/shared/tree-pairs.ts';
+import { loadCorpus } from '../helpers/corpus.ts';
+import { withRefusedFinding } from '../helpers/finding-seam.ts';
 import { assertParseGrowth, measuredReading } from '../helpers/inline-scaling.ts';
 import { paragraphText, withWritingFaults, type WritingFault } from '../helpers/writer-seam.ts';
 
@@ -279,8 +284,11 @@ for (const dressing of DRESSINGS) {
       check(`${kind} twice`, [intro, seam, definition, later], [1], mark);
       check(`${kind} before the definition`, [intro, seam, definition, END], [1], mark);
       check(`${kind} after the definition`, [intro, definition, later], [2], mark);
-      // A rule that explains a fault also explains the failed spelling, so only its fault is reported.
-      check(`${kind} before a fence`, [intro, seam, definition, fence], [3]);
+      // The rule of the fence names the fence. It explains no failure of another block: the refusal that the writer
+      // meets first stands beside it. The other three need a candidate, and the writer gives up at the fence
+      // before there is one, as it does when the fence comes first.
+      check(`${kind} before a fence`, [intro, seam, definition, fence], kind === 'refused' ? [1, 3] : [3]);
+      check(`${kind} after a fence`, [intro, fence, definition, later], [1]);
     }
   });
 
@@ -375,3 +383,262 @@ test('finding where a fault starts adds no resource result to the verdict', () =
   assert.ok(read.status === 'invalid' && read.recovery);
   assert.deepEqual(read.recovery.children.map(child => child.type), ['errorBlock']);
 });
+
+// --- Order, explanation and the search for a start ------------------------------------------------------------
+
+/** `line:column message` of each error that each operation with the source-backed check reports for a source. */
+function fiveOperations(source: string): Record<string, string[]> {
+  const told = (diagnostics: readonly Diagnostic[]): string[] => diagnostics.filter(entry => entry.severity === 'error')
+    .map(({ message, range }) => `${range?.start.line}:${range?.start.column} ${message}`);
+  const printed = (output: string): string[] => output.split('\n').map(line => line.replace(': error[semantic]:', ''));
+  return {
+    'strict mode': told(parse(source, { strict: true }).diagnostics),
+    readBack: told(parse(source, { readBack: true }).diagnostics),
+    checkCanonical: told(checkCanonical(source).diagnostics),
+    'markanto format': printed(runFormat(source).output),
+    'markanto adopt': printed(runAdopt(source).output),
+  };
+}
+
+const NO_FORM = 'source has no canonical form: ';
+
+/** Every operation reports `errors` in this order. `readBack` reports the first of them, as its one error. */
+function assertFive(source: string, errors: readonly string[]): void {
+  const first = errors[0]!.replace(' ', ' ' + NO_FORM);
+  for (const [operation, told] of Object.entries(fiveOperations(source))) {
+    assert.deepEqual(told, operation === 'readBack' ? [first] : errors, `${operation} of ${JSON.stringify(source)}`);
+  }
+}
+
+const SEAM_MESSAGES = {
+  refused: 'cannot format document',
+  unreadable: 'the written source fails to parse: footnote reference [^seam] has no definition',
+  another: 'the written source reads back as another tree',
+};
+
+test('the rules visit the blocks of a sequence in source order', () => {
+  // Without a source no start orders the errors: they come as the walk of the rules meets the blocks.
+  const fence = FENCE.join('\n');
+  const inline = 'invalid inline sequence';
+  const language = 'invalid code language';
+  for (const [source, order] of [
+    // No order reads the same backwards.
+    [`${COLLISION}\n\n${fence}\n\n${fence}\n`, [inline, language, language]],
+    [`- ${COLLISION}\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n- a\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n`, [inline, language, language]],
+    [`> ${COLLISION}\n>\n> ${FENCE[0]}\n> ${FENCE[1]}\n`, [inline, language]],
+    [`:::\n${COLLISION}\n\n${fence}\n:::\n`, [inline, language]],
+    [`note T\n___\n\n${COLLISION}\n\n${fence}\n___\n`, [inline, language]],
+    // A Grid: the cells of the header before the cells of the row.
+    [`:::\n${COLLISION}\n--\n${fence}\n::\n${fence}\n--\n${COLLISION}\n:::\n`, [inline, language, language, inline]],
+  ] as const) {
+    const read = parse(source);
+    assert.equal(read.status, 'ok', source);
+    assert.deepEqual(validate(read.document).diagnostics.map(entry => entry.message), order, source);
+  }
+});
+
+test('errors that share an owner come in the order of their faults', () => {
+  const inList = (first: string): string => `- ${first}\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n`;
+  const inQuote = (first: string): string => `> ${first}\n>\n> ${FENCE[0]}\n> ${FENCE[1]}\n`;
+  for (const around of [inList, inQuote]) {
+    // A rule names each block. The list or the quote region owns both, so both errors start there.
+    assertFive(around(COLLISION), ['1:1 invalid inline sequence', '1:1 invalid code language']);
+    // The check meets the failed spelling after the faults of the rules. Its block stands before the fence.
+    withWritingFaults(seamFault, () => assertFive(around('refused'), ['1:1 cannot format document', '1:1 invalid code language']));
+  }
+});
+
+test('a rule explains a failed spelling only where it names the same fault', () => {
+  withWritingFaults(seamFault, () => {
+    // The writer gives up at the paragraph, and the rule names the fence: two faults, two errors.
+    assertFive('refused\n\n' + FENCE_SOURCE, ['1:1 cannot format document', '3:1 invalid code language']);
+    // Here it gives up at the fence, which the rule names: one fault. The writer never reaches the paragraph.
+    assertFive(FENCE_SOURCE + '\nrefused\n', ['1:1 invalid code language']);
+  });
+
+  // A candidate is read only when the writer gives up nowhere, so the seam writes the fence as a paragraph here.
+  // The rule still names the fence for its language.
+  const fenceWritten = (block: DocumentBlock): WritingFault | undefined => block.type === 'codeBlock' ? { written: 'fence' } : seamFault(block);
+  withWritingFaults(fenceWritten, () => {
+    for (const [kind, message] of Object.entries(SEAM_MESSAGES)) {
+      assertFive(`${kind}\n\n` + FENCE_SOURCE, [`1:1 ${message}`, '3:1 invalid code language']);
+    }
+    assertFive(FENCE_SOURCE + '\nrefused\n', ['1:1 invalid code language', `4:1 ${SEAM_MESSAGES.refused}`]);
+    assertFive(FENCE_SOURCE + '\nunreadable\n', ['1:1 invalid code language', `4:1 ${SEAM_MESSAGES.unreadable}`]);
+    // The first difference of this candidate is the fence itself, which the rule names.
+    assertFive(FENCE_SOURCE + '\nanother\n', ['1:1 invalid code language']);
+  });
+
+  // A rule that names a block inside the node of the failure explains it too. The candidate of this tree reads as
+  // another quote region, and the rule names the code block in the region.
+  const told = (block: DocumentBlock): (string | undefined)[] =>
+    validate({ type: 'document', children: [block], footnotes: [] }).diagnostics.map(entry => entry.message);
+  assert.deepEqual(told({ type: 'quoteRegion', children: [{ level: 1, block: { type: 'codeBlock', value: 'a\n> b' } }] }),
+    ['literal line begins with a quote marker']);
+  // The candidate of this tree does not parse. Its error starts where the quote region starts, on a line that the
+  // paragraph wrote: the failure names the region that owns the paragraph, which the rule names too.
+  const paragraph: DocumentBlock = { type: 'paragraph', children: [{ type: 'text', value: 'a' }] };
+  assert.deepEqual(told({ type: 'quoteRegion', children: [{ level: 2, block: paragraph }] }), ['invalid quote region']);
+});
+
+test('the check writes a document once, and each step names its node from that writing', () => {
+  // This host refuses to expand a block a second time. No check asks for it: the first writing keeps the node at
+  // which the writer gave up, and the record of its lines.
+  const once = (fault: WritingFault) => {
+    const expanded = new Set<DocumentBlock>();
+    return (block: DocumentBlock): WritingFault | undefined => {
+      if (expanded.has(block)) throw new RangeError('the host refuses a second writing');
+      expanded.add(block);
+      return paragraphText(block) === 'q' ? fault : undefined;
+    };
+  };
+  withWritingFaults(once('refused'), () => assertFive('p\n\nq\n', [`3:1 ${SEAM_MESSAGES.refused}`]));
+  withWritingFaults(once({ written: 'x[^seam]' }), () => assertFive('p\n\nq\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]));
+});
+
+test('a host that refuses a step of the search for a start changes no verdict', () => {
+  const language = 'invalid code language';
+  for (const [source, errors] of [
+    ['p\n\n' + FENCE_SOURCE, [`3:1 ${language}`]],
+    ['p\n\n' + FENCE_SOURCE + '\n' + FENCE_SOURCE, [`3:1 ${language}`, `6:1 ${language}`]],
+    ['p\n\nrefused\n\n' + FENCE_SOURCE, [`3:1 ${SEAM_MESSAGES.refused}`, `5:1 ${language}`]],
+    ['p\n\nunreadable\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]],
+    ['p\n\n- a\n- another\n', [`3:1 ${SEAM_MESSAGES.another}`]],
+  ] as const) {
+    const run = () => withWritingFaults(seamFault, () => ({
+      told: fiveOperations(source),
+      statuses: [parse(source, { strict: true }).status, parse(source, { readBack: true }).status, checkCanonical(source).status],
+      recovered: parse(source, { readBack: true, errorRecovery: true }),
+    }));
+    withWritingFaults(seamFault, () => assertFive(source, errors));
+    /** The start and the message of an error that an operation told. */
+    const split = (error: string): [start: string, message: string] =>
+      [error.slice(0, error.indexOf(' ')), error.slice(error.indexOf(' ') + 1).replace(NO_FORM, '')];
+    const known = errors.map(split);
+
+    let refusals = 0;
+    for (let refused = 1; ; refused += 1) {
+      // No error is thrown: each operation returns.
+      const { result, steps } = withRefusedFinding(refused, run);
+      if (steps < refused) break;
+      refusals += 1;
+      const name = `step ${refused} of ${JSON.stringify(source)}`;
+      assert.deepEqual(result.statuses, ['invalid', 'invalid', 'invalid'], name);
+      assert.ok(result.recovered.status === 'invalid' && result.recovered.recovery, name);
+      for (const [operation, told] of Object.entries(result.told)) {
+        // The same errors, of which `readBack` names one. Each starts where its owner starts, or at the document
+        // when the host refused the search.
+        const found = told.map(split);
+        if (operation === 'readBack') assert.equal(found.length, 1, `${operation}, ${name}`);
+        else assert.deepEqual(found.map(([, message]) => message).sort(), known.map(([, message]) => message).sort(), `${operation}, ${name}`);
+        for (const [start, message] of found) {
+          assert.ok(known.some(([own, text]) => text === message && (start === own || start === '1:1')), `${operation}, ${name}: ${start} ${message}`);
+        }
+      }
+    }
+    assert.ok(refusals > 0, `the search for a start of ${JSON.stringify(source)} takes steps`);
+  }
+});
+
+test('a host that refuses every range leaves the errors of the verdict as the check made them', () => {
+  const source = 'p\n\n' + FENCE_SOURCE;
+  const read = parse(source);
+  assert.equal(read.status, 'ok');
+  const refuse = (): never => { throw new RangeError('the host refuses this range'); };
+  // Without the lookup that finds the owners, each error starts at the document.
+  const noOwners: SourceAnnotations = { offsetUnit: read.annotations.offsetUnit, has: refuse, forNode: node => read.annotations.forNode(node) };
+  assert.deepEqual(reported(checkParsedSpelling(source, read.document, noOwners).diagnostics), semanticErrors([DOCUMENT_START]));
+  // Without any range, no error has a start, and the verdict stands.
+  const noRanges: SourceAnnotations = { offsetUnit: read.annotations.offsetUnit, has: refuse, forNode: refuse };
+  const checked = checkParsedSpelling(source, read.document, noRanges);
+  assert.deepEqual([checked.status, checked.diagnostics.map(entry => [entry.category, entry.message, entry.range])],
+    ['invalid', [['semantic', 'invalid code language', undefined]]]);
+});
+
+test('the first difference follows the source, whatever the order of the properties of a node', () => {
+  // The seam writes the paragraph of the header and that of the row as another text: the header comes first.
+  const source = 'p\n\n:::\nhead\n::\nbody\n:::\n';
+  const other = (block: DocumentBlock): WritingFault | undefined =>
+    ['head', 'body'].includes(paragraphText(block) ?? '') ? { written: 'other' } : undefined;
+  for (const order of [['header', 'rows'], ['rows', 'header']] as const) {
+    const read = parse(source);
+    assert.equal(read.status, 'ok');
+    const grid = (read.document.children[1] as Container).children[0] as Grid;
+    const parts = { header: grid.header, rows: grid.rows };
+    delete (grid as Partial<Grid>).header;
+    delete (grid as Partial<Grid>).rows;
+    for (const field of order) Object.assign(grid, { [field]: parts[field] });
+    assert.deepEqual(Object.keys(grid).filter(field => field === 'header' || field === 'rows'), order);
+    const checked = withWritingFaults(other, () => checkParsedSpelling(source, read.document, read.annotations));
+    assert.deepEqual(starts(checked.diagnostics), ['semantic error 4:1'], order.join(' before '));
+  }
+});
+
+test('every field that holds the parts of a node has its place in the source order', () => {
+  // The search for the first difference visits the fields of `PART_FIELDS` in their order, after every other field.
+  const unplaced = new Set<string>();
+  const { fixtures } = loadCorpus();
+  const isNode = (value: unknown): boolean => typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
+  for (const fixture of fixtures.values()) {
+    const read = typeof fixture.input === 'string' ? parse(fixture.input) : undefined;
+    const pending: unknown[] = [fixture.semanticAst, read?.status === 'ok' ? read.document : undefined];
+    while (pending.length > 0) {
+      const value = pending.pop();
+      if (typeof value !== 'object' || value === null) continue;
+      for (const [field, part] of Object.entries(value)) {
+        // Attributes hold the author's strings: `<m data-type=x>` is no node.
+        if (field === 'attrs') continue;
+        if (!Array.isArray(value) && (isNode(part) || Array.isArray(part) && part.some(isNode)) && !PART_FIELDS.includes(field)) unplaced.add(field);
+        pending.push(part);
+      }
+    }
+  }
+  assert.deepEqual([...unplaced], []);
+});
+
+test('the check does linear work when many footnote definitions hold a fault each', { timeout: 120_000 }, () => {
+  // `n` definitions stand in another order than their references, and the tree lists them by reference (§11.7). Each
+  // holds a carrier collision, so the check finds the faults in an order that is not the order of the source.
+  const identifier = (index: number): string => String(100_000 + index);
+  const family = (n: number): string => {
+    const references = Array.from({ length: n }, (_, index) => `[^${identifier(index)}]`).join('');
+    // 7919 is prime, and `n` is a power of two: every definition stands once.
+    const definitions = Array.from({ length: n }, (_, place) => `[^${identifier(place * 7919 % n)}]: ${COLLISION}\n`).join('');
+    return `p${references}\n\n${definitions}`;
+  };
+  for (const [name, check] of Object.entries(SOURCE_CHECKS)) {
+    const samples = [128, 256, 512, 1024].map(n => {
+      const source = family(n);
+      const comparisons = countComparisons(() => {
+        const sample = measuredReading(source, () => check(source));
+        const told = starts(sample.result.diagnostics);
+        // The definitions start on the lines 3 to n + 2, and `readBack` reports the first of them.
+        const expected = Array.from({ length: name === 'readBack' ? 1 : n }, (_, place) => `semantic error ${place + 3}:1`);
+        assert.deepEqual(told, expected, `${name}, ${n}`);
+        return { length: source.length, units: sample.units };
+      });
+      // The errors are put in order by their starts, without a comparison of two of them.
+      assert.equal(comparisons.count, 0, `${name}, ${n}`);
+      return comparisons.result;
+    });
+    assertParseGrowth(samples, name);
+  }
+});
+
+/** The calls of a comparison function by `Array.prototype.sort` while `run` executes, and the result of `run`. */
+function countComparisons<T>(run: () => T): { readonly result: T; readonly count: number } {
+  const sort = Array.prototype.sort;
+  let count = 0;
+  Array.prototype.sort = function <Entry>(this: Entry[], compare?: (first: Entry, second: Entry) => number): Entry[] {
+    return sort.call(this, compare && ((first: Entry, second: Entry): number => {
+      count += 1;
+      return compare(first, second);
+    })) as Entry[];
+  };
+  try {
+    const result = run();
+    return { result, count };
+  } finally {
+    Array.prototype.sort = sort;
+  }
+}

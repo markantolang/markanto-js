@@ -1,6 +1,9 @@
 import type { Document, ResourceBudget } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
 import { checkSpelling } from '../validator/validate.ts';
+import { placesOf } from '../validator/owners.ts';
+import { attempt } from '../shared/resource.ts';
+import { InlineWork } from './inline/work.ts';
 import type { CanonicalCheckResult, CanonicalFormatResult, SourceAnnotations } from '../parser-contract.ts';
 import { isCanonicalTransport, normalizeTransport, type TransportReport } from '../source/index.ts';
 
@@ -15,53 +18,69 @@ export function checkParsedCanonical(source: string, document: Document, annotat
 
 /**
  * The spelling check of a document that was parsed from `source`. Each error of a failed spelling starts where the
- * block that holds its fault starts (§7.9). The check names a node for each fault where it finds it, and
- * `annotations` say where the owner of that node stands. The errors come in source order, after any diagnostic
- * without a start.
+ * block that holds its fault starts (§7.9), or at the document where the check names no block. The errors come in
+ * the source order of their faults, after any diagnostic that is no error.
  */
 export function checkParsedSpelling(source: string, document: Document, annotations: SourceAnnotations,
   budget?: ResourceBudget): CanonicalFormatResult {
   const faults = new Map<Diagnostic, object>();
   const checked = checkSpelling(document, budget === undefined ? {} : { resourceBudget: budget }, { source, faults });
-  if (checked.status !== 'invalid' || faults.size === 0) return checked;
-
-  const owners = faultOwners(document);
-  const located = checked.diagnostics.map((entry): Diagnostic => {
-    const node = faults.get(entry);
-    const owner = node && owners.get(node);
-    const range = owner && annotations.forNode(owner)?.range;
-    return range ? { ...entry, range } : entry;
-  });
-  const start = (entry: Diagnostic): number => entry.range?.start.offset ?? -1;
-  return { status: 'invalid', diagnostics: located.sort((a, b) => start(a) - start(b)) };
+  return atSource(checked, faults, document, document, annotations);
 }
 
 /**
- * The block that holds the faults of each object of the tree (§7.9, “Where an error starts”). A block that stands
- * in the document, in a container or in a Grid cell holds its own, and so does a footnote definition. Every other
- * object belongs to the nearest such block around it: a list holds the faults of its items, a quote region those of
- * its records and its attribution, a table those of its rows and cells, a container those of the rows and cells of
- * its Grid, and each block those of its inline content. The document holds its own.
+ * The verdict of `checked`, with a start for each error. The verdict stands before this function runs. A host that
+ * refuses the search for the owners leaves every error at the document, and one that refuses even that leaves the
+ * errors as the check made them: neither changes the verdict.
  */
-function faultOwners(document: Document): Map<object, object> {
-  const owners = new Map<object, object>([[document, document]]);
-  const pending: object[] = [document];
-  while (pending.length > 0) {
-    const node = pending.pop()!;
-    const owner = owners.get(node)!;
-    const type = (node as { type?: unknown }).type;
-    const holdsBlocks = type === 'document' || type === 'container' || type === 'gridCell';
-    for (const [field, value] of Object.entries(node)) {
-      const parts: readonly unknown[] = Array.isArray(value) ? value : [value];
-      for (const part of parts) {
-        if (part === null || typeof part !== 'object') continue;
-        const standsThere = holdsBlocks && (field === 'children' || field === 'footnotes') && (part as { type?: unknown }).type !== 'grid';
-        owners.set(part, standsThere ? part : owner);
-        pending.push(part);
-      }
-    }
+function atSource(checked: CanonicalFormatResult, faults: ReadonlyMap<Diagnostic, object>, tree: Document,
+  parsed: Document, annotations: SourceAnnotations): CanonicalFormatResult {
+  if (checked.status !== 'invalid') return checked;
+  // With no fault named, every error starts at the document.
+  const unnamed = new Map<Diagnostic, object>();
+  const diagnostics = attempt(() => atOwners(checked.diagnostics, faults, tree, parsed, annotations))
+    ?? attempt(() => atOwners(checked.diagnostics, unnamed, tree, parsed, annotations))
+    ?? checked.diagnostics;
+  return { status: 'invalid', diagnostics };
+}
+
+/**
+ * Each error with the range of the owner of its fault, in the order of the faults: a fault stands where its own
+ * node starts, or the nearest node around it that has a range. An error without a node starts at the document.
+ */
+function atOwners(diagnostics: readonly Diagnostic[], faults: ReadonlyMap<Diagnostic, object>, tree: Document,
+  parsed: Document, annotations: SourceAnnotations): Diagnostic[] {
+  // These steps cannot change the verdict, so they count on a counter of their own, without a limit.
+  const work = new InlineWork(Infinity);
+  const places = placesOf(new Set(faults.values()), tree, parsed, node => annotations.has(node), () => work.step());
+  const whole = annotations.forNode(parsed)?.range;
+  const located = diagnostics.map((entry) => {
+    if (entry.severity !== 'error') return { entry, start: 0 };
+    const node = faults.get(entry);
+    const place = node && places.get(node);
+    const range = (place && annotations.forNode(place.owner)?.range) ?? whole;
+    const start = (place && annotations.forNode(place.ranged)?.range.start.offset) ?? whole?.start.offset ?? 0;
+    return { entry: range ? { ...entry, range } : entry, start };
+  });
+  return inSourceOrder(located, work).map(({ entry }) => entry);
+}
+
+/**
+ * A stable order by start. A start is an integer below the length of the source, and each pass orders the entries
+ * by one byte of it: the work is linear in the entries, with no comparison of two of them.
+ */
+function inSourceOrder<Entry extends { readonly start: number }>(entries: Entry[], work: InlineWork): Entry[] {
+  if (entries.length < 2) return entries;
+  let last = 0;
+  for (const { start } of entries) last = Math.max(last, start);
+  let ordered = entries;
+  for (let unit = 1; unit <= last; unit *= 256) {
+    const buckets: Entry[][] = Array.from({ length: 256 }, () => []);
+    for (const entry of ordered) buckets[Math.floor(entry.start / unit) % 256]!.push(entry);
+    work.step(ordered.length + buckets.length);
+    ordered = buckets.flat();
   }
-  return owners;
+  return ordered;
 }
 
 export function compareCanonical(source: string, canonical: string,
