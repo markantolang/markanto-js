@@ -47,8 +47,10 @@ it. Before, the spaces and tabs that indent the block were inside: in
 that of `# Title`, from column 3. This moves the start of an indented
 `Paragraph`, `Heading`, `CodeBlock`, `MathBlock`, `CommentBlock`,
 `HorizontalRule`, `Table` and `TableRow`, in the document, after a quote
-prefix, in a list item and in a container. A `QuoteBlock`, a `GridCell`, a
-`GridRow` and a `Grid` start with their first block, so they move with it.
+prefix, in a list item and in a container. A `QuoteBlock`, a `GridCell` and
+a `Grid` start with their first block, so they move with it, and so does a
+`GridRow` whose first slot holds a cell. A row whose first slot continues a
+cell starts at that slot's marker, as above.
 The end of a block does not change: spaces and tabs at the end of its last
 line stay inside. A `syntax` or `semantic` error whose fault lies in an
 indented block starts at the same character: the error of
@@ -94,7 +96,13 @@ A task marker needs its content on its own line: `"- [x]  \n  abc"`, with
 only spaces or tabs after the marker, is a `syntax` error in both modes, as
 `"-  \n  abc"` already was. Before, normal mode accepted it and took the
 first paragraph of the item from the next line. Write the content after the
-marker (§9.3.2).
+marker (§9.3.2). The content only begins there: `"- [x] a\n  b"` is one
+canonical item, as before.
+
+Sections 9.3 and 9.3.2 now state a tolerance that normal mode already had:
+two or more spaces after a task marker are read as one, as after a list
+marker. The formatter writes one, and strict mode reports more than one as
+`noncanonical`. In `"- [x]  a"` the paragraph starts at column 8.
 
 In strict mode, with `readBack` and from `checkCanonical`, an error for a
 tree without a canonical spelling has the range of the block that owns the

@@ -86,10 +86,14 @@ coarser than the fault itself for a table or a list. A later version can
 narrow it.
 
 Section 9.3.2 says in a sentence of its own that the content of a task item
-stands on its marker line, with a rejecting example: `- [x]` followed by
+begins on its marker line, with a rejecting example: `- [x]` followed by
 spaces alone is a syntax error, also when the next line continues the item.
 The section already required non-empty content after the marker, and the
-reference implementation took it from the next line in normal mode.
+reference implementation took it from the next line in normal mode. Sections
+9.3 and 9.3.2 also state that normal mode reads two or more spaces after a
+task marker as one, as after a list marker, which the reference
+implementation already did. The example `- [x]  a` shows it, and its
+conformance record states that the paragraph starts in column 8.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks

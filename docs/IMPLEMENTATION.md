@@ -135,7 +135,8 @@ Containers are not allowed inside quotes.
   from the innermost open item's marker: two spaces, that item's content
   column, or four spaces (spec 0.3.0 §9.4); each nested marker on its own; no
   implementation-specific tolerant aliases
-- normal mode reads more than one space after a marker as one (§9.3)
+- normal mode reads more than one space after a marker as one (§9.3), and
+  after a task marker (§9.3.2)
 - after a blank line a block belongs to an item from the item's base (§9.8):
   two spaces, or the column of its first nested marker; surplus of four or
   more spaces keeps the line in the item with the indentation advisory

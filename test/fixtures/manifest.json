@@ -24,7 +24,7 @@
     {
       "path": "test/fixtures/lists/cases.json",
       "group": "lists",
-      "cases": 89
+      "cases": 90
     },
     {
       "path": "test/fixtures/math/cases.json",
@@ -63,5 +63,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 1029
+  "caseCount": 1030
 }

@@ -3795,7 +3795,8 @@ accepts two or more ASCII spaces after the marker, as Markdown written in
 columns has them (`-  item`, `1.  item`); the formatter writes exactly one, and
 strict mode rejects more than one as noncanonical. A marker followed by nothing
 or only by spaces is still an empty item (error 9.2). This holds for every list
-marker of this chapter: `-`, `*`, `+`, `N.`, `N)` and `:`.
+marker of this chapter: `-`, `*`, `+`, `N.`, `N)` and `:`. The spaces after a
+task marker are read in the same way (9.3.2).
 
 Accepted input pattern:
 
@@ -3868,8 +3869,11 @@ Immediately after a valid list marker there may be a task marker:
 ```
 
 `[ ]`, `[x]`, and, in normal mode, `[X]` are accepted; the formatter writes
-`[ ]` or `[x]`. The task marker is followed by exactly one space and
-non-empty inline content. The task status is an optional property of the
+`[ ]` or `[x]`. Canonically the task marker is followed by exactly one ASCII
+space and non-empty inline content. Normal mode accepts two or more ASCII
+spaces after the task marker, as it does after a list marker (9.3); the
+formatter writes exactly one, and strict mode rejects more than one as
+noncanonical. The task status is an optional property of the
 `ListItem`, not a list type of its own; mixed normal and task items are
 permitted. Task markers are also permitted in ordered/unordered sub-lists. They are **not**
 recognised as task syntax on definition-list items: after the definition marker
@@ -3877,9 +3881,19 @@ recognised as task syntax on definition-list items: after the definition marker
 valid definition-list `ListItem` carries `task`. Interactivity is renderer /
 application territory.
 
-The content of a task item stands on its marker line. A task marker with
-nothing after it on that line, or with only spaces and tabs, is a syntax
-error, also when a further line of the item follows:
+```markanto-example
+list.task.multi-space
+- [x]  a
+.
+normal mode only, written:
+- [x] a
+```
+
+The content of a task item begins on its marker line. It can go on in
+continuation lines, as the content of any item can (9.6): `- [x] a` with a
+next line `  b` is one item in canonical form. A task marker with nothing
+after it on its own line, or with only spaces and tabs, is a syntax error,
+also when a further line of the item follows:
 
 ```markanto-example
 list.task.blank-marker-line-invalid
@@ -4168,7 +4182,7 @@ a syntax error.
 - unordered lists use `-` exclusively,
 - ordered lists use the actual decimal number followed by `.`,
 - task markers optionally follow the unordered or ordered list marker,
-- exactly one ASCII space after the marker,
+- exactly one ASCII space after the marker, and one after a task marker,
 - exactly two spaces per list level,
 - exactly two additional spaces for child blocks,
 - no tabs,

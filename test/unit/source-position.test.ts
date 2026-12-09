@@ -72,6 +72,19 @@ test('recognises LF, CRLF and lone CR as physical line terminators', () => {
   assert.equal(mixed.pointAt(5).line, 3); // 'z'
 });
 
+test('both units of a CRLF stand where its CR stands', () => {
+  // §7.9 counts a CRLF as one terminator. An offset between its two units has no place of its own.
+  const map = new LineMap('a\r\n');
+  assert.deepEqual(map.pointAt(1), { line: 1, column: 2, offset: 1 });
+  assert.deepEqual(map.pointAt(2), { line: 1, column: 2, offset: 2 });
+  assert.deepEqual(map.pointAt(3), { line: 2, column: 1, offset: 3 });
+  // The LF opens a column checkpoint here, and its CR belongs to the checkpoint before it.
+  const wide = new LineMap('x'.repeat(63) + '\r\ny');
+  assert.deepEqual(wide.pointAt(63), { line: 1, column: 64, offset: 63 });
+  assert.deepEqual(wide.pointAt(64), { line: 1, column: 64, offset: 64 });
+  assert.deepEqual(wide.pointAt(65), { line: 2, column: 1, offset: 65 });
+});
+
 test('codePointCount handles surrogate pairs and lone surrogates', () => {
   assert.equal(codePointCount('a😀b', 0, 4), 3);
   assert.equal(codePointCount('😀', 0, 2), 1);

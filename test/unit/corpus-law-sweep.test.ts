@@ -21,7 +21,8 @@ import { parseInput, rangesAt } from '../helpers/run-examples.ts';
 const { families, fixtures } = loadCorpus();
 assert.ok(fixtures.size > 300, `expected the full corpus, found ${fixtures.size}`);
 
-function checkFixture(fixture: Fixture, group: string): void {
+/** `recover` is the reading with recovery. A test of the sweep puts a faulty one in its place. */
+function checkFixture(fixture: Fixture, group: string, recover: typeof parse = parse): void {
   for (const mode of ['normal', 'strict'] as const) {
     const expected = fixture.expect[mode];
     if (typeof fixture.input !== 'string') assert.equal(expected.valid, false, 'byte array must be rejected');
@@ -34,7 +35,14 @@ function checkFixture(fixture: Fixture, group: string): void {
     const lengths = lineLengths(fixture.input);
     assert.equal(errorStartFault(first.diagnostics, lengths), null, `${mode} error start`);
     if (typeof fixture.input === 'string' && !expected.valid) {
-      const recovered = parse(fixture.input, { strict: mode === 'strict', errorRecovery: true });
+      const recovered = recover(fixture.input, { strict: mode === 'strict', errorRecovery: true });
+      // Recovery reads on and may report more. The one fault that a record states starts where the record says,
+      // and every further error starts in the input.
+      const faults = stated.filter(item => item.severity === 'error');
+      if (faults.length === 1 && faults[0]!.start) {
+        const fault = recovered.diagnostics.find(item => item.severity === 'error');
+        assert.deepEqual(lineColumns(fault?.range)?.start, faults[0]!.start, `${mode} recovery start of the stated error`);
+      }
       assert.equal(errorStartFault(recovered.diagnostics, lengths), null, `${mode} recovery error start`);
       if (recovered.status === 'invalid' && recovered.recovery) {
         const rangeOf = (node: object) => lineColumns(recovered.annotations.forNode(node)?.range);
@@ -94,6 +102,17 @@ test('the sweep catches a stated range and a stated error start that the parser 
     assert.throws(() => checkFixture({ ...rejected, expect: { ...rejected.expect, [mode]: elsewhere } }, 'positions'),
       { message: new RegExp(`^${mode} diagnostics:`, 'u') });
   }
+});
+
+test('the sweep catches a recovery that starts the stated error elsewhere', () => {
+  // The stated start of `> Text.\n> >\n` is 2:1. A recovery that reports 1:1 still starts inside the input.
+  const rejected = fixtures.get('position.error.quote-line')!;
+  const moved: typeof parse = (source, options) => {
+    const result = parse(source, options);
+    const start = { line: 1, column: 1, offset: 0 };
+    return { ...result, diagnostics: result.diagnostics.map(entry => entry.range ? { ...entry, range: { ...entry.range, start } } : entry) };
+  };
+  assert.throws(() => checkFixture(rejected, 'positions', moved), { message: /^normal recovery start of the stated error/u });
 });
 
 test('the range laws hold for footnote definitions out of source order and name each kind of breach', () => {

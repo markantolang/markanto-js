@@ -179,6 +179,8 @@ const positionTables = blocks.slice(positionHeading.index, afterPositions).filte
 const ofKind = (...kinds: string[]) => (place: Place): boolean => kinds.includes(place.type);
 const withField = (field: string) => (place: Place): boolean => (place.node as Record<string, unknown>)[field] !== undefined;
 const inDocument = (place: Place): boolean => /^\/children\/\d+$/u.test(place.pointer);
+// A heading and a thematic break carry their ID on their own line (5.1), so their ID is no ID line.
+const withIdLine = (place: Place): boolean => withField('id')(place) && !ofKind('heading', 'horizontalRule')(place);
 
 /**
  * The blocks that each row of the boundary table of §7.9 is about, by the name of the row's rule. The record of an
@@ -190,7 +192,7 @@ const rowBlocks: Record<string, (place: Place) => boolean> = {
   'quote-region': ofKind('quoteRegion'), 'quote-block': ofKind('quoteBlock'), 'list': ofKind('list'), 'list-item': ofKind('listItem'),
   'table': ofKind('table'), 'table-row': ofKind('tableRow'), 'table-cell': ofKind('tableCell'),
   'grid': ofKind('grid'), 'grid-row': ofKind('gridRow'), 'grid-cell': ofKind('gridCell'),
-  'footnote-definition': ofKind('footnoteDefinition'), 'id-suffix': withField('id'), 'attribution': withField('attribution'),
+  'footnote-definition': ofKind('footnoteDefinition'), 'id-suffix': withIdLine, 'attribution': withField('attribution'),
   'caption': withField('caption'),
 };
 
@@ -282,6 +284,12 @@ test('a position row fails without a published example, a citation, a stated ran
   const emptied = ({ semanticAst }: Fixture): Partial<Fixture> => ({ semanticAst: { ...semanticAst!, children: [] } });
   assert.throws(() => checkPositionRows(boundaries!, changed(start, emptied), examples),
     { message: `${start}: 7.9/rule-1/block-start requires an example with a block that the rule is about` });
+  // `# a {#p}` has its ID on the heading's own line, so it shows no ID line.
+  const idLine = 'position.block.id-suffix';
+  const sameLine = (): Partial<Fixture> => ({ semanticAst: { type: 'document', footnotes: [],
+    children: [{ type: 'heading', level: 1, id: 'p', children: [{ type: 'text', value: 'a' }] }] } });
+  assert.throws(() => checkPositionRows(boundaries!, changed(idLine, sameLine), examples),
+    { message: `${idLine}: 7.9/rule-18/id-suffix requires an example with a block that the rule is about` });
   const divider = 'container.fenced.grid.header-duplicate-separator-invalid';
   const withoutStart = ({ expect }: Fixture) => ({ expect: { ...expect, normal: { valid: false as const, diagnostics: [{ category: 'syntax' as const, severity: 'error' as const }] } } });
   assert.throws(() => checkPositionRows(faults!, changed(divider, withoutStart), examples),
