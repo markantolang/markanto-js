@@ -17,7 +17,10 @@ as `syntax`/`error` in both modes. Preserve an initial BOM so strict mode
 can reject it. In JavaScript, use `new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`.
 Pass CR and CRLF to `parse` untouched, with no newline translation.
 If the supplied string contains a lone surrogate, `parse` rejects it as
-`syntax`/`error` in both modes.
+`syntax`/`error` in both modes. The error starts at the surrogate, which
+counts as one column: `parse("x\uD800")` reports line 1, column 2. This
+start belongs to this API alone. Bytes cannot hold a lone surrogate, so
+§7.9 of the draft specification states no start for one.
 
 ## Coordinate space
 
@@ -114,7 +117,7 @@ exhaustive list** — any lossy surface→AST step behaves this way):
 | Case | Rule |
 |---|---|
 | coalesced `Text` | span from the first source run's start to the last run's end; if the runs were separated by removed source, the span covers the gap and `source.slice(range) !== Text.value` |
-| discarded pre-`[^id]` whitespace | the `FootnoteReference` range starts at `[`; the tolerated whitespace is owned by no node |
+| discarded pre-`[^id]` whitespace | the `FootnoteReference` range starts at `[`; the tolerated whitespace is in the range of neither adjacent inline leaf, the `Text` before it or the reference. A node around both holds it: in `*x [^n]*` the `Em` and the `Paragraph` span it |
 | reordered `Document.footnotes` | each entry's annotation points at its own definition's source position, so ranges need not increase with array index |
 | normal-mode aliases (`* * *`→`---`, `~~~`→```` ``` ````, `## h ##`→`# h`) | `range` covers the accepted source, not the canonical form |
 | carriers (fences, markers, `{#id}`, caption/attribution lines) | inside the owning node's range (§7.9), not the node's semantic content |
@@ -246,8 +249,11 @@ is exactly **one** diagnostic list per operation — the one on the result.
 `Diagnostic.range`, when present, is a `Span` (mandatory `line`/`column`/
 `offset`) in the `ParseResult.offsetUnit` coordinate space — the same public
 raw space as the sidecar. Every `syntax` and `semantic` error of `parse` has
-one, and §7.9 fixes the line and column of its start. `Diagnostic` lives in
-`src/diagnostics.ts`, not `src/ast.ts`.
+one, in normal mode, in strict mode, with `readBack` and with recovery, and
+§7.9 fixes the line and column of its start. A tree without a canonical
+spelling is no exception: its error has the range of one block, as
+[`readBack` and the formatter domain](#readback-and-the-formatter-domain)
+states. `Diagnostic` lives in `src/diagnostics.ts`, not `src/ast.ts`.
 
 ## The sidecar: read-only view vs. builder
 
@@ -306,10 +312,20 @@ already witnesses the reading. Otherwise it parses the candidate in normal
 mode and compares the two semantic trees. Success returns the original tree,
 annotations and advisories, including for tolerated input.
 
-A failed spelling reports a semantic error over the document with the reason
-the writer or its reader gave. With recovery enabled, one error block owns
-the document. Earlier block errors keep their own diagnostics and recovery
-boundaries. Budget exhaustion in any pass returns `resource`.
+A failed spelling reports a semantic error with the reason the writer or its
+reader gave: `source has no canonical form: …` with `readBack`, and the
+reason alone in strict mode. Both give the error the range of the block that
+holds the fault (§7.9, “Any other fault”). That block is the first one that
+has no spelling when it stands alone, with the footnote definitions it
+refers to. The footnote definitions are tried first, then the blocks of the
+document, of a container and of a Grid cell in source order, a block inside
+a container or a cell before the block around it. In
+``"prefix\n\n# `a {#b`&#125;"`` the error starts at the heading, at line 3,
+column 1. When every block has a spelling alone, the fault lies between
+blocks and the error has the range of the document. With recovery enabled,
+one error block owns the document, whatever the range of the error. Earlier
+block errors keep their own diagnostics and recovery boundaries. Budget
+exhaustion in any pass returns `resource`.
 
 The option defaults to false. Strict mode already checks the spelling and
 also requires byte equality. Setting both options performs that check once

@@ -56,7 +56,9 @@ format(parse(S).document).source == S
 ## Source annotations and operational metadata
 
 - source ranges/offsets are not fields of the normative semantic AST
-- parsers/tooling may keep source locations in sidecar metadata or diagnostics
+- a conforming parser reports the range of every block and the start of every
+  `syntax` and `semantic` error as lines and columns (§7.9); it keeps them in
+  sidecar metadata or diagnostics, in a representation of its own
 - the offset unit is an implementation/API concern, not a Core semantic choice
 - diagnostics and recovery records are ignored by semantic equality
 - resource exhaustion is an operational `resource` result, never semantic invalidity

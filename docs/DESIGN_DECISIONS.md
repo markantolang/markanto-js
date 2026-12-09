@@ -77,7 +77,11 @@ runtime-neutral.
     grammar has no small fixed list / quote depth limit.
 16. **Source locations are not part of the semantic AST.** Ranges / offsets are
     optional parser / tooling sidecar metadata. Core does not normatively pick
-    UTF-16, UTF-8-byte, or another offset unit.
+    UTF-16, UTF-8-byte, or another offset unit. The draft specification
+    changes the first half: its section 7.9 requires a conforming parser to
+    report the range of every block and the start of every `syntax` and
+    `semantic` error as lines and columns. They stay outside the AST, and
+    the offset unit stays each implementation's choice.
 17. **Terminology.** `lined` and `fenced` are normative grammar / AST terms.
     `quiet` and `loud` are design-rationale metaphors only and confer no
     semantics.

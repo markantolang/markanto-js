@@ -2,26 +2,43 @@
 
 ## Unreleased
 
-Section 7.9 of the draft specification now promises source positions, so
+Section 7.9 of the draft specification now requires source positions, so
 that a second implementation reports the same ones: the range of every block
 as lines and columns, with columns in Unicode scalar values, and the start
-of every `syntax` and `semantic` error. Its rule table settles the delimiter
+of every `syntax` and `semantic` error. A conforming parser reports them,
+in a representation of its own (§7.7). Its rule table settles the delimiter
 row of a table, the blank lines in a list item, the `>` prefixes in a quote
 and the marker lines of a Grid. A conformance record can state `ranges`,
 keyed by JSON Pointer into its `semanticAst`, and the `start` of an error
 (`docs/CONFORMANCE.md`). Offsets, the ranges of inline nodes and the end of
 an error's range stay the contract of this API (`docs/PARSER_CONTRACT.md`).
-The rules state what `parse` already returned, with the three changes of
-ranges that follow.
+The rules state what `parse` already returned, with the changes that follow.
 
-The source range of a `Grid`, a `GridRow` and a `GridCell` starts at its first
-content and ends after its last. A blank line beside a `--`, `==` or `::`
-line, after the opening fence or before the closing fence is outside it, as
-a blank line is outside every other block. Before, each covered every line
-of its slot: in `":::\n\nA\n\n--\n\nB\n\n:::"` the first cell had the range
-of `"\nA\n"`, and now it has that of `A`. An editor that replaces a cell by
-its range now leaves those blank lines in place. Canonical documents have no
-such blank lines, so their ranges do not change.
+The source ranges in a Grid leave out the blank lines at their edges. Before,
+a `GridCell` covered every line of its slot, and its row and its Grid
+followed it: in `":::\n\nA\n\n--\n\nB\n\n:::"` the first cell had the range
+of `"\nA\n"`. Now each of the three ranges has its own rule.
+
+- A `GridCell` runs from the start of its first block to the end of its last
+  block. The blank lines between the cell and a `--`, `==` or `::` line or a
+  fence are outside it. In the example the first cell is `A` on line 3, and
+  the second is `B` on line 7.
+- A `GridRow` runs from its first slot to its last slot. The `--` lines
+  between its slots are inside it, and so are the blank lines beside those
+  lines, which are in no cell: the row of the example runs from `A` on line 3
+  to `B` on line 7. A slot that continues a cell with `^` or `<` counts with
+  the line of its marker, so a row can start before its first cell. In
+  `":::\nA\n--\nB\n==\n^\n--\nC\n:::"` the second row starts at the `^` on
+  line 6, and its only cell, `C`, starts on line 8.
+- A `Grid` runs from the start of its first row to the end of its last row.
+  The `::` and `==` lines between its rows are inside it, with the blank
+  lines beside them. The blank lines after the opening fence and before the
+  closing fence are outside it: the Grid of the first example runs from line
+  3 to line 7.
+
+An editor that replaces a cell by its range now leaves the blank lines around
+it in place. Canonical documents have no such blank lines, so their ranges do
+not change.
 
 The range of a block starts at its first character that is no space or tab,
 after the prefixes of the blocks around it, as cmark-gfm and comrak report
@@ -45,11 +62,21 @@ Before, it held the content alone. In `"| A | B |"` the first cell had the
 range of `A`, and now it has that of `" A "`, columns 2 to 4. This changes
 the range of every cell of a canonical table, so an editor that replaces a
 cell by its range now writes the padding too. A cell without content holds
-its whitespace: in `"| 1 |  |"` the second cell is the two spaces, and only
-a cell with nothing between its pipes, as in `"||"`, has the empty range at
-the pipe that ends it. In a row without a leading pipe the first cell starts
-with the row, and in a row without a trailing pipe the last cell ends with
-it. The ranges of the inline nodes in a cell do not change.
+its whitespace: in `"| 1 |  |"` the second cell is the two spaces. In a row
+without a leading outer pipe the first cell starts with the row, and in a
+row without a trailing outer pipe the last cell ends with it. A cell with
+nothing in it has the empty range at the pipe that ends it. That is a cell
+with nothing between its pipes, as in `"||"`, and also an empty first field,
+which has no pipe before it: four spaces keep the first pipe of
+`"    |x|y"` from being an outer pipe, so that body row starts at column 5
+with an empty cell at column 5, before the cells of `x` and `y`. The ranges
+of the inline nodes in a cell do not change.
+
+A table without a body row ends with its delimiter row: the table of
+`"| A |\n| --- |"` runs to the end of line 2, and its header row to the end
+of line 1. A block-ID line that follows a quote attribution, a container or
+a literal block extends the block it is attached to, to the end of that
+line.
 
 A space or tab written as a character reference directly before a footnote
 reference is a `semantic` error in both modes: `x&#32;[^n]`, and the same
@@ -59,7 +86,20 @@ returned a tree that `validate` and `format` refused, and strict mode
 reported an error without a range. Remove the character reference: source
 whitespace before a reference is discarded anyway (§11.7). The same
 reference at the start of a paragraph, a heading or a cell stays accepted,
-because those drop whitespace at their edges.
+because those drop whitespace at their edges. A caption keeps the whitespace
+at its start, as an attribution does, so `*&#32;[^n]*` as the caption of an
+image or of a typed resource is the same error.
+
+A task marker needs its content on its own line: `"- [x]  \n  abc"`, with
+only spaces or tabs after the marker, is a `syntax` error in both modes, as
+`"-  \n  abc"` already was. Before, normal mode accepted it and took the
+first paragraph of the item from the next line. Write the content after the
+marker (§9.3.2).
+
+In strict mode and with `readBack`, the error for a tree without a canonical
+spelling has the range of the block that has none, and no longer none or
+that of the document: in ``"prefix\n\n# `a {#b`&#125;"`` it starts at the
+heading on line 3 (`docs/PARSER_CONTRACT.md`).
 
 A pipe-bearing block opener, including a document footnote definition or a
 standalone resource, ends an open table. Malformed openers and apparent

@@ -64,8 +64,9 @@ a proof that the input holds one fault (§1.5), and review reads each repair.
 
 ## Source positions
 
-Section 7.9 of the draft promises a range for every block and a start for
-every `syntax` and `semantic` error. A record states them as positions: a
+Section 7.9 of the draft requires a conforming parser to report a range for
+every block and a start for every `syntax` and `semantic` error. A record
+states them as positions: a
 `line` and a `column`, both counted from one, the column in Unicode scalar
 values. It states no offset.
 
@@ -181,8 +182,11 @@ every stated range with the range the parser gives the block at that pointer
 of the parsed document. The sweep also runs the laws of §7.9 over every
 accepted document, whether its record states a range or not:
 
-- every block has a range, and the range of the document runs from line 1,
-  column 1 to the end of the input, which the sweep counts itself;
+- every block has a range, and both ends of it are positions of the input: a
+  line the input has, and a column from 1 to one after the length of that
+  line. The sweep counts the lines and their lengths itself;
+- the range of the document runs from line 1, column 1 to the end of the
+  input;
 - the range of a block lies inside the range of the block that holds it;
 - the blocks that one block holds stand in source order and do not overlap,
   where footnote definitions only do not overlap.
@@ -190,7 +194,8 @@ accepted document, whether its record states a range or not:
 For a rejected text the sweep parses again with error recovery and runs the
 same laws over the recovery tree, where an error block only must not
 overlap. It also requires every reported `syntax` and `semantic` error to
-start in the input.
+start at a position of the input, in the first reading and in the reading
+with recovery.
 
 ## Transport inputs
 
@@ -230,9 +235,12 @@ top-level example blocks and checks reserved fence language tokens against
 §1.5. Each id in the §7.3.1 collision index must identify an example
 somewhere in the draft and cite a deciding section shared with the row.
 Each row of the three tables of §7.9 names examples in the draft. The record
-of each cites the rule of that row and states what the row describes: a
-range, the range of a block of the kind the row is named after, or for a
-fault the start of the error.
+of each cites the rule of that row and states what the row describes: for a
+term a range, and for a fault the start of the error. For a boundary rule
+the check names the blocks the row is about: the kinds of block, or the
+field that the row adds to a block, such as `id` or `caption`. An example of
+the row holds at least one such block, and its record states the range of
+each of them.
 
 Fixture changes must be justified against the specification and recorded in
 review history.

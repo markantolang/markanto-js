@@ -65,12 +65,16 @@ input (`docs/CONFORMANCE.md`). Section 2.7.7 gains the example of a closing
 fence that ends its container inside a would-be code span.
 
 Section 7.9 is new. It defines line, column and the coordinate space, and
-promises the range of every block and the start of every `syntax` and
-`semantic` error. A table of boundary rules and a table of where a fault
-starts each give an example per row, and the conformance record of each
-example states the positions (`docs/CONFORMANCE.md`). The ranges of inline
-nodes, the end of an error and every offset stay with each implementation's
-API, as the changed second layer of 7.7 says. The rules describe what the
+requires the range of every block and the start of every `syntax` and
+`semantic` error: a conforming parser reports them, in a representation of
+its own, as the changed second and third layers of 7.7 say. A table of
+boundary rules and a table of where a fault starts each give an example per
+row, and the conformance record of each example states the positions
+(`docs/CONFORMANCE.md`). A paragraph before the boundary rules says how they
+combine: the row of a construct fixes its extent, the row of the table cell
+gives a cell's two ends on its line, and an attached block-ID line then
+extends the extent. The ranges of inline nodes, the end of an error and
+every offset stay with each implementation's API. The rules describe what the
 reference implementation returned before, with three changes. A Grid, its
 rows and its cells no longer hold the blank lines that normal mode tolerates
 beside a separator or a fence. A block starts at its first character that is
@@ -80,6 +84,12 @@ its content. The last two follow cmark-gfm and comrak, which agree on them.
 The start of an error is that of the block the fault lies in, which is
 coarser than the fault itself for a table or a list. A later version can
 narrow it.
+
+Section 9.3.2 says in a sentence of its own that the content of a task item
+stands on its marker line, with a rejecting example: `- [x]` followed by
+spaces alone is a syntax error, also when the next line continues the item.
+The section already required non-empty content after the marker, and the
+reference implementation took it from the next line in normal mode.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks
