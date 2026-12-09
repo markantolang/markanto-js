@@ -130,6 +130,11 @@ print the start too, where they printed
 that refuses memory while the starts are looked up changes no verdict
 (`docs/PARSER_CONTRACT.md`).
 
+`LineMap` is exported, so one result of its `pointAt` changed with the rule
+that the LF of a CRLF belongs to the line it ends (§7.9):
+`new LineMap("a\r\n").pointAt(2)` now gives column 2 of line 1, where it
+gave column 3.
+
 A heading that ends in `}` after a ` {#` in a code span or in a link title
 has a canonical spelling: the formatter writes the brace as `&rcub;`, as in
 ``"# `a {#b`&rcub;"``, because a plain brace would end the line in an ID
