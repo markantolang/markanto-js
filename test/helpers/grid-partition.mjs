@@ -4,8 +4,8 @@
 // The reference is a partial function with a fixed domain: the bodies whose every line has one of these forms.
 //
 //   - A blank line, the closer, or a separator `--`, `==` or `::` with trailing spaces or tabs.
-//   - A text line: words, the shape of a marker after at most four spaces, or one of the listed spellings that
-//     are no marker. Text lines make a paragraph, and a line of `=` under one is the Setext error.
+//   - A text line: words, the shape of a marker after at most four spaces, or one of the spellings listed
+//     below. Text lines make a paragraph, and a line of `=` under one is the Setext error.
 //   - A heading `# ` with words, and an ID after them.
 //   - A list item `- ` or `: ` with words. Under it, a line indented by two spaces holds words, `--`, `^` or a
 //     broken marker.
@@ -51,7 +51,7 @@ const isHeading = line => line.startsWith('# ') && isWords(hasId(line) ? line.sl
 const isItem = line => (line.startsWith('- ') || line.startsWith(': ')) && isWords(line.slice(2));
 const isItemLine = content => isWords(content) || content === '--' || content === '^';
 const isQuote = line => line.startsWith('> ') && (isWords(line.slice(2)) || line === '> --');
-// The line after a quote that begins with two hyphens and a space and goes on with content (3.17).
+// The line under a quote that begins with two hyphens and a space and goes on with words (3.17).
 const isAttribution = line => /^-- [ \t]*[A-Za-z][A-Za-z0-9 .]*$/u.test(line);
 const isRow = line => /^\|( ([A-Za-z0-9]+|-+|[<^]) \|)+$/u.test(line);
 const isHyphenRow = line => /^\|( -+ \|)+$/u.test(line);

@@ -97,10 +97,34 @@ test('the reference gives no verdict on a body with a line whose owner it does n
     [['# h', '{#i}'], 'an ID line under a block that is no paragraph'],
     [['# h {#i}', '', 'a', '{#i}'], 'an ordinary body holds two IDs'],
     [['1. a', '--', 'B'], 'a line begins no block of the domain'],
+    // What can fail where the reference does not read: an underline under an item's or a quote's paragraph, and
+    // inline content in a heading, an item, an attribution or a table cell.
+    [['- i', '  ==', '--', 'B'], 'a list item holds more than text'],
+    [['> a', '> ==', '--', 'B'], 'a quote holds more than text'],
+    [['# `a', '--', 'B'], 'a line begins no block of the domain'],
+    [['- `a', '--', 'B'], 'a line begins no block of the domain'],
+    [['> q', '-- `a'], 'a line begins no block of the domain'],
+    [['| <m |', '| - |'], 'a pipe outside the rows of a table'],
     [['`a', '--', 'b`'], 'a line begins no block of the domain'],
     [['A', '--', '==a --b== c--'], 'a line begins no block of the domain'],
   ]) {
     assert.deepEqual(partition(lines), { unknown: reason }, JSON.stringify(lines));
+  }
+});
+
+test('words begin no other block and fail as no inline content, in every form that takes them', () => {
+  // The reference takes words on trust: with digits, full stops and spaces they look like an ordered marker, an
+  // abbreviation or an address, and stay text.
+  const [, enclose, container] = frames[0];
+  const samples = ['a1', 'a. b', 'I. One', 'No. 1', 'e.g. this', 'www.example.com', 'a  b', 'x 1. y'];
+  const forms = [
+    words => [words], words => ['# ' + words], words => ['# ' + words + ' {#i}'], words => ['- ' + words],
+    words => [': ' + words], words => ['- a', '  ' + words], words => ['> ' + words], words => ['> q', '-- ' + words],
+  ];
+  for (const form of forms) for (const words of samples) {
+    const lines = form(words);
+    const source = enclose(lines.map(line => line + '\n').join(''));
+    assertAgrees(reading(parse(source), container), expected(lines), source);
   }
 });
 
