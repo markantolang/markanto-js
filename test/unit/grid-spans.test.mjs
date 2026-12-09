@@ -55,6 +55,7 @@ function check(slots, dividers) {
   const normal = parse(source);
   const strict = parse(source, { strict: true });
   const read = partition(lines);
+  assert.equal(read.unknown, undefined, JSON.stringify(source));
   let partitioned = read;
   if (read.faults.length === 0) {
     // Step 5 by itself: each slot holds the marker it was built with, or an anchor.
@@ -90,7 +91,9 @@ function check(slots, dividers) {
   return true;
 }
 
-test('the references find every fault of a body, and no fault hides another', () => {
+test('the references go on after a fault and give the category of each one they find', () => {
+  // The other tests rest on the set of these categories, which needs the search to reach the end: a later fault
+  // can have another category. The lists are no count of a body's faults, as the last body shows.
   const faults = lines => {
     const read = partition(lines);
     return [...read.faults, ...resolve(read).faults];
@@ -105,6 +108,8 @@ test('the references find every fault of a body, and no fault hides another', ()
   assert.deepEqual(faults(['A', '==', 'B', '--', '^']), ['semantic', 'semantic']);
   // An ID in a cell, an empty slot and a second divider.
   assert.deepEqual(faults(['# h {#i}', '::', '', '::', 'b']), ['semantic', 'semantic', 'syntax']);
+  // Two broken markers in the items of one list are one entry.
+  assert.deepEqual(faults(['- i', '  :bad', '- j', '  :oops', '--', 'B']), ['syntax']);
 });
 
 // Every assignment of the given slots to rows of these widths.

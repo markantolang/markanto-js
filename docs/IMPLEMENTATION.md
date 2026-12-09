@@ -346,8 +346,12 @@ the paragraph line guard.
 
 Two tests model the procedures of §2.7.7 without code from `src/`:
 `grid-partition` for classification and partition, `grid-spans` for span
-resolution and canonical writing. They cross-check the parser: they collect
-every fault of a body, and the tests require the parser's category to be
-among them. They do not certify that a published example has one fault. Its
-repair is the evidence for that (`docs/CONFORMANCE.md`). `grid-oracle` is a
-probe: it reads cell contents with `parse`.
+resolution and canonical writing. They cross-check the parser on generated
+bodies. The partition reference has a fixed domain, which its header states,
+and gives no verdict on a body outside it. Such a body that matters is a
+case of the corpus. Inside the domain the references give the set of fault
+categories of a body, and the tests require every error of the parser to
+have one of them. They do not count the faults and do not certify that a
+published example has one. Its repair is the evidence for that
+(`docs/CONFORMANCE.md`). `grid-oracle` is a probe: it reads cell contents
+with `parse`.

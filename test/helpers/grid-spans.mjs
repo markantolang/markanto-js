@@ -1,6 +1,7 @@
 // Span resolution and canonical writing (specification 2.7.7, steps 7 to 11) on a partitioned Grid: its rows of
 // slots and the number of header rows. A slot is '^', '<' or the lines its anchor's blocks are written with.
-// The result holds the category of every fault found, none of which hides another, and the Grid when there is none.
+// The result holds the category of each fault found, and the Grid when there is none. A finding does not end the
+// search. The claim is the set of these categories, as for the partition (grid-partition.mjs).
 
 const isMarker = slot => slot === '^' || slot === '<';
 
@@ -53,7 +54,7 @@ function regionCells(rows, first, end, owner) {
 }
 
 // Step 7, then each region on its own: no slot finds its anchor in the other region. Rows of unequal width are a
-// fault, and the regions are still resolved, so that every fault is found.
+// fault, and the regions are still resolved.
 export function resolve({ headerRows, rows }) {
   const columns = rows[0].length;
   const owner = rows.map(() => []);
