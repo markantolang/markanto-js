@@ -163,11 +163,15 @@ test('words begin no other block and fail as no inline content, in every form th
   for (const form of forms) for (const words of samples) assert.ok(check(form(words), frames[0]), words);
 });
 
-test('an ID with each character of 5.2 and a literal without its closing line are inside the model', () => {
-  // The header of the reference names both, and no generated body holds an ID with a hyphen, or a tilde fence or
-  // a comment that the body does not close.
-  const bodies = [['A', '{#i-j}'], ['# h {#a_B-1}'], ['{#-}', '--', 'B'], ['~~~', 'x'], ['<!--', 'x', '--', 'B']];
-  for (const lines of bodies) assert.ok(check(lines, frames[0]), JSON.stringify(lines));
+test('the forms of the model that no generated body holds are judged, and the parser agrees', () => {
+  const bodies = [
+    // An ID with each character of 5.2, and a tilde fence and a comment that the body does not close.
+    ['A', '{#i-j}'], ['# h {#a_B-1}'], ['{#-}', '--', 'B'], ['~~~', 'x'], ['<!--', 'x', '--', 'B'],
+    // A backtick fence in a Grid cell that holds a separator, a closer and an arrow. The generated fence with
+    // these lines is of tildes.
+    ['A', '--', '```', '--', ':::', '^', '```'],
+  ];
+  for (const frame of frames) for (const lines of bodies) assert.ok(check(lines, frame), JSON.stringify(lines));
 });
 
 // A published example of 2.7.7 is one fenced container, alone or as the only child of an anonymous lined one.
