@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format, parse, validate } from '../../src/index.ts';
 import { assertFragmentClosure } from '../helpers/block-closure.ts';
-import { blockTree, endOfInput, lineColumns, rangeLawFault, separatorAsText } from '../helpers/block-ranges.ts';
+import { blockTree, lineColumns, lineLengths, rangeLawFault, separatorAsText } from '../helpers/block-ranges.ts';
 import { closerFragments, ownerFragments } from '../helpers/container-fragments.ts';
 
 const modes = [
@@ -198,7 +198,7 @@ for (const seed of [20261130, 7, 11]) {
           if (result.status !== 'ok') continue;
           accepted += 1;
           const rangeOf = (node: object) => lineColumns(result.annotations.forNode(node)?.range);
-          assert.equal(rangeLawFault(blockTree(result.document), rangeOf, endOfInput(source)), null, JSON.stringify(source));
+          assert.equal(rangeLawFault(blockTree(result.document), rangeOf, lineLengths(source)), null, JSON.stringify(source));
           assert.equal(separatorAsText(result, source), null, JSON.stringify(source));
         }
       }

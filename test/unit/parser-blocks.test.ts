@@ -176,6 +176,17 @@ test('a lone UTF-16 surrogate is invalid transport in every mode (B2)', () => {
   assert.equal(parse('😀\n').status, 'ok');
 });
 
+test('the error of a lone surrogate starts at the surrogate, which counts as one column', () => {
+  // This start belongs to the string API: bytes hold no lone surrogate, so §7.9 states none (docs/PARSER_CONTRACT.md).
+  for (const [source, line, column] of [['x\uD800', 1, 2], ['a\nb\uDC00c\n', 2, 2], ['😀\uD800', 1, 2]] as const) {
+    for (const options of [{}, { strict: true }, { errorRecovery: true }]) {
+      const [first] = parse(source, options).diagnostics;
+      assert.deepEqual([first?.category, first?.range?.start.line, first?.range?.start.column], ['syntax', line, column],
+        JSON.stringify([source, options]));
+    }
+  }
+});
+
 test('every Phase-1 syntax family has deterministic recovery', () => {
   const sources = [
     '##\n', '-*-\n', '```js extra\nx\n```\n', '```\nx\n',

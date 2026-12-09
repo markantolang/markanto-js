@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
-import { blockTree, blocks, endOfInput, insideInput, lineColumns, lineLengths, rangeLawFault, type Range } from '../helpers/block-ranges.ts';
+import { blockTree, blocks, errorStartFault, insideInput, lineColumns, lineLengths, rangeLawFault, type Range } from '../helpers/block-ranges.ts';
 import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
 import { parseInput, rangesAt } from '../helpers/run-examples.ts';
 
@@ -31,21 +31,19 @@ function checkFixture(fixture: Fixture, group: string): void {
     const reported = first.diagnostics.map(({ category, severity, range }, index) =>
       stated[index]?.start ? { category, severity, start: lineColumns(range)?.start } : { category, severity });
     assert.deepEqual(reported, stated, `${mode} diagnostics: ${first.diagnostics.map((diagnostic) => diagnostic.message).join(' | ')}`);
-    for (const { category, severity, range } of first.diagnostics) {
-      if (severity !== 'error' || (category !== 'syntax' && category !== 'semantic')) continue;
-      const start = lineColumns(range)?.start;
-      assert.ok(start && insideInput(start, lineLengths(fixture.input)), `${mode} ${category} error without a start in the input`);
-    }
+    const lengths = lineLengths(fixture.input);
+    assert.equal(errorStartFault(first.diagnostics, lengths), null, `${mode} error start`);
     if (typeof fixture.input === 'string' && !expected.valid) {
       const recovered = parse(fixture.input, { strict: mode === 'strict', errorRecovery: true });
+      assert.equal(errorStartFault(recovered.diagnostics, lengths), null, `${mode} recovery error start`);
       if (recovered.status === 'invalid' && recovered.recovery) {
         const rangeOf = (node: object) => lineColumns(recovered.annotations.forNode(node)?.range);
-        assert.equal(rangeLawFault(blockTree(recovered.recovery), rangeOf, endOfInput(fixture.input)), null, `${mode} recovery range law`);
+        assert.equal(rangeLawFault(blockTree(recovered.recovery), rangeOf, lengths), null, `${mode} recovery range law`);
       }
     }
     if (!expected.valid || first.status !== 'ok') continue;
-    assert.equal(rangeLawFault(blockTree(first.document), node => lineColumns(first.annotations.forNode(node)?.range),
-      endOfInput(fixture.input)), null, `${mode} range law`);
+    assert.equal(rangeLawFault(blockTree(first.document), node => lineColumns(first.annotations.forNode(node)?.range), lengths),
+      null, `${mode} range law`);
     assert.deepEqual(rangesAt(first, Object.keys(fixture.ranges ?? {})), fixture.ranges ?? {}, `${mode} stated ranges`);
 
     const formatted = format(first.document);
@@ -105,16 +103,17 @@ test('the range laws hold for footnote definitions out of source order and name 
   assert.equal(result.status, 'ok');
   const tree = blockTree(result.document);
   const at = (l1: number, c1: number, l2: number, c2: number): Range => ({ start: { line: l1, column: c1 }, end: { line: l2, column: c2 } });
-  const fault = (changes: Record<string, Range | undefined> = {}, end = endOfInput(source)) => {
+  const fault = (changes: Record<string, Range | undefined> = {}, lengths = lineLengths(source)) => {
     const moved = new Map(blocks(tree).filter(place => place.pointer in changes).map(place => [place.node, changes[place.pointer]]));
-    return rangeLawFault(tree, node => moved.has(node) ? moved.get(node) : lineColumns(result.annotations.forNode(node)?.range), end);
+    return rangeLawFault(tree, node => moved.has(node) ? moved.get(node) : lineColumns(result.annotations.forNode(node)?.range), lengths);
   };
   assert.equal(fault(), null);
   assert.deepEqual(blocks(tree).filter(place => place.type === 'footnoteDefinition').map(place => result.annotations.forNode(place.node)!.range.start.line), [7, 6]);
 
   assert.equal(fault({ '/children/1/items/0': undefined }), 'listItem at "/children/1/items/0" has no range');
   assert.equal(fault({ '/children/2': at(9, 2, 9, 1) }), 'paragraph at "/children/2" 9:2-9:1 ends before it starts');
-  assert.equal(fault({}, { line: 10, column: 2 }), 'document at "" 1:1-10:1 does not cover the input 1:1-10:2');
+  // An input with one more character on its last line: the document's range no longer reaches its end.
+  assert.equal(fault({}, [...lineLengths(source).slice(0, -1), 1]), 'document at "" 1:1-10:1 does not cover the input 1:1-10:2');
   assert.equal(fault({ '': at(1, 2, 10, 1) }), 'document at "" 1:2-10:1 does not cover the input 1:1-10:1');
   assert.equal(fault({ '/children/1/items/1': at(4, 1, 5, 1) }),
     'listItem at "/children/1/items/1" 4:1-5:1 outside list at "/children/1" 3:1-4:4');
@@ -140,9 +139,9 @@ test('in a recovery tree an error block may stand out of source order, and may n
   assert.deepEqual([later?.type, error?.type], ['paragraph', 'errorBlock']);
   const rangeOf = (node: object) => lineColumns(result.annotations.forNode(node)?.range);
   assert.deepEqual(rangeOf(error!.node), { start: { line: 4, column: 1 }, end: { line: 4, column: 14 } });
-  assert.equal(rangeLawFault(tree, rangeOf, endOfInput(source)), null);
+  assert.equal(rangeLawFault(tree, rangeOf, lineLengths(source)), null);
   const overlapping = (node: object) => node === error!.node ? { start: { line: 4, column: 1 }, end: { line: 6, column: 2 } } : rangeOf(node);
-  assert.equal(rangeLawFault(tree, overlapping, endOfInput(source)),
+  assert.equal(rangeLawFault(tree, overlapping, lineLengths(source)),
     'paragraph at "/children/1" 6:1-6:7 overlaps errorBlock at "/children/2" 4:1-6:2');
 });
 
@@ -162,3 +161,45 @@ function describe(result: { status: string; diagnostics?: readonly { message?: s
   const first = result.diagnostics?.[0];
   return first === undefined ? result.status : `${result.status} ${first.category ?? ''} ${first.message ?? ''}`.trim();
 }
+
+test('the range laws and the error-start check refuse a position that the input does not have', () => {
+  const source = 'A\n';
+  const result = parse(source);
+  assert.equal(result.status, 'ok');
+  const tree = blockTree(result.document);
+  const lengths = lineLengths(source);
+  const paragraph = tree.lists[0]!.parts[0]!.node;
+  const withParagraph = (start: [number, number], end: [number, number]) => rangeLawFault(tree, node => node === paragraph
+    ? { start: { line: start[0], column: start[1] }, end: { line: end[0], column: end[1] } }
+    : lineColumns(result.annotations.forNode(node)?.range), lengths);
+  assert.equal(withParagraph([1, 1], [1, 2]), null);
+  // Line 1 has one character: column 99 sorts before 2:1 and is still no position of the input.
+  assert.equal(withParagraph([1, 1], [1, 99]), 'paragraph at "/children/0" 1:1-1:99 names 1:99, which the input does not have');
+  assert.equal(withParagraph([1, 0], [1, 2]), 'paragraph at "/children/0" 1:0-1:2 names 1:0, which the input does not have');
+  assert.equal(withParagraph([1, 1], [1, 1.5]), 'paragraph at "/children/0" 1:1-1:1.5 names 1:1.5, which the input does not have');
+  assert.equal(withParagraph([1, 1], [3, 1]), 'paragraph at "/children/0" 1:1-3:1 names 3:1, which the input does not have');
+
+  for (const [line, column] of [[1, 0], [1, -1], [1, 0.5], [0, 1], [1.5, 1], [1, 3], [3, 1], [1, Number.NaN]] as const) {
+    assert.equal(insideInput({ line, column }, lengths), false, `${line}:${column}`);
+  }
+  for (const [line, column] of [[1, 1], [1, 2], [2, 1]] as const) assert.equal(insideInput({ line, column }, lengths), true, `${line}:${column}`);
+
+  const error = (line: number, column: number) => [{ category: 'syntax' as const, severity: 'error' as const,
+    range: { start: { line, column, offset: 0 }, end: { line: 1, column: 2, offset: 1 } } }];
+  assert.equal(errorStartFault(error(1, 1), lengths), null);
+  assert.equal(errorStartFault(error(1, 0), lengths), 'syntax error starts at 1:0, which the input does not have');
+  assert.equal(errorStartFault(error(1, 99), lengths), 'syntax error starts at 1:99, which the input does not have');
+  assert.equal(errorStartFault([{ category: 'semantic', severity: 'error' }], lengths), 'semantic error without a start');
+  assert.equal(errorStartFault([{ category: 'noncanonical', severity: 'error' }, { category: 'advisory', severity: 'warning' }], lengths), null);
+});
+
+test('a reading with recovery gives every error a start in the input', () => {
+  // The reading with recovery reports a second error, which the reading without recovery never reaches. The sweep
+  // checks the starts of both readings for every rejected record.
+  const source = 'A\n\n##\n\n- \n';
+  const plain = parse(source);
+  const recovered = parse(source, { errorRecovery: true });
+  assert.deepEqual([plain.diagnostics.length, recovered.diagnostics.length], [1, 2]);
+  assert.equal(errorStartFault(recovered.diagnostics, lineLengths(source)), null);
+  assert.deepEqual(recovered.diagnostics.map(({ range }) => [range?.start.line, range?.start.column]), [[3, 1], [5, 1]]);
+});

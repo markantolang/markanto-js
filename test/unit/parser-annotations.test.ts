@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { Paragraph } from '../../src/ast.ts';
 import type { SourceAnnotations } from '../../src/parser-contract.ts';
 import { parse } from '../../src/index.ts';
 
@@ -165,7 +166,7 @@ test('a Grid, its rows and its cells run from their first to their last content,
   assert.deepEqual(grid.rows.map(row => row.cells.map(slice)), [['A', 'B'], ['C']]);
 });
 
-test('a footnote reference starts at its bracket, and the blanks before it belong to no inline node', () => {
+test('a footnote reference starts at its bracket, and the blanks before it belong to neither inline leaf beside them', () => {
   const source = 'Text  [^n] more.\n\n[^n]: Note.\n';
   const result = parse(source);
   assert.equal(result.status, 'ok');
@@ -178,6 +179,20 @@ test('a footnote reference starts at its bracket, and the blanks before it belon
     return [node.type, source.slice(start.offset, end.offset), start.column, end.column];
   });
   assert.deepEqual(slices, [['text', 'Text', 1, 5], ['footnoteReference', '[^n]', 7, 11], ['text', ' more.', 11, 17]]);
+
+  // A span around the text and the reference holds the blanks between them.
+  const spanned = '*x [^n]*\n\n[^n]: Note.\n';
+  const emphasised = parse(spanned);
+  assert.equal(emphasised.status, 'ok');
+  if (emphasised.status !== 'ok') return;
+  const [emphasis] = (emphasised.document.children[0] as Paragraph).children;
+  assert.equal(emphasis?.type, 'em');
+  if (emphasis?.type !== 'em') return;
+  const columns = [emphasis, ...emphasis.children].map((node) => {
+    const { start, end } = emphasised.annotations.forNode(node)!.range;
+    return [node.type, start.column, end.column];
+  });
+  assert.deepEqual(columns, [['em', 1, 9], ['text', 2, 3], ['footnoteReference', 4, 8]]);
 });
 
 test('a block starts at its first character that is no space or tab, after the prefixes of the blocks around it', () => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
-import { blockTree, blocks as blocksOf } from '../helpers/block-ranges.ts';
+import { blockTree, blocks as blocksOf, type Place } from '../helpers/block-ranges.ts';
 import { readCaseSchema } from '../helpers/case-schema.ts';
 import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
 import { repairInput, runExample as compareExample } from '../helpers/run-examples.ts';
@@ -176,10 +176,28 @@ assert.ok(positionHeading);
 const afterPositions = headings[headings.indexOf(positionHeading) - 1]?.index;
 const positionTables = blocks.slice(positionHeading.index, afterPositions).filter(block => block.type === 'table');
 
+const ofKind = (...kinds: string[]) => (place: Place): boolean => kinds.includes(place.type);
+const withField = (field: string) => (place: Place): boolean => (place.node as Record<string, unknown>)[field] !== undefined;
+const inDocument = (place: Place): boolean => /^\/children\/\d+$/u.test(place.pointer);
+
+/**
+ * The blocks that each row of the boundary table of §7.9 is about, by the name of the row's rule. The record of an
+ * example that the row names states the range of every such block of its tree, and its tree has one.
+ */
+const rowBlocks: Record<string, (place: Place) => boolean> = {
+  'block-start': inDocument, 'block-end': inDocument, 'document': ofKind('document'), 'heading': ofKind('heading'),
+  'literal-block': ofKind('codeBlock', 'mathBlock', 'commentBlock'), 'container': ofKind('container'),
+  'quote-region': ofKind('quoteRegion'), 'quote-block': ofKind('quoteBlock'), 'list': ofKind('list'), 'list-item': ofKind('listItem'),
+  'table': ofKind('table'), 'table-row': ofKind('tableRow'), 'table-cell': ofKind('tableCell'),
+  'grid': ofKind('grid'), 'grid-row': ofKind('gridRow'), 'grid-cell': ofKind('gridCell'),
+  'footnote-definition': ofKind('footnoteDefinition'), 'id-suffix': withField('id'), 'attribution': withField('attribution'),
+  'caption': withField('caption'),
+};
+
 /**
  * Each row of a table of §7.9 names published examples in its last cell. The record of each example cites the
- * row's rule and states what the row describes: where the error starts for a fault, a range for any other row. A
- * row named after a kind of block needs the range of a block of that kind.
+ * row's rule and states what the row describes: where the error starts for a fault, a range for a term, and for a
+ * boundary rule the range of every block that the rule is about (`rowBlocks`).
  */
 function checkPositionRows(table: Table, cases: ReadonlyMap<string, Fixture>, published: readonly SpecExample[]): void {
   const header = table.head.cells[0]?.children[0];
@@ -189,9 +207,8 @@ function checkPositionRows(table: Table, cases: ReadonlyMap<string, Fixture>, pu
   for (const [index, row] of table.body.entries()) {
     const rule = [...rules].find(id => id.startsWith(`7.9/${group}-${index + 1}/`));
     assert.ok(rule, `row ${index + 1} of the table ${header.value} has no rule`);
-    const label = row.cells[0]?.children[0];
-    assert.ok(label?.type === 'text');
-    const kind = label.value[0]!.toLowerCase() + label.value.slice(1).replace(/ ([a-z])/gu, (_, letter: string) => letter.toUpperCase());
+    const about = rowBlocks[rule.slice(rule.lastIndexOf('/') + 1)];
+    assert.ok(group !== 'rule' || about, `${rule}: the row names no blocks whose ranges its examples state`);
     const ids = row.cells.at(-1)!.children.filter(node => node.type === 'inlineCode').map(node => node.value);
     assert.ok(ids.length, `${rule}: missing example`);
     for (const id of ids) {
@@ -205,8 +222,12 @@ function checkPositionRows(table: Table, cases: ReadonlyMap<string, Fixture>, pu
       }
       const stated = Object.keys(fixture.ranges ?? {});
       assert.ok(stated.length, `${id}: ${rule} requires a stated range`);
-      const ofKind = blocksOf(blockTree(fixture.semanticAst!)).filter(place => place.type === kind).map(place => place.pointer);
-      assert.ok(!ofKind.length || ofKind.some(pointer => stated.includes(pointer)), `${id}: ${rule} requires the range of a ${kind}`);
+      if (!about) continue;
+      const required = blocksOf(blockTree(fixture.semanticAst!)).filter(about);
+      assert.ok(required.length, `${id}: ${rule} requires an example with a block that the rule is about`);
+      for (const { pointer, type } of required) {
+        assert.ok(stated.includes(pointer), `${id}: ${rule} requires the range of the ${type} at ${JSON.stringify(pointer)}`);
+      }
     }
   }
 }
@@ -214,9 +235,12 @@ function checkPositionRows(table: Table, cases: ReadonlyMap<string, Fixture>, pu
 test('each row of the position tables has published examples that cite it and state what it describes', () => {
   assert.deepEqual(positionTables.map(table => table.body.length), [5, 20, 6]);
   for (const table of positionTables) checkPositionRows(table, fixtures, examples);
+  // Each boundary row has its blocks, and no entry of `rowBlocks` names a row that is gone.
+  const boundaryRules = [...rules].filter(id => id.startsWith('7.9/rule-')).map(id => id.slice(id.lastIndexOf('/') + 1));
+  assert.deepEqual(Object.keys(rowBlocks).sort(), boundaryRules.sort());
 });
 
-test('a position row fails without a published example, a citation, a stated range or the range of its kind of block', () => {
+test('a position row fails without a published example, a citation, a stated range or the range of a block it is about', () => {
   const [terms, boundaries, faults] = positionTables;
   const changed = (id: string, change: (fixture: Fixture) => Partial<Fixture>) => {
     const fixture = fixtures.get(id)!;
@@ -233,12 +257,31 @@ test('a position row fails without a published example, a citation, a stated ran
   const withoutCells = ({ ranges }: Fixture) =>
     ({ ranges: Object.fromEntries(Object.entries(ranges!).filter(([pointer]) => !/\/cells\/\d+$/u.test(pointer))) });
   assert.throws(() => checkPositionRows(boundaries!, changed(grid, withoutCells), examples),
-    { message: `${grid}: 7.9/rule-16/grid-cell requires the range of a gridCell` });
+    { message: `${grid}: 7.9/rule-16/grid-cell requires the range of the gridCell at "/children/0/children/0/header/0/cells/0"` });
   const quote = 'position.quote.prefixes';
   const withoutRecords = ({ ranges }: Fixture) =>
     ({ ranges: Object.fromEntries(Object.entries(ranges!).filter(([pointer]) => !/\/children\/0\/children\/\d+$/u.test(pointer))) });
   assert.throws(() => checkPositionRows(boundaries!, changed(quote, withoutRecords), examples),
-    { message: `${quote}: 7.9/rule-8/quote-block requires the range of a quoteBlock` });
+    { message: `${quote}: 7.9/rule-8/quote-block requires the range of the quoteBlock at "/children/0/children/0"` });
+  // A row that is not named after a kind of block needs its ranges too: the example of the literal blocks cannot
+  // keep the document's range alone, nor lose one of its three blocks.
+  const fences = 'position.block.fences';
+  const only = (...pointers: string[]) => ({ ranges }: Fixture) =>
+    ({ ranges: Object.fromEntries(Object.entries(ranges!).filter(([pointer]) => pointers.includes(pointer))) });
+  assert.throws(() => checkPositionRows(boundaries!, changed(fences, only('')), examples),
+    { message: `${fences}: 7.9/rule-5/literal-block requires the range of the codeBlock at "/children/0"` });
+  assert.throws(() => checkPositionRows(boundaries!, changed(fences, only('', '/children/0', '/children/2')), examples),
+    { message: `${fences}: 7.9/rule-5/literal-block requires the range of the mathBlock at "/children/1"` });
+  const suffix = 'position.container.nested';
+  const withoutIdBlock = ({ ranges }: Fixture) =>
+    ({ ranges: Object.fromEntries(Object.entries(ranges!).filter(([pointer]) => pointer !== '/children/0/children/1')) });
+  assert.throws(() => checkPositionRows(boundaries!, changed(suffix, withoutIdBlock), examples),
+    { message: `${suffix}: 7.9/rule-6/container requires the range of the container at "/children/0/children/1"` });
+  // An example without a block that its row is about illustrates nothing.
+  const start = 'position.block.start';
+  const emptied = ({ semanticAst }: Fixture): Partial<Fixture> => ({ semanticAst: { ...semanticAst!, children: [] } });
+  assert.throws(() => checkPositionRows(boundaries!, changed(start, emptied), examples),
+    { message: `${start}: 7.9/rule-1/block-start requires an example with a block that the rule is about` });
   const divider = 'container.fenced.grid.header-duplicate-separator-invalid';
   const withoutStart = ({ expect }: Fixture) => ({ expect: { ...expect, normal: { valid: false as const, diagnostics: [{ category: 'syntax' as const, severity: 'error' as const }] } } });
   assert.throws(() => checkPositionRows(faults!, changed(divider, withoutStart), examples),

@@ -61,6 +61,7 @@ test('recognises LF, CRLF and lone CR as physical line terminators', () => {
   // CRLF is one terminator
   const crlf = new LineMap('a\r\nbb\r\n');
   assert.equal(crlf.lineCount, 3); // trailing CRLF opens a third line start
+  assert.deepEqual(crlf.pointAt(1), { line: 1, column: 2, offset: 1 }); // the CR stands in the column after 'a' (§7.9)
   assert.equal(crlf.pointAt(3).line, 2); // 'b' after the first CRLF
   assert.equal(crlf.pointAt(3).column, 1);
   assert.equal(crlf.lineStart(2), 3);
