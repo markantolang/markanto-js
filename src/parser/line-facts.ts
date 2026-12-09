@@ -6,7 +6,14 @@ import type { InlineWork } from './inline/work.ts';
 import type { LineStart } from './line-start.ts';
 
 export interface LineSpan { readonly text: string; readonly start: number; readonly end: number }
-export interface CellSpan { readonly start: number; readonly end: number }
+/**
+ * `start` and `end` bound the content of a cell. `opener` is the pipe before the cell and `closer` the pipe that
+ * ends it: a row without an outer pipe has none at that edge.
+ */
+export interface CellSpan {
+  readonly start: number; readonly end: number;
+  readonly opener: number | undefined; readonly closer: number | undefined;
+}
 export interface RowCells {
   readonly pipes: readonly number[];
   readonly spans: readonly CellSpan[];

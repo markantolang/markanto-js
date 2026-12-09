@@ -3341,7 +3341,7 @@ states the ranges or the error start that its row describes (1.5).
 | Line | The input is a sequence of lines, counted from 1. LF, CRLF and a CR that no LF follows each end one line. The characters after the last of them are a line, also when there are none. | `position.line.terminators` |
 | Column | The place of a character in its line, counted from 1 in Unicode scalar values. A tab is one column, whatever indentation it stands for, and so is a character outside the Basic Multilingual Plane. A line terminator stands in the column after the last character of the line it ends. | `position.column.tab`, `position.column.supplementary` |
 | Position | A line and a column. The end of the input is the position after its last character: on the last line, one column after the last character of that line. | `position.block.end`, `position.document.blank-edges` |
-| Range | A start position and an end position. The range holds the characters from its start up to its end, and not the character at its end. A range whose start is its end holds no character. | `position.column.supplementary`, `position.table.cells` |
+| Range | A start position and an end position. The range holds the characters from its start up to its end, and not the character at its end. A range whose start is its end holds no character. | `position.column.supplementary`, `position.table.edges` |
 
 ```markanto-example
 position.space.byte-order-mark
@@ -3383,24 +3383,25 @@ canonical
 
 **Ranges of blocks.** A block's range holds what makes the block: its fences
 and markers, the prefixes and separators on the lines inside it, and the
-postfix lines that attach to it. It does not hold the blank lines that
-separate the block from its neighbours, nor the terminator of its last line.
+postfix lines that attach to it. It does not hold the spaces and tabs before
+the block on its first line, the blank lines that separate the block from
+its neighbours, nor the terminator of its last line.
 
 | Rule | Range | Examples |
 | --- | --- | --- |
-| Block start | A block starts at the first character of its first line that is no prefix of a block around it: after the base indentation of each list item (9.8) and after the quote prefix of each quote level (3.3) that holds the block. Spaces and tabs that indent the block itself are inside its range. | `position.block.start` |
+| Block start | A block starts at the first character of its first line that is neither a prefix of a block around it nor a space or tab before the block. The prefixes are the base indentation of each list item (9.8) and the quote prefix of each quote level (3.3) that holds the block. Spaces and tabs that indent a further line of the block are inside its range. | `position.block.start`, `position.column.tab` |
 | Block end | A block ends after the last character of its last line, at the terminator of that line. Spaces and tabs at the end of that line are inside its range. The blank lines after it are outside. | `position.block.end` |
 | Document | The document's range is the whole coordinate space, from line 1, column 1 to the end of the input, with the blank lines before its first block and after its last one. | `position.document.blank-edges`, `position.block.end` |
 | Heading | The `#` run of a heading is inside its range, and so is a closing `#` run that normal mode reads (2.1). | `position.block.heading` |
-| Literal block | A code block, a math block and a comment run from the first character of the opening line to the last character of the closing line. | `position.block.fences` |
+| Literal block | A code block and a math block run from the opening fence to the last character of the line of the closing fence. A comment runs from its `<!--` to the last character of the line of its `-->`. | `position.block.fences` |
 | Container | A container runs from its first line to its closing fence. Its first line is the header line of a typed lined container and the opening fence of any other. | `position.container.nested` |
 | Quote region | A quote region runs from the `>` of its first line to the end of its last quote line or, when it has one, of its attribution line. Every quote prefix on its lines is inside it. | `position.quote.prefixes` |
-| Quote block | A `QuoteBlock` record has the range of its block. It starts after the quote prefix of its first line, and the prefixes of its further lines are inside it. | `position.quote.prefixes` |
+| Quote block | A `QuoteBlock` record has the range of its block. It starts where that block starts, after the quote prefix of its first line, and the prefixes of its further lines are inside it. | `position.quote.prefixes` |
 | List | A list runs from the marker of its first item to the end of its last item. The blank lines between its items are inside the list and in no item. | `position.list.items` |
 | List item | An item starts at its marker and ends with its last block. The blank lines between its blocks are inside it, and the blank lines after its last block are not. Its first paragraph starts at the first character after the marker, a task marker and the spaces that follow them. | `position.list.items` |
 | Table | A table runs from the start of its header row to the end of its last row. The delimiter row is inside the table and in no row. | `position.table.cells` |
 | Table row | A header row or a body row holds its line of the table, from where a block starts on that line by the rule “Block start” to the last character of the line, with the outer pipes. | `position.table.cells` |
-| Table cell | A cell holds its content without the whitespace around it and without the pipes. A cell without content has the empty range at the pipe that ends it. | `position.table.cells` |
+| Table cell | A cell holds what stands between the pipes that delimit it (12.3.2), with the whitespace around its content: it starts after the pipe before it and ends at the pipe that ends it. In a row without a leading outer pipe the first cell starts where the row starts, and in a row without a trailing outer pipe the last cell ends where the row ends. A cell with nothing between its pipes has the empty range at the pipe that ends it. | `position.table.cells`, `position.table.edges` |
 | Grid | A Grid runs from the start of its first row to the end of its last row. The `::` and `==` lines between its rows are inside the Grid and in no row. The fences of its container are outside it, and so are blank lines beside them. | `position.grid.spans`, `position.grid.blank-lines` |
 | Grid row | A row runs from the start of its first slot to the end of its last slot. The `--` lines between its slots are inside the row and in no cell. A continuation slot is the line of its `^` or `<`, inside the row and in no cell. | `position.grid.spans` |
 | Grid cell | A cell runs from the start of its first block to the end of its last block. The blank lines between its blocks are inside it. Blank lines between the cell and a separator or a fence are outside it. | `position.grid.spans`, `position.grid.blank-lines` |
@@ -3515,6 +3516,20 @@ position.table.cells
 | 1 |  |
 .
 canonical
+```
+
+```markanto-example
+position.table.edges
+A | B
+--- | ---
+1 | 2
+|| 3 |
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
+| 1 | 2 |
+|  | 3 |
 ```
 
 ```markanto-example

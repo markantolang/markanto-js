@@ -1,7 +1,7 @@
 /** Pipe tables (§12). Cut the row before reading any inline token. Each cell has its own inline sequence. */
 import type { CellAlignment, Table, TableCell, TableRow } from '../ast.ts';
 import type { LineCursor, PhysicalLine } from '../source/index.ts';
-import type { BlockResult, BlockState, NextLine } from './blocks.ts';
+import { blockStart, type BlockResult, type BlockState, type NextLine } from './blocks.ts';
 import { parseInline } from './inline/scanner.ts';
 import { tokenAt } from './inline/lexemes.ts';
 import { wrapperAfter } from './inline/brackets.ts';
@@ -46,7 +46,7 @@ function cellSpans(text: string, start: number, end: number, pipes: readonly num
     work.step();
     const delimiter = first === last ? end : pipes[first]!;
     const from = skipLeadingWhitespace(text, start, delimiter, work);
-    spans.push({ start: from, end: trimTrailingWhitespace(text, from, delimiter, work) });
+    spans.push({ start: from, end: trimTrailingWhitespace(text, from, delimiter, work), opener: pipes[first - 1], closer: pipes[first] });
     start = delimiter + 1;
   }
   return spans;
@@ -143,6 +143,7 @@ export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts
     | { readonly status: 'error'; readonly message: string; readonly category: 'syntax' | 'semantic'; readonly safeEnd: number };
 
   const cellRow = (line: PhysicalLine, facts: LineFacts, cells: readonly CellSpan[]): RowResult => {
+    const rowStart = blockStart(facts.text, line.start, line.contentEnd, inlineWork);
     const parsedCells: TableCell[] = [];
     let count = 0;
     for (const span of cells) {
@@ -157,12 +158,13 @@ export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts
       }
       parsed.nodeCount -= stripTextEdges(parsed.nodes, inlineWork);
       const cell: TableCell = { type: 'tableCell', children: parsed.nodes as TableCell['children'] };
-      annotations.set(cell, span.start, span.end);
+      // A cell holds what stands between its pipes, and reaches the edge of a row that has no outer pipe there (§7.9).
+      annotations.set(cell, span.opener === undefined ? rowStart : span.opener + 1, span.closer ?? line.contentEnd);
       parsedCells.push(cell);
       count += 1 + parsed.nodeCount;
     }
     const row: TableRow = { type: 'tableRow', cells: parsedCells };
-    annotations.set(row, line.start, line.contentEnd);
+    annotations.set(row, rowStart, line.contentEnd);
     return { status: 'ok', row, count: count + 1 };
   };
 
@@ -205,6 +207,5 @@ export function readTable(lines: LineCursor, state: BlockState, facts: LineFacts
     head: head.row,
     body,
   };
-  annotations.set(node, header.start, tableEnd);
   return { status: 'ok', node, start: header.start, end: tableEnd, nodeCount, ...(next && { next }) };
 }

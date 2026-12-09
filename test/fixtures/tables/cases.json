@@ -7350,7 +7350,7 @@
               "severity": "error",
               "start": {
                 "line": 1,
-                "column": 1
+                "column": 5
               }
             }
           ]
@@ -7362,7 +7362,7 @@
               "severity": "error",
               "start": {
                 "line": 1,
-                "column": 1
+                "column": 5
               }
             }
           ]

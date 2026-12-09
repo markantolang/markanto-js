@@ -11,8 +11,8 @@ and the marker lines of a Grid. A conformance record can state `ranges`,
 keyed by JSON Pointer into its `semanticAst`, and the `start` of an error
 (`docs/CONFORMANCE.md`). Offsets, the ranges of inline nodes and the end of
 an error's range stay the contract of this API (`docs/PARSER_CONTRACT.md`).
-The rules state what `parse` already returned, with the one change that
-follows.
+The rules state what `parse` already returned, with the three changes of
+ranges that follow.
 
 The source range of a `Grid`, a `GridRow` and a `GridCell` starts at its first
 content and ends after its last. A blank line beside a `--`, `==` or `::`
@@ -22,6 +22,34 @@ of its slot: in `":::\n\nA\n\n--\n\nB\n\n:::"` the first cell had the range
 of `"\nA\n"`, and now it has that of `A`. An editor that replaces a cell by
 its range now leaves those blank lines in place. Canonical documents have no
 such blank lines, so their ranges do not change.
+
+The range of a block starts at its first character that is no space or tab,
+after the prefixes of the blocks around it, as cmark-gfm and comrak report
+it. Before, the spaces and tabs that indent the block were inside: in
+`"  # Title"` the heading had the range of the whole line, and now it has
+that of `# Title`, from column 3. This moves the start of an indented
+`Paragraph`, `Heading`, `CodeBlock`, `MathBlock`, `CommentBlock`,
+`HorizontalRule`, `Table` and `TableRow`, in the document, after a quote
+prefix, in a list item and in a container. A `QuoteBlock`, a `GridCell`, a
+`GridRow` and a `Grid` start with their first block, so they move with it.
+The end of a block does not change: spaces and tabs at the end of its last
+line stay inside. A `syntax` or `semantic` error whose fault lies in an
+indented block starts at the same character: the error of
+`"    |a|b|\n|-|-|"` starts in column 5, and no longer in column 1. An
+`ErrorBlock` of a recovery keeps its whole lines. Canonical documents have
+no such indentation, so these ranges do not change in them.
+
+The range of a `TableCell` holds what stands between its pipes, with the
+whitespace around its content, again as cmark-gfm and comrak report it.
+Before, it held the content alone. In `"| A | B |"` the first cell had the
+range of `A`, and now it has that of `" A "`, columns 2 to 4. This changes
+the range of every cell of a canonical table, so an editor that replaces a
+cell by its range now writes the padding too. A cell without content holds
+its whitespace: in `"| 1 |  |"` the second cell is the two spaces, and only
+a cell with nothing between its pipes, as in `"||"`, has the empty range at
+the pipe that ends it. In a row without a leading pipe the first cell starts
+with the row, and in a row without a trailing pipe the last cell ends with
+it. The ranges of the inline nodes in a cell do not change.
 
 A space or tab written as a character reference directly before a footnote
 reference is a `semantic` error in both modes: `x&#32;[^n]`, and the same

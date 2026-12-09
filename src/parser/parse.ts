@@ -3,7 +3,7 @@ import type { Container, Document, DocumentBlock, ErrorBlock, FootnoteDefinition
 import { DiagnosticSink } from '../diagnostics.ts';
 import { createSourceAnnotationBuilder, type ParserOptions, type ParseResult, type SourceAnnotationBuilder } from '../parser-contract.ts';
 import { openSource, type PhysicalLine } from '../source/index.ts';
-import { frameLimitExceeded, recognizeBlock, sequenceScope, type BlockState, type BlockWork, type NextLine } from './blocks.ts';
+import { blockStart, frameLimitExceeded, recognizeBlock, sequenceScope, type BlockState, type BlockWork, type NextLine } from './blocks.ts';
 import { listsJoin } from './lists.ts';
 import { lineStart } from './line-start.ts';
 import { attachStandaloneId, isIdentifier } from './block-id.ts';
@@ -187,7 +187,8 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
           nodeCount += part.nodeCount;
           continue;
         }
-        diagnostics.report(part.category ?? 'syntax', 'error', { message: part.message, range: spanFor(part.start, part.safeEnd) });
+        const faultStart = blockStart(text, part.start, part.safeEnd, inlineWork);
+        diagnostics.report(part.category ?? 'syntax', 'error', { message: part.message, range: spanFor(faultStart, part.safeEnd) });
         if (!state.recovery) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
         recover(part.message, part.from ?? part.start, Math.min(part.recoveryEnd ?? part.safeEnd, consumedEnd));
       }
@@ -214,7 +215,7 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
         if (!state.recovery) return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain() };
         recover(message, result.start, blockEnd);
       } else {
-        annotations.set(result.node, result.start, blockEnd);
+        annotations.set(result.node, blockStart(text, result.start, result.end, inlineWork), blockEnd);
         previousBlock = result.node;
         children.push(result.node);
         recoveryChildren.push(result.node);

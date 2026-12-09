@@ -323,8 +323,9 @@ function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, d
         }
       }
     }
-    annotations.set(result.node, result.start, blockEnd);
-    const problem = onBlock?.(result.node, result.start, blockEnd);
+    const nodeStart = blockStart(text, result.start, result.end, state.inlineWork);
+    annotations.set(result.node, nodeStart, blockEnd);
+    const problem = onBlock?.(result.node, nodeStart, blockEnd);
     if (problem) return { status: 'error', message: problem, category: 'semantic', start: result.start,
       safeEnd: blockEnd, from: result.start };
     if (slot?.hasId) slot.recordBlock(result, blockEnd);
@@ -521,6 +522,15 @@ export function leadingSpaces(text: string, line: PhysicalLine): number {
   let count = 0;
   while (line.start + count < line.contentEnd && text.charCodeAt(line.start + count) === 0x20) count += 1;
   return count;
+}
+
+/**
+ * Where a block starts (§7.9, “Block start”): at the first character of its first line that is no space or tab.
+ * `start` is where that line starts after the prefixes of the blocks around it, and `end` is where the block ends.
+ */
+export function blockStart(text: string, start: number, end: number, work?: InlineWork): number {
+  while (start < end && isAsciiBlankCode(text.charCodeAt(start))) { work?.step(); start += 1; }
+  return start;
 }
 
 export function runLength(text: string, start: number, code: number, end: number, work?: InlineWork): number {

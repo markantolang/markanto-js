@@ -6,7 +6,8 @@
       "id": "position.column.tab",
       "section": "1.2, 7.4, 7.9",
       "rules": [
-        "7.9/term-3/column"
+        "7.9/term-3/column",
+        "7.9/rule-1/block-start"
       ],
       "expect": {
         "normal": {
@@ -55,7 +56,7 @@
         "/children/0": {
           "start": {
             "line": 1,
-            "column": 1
+            "column": 2
           },
           "end": {
             "line": 1,
@@ -160,7 +161,7 @@
         "/children/0": {
           "start": {
             "line": 1,
-            "column": 1
+            "column": 3
           },
           "end": {
             "line": 1,
@@ -747,7 +748,6 @@
       "id": "position.table.cells",
       "section": "12.3, 7.9",
       "rules": [
-        "7.9/term-5/range",
         "7.9/rule-11/table",
         "7.9/rule-12/table-row",
         "7.9/rule-13/table-cell"
@@ -846,21 +846,21 @@
         "/children/0/head/cells/0": {
           "start": {
             "line": 1,
-            "column": 3
+            "column": 2
           },
           "end": {
             "line": 1,
-            "column": 4
+            "column": 5
           }
         },
         "/children/0/head/cells/1": {
           "start": {
             "line": 1,
-            "column": 7
+            "column": 6
           },
           "end": {
             "line": 1,
-            "column": 8
+            "column": 9
           }
         },
         "/children/0/body/0": {
@@ -876,21 +876,232 @@
         "/children/0/body/0/cells/0": {
           "start": {
             "line": 3,
-            "column": 3
+            "column": 2
           },
           "end": {
             "line": 3,
-            "column": 4
+            "column": 5
           }
         },
         "/children/0/body/0/cells/1": {
           "start": {
             "line": 3,
-            "column": 8
+            "column": 6
           },
           "end": {
             "line": 3,
             "column": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "position.table.edges",
+      "section": "12.3.2, 7.9",
+      "rules": [
+        "7.9/term-5/range",
+        "7.9/rule-12/table-row",
+        "7.9/rule-13/table-cell"
+      ],
+      "expect": {
+        "normal": {},
+        "strict": {
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "A"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "B"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": [
+              {
+                "type": "tableRow",
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "children": []
+                  },
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 5,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 7
+          }
+        },
+        "/children/0/head": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 1,
+            "column": 6
+          }
+        },
+        "/children/0/head/cells/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 1,
+            "column": 3
+          }
+        },
+        "/children/0/head/cells/1": {
+          "start": {
+            "line": 1,
+            "column": 4
+          },
+          "end": {
+            "line": 1,
+            "column": 6
+          }
+        },
+        "/children/0/body/0": {
+          "start": {
+            "line": 3,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 6
+          }
+        },
+        "/children/0/body/0/cells/0": {
+          "start": {
+            "line": 3,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 3
+          }
+        },
+        "/children/0/body/0/cells/1": {
+          "start": {
+            "line": 3,
+            "column": 4
+          },
+          "end": {
+            "line": 3,
+            "column": 6
+          }
+        },
+        "/children/0/body/1": {
+          "start": {
+            "line": 4,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 7
+          }
+        },
+        "/children/0/body/1/cells/0": {
+          "start": {
+            "line": 4,
+            "column": 2
+          },
+          "end": {
+            "line": 4,
+            "column": 2
+          }
+        },
+        "/children/0/body/1/cells/1": {
+          "start": {
+            "line": 4,
+            "column": 3
+          },
+          "end": {
+            "line": 4,
+            "column": 6
           }
         }
       }
@@ -1845,6 +2056,1062 @@
           "end": {
             "line": 2,
             "column": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "position.block.start-literal",
+      "section": "2.4, 2.4.1, 14.3, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start",
+        "7.9/rule-5/literal-block"
+      ],
+      "input": "  ```js\n  code\n  ```\n\n <!--\nnote\n   -->\n\n   ```math\n   x\n   ```\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "```js\n  code\n```\n\n<!--\nnote\n   -->\n\n```math\n   x\n```\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "codeBlock",
+            "lang": "js",
+            "value": "  code"
+          },
+          {
+            "type": "commentBlock",
+            "value": "\nnote\n   "
+          },
+          {
+            "type": "mathBlock",
+            "value": "   x"
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 12,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 3
+          },
+          "end": {
+            "line": 3,
+            "column": 6
+          }
+        },
+        "/children/1": {
+          "start": {
+            "line": 5,
+            "column": 2
+          },
+          "end": {
+            "line": 7,
+            "column": 7
+          }
+        },
+        "/children/2": {
+          "start": {
+            "line": 9,
+            "column": 4
+          },
+          "end": {
+            "line": 11,
+            "column": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "position.block.start-paragraph",
+      "section": "2.2, 7.4, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start"
+      ],
+      "input": " ***\n\n   Text\n  more\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "---\n\nText\nmore\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "horizontalRule"
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Text"
+              },
+              {
+                "type": "softBreak"
+              },
+              {
+                "type": "text",
+                "value": "more"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 5,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 5
+          }
+        },
+        "/children/1": {
+          "start": {
+            "line": 3,
+            "column": 4
+          },
+          "end": {
+            "line": 4,
+            "column": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "position.block.start-no-break-space",
+      "section": "7.7, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start"
+      ],
+      "input": "  Text\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "Text\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Text"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "position.block.start-after-prefix",
+      "section": "3.3, 9.8, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start",
+        "7.9/rule-8/quote-block"
+      ],
+      "input": ">   Deep\n>  more\n\n- Item\n\n    Deeper\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "> Deep\n> more\n\n- Item\n\n  Deeper\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "quoteRegion",
+            "children": [
+              {
+                "level": 1,
+                "block": {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Deep"
+                    },
+                    {
+                      "type": "softBreak"
+                    },
+                    {
+                      "type": "text",
+                      "value": "more"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "Item"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "Deeper"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 7,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 2,
+            "column": 8
+          }
+        },
+        "/children/0/children/0": {
+          "start": {
+            "line": 1,
+            "column": 5
+          },
+          "end": {
+            "line": 2,
+            "column": 8
+          }
+        },
+        "/children/0/children/0/block": {
+          "start": {
+            "line": 1,
+            "column": 5
+          },
+          "end": {
+            "line": 2,
+            "column": 8
+          }
+        },
+        "/children/1": {
+          "start": {
+            "line": 4,
+            "column": 1
+          },
+          "end": {
+            "line": 6,
+            "column": 11
+          }
+        },
+        "/children/1/items/0": {
+          "start": {
+            "line": 4,
+            "column": 1
+          },
+          "end": {
+            "line": 6,
+            "column": 11
+          }
+        },
+        "/children/1/items/0/children/0": {
+          "start": {
+            "line": 4,
+            "column": 3
+          },
+          "end": {
+            "line": 4,
+            "column": 7
+          }
+        },
+        "/children/1/items/0/children/1": {
+          "start": {
+            "line": 6,
+            "column": 5
+          },
+          "end": {
+            "line": 6,
+            "column": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "position.grid.indented-cells",
+      "section": "2.7.7, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start",
+        "7.9/rule-14/grid",
+        "7.9/rule-15/grid-row",
+        "7.9/rule-16/grid-cell"
+      ],
+      "input": ":::\n  A\n--\n   B\n:::\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": ":::\nA\n--\nB\n:::\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "containerType": null,
+            "title": null,
+            "form": "fenced",
+            "children": [
+              {
+                "type": "grid",
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "column": 1,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "A"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "gridCell",
+                        "column": 2,
+                        "children": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "B"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 6,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 5,
+            "column": 4
+          }
+        },
+        "/children/0/children/0": {
+          "start": {
+            "line": 2,
+            "column": 3
+          },
+          "end": {
+            "line": 4,
+            "column": 5
+          }
+        },
+        "/children/0/children/0/rows/0": {
+          "start": {
+            "line": 2,
+            "column": 3
+          },
+          "end": {
+            "line": 4,
+            "column": 5
+          }
+        },
+        "/children/0/children/0/rows/0/cells/0": {
+          "start": {
+            "line": 2,
+            "column": 3
+          },
+          "end": {
+            "line": 2,
+            "column": 4
+          }
+        },
+        "/children/0/children/0/rows/0/cells/0/children/0": {
+          "start": {
+            "line": 2,
+            "column": 3
+          },
+          "end": {
+            "line": 2,
+            "column": 4
+          }
+        },
+        "/children/0/children/0/rows/0/cells/1": {
+          "start": {
+            "line": 4,
+            "column": 4
+          },
+          "end": {
+            "line": 4,
+            "column": 5
+          }
+        },
+        "/children/0/children/0/rows/0/cells/1/children/0": {
+          "start": {
+            "line": 4,
+            "column": 4
+          },
+          "end": {
+            "line": 4,
+            "column": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "position.table.indented-rows",
+      "section": "12.3.2, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start",
+        "7.9/rule-11/table",
+        "7.9/rule-12/table-row",
+        "7.9/rule-13/table-cell"
+      ],
+      "input": "  | A |\n | --- |\n   | 1 |\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| A |\n| --- |\n| 1 |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "A"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": [
+              {
+                "type": "tableRow",
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 3
+          },
+          "end": {
+            "line": 3,
+            "column": 9
+          }
+        },
+        "/children/0/head": {
+          "start": {
+            "line": 1,
+            "column": 3
+          },
+          "end": {
+            "line": 1,
+            "column": 8
+          }
+        },
+        "/children/0/head/cells/0": {
+          "start": {
+            "line": 1,
+            "column": 4
+          },
+          "end": {
+            "line": 1,
+            "column": 7
+          }
+        },
+        "/children/0/body/0": {
+          "start": {
+            "line": 3,
+            "column": 4
+          },
+          "end": {
+            "line": 3,
+            "column": 9
+          }
+        },
+        "/children/0/body/0/cells/0": {
+          "start": {
+            "line": 3,
+            "column": 5
+          },
+          "end": {
+            "line": 3,
+            "column": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "position.table.cell-edges",
+      "section": "12.3.2, 7.9",
+      "rules": [
+        "7.9/rule-2/block-end",
+        "7.9/rule-12/table-row",
+        "7.9/rule-13/table-cell"
+      ],
+      "input": " A | B\n--- | ---\n1 | 2  \n| 3 | 4 |  \n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "A"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "B"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": [
+              {
+                "type": "tableRow",
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "3"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 5,
+            "column": 1
+          }
+        },
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 2
+          },
+          "end": {
+            "line": 4,
+            "column": 12
+          }
+        },
+        "/children/0/head": {
+          "start": {
+            "line": 1,
+            "column": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 7
+          }
+        },
+        "/children/0/head/cells/0": {
+          "start": {
+            "line": 1,
+            "column": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 4
+          }
+        },
+        "/children/0/head/cells/1": {
+          "start": {
+            "line": 1,
+            "column": 5
+          },
+          "end": {
+            "line": 1,
+            "column": 7
+          }
+        },
+        "/children/0/body/0": {
+          "start": {
+            "line": 3,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 8
+          }
+        },
+        "/children/0/body/0/cells/0": {
+          "start": {
+            "line": 3,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 3
+          }
+        },
+        "/children/0/body/0/cells/1": {
+          "start": {
+            "line": 3,
+            "column": 4
+          },
+          "end": {
+            "line": 3,
+            "column": 8
+          }
+        },
+        "/children/0/body/1": {
+          "start": {
+            "line": 4,
+            "column": 1
+          },
+          "end": {
+            "line": 4,
+            "column": 12
+          }
+        },
+        "/children/0/body/1/cells/0": {
+          "start": {
+            "line": 4,
+            "column": 2
+          },
+          "end": {
+            "line": 4,
+            "column": 5
+          }
+        },
+        "/children/0/body/1/cells/1": {
+          "start": {
+            "line": 4,
+            "column": 6
+          },
+          "end": {
+            "line": 4,
+            "column": 9
+          }
+        }
+      }
+    },
+    {
+      "id": "position.table.empty-first-field",
+      "section": "12.3.2, 7.9",
+      "rules": [
+        "7.9/rule-1/block-start",
+        "7.9/rule-12/table-row",
+        "7.9/rule-13/table-cell"
+      ],
+      "input": "|a|b|c|\n|-|-|-|\n    |x|y\n",
+      "expect": {
+        "normal": {
+          "valid": true,
+          "canonical": "| a | b | c |\n| --- | --- | --- |\n|  | x | y |\n"
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "noncanonical",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": [
+              "default",
+              "default",
+              "default"
+            ],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "a"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b"
+                    }
+                  ]
+                },
+                {
+                  "type": "tableCell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "c"
+                    }
+                  ]
+                }
+              ]
+            },
+            "body": [
+              {
+                "type": "tableRow",
+                "cells": [
+                  {
+                    "type": "tableCell",
+                    "children": []
+                  },
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "x"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "children": [
+                      {
+                        "type": "text",
+                        "value": "y"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "/children/0": {
+          "start": {
+            "line": 1,
+            "column": 1
+          },
+          "end": {
+            "line": 3,
+            "column": 9
+          }
+        },
+        "/children/0/body/0": {
+          "start": {
+            "line": 3,
+            "column": 5
+          },
+          "end": {
+            "line": 3,
+            "column": 9
+          }
+        },
+        "/children/0/body/0/cells/0": {
+          "start": {
+            "line": 3,
+            "column": 5
+          },
+          "end": {
+            "line": 3,
+            "column": 5
+          }
+        },
+        "/children/0/body/0/cells/1": {
+          "start": {
+            "line": 3,
+            "column": 6
+          },
+          "end": {
+            "line": 3,
+            "column": 7
+          }
+        },
+        "/children/0/body/0/cells/2": {
+          "start": {
+            "line": 3,
+            "column": 8
+          },
+          "end": {
+            "line": 3,
+            "column": 9
           }
         }
       }

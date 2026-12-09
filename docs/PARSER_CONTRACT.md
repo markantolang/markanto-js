@@ -118,7 +118,8 @@ exhaustive list** — any lossy surface→AST step behaves this way):
 | reordered `Document.footnotes` | each entry's annotation points at its own definition's source position, so ranges need not increase with array index |
 | normal-mode aliases (`* * *`→`---`, `~~~`→```` ``` ````, `## h ##`→`# h`) | `range` covers the accepted source, not the canonical form |
 | carriers (fences, markers, `{#id}`, caption/attribution lines) | inside the owning node's range (§7.9), not the node's semantic content |
-| trivia (separating blank lines, terminating LF) | outside the range of the node they separate or end (§7.9) |
+| trivia (spaces and tabs before a block on its first line, separating blank lines, terminating LF) | outside the range of the node they indent, separate or end (§7.9) |
+| table cell padding | inside the range of the `TableCell`, which holds what stands between its pipes (§7.9); the cell's inline nodes start after it |
 | transport (BOM, CRLF, lone CR) | already resolved by the coordinate-space projection — annotations are always in raw space |
 | entity / escape decoding, inline delimiters, Grid geometry reconstruction | `range` is the source extent; the decoded/normalised value differs |
 

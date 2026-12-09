@@ -179,3 +179,53 @@ test('a footnote reference starts at its bracket, and the blanks before it belon
   });
   assert.deepEqual(slices, [['text', 'Text', 1, 5], ['footnoteReference', '[^n]', 7, 11], ['text', ' more.', 11, 17]]);
 });
+
+test('a block starts at its first character that is no space or tab, after the prefixes of the blocks around it', () => {
+  const cases: [source: string, blocks: string[]][] = [
+    ['  # Title  \n', ['# Title  ']],
+    [' ***\n', ['***']],
+    ['  ```\n  code\n  ```\n', ['```\n  code\n  ```']],
+    ['  ```math\nx\n ```\n', ['```math\nx\n ```']],
+    ['  <!-- c -->\n', ['<!-- c -->']],
+    ['   Text\n  more\n', ['Text\n  more']],
+    ['\ta\n', ['a']],
+    ['  a\n', [' a']],
+    ['  | A |\n | --- |\n   | 1 |\n', ['| A |\n | --- |\n   | 1 |', '| A |', ' A ', '| 1 |', ' 1 ']],
+    ['- Item\n\n    Deeper\n', ['- Item\n\n    Deeper', '- Item\n\n    Deeper', 'Item', 'Deeper']],
+    ['>   Deep\n>  more\n', ['>   Deep\n>  more', 'Deep\n>  more', 'Deep\n>  more']],
+    ['___\n\n  Text\n___\n', ['___\n\n  Text\n___', 'Text']],
+    [':::\n  A\n--\n   B\n:::\n', [':::\n  A\n--\n   B\n:::', 'A\n--\n   B', 'A\n--\n   B', 'A', 'A', 'B', 'B']],
+  ];
+  for (const [source, blocks] of cases) {
+    const result = parse(source);
+    assert.equal(result.status, 'ok', source);
+    if (result.status !== 'ok') continue;
+    const inline = new Set(['text', 'softBreak']);
+    const ranges = collectNodes(result.document.children)
+      .filter(node => !inline.has((node as { type?: string }).type ?? ''))
+      .map(node => result.annotations.forNode(node)!.range)
+      .sort((a, b) => a.start.offset - b.start.offset || b.end.offset - a.end.offset);
+    assert.deepEqual(ranges.map(range => source.slice(range.start.offset, range.end.offset)), blocks, source);
+  }
+});
+
+test('an error starts where its block starts, and its error block keeps the lines from their first character', () => {
+  const cases: [source: string, line: number, column: number][] = [
+    ['  ##\n', 1, 3],
+    ['  ```\ncode\n', 1, 3],
+    ['Text.\n\n  <!-- c\n', 3, 3],
+    ['   `a\n', 1, 4],
+    ['    |a|b|\n|-|-|\n', 1, 5],
+    ['___\n\n  ##\n___\n', 3, 3],
+    ['- Item\n\n    ##\n', 1, 1],
+  ];
+  for (const [source, line, column] of cases) {
+    const result = parse(source, { errorRecovery: true });
+    assert.equal(result.status, 'invalid', source);
+    if (result.status !== 'invalid' || result.recovery === undefined) continue;
+    const first = result.diagnostics[0]?.range?.start;
+    assert.deepEqual([first?.line, first?.column], [line, column], source);
+    const error = result.recovery.children.find(child => child.type === 'errorBlock');
+    assert.equal(result.annotations.forNode(error!)!.range.start.column, 1, source);
+  }
+});

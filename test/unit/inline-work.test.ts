@@ -60,7 +60,8 @@ test('inline readers bound the work spent finding token boundaries', () => {
       const value = body + ' |tail';
       const annotations = createSourceAnnotationBuilder(openSource(value));
       assert.equal(parseInline(countedText(value), 0, value.length, annotations, {}, workFor(value)).status, status);
-      assert.deepEqual(rowCells(new LineFacts(countedText(value), 0, value.length, workFor(value)))?.spans.at(-1), { start: body.length + 2, end: value.length });
+      assert.deepEqual(rowCells(new LineFacts(countedText(value), 0, value.length, workFor(value)))?.spans.at(-1),
+        { start: body.length + 2, end: value.length, opener: body.length + 1, closer: undefined });
     }
   }
 });

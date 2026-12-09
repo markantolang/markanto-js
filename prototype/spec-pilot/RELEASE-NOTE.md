@@ -71,11 +71,15 @@ starts each give an example per row, and the conformance record of each
 example states the positions (`docs/CONFORMANCE.md`). The ranges of inline
 nodes, the end of an error and every offset stay with each implementation's
 API, as the changed second layer of 7.7 says. The rules describe what the
-reference implementation returned before, with one change: a Grid, its rows
-and its cells no longer hold the blank lines that normal mode tolerates
-beside a separator or a fence. The start of an error is that of the block the fault
-lies in, which is coarser than the fault itself for a table or a list. A
-later version can narrow it.
+reference implementation returned before, with three changes. A Grid, its
+rows and its cells no longer hold the blank lines that normal mode tolerates
+beside a separator or a fence. A block starts at its first character that is
+no space or tab, and no longer holds the spaces and tabs that indent it. A
+table cell holds what stands between its pipes, with the whitespace around
+its content. The last two follow cmark-gfm and comrak, which agree on them.
+The start of an error is that of the block the fault lies in, which is
+coarser than the fault itself for a table or a list. A later version can
+narrow it.
 
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks

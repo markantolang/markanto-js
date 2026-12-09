@@ -35,7 +35,7 @@
     {
       "path": "test/fixtures/positions/cases.json",
       "group": "positions",
-      "cases": 21
+      "cases": 30
     },
     {
       "path": "test/fixtures/quotes/cases.json",
@@ -63,5 +63,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 1005
+  "caseCount": 1014
 }
