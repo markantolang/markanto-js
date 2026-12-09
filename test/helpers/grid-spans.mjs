@@ -54,7 +54,7 @@ function regionCells(rows, first, end, owner) {
 }
 
 // Step 7, then each region on its own: no slot finds its anchor in the other region. Rows of unequal width are a
-// fault, and the regions are still resolved.
+// fault.
 export function resolve({ headerRows, rows }) {
   const columns = rows[0].length;
   const owner = rows.map(() => []);
