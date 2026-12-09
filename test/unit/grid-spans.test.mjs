@@ -126,10 +126,11 @@ test('the references give exactly the fault categories of a body, for each kind 
     [['| A |', '| - | - |', '--', 'B'], ['syntax']],
     [['A', '--', '```'], ['syntax']],
     [['a', '', '{#i}'], ['syntax']],
-    // An ID in a cell and an empty slot, and then a second divider. A broken marker, which the partition finds,
-    // and then an arrow in the first row, which the spans find.
+    // An ID in a cell and an empty slot, and then a second divider. A broken marker, which the partition finds
+    // at the baseline or in a list item, and then an arrow in the first row, which the spans find.
     [['# h {#i}', '::', '', '::', 'b'], ['semantic', 'syntax']],
     [['-:', '--', '^'], ['semantic', 'syntax']],
+    [['- i', '  :bad', '--', '^'], ['semantic', 'syntax']],
   ]) assert.deepEqual(categories(lines), new Set(expected), JSON.stringify(lines));
 });
 
