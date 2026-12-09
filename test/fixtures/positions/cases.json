@@ -331,9 +331,10 @@
     },
     {
       "id": "position.container.nested",
-      "section": "2.7, 7.9",
+      "section": "2.7, 5.1, 7.9",
       "rules": [
-        "7.9/rule-6/container"
+        "7.9/rule-6/container",
+        "7.9/rule-18/id-suffix"
       ],
       "expect": {
         "normal": {},
@@ -361,6 +362,7 @@
                 "type": "container",
                 "containerType": "Box",
                 "title": null,
+                "id": "box",
                 "form": "fenced",
                 "children": [
                   {
@@ -386,7 +388,7 @@
             "column": 1
           },
           "end": {
-            "line": 10,
+            "line": 11,
             "column": 1
           }
         },
@@ -396,7 +398,7 @@
             "column": 1
           },
           "end": {
-            "line": 9,
+            "line": 10,
             "column": 4
           }
         },
@@ -416,8 +418,8 @@
             "column": 1
           },
           "end": {
-            "line": 8,
-            "column": 4
+            "line": 9,
+            "column": 7
           }
         },
         "/children/0/children/1/children/0": {
@@ -1548,6 +1550,42 @@
         "line": 3,
         "from": "{#p1}",
         "to": "More."
+      }
+    },
+    {
+      "id": "position.error.typed-container-closer-in-literal",
+      "section": "2.7.1, 7.9",
+      "rules": [
+        "7.9/fault-6/any-other-fault"
+      ],
+      "input": "Before.\n\nnote Title\n___\n\n```\n___\n```\n",
+      "expect": {
+        "normal": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "strict": {
+          "valid": false,
+          "diagnostics": [
+            {
+              "category": "syntax",
+              "severity": "error",
+              "start": {
+                "line": 3,
+                "column": 1
+              }
+            }
+          ]
+        }
       }
     }
   ]

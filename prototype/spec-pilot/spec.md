@@ -3405,7 +3405,7 @@ separate the block from its neighbours, nor the terminator of its last line.
 | Grid row | A row runs from the start of its first slot to the end of its last slot. The `--` lines between its slots are inside the row and in no cell. A continuation slot is the line of its `^` or `<`, inside the row and in no cell. | `position.grid.spans` |
 | Grid cell | A cell runs from the start of its first block to the end of its last block. The blank lines between its blocks are inside it. Blank lines between the cell and a separator or a fence are outside it. | `position.grid.spans`, `position.grid.blank-lines` |
 | Footnote definition | A footnote definition holds its line from `[^` to the last character. | `position.footnote.definitions` |
-| ID suffix | A block-ID line that attaches to a block or to a footnote definition (5.1) is inside the range of that block or definition. | `position.block.id-suffix`, `position.footnote.definitions` |
+| ID suffix | A block-ID line that attaches to a block or to a footnote definition (5.1) is inside the range of that block or definition. | `position.block.id-suffix`, `position.container.nested`, `position.footnote.definitions` |
 | Attribution | The attribution line of a quote region (3.17) is inside the range of the region and in none of its `QuoteBlock` records. | `position.quote.prefixes` |
 | Caption | The caption line of a block resource (4.5) is inside the range of the resource. | `position.block.caption` |
 
@@ -3471,6 +3471,7 @@ A
 ::: Box
 x
 :::
+{#box}
 ___
 .
 canonical
