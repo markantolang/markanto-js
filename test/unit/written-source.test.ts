@@ -5,12 +5,13 @@ import { format, parse, validate, InternalRangeError, DEFAULT_MAX_FRAMES, DEFAUL
 import { LineCursor } from '../../src/source/lines.ts';
 import { WrittenRun } from '../../src/formatter/run.ts';
 import { sweepPieces } from '../../src/formatter/sweep.ts';
-import { writeDocument } from '../../src/formatter/write.ts';
+import { writeDocument, writerAt, type WritingRecord } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { checkShape } from '../../src/validator/shape.ts';
 import { checkBracketSpelling } from '../helpers/bracket-spelling.ts';
 import { staircase } from '../helpers/writer-families.ts';
 import { doc, heading, paragraph, quoteBlock, quoteRegion, text } from '../helpers/ast-builders.ts';
+import { paragraphText, withWritingFaults } from '../helpers/writer-seam.ts';
 
 function rejected(document: Document, reason: RegExp, budget: ResourceBudget = {}): void {
   for (const result of [format(document, budget), validate(document, { resourceBudget: budget })]) {
@@ -120,6 +121,36 @@ test('a star in a caption is escaped where the written text lets it close', () =
 test('escaping one heading suffix exposes an earlier suffix', () => {
   written(doc([heading(1, [text('a {#b {#c}')])]), '# a \\{#b \\{#c}\n');
   written(doc([heading(1, [text('{#c}')], { id: 'real' })]), '# {#c} {#real}\n');
+});
+
+test('a record names the node that wrote each line, with its line ending', () => {
+  // The definition moves to the end. The sublist makes the writer replace the line of `a |`, which that paragraph
+  // still wrote. Marker lines and the lines between blocks belong to the node that holds them.
+  const source = ['p[^n]', '', '[^n]: x', '{#d}', '', '- a \\|', '  - |', '', '> a', '>', '> b', '',
+    'note T', '___', '', 'c', '___', '', ':::', 'e', '--', 'f', '', 'g', ':::', ''].join('\n');
+  const read = parse(source);
+  assert.equal(read.status, 'ok');
+  const record: WritingRecord = { chunks: [], writers: [] };
+  const candidate = writeDocument(read.document, new InlineWork(Infinity), undefined, record);
+  assert.equal(candidate.status, 'ok');
+  let offset = 0;
+  const lines = candidate.source.split('\n').map(line => {
+    const writer = writerAt(record, offset);
+    assert.equal(writerAt(record, offset + line.length), writer, 'the line ending of ' + line);
+    offset += line.length + 1;
+    if (writer === undefined) return 'end of output';
+    const name = 'type' in writer && writer.type === 'paragraph' ? paragraphText(writer as Document['children'][number]) : undefined;
+    return `${name ?? (writer as { type: string }).type}: ${line}`;
+  });
+  assert.deepEqual(lines, [
+    'paragraph: p[^n]', 'document: ',
+    'a |: - a \\|', '|:   - |', 'document: ',
+    'a: > a', 'quoteRegion: >', 'b: > b', 'document: ',
+    'container: note T', 'container: ___', 'container: ', 'c: c', 'container: ___', 'document: ',
+    'container: :::', 'e: e', 'container: --', 'f: f', 'container: ', 'g: g', 'container: :::', 'document: ',
+    'footnoteDefinition: [^n]: x', 'footnoteDefinition: {#d}',
+    'end of output',
+  ]);
 });
 
 test('the writer counts each open quote level, including inside another block', () => {
@@ -393,16 +424,19 @@ test('host refusals surface as resource diagnostics', () => {
 });
 
 test('a failed reading keeps the advisory, identity error and reason for rejection', () => {
-  const tree = doc([heading(1, [{ type: 'inlineCode', value: 'a {#b' }, text('}')])], [
+  const tree = doc([heading(1, [text('title')])], [
     { type: 'footnoteDefinition', identifier: 'n', children: [text('y')], id: 'note' },
   ]);
-  const result = validate(tree, { identity: 'required' });
+  // The seam stands for a writer that spells the heading as a line the reader refuses.
+  const result = withWritingFaults(block => block.type === 'heading' ? { written: '#' } : undefined,
+    () => validate(tree, { identity: 'required' }));
   assert.equal(result.status, 'invalid');
-  assert.deepEqual(result.diagnostics.map(d => [d.severity, d.message]), [
-    ['warning', 'footnote definition [^n] is never referenced'],
-    ['error', 'block id required at document scope for heading'],
-    ['error', 'the written source fails to parse: invalid block id suffix'],
+  assert.deepEqual(result.diagnostics.map(d => [d.severity, d.message, d.range]), [
+    ['warning', 'footnote definition [^n] is never referenced', undefined],
+    ['error', 'block id required at document scope for heading', undefined],
+    ['error', 'the written source fails to parse: empty heading', undefined],
   ]);
+  assert.equal(validate(tree).status, 'ok');
 });
 
 test('a reference required by a closing delimiter can expose a bare URL of Text', () => {

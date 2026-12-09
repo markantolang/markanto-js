@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { checkCanonical, format, parse } from '../../src/index.ts';
-import type { Document, List } from '../../src/ast.ts';
+import type { Container, Document, DocumentBlock, Grid, List, QuoteRegion } from '../../src/ast.ts';
 import { checkParsedCanonical } from '../../src/parser/canonical.ts';
 import { createSourceAnnotationBuilder } from '../../src/parser-contract.ts';
 import { openSource } from '../../src/source/index.ts';
@@ -98,12 +98,13 @@ test('readBack applies the source budget to the canonical spelling', () => {
 });
 
 test('a tree without a canonical spelling is reported at the block that has none, in strict mode and with readBack', () => {
-  // The heading's `}` is written as a character reference. Written plainly after the code span, the line would end in
-  // a malformed ID suffix, so the tree has no spelling. Normal mode without `readBack` does not ask for one.
+  // No fence carries a code language with a backtick, so the tree has no spelling. Normal mode without `readBack`
+  // does not ask for one.
+  const fence = '~~~x`y\n~~~\n';
   for (const [source, line] of [
-    ['prefix\n\n# `a {#b`&#125;\n', 3],
-    ['note Title\n___\n\nA\n\n# `a {#b`&#125;\n___\n', 6],
-    [':::\nA\n--\nB\n\n# `a {#b`&#125;\n:::\n', 6],
+    ['prefix\n\n' + fence, 3],
+    ['note Title\n___\n\nA\n\n' + fence + '___\n', 6],
+    [':::\nA\n--\nB\n\n' + fence + ':::\n', 6],
   ] as const) {
     assert.equal(parse(source).status, 'ok', source);
     const starts = (options: Parameters<typeof parse>[1]) => {
@@ -118,14 +119,16 @@ test('a tree without a canonical spelling is reported at the block that has none
     assert.equal(checked.status, 'invalid', source);
     assert.deepEqual(checked.diagnostics.map(({ range }) => [range?.start.line, range?.start.column]), [[line, 1]], source);
   }
-  const read = parse('prefix\n\n# `a {#b`&#125;\n', { readBack: true });
-  assert.equal(read.diagnostics[0]?.message, 'source has no canonical form: the written source fails to parse: invalid block id suffix');
-  // With recovery, one error block owns the document, and the diagnostic keeps the heading's range.
-  const recovered = parse('prefix\n\n# `a {#b`&#125;\n', { readBack: true, errorRecovery: true });
-  assert.equal(recovered.status, 'invalid');
-  if (recovered.status !== 'invalid' || recovered.recovery === undefined) return;
+  const read = parse('prefix\n\n' + fence, { readBack: true });
+  assert.equal(read.diagnostics[0]?.message, 'source has no canonical form: invalid code language');
+  // With recovery, one error block owns the document, and the diagnostic keeps the range of the code block.
+  const recovered = parse('prefix\n\n' + fence, { readBack: true, errorRecovery: true });
+  assert.ok(recovered.status === 'invalid' && recovered.recovery);
   assert.deepEqual(recovered.recovery.children.map(child => child.type), ['errorBlock']);
   assert.deepEqual(recovered.diagnostics.map(({ range }) => range?.start.line), [3]);
+  // Strict mode refuses the source and recovers nothing.
+  const strict = parse('prefix\n\n' + fence, { strict: true, errorRecovery: true });
+  assert.deepEqual([strict.status, strict.recovery], ['invalid', undefined]);
 });
 
 test('a tree whose fault lies between its blocks is reported at the document', () => {
@@ -141,4 +144,28 @@ test('a tree whose fault lies between its blocks is reported at the document', (
   assert.equal(checked.status, 'invalid');
   assert.deepEqual(checked.diagnostics.map(({ category, message, range }) => [category, message, range?.start.line, range?.start.column, range?.end.line]),
     [['semantic', 'unrepresentable document boundary', 1, 1, 5]]);
+});
+
+test('lists that would join are a fault of the block that holds their sequence', () => {
+  // No source reads as two lists side by side. Each tree is a reading in which the list stands twice. The owner is
+  // the container around the lists or around their Grid cell, the list around their item, or the quote region.
+  const twice = (sequence: unknown[]): void => { sequence.push(structuredClone(sequence[sequence.length - 1])); };
+  const second = (document: Document): DocumentBlock => document.children[1]!;
+  for (const [source, repeat, line] of [
+    ['intro\n\nnote\n___\n\n- a\n___\n', document => twice((second(document) as Container).children), 3],
+    ['intro\n\n:::\n- a\n--\nx\n:::\n', document => twice(((second(document) as Container).children[0] as Grid).rows[0]!.cells[0]!.children), 3],
+    ['intro\n\n- p\n  - a\n', document => twice((second(document) as List).items[0]!.children), 3],
+    ['intro\n\n> - a\n', document => twice((second(document) as QuoteRegion).children), 3],
+    // The list stands in the container, so the fault of its item is its own and not the container's.
+    ['intro\n\nnote\n___\n\nx\n\n- p\n  - a\n___\n', document => twice(((second(document) as Container).children[1] as List).items[0]!.children), 8],
+  ] as const satisfies readonly (readonly [string, (document: Document) => void, number])[]) {
+    const parsed = parse(source);
+    assert.equal(parsed.status, 'ok', source);
+    assert.equal(checkParsedCanonical(source, parsed.document, parsed.annotations).status, 'canonical', source);
+    repeat(parsed.document);
+    const checked = checkParsedCanonical(source, parsed.document, parsed.annotations);
+    assert.equal(checked.status, 'invalid', source);
+    assert.deepEqual(checked.diagnostics.map(({ category, severity, range }) => [category, severity, range?.start.line, range?.start.column]),
+      [['semantic', 'error', line, 1]], source);
+  }
 });

@@ -251,7 +251,8 @@ is exactly **one** diagnostic list per operation — the one on the result.
 raw space as the sidecar. Every `syntax` and `semantic` error of `parse` has
 one, in normal mode, in strict mode, with `readBack` and with recovery, and
 §7.9 fixes the line and column of its start. A tree without a canonical
-spelling is no exception: its error has the range of one block, as
+spelling is no exception: each of its errors has the range of the block that
+owns the fault, as
 [`readBack` and the formatter domain](#readback-and-the-formatter-domain)
 states. `Diagnostic` lives in `src/diagnostics.ts`, not `src/ast.ts`.
 
@@ -312,20 +313,63 @@ already witnesses the reading. Otherwise it parses the candidate in normal
 mode and compares the two semantic trees. Success returns the original tree,
 annotations and advisories, including for tolerated input.
 
-A failed spelling reports a semantic error with the reason the writer or its
-reader gave: `source has no canonical form: …` with `readBack`, and the
-reason alone in strict mode. Both give the error the range of the block that
-holds the fault (§7.9, “Any other fault”). That block is the first one that
-has no spelling when it stands alone, with the footnote definitions it
-refers to. The footnote definitions are tried first, then the blocks of the
-document, of a container and of a Grid cell in source order, a block inside
-a container or a cell before the block around it. In
-``"prefix\n\n# `a {#b`&#125;"`` the error starts at the heading, at line 3,
-column 1. When every block has a spelling alone, the fault lies between
-blocks and the error has the range of the document. With recovery enabled,
-one error block owns the document, whatever the range of the error. Earlier
-block errors keep their own diagnostics and recovery boundaries. Budget
-exhaustion in any pass returns `resource`.
+Normal parsing without `readBack` can still accept a document that has no
+canonical spelling: it reads ``"~~~x`y\n~~~"`` as a code block whose language
+no fence can carry. `readBack` and strict mode detect such a document, and
+`validate` and `format` refuse its tree. A later version closes this gap in
+normal parsing.
+
+A failed spelling reports `semantic` errors with the reason that the check
+gave: the reason alone in strict mode and from `checkCanonical`, and
+`source has no canonical form: …` with `readBack`. The step that detects the
+failure names the node it has in hand:
+
+- A rule or the writer refuses a value. It names the block or the footnote
+  definition whose value it is.
+- The candidate fails to parse. The writer names the node that wrote the
+  place of the candidate's error. For this the document is written once more,
+  with a record of the node that wrote each line. A line belongs to the block
+  or the footnote definition that wrote it, with its prefixes and its line
+  ending. A blank line between two blocks and a marker line belong to the
+  node that holds them, and the end of the output belongs to the document.
+- The candidate reads as another tree. The comparison names the node at the
+  first difference in document order. A child sequence of another length is a
+  difference of the node that holds the sequence.
+
+Each error has the range of the block that owns that node by §7.9, “Where an
+error starts”. The owner is the block itself when it stands in the document,
+in a container or in a Grid cell, and so is a footnote definition. Otherwise
+it is the nearest such block around the node: a list owns the faults of its
+items, a quote region those of its records and its attribution, a table
+those of its rows and cells, and a block those of its inline content. A
+fault between two blocks of one sequence belongs to the block that holds the
+sequence. Two lists of the document that would join are a fault of the
+document, and so is a lined container whose TYPE would start the written
+document with U+FEFF. Adjacent lists in a container or in a cell of its Grid
+are a fault of the container, in a list item a fault of the list, and in a
+quote region a fault of the region.
+
+The errors stand in source order. Each fault that a rule explains has an
+error of its own: ``"prefix\n\n~~~x`y\n~~~\n\n~~~x`y\n~~~"`` gives one
+error at line 3 and one at line 6 in strict mode and from `checkCanonical`.
+A failure that no rule explains gives one error, at the owner of the node at
+which the writer, the reader or the comparison stopped. With `readBack` the
+one error names the first of them. No block is written or read on its own to
+find a fault, so the work stays linear in the source, and finding a range
+adds no `resource` result to a verdict that the check has reached. A budget
+that runs out while the candidate is written or read, before a verdict,
+returns `resource`.
+
+Normal parsing with `readBack` and recovery returns `invalid` with a
+recovery in which one error block owns the document, whatever the range of
+the error. Strict mode returns `invalid` without a recovery: the input has
+no canonical form, and there is nothing to recover. Earlier block errors
+keep their own diagnostics and recovery boundaries.
+
+`validate` and `format` take a tree without a source, so their errors have
+no range. The commands `markanto format` and `markanto adopt` read a source
+and use the same check as `markanto check --strict`: each prints the start
+of such an error.
 
 The option defaults to false. Strict mode already checks the spelling and
 also requires byte equality. Setting both options performs that check once

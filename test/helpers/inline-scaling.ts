@@ -15,7 +15,12 @@ export function measuredScan<T>(run: () => T) {
 
 /** The growth assertion is independent of the implementation's resource policy. */
 export function measuredParse(source: string, options: Parameters<typeof parse>[1] = {}) {
-  const sample = measuredScan(() => parse(source, options));
+  return measuredReading(source, () => parse(source, options));
+}
+
+/** The ceiling of `measuredParse` for any operation that reads `source`. */
+export function measuredReading<T extends { readonly status: string }>(source: string, read: () => T) {
+  const sample = measuredScan(read);
   assert.notEqual(sample.result.status, 'resource', source.slice(0, 100));
   assert.ok(sample.units <= STEPS_PER_UNIT * source.length + FIXED_STEPS,
     `${sample.units} steps for ${source.length} units: ${source.slice(0, 80)}`);

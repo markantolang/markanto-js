@@ -254,7 +254,8 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
     const canonical = checkParsedCanonical(raw, document, annotations, options.resourceBudget, transport);
     if (canonical.status === 'resource') return { status: 'resource', offsetUnit: OFFSET_UNIT, diagnostics: canonical.diagnostics };
     if (canonical.status === 'invalid' && options.strict !== true) {
-      // The check names the block that has no spelling. The error keeps that range, and one error block owns the document.
+      // The errors of the check stand in source order, each at the owner of its fault. The error names the
+      // first of them and keeps its range, and one error block owns the document.
       const fault = canonical.diagnostics.find(entry => entry.severity === 'error');
       const message = fault?.message ? 'source has no canonical form: ' + fault.message : 'source has no canonical form';
       diagnostics.semanticError({ message, ...(fault?.range && { range: fault.range }) });

@@ -121,6 +121,17 @@ test('a wide paragraph before the fault does not stop the CLI from reporting it'
   }
 });
 
+test('format and adopt report a document without a canonical spelling where its fault starts', () => {
+  // No fence carries this code language. `check --strict`, `format` and `adopt` use one source-backed check.
+  const fence = '~~~x`y\n~~~\n';
+  for (const run of [(source: string) => runCheck(source, { strict: true }), runFormat, runAdopt,
+    (source: string) => runFormat(source, { check: true }), (source: string) => runAdopt(source, { check: true })]) {
+    assert.deepEqual(run('p\n\n' + fence), { output: '3:1: error[semantic]: invalid code language', exitCode: 1 });
+    assert.deepEqual(run('p\n\n' + fence + '\n' + fence), { exitCode: 1,
+      output: '3:1: error[semantic]: invalid code language\n6:1: error[semantic]: invalid code language' });
+  }
+});
+
 test('invalid input reports a shared line-and-column diagnostic', () => {
   const checked = runCheck('# \n');
   assert.equal(checked.exitCode, 1);

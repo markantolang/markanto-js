@@ -96,10 +96,14 @@ only spaces or tabs after the marker, is a `syntax` error in both modes, as
 first paragraph of the item from the next line. Write the content after the
 marker (§9.3.2).
 
-In strict mode and with `readBack`, the error for a tree without a canonical
-spelling has the range of the block that has none, and no longer none or
-that of the document: in ``"prefix\n\n# `a {#b`&#125;"`` it starts at the
-heading on line 3 (`docs/PARSER_CONTRACT.md`).
+In strict mode, with `readBack` and from `checkCanonical`, an error for a
+tree without a canonical spelling has the range of the block that owns the
+fault, and no longer none or that of the document: in
+``"prefix\n\n~~~x`y\n~~~"`` it starts at the code block on line 3. Each
+such fault has an error of its own, in source order, and `readBack` names
+the first. `markanto format` and `markanto adopt` print the start too, where
+they printed `error[semantic]: invalid code language` without a position
+(`docs/PARSER_CONTRACT.md`).
 
 A pipe-bearing block opener, including a document footnote definition or a
 standalone resource, ends an open table. Malformed openers and apparent

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import type { Document } from '../../src/ast.ts';
+import type { Document, DocumentBlock } from '../../src/ast.ts';
 import { format, parse, validate } from '../../src/index.ts';
 import { writeDocument } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
@@ -10,6 +10,7 @@ import { generateAst, mulberry32 } from '../helpers/generate-ast.ts';
 import { hostileTree } from '../helpers/hostile-tree.ts';
 import { writtenClosureFault } from '../helpers/block-closure.ts';
 import { shrink } from '../helpers/shrink-tree.ts';
+import { withWritingFaults } from '../helpers/writer-seam.ts';
 
 type BlockKind = Document['children'][number]['type'];
 
@@ -67,14 +68,17 @@ for (const generate of [generateAst, hostileTree]) {
   }
 }
 
-test('shrinking a read-back failure isolates a heading suffix inside a fixed token', () => {
+test('shrinking a read-back failure isolates the block and the characters that it needs', () => {
   const tree: Document = { type: 'document', footnotes: [], children: [
     { type: 'container', form: 'lined', containerType: 'T', title: null, children: [
       { type: 'heading', level: 1, children: [{ type: 'em', children: [{ type: 'inlineCode', value: 'x {#a' }] }, { type: 'text', value: '}' }] },
     ] },
   ] };
-  const failedReading = (candidate: Document) => format(candidate).diagnostics.some(d => d.message === 'the written source fails to parse: invalid block id suffix');
+  // The seam stands for a writer fault: a heading that holds ` {#` anywhere is written as a line the reader refuses.
+  const unreadable = (block: DocumentBlock) => block.type === 'heading' && JSON.stringify(block.children).includes(' {#') ? { written: '#' } : undefined;
+  const failedReading = (candidate: Document) => withWritingFaults(unreadable,
+    () => format(candidate).diagnostics.some(d => d.message === 'the written source fails to parse: empty heading'));
   assert.ok(failedReading(tree));
   const minimal = shrink(tree, failedReading);
-  assert.deepEqual(minimal.children, [{ type: 'heading', level: 1, children: [{ type: 'inlineCode', value: ' {#' }, { type: 'text', value: '}' }] }]);
+  assert.deepEqual(minimal.children, [{ type: 'heading', level: 1, children: [{ type: 'inlineCode', value: ' {#' }] }]);
 });

@@ -8,13 +8,12 @@ import { pathToFileURL } from 'node:url';
 
 import type { Diagnostic } from './diagnostics.ts';
 import { decodeSource } from './source/decode.ts';
-import { compareCanonical } from './parser/canonical.ts';
+import { checkParsedSpelling, compareCanonical } from './parser/canonical.ts';
 import { parse } from './parser/parse.ts';
 import type { IdGenerator } from './ast.ts';
 import type { AnnotatedPoint, ParseResult } from './parser-contract.ts';
 import { adoptDocument } from './validator/adopt.ts';
 import { format } from './formatter/format.ts';
-import { checkSpelling } from './validator/validate.ts';
 
 export interface CommandResult {
   readonly output: string;
@@ -59,8 +58,9 @@ export function runFormat(source: string, options: FormatOptions = {}): CommandR
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
-  // The tree is the reading of `source`, so writing those bytes again needs no second reading.
-  const formatted = checkSpelling(parsed.document, {}, source);
+  // The tree is the reading of `source`: writing those bytes again needs no second reading, and a tree without a
+  // spelling is reported where its fault starts.
+  const formatted = checkParsedSpelling(source, parsed.document, parsed.annotations);
   output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 
@@ -83,7 +83,7 @@ export function runAdopt(source: string, options: AdoptOptions = {}): CommandRes
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
   // Check before invoking the caller’s ID generator; adoption changes the spelling.
-  const validated = checkSpelling(parsed.document, {});
+  const validated = checkParsedSpelling(source, parsed.document, parsed.annotations);
   output = appendDiagnostics(output, validated.diagnostics);
   if (validated.status !== 'ok') return { output: output.length > 0 ? output : statusError(validated.status, 'validation'), exitCode: 1 };
 
