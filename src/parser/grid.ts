@@ -112,10 +112,13 @@ function resolveRegion(rows: Span[][], start: number, end: number, work?: BlockW
 type FencedBody = (Exclude<BlockSequenceResult, { status: 'ok' }> & { atCloser?: true }) |
   { status: 'ok'; children: FencedContainer['children']; nodeCount: number };
 
-/** One cell candidate: the lines between two boundaries of the body, and the blocks its one reading gave. */
+/**
+ * One cell candidate: the blocks that one reading of the lines between two boundaries of the body gave. Its extent
+ * runs from its first block's start to its last block's end, or over its continuation marker's line; an empty
+ * slot has none. Blank lines beside its content are outside it.
+ */
 interface Slot extends Span {
-  first: PhysicalLine | null;
-  last: PhysicalLine | null;
+  extent?: { start: number; end: number };
   blocks: DocumentBlock[];
   nodeCount: number;
 }
@@ -139,20 +142,23 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
   let secondDivider: PhysicalLine | undefined;
   while (lines.current) {
     if (state.work) state.work.steps += 1;
-    const first = lines.current;
-    const slot: Slot = { first: null, last: null, marker: null, blocks: [], nodeCount: 0, rowSpan: 1, colSpan: 1 };
+    const slot: Slot = { marker: null, blocks: [], nodeCount: 0, rowSpan: 1, colSpan: 1 };
+    const cover = (_block: DocumentBlock, start: number, end: number): void => {
+      slot.extent = { start: slot.extent?.start ?? start, end };
+    };
     // Blank lines before a slot's first line with content belong to it under either reading.
-    if (lines.isWhitespaceOnly(first)) lines.takeBlankLines();
+    if (lines.isWhitespaceOnly(lines.current)) lines.takeBlankLines();
     const lone = takeLoneMarker(lines, text, scope, inlineWork);
     let boundary = lone && lines.current ? sequenceBoundary(text, lines.current, scope) : null;
     // A continuation needs a body that a separator makes a Grid. The closer alone leaves the body ordinary.
     if (lone && boundary && (boundary.separator || scope.context === 'grid-cell')) {
       slot.marker = lone.marker;
+      slot.extent = { start: lone.line.start, end: lone.line.contentEnd };
     } else {
       // The marker line was no continuation: it is read now, once, as the paragraph it is.
-      const paragraph = lone && parseBlockSequence(lines.region(lone.line.number, lone.line.number), state, scope, depth);
+      const paragraph = lone && parseBlockSequence(lines.region(lone.line.number, lone.line.number), state, scope, depth, cover);
       if (paragraph && paragraph.status !== 'ok') return paragraph;
-      const parsed = parseBlockSequence(lines, state, scope, depth);
+      const parsed = parseBlockSequence(lines, state, scope, depth, cover);
       if (parsed.status !== 'ok') return parsed;
       boundary = parsed.boundary ?? null;
       slot.blocks = paragraph ? [...paragraph.blocks, ...parsed.blocks] : parsed.blocks;
@@ -160,10 +166,6 @@ export function readFencedBody(lines: LineCursor, opener: PhysicalLine, run: num
     }
     if (!boundary) break; // The sequence exhausted its lines without finding a closer.
     const line = lines.current!;
-    if (first.number < line.number) {
-      slot.first = first;
-      slot.last = lines.lineAt(line.number - 1);
-    }
     if (scope.context === 'fenced-body' && !boundary.separator) {
       if (!slot.blocks.length) {
         return error('empty container', 'semantic', line.contentEnd);
@@ -232,19 +234,19 @@ function finishGrid(rows: Slot[][], headerRows: number, secondDivider: PhysicalL
       const cell: GridCell = { type: 'gridCell', column: c + 1, children: slot.blocks as GridCell['children'] };
       if (slot.rowSpan > 1) cell.rowSpan = slot.rowSpan;
       if (slot.colSpan > 1) cell.colSpan = slot.colSpan;
-      state.annotations.set(cell, slot.first!.start, slot.last!.contentEnd);
+      state.annotations.set(cell, slot.extent!.start, slot.extent!.end);
       gridCells.push(cell);
       nodeCount += 1 + slot.nodeCount;
     }
     const node: GridRow = { type: 'gridRow', cells: gridCells };
-    state.annotations.set(node, cells[0]!.first!.start, cells[cells.length - 1]!.last!.contentEnd);
+    state.annotations.set(node, cells[0]!.extent!.start, cells[cells.length - 1]!.extent!.end);
     (r < headerRows ? header : body).push(node);
     nodeCount += 1;
   }
   const grid: Grid = { type: 'grid', columns,
     ...(header.length > 0 ? { header: header as NonEmptyArray<GridRow> } : {}),
     rows: body as NonEmptyArray<GridRow> };
-  // The body lies between the opener's LF and the LF before the closer in normalized source.
-  state.annotations.set(grid, opener.end, closer.start - 1);
+  // The `==` and `::` lines between its rows are the Grid's own (§7.9).
+  state.annotations.set(grid, rows[0]![0]!.extent!.start, rows[rows.length - 1]!.at(-1)!.extent!.end);
   return { status: 'ok', children: [grid], nodeCount };
 }

@@ -146,3 +146,21 @@ test('a footnote definition range covers its {#id} postfix (M4)', () => {
     );
   }
 });
+
+test('a Grid, its rows and its cells run from their first to their last content, without the blank lines beside it', () => {
+  const source = ':::\n\nA\n\n--\n\nB\n\n==\n\n^\n\n--\n\nC\n\n:::\n';
+  const result = parse(source);
+  assert.equal(result.status, 'ok');
+  if (result.status !== 'ok') return;
+  const container = result.document.children[0];
+  assert.ok(container?.type === 'container');
+  const grid = container.children[0];
+  assert.ok(grid?.type === 'grid');
+  const slice = (node: object): string => {
+    const { start, end } = result.annotations.forNode(node)!.range;
+    return source.slice(start.offset, end.offset);
+  };
+  assert.equal(slice(grid), 'A\n\n--\n\nB\n\n==\n\n^\n\n--\n\nC');
+  assert.deepEqual(grid.rows.map(slice), ['A\n\n--\n\nB', '^\n\n--\n\nC']);
+  assert.deepEqual(grid.rows.map(row => row.cells.map(slice)), [['A', 'B'], ['C']]);
+});

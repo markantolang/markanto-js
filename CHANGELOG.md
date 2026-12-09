@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+The source range of a `Grid`, a `GridRow` and a `GridCell` starts at its first
+content and ends after its last. A blank line beside a `--`, `==` or `::`
+line, after the opening fence or before the closing fence is outside it, as
+a blank line is outside every other block. Before, each covered every line
+of its slot: in `":::\n\nA\n\n--\n\nB\n\n:::"` the first cell had the range
+of `"\nA\n"`, and now it has that of `A`. An editor that replaces a cell by
+its range now leaves those blank lines in place. Canonical documents have no
+such blank lines, so their ranges do not change.
+
 A pipe-bearing block opener, including a document footnote definition or a
 standalone resource, ends an open table. Malformed openers and apparent
 header/separator pairs in the body keep their data-row reading. The formatter

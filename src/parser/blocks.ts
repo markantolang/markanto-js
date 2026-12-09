@@ -234,8 +234,9 @@ export type BlockSequenceResult =
   | (BlockFault & { readonly next?: NextLine; following?: RecoveryPart[] });
 
 /** Read to a boundary of this scope or the end of its logical lines. The owner consumes the boundary. */
-export function parseBlockSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number): BlockSequenceResult {
-  return finishFrames(readSequence(lines, state, scope, depth), state);
+export function parseBlockSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number,
+  onBlock?: SequenceRequest['onBlock']): BlockSequenceResult {
+  return finishFrames(readSequence(lines, state, scope, depth, onBlock), state);
 }
 
 function* readSequence(lines: LineCursor, state: BlockState, scope: LineScope, depth: number,
