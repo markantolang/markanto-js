@@ -60,37 +60,31 @@ never disagree on the unit.
 
 ### Range boundary rule
 
-`range` is **half-open `[start, end)`**. A node's range covers:
+`range` is **half-open `[start, end)`**.
 
-- **all of the node's own syntactic carriers**: fence opener and closer, the
-  `#` run and any closing `#` run, `<m>`/`<i>`/`<b>` wrapper tags, a table's
-  separator row and outer pipes, Grid surface markers (`::`/`--`/`==`/`^`/`<`),
-  the `>` prefix on each of a quote's own lines;
-- **the node's own postfixes**: the block-ID suffix `{#id}` attached to it, a
-  quote attribution line, a resource caption carrier line.
+**What the specification fixes.** Section 7.9 of the
+[draft specification](../prototype/spec-pilot/spec.md) defines line, column
+and the coordinate space, and fixes the line and column of both ends of every
+block's range: the document, every `DocumentBlock` and every nested block,
+`ListItem`, `TableRow`, `TableCell`, `Grid`, `GridRow`, `GridCell`,
+`QuoteBlock` and `FootnoteDefinition`. Its rule table has an example for each
+rule, and the conformance corpus holds every implementation to them
+([CONFORMANCE.md](CONFORMANCE.md#source-positions)). The table also settles
+the four boundaries this document used to leave open: the delimiter row of a
+table, the blank lines in a `ListItem`, the `>` prefixes in a `QuoteBlock`
+and the marker lines of a Grid. Section 7.9 fixes the line and column where
+a `syntax` or `semantic` error starts as well.
 
-It does **not** cover:
+**What stays this API's contract.**
 
-- the blank line(s) that separate it from a sibling;
-- the **physical line terminator** after the node's last own token — LF, CRLF,
-  **or** lone CR. `end` is at that last own non-terminator character + 1
-  (so for a CRLF-terminated line both raw code units are excluded). A final
-  block with no terminating newline ends at end-of-input.
-
-Helper-record boundaries beyond this general rule (does a table's separator row
-belong to `TableRow` head or only to `Table`? do a `ListItem`'s interior blank
-lines belong to the item? how does one `QuoteBlock` span cover its repeated
-`>` prefixes? which Grid marker rows belong to which `GridRow`?) are settled
-per construct in the phase that implements it, not here.
-
-Whole-document and container spans:
-
-- `Document.range` and `RecoveryDocument.range` = `[0, sourceLength)` — the
-  entire coordinate space, including any trailing newline(s). (The excluded
-  BOM is already outside the space.)
-- A container's range runs from its opener to its closer inclusive. Blank lines
-  *between* its children are interior to the container range but belong to no
-  child.
+- Every `offset`, and its unit (`offsetUnit`, above).
+- The range of an **inline node**. It covers the node's own syntactic
+  carriers, such as its delimiters and the `<m>`/`<i>`/`<b>` wrapper tags,
+  and no whitespace or line terminator outside them.
+- The **end** of a `Diagnostic.range`, and the range of a warning. A
+  `noncanonical` or `resource` error carries no range.
+- `RecoveryDocument.range` = `[0, sourceLength)`, the entire coordinate
+  space, as `Document.range` is by §7.9, and the range of each `ErrorBlock`.
 
 ## Which nodes are annotated
 
@@ -112,8 +106,9 @@ blocks (it does not; it uses top-level blocks plus footnotes).
 
 ## Nodes whose source and semantic form are not one-to-one
 
-`range` is the node's source extent per the boundary rule. It is **not**
-required to reproduce the node byte-for-byte. Important cases (**not an
+`range` is the node's source extent, per §7.9 for a block and per the rule
+above for an inline node. It is **not** required to reproduce the node
+byte-for-byte. Important cases (**not an
 exhaustive list** — any lossy surface→AST step behaves this way):
 
 | Case | Rule |
@@ -122,8 +117,8 @@ exhaustive list** — any lossy surface→AST step behaves this way):
 | discarded pre-`[^id]` whitespace | the `FootnoteReference` range starts at `[`; the tolerated whitespace is owned by no node |
 | reordered `Document.footnotes` | each entry's annotation points at its own definition's source position, so ranges need not increase with array index |
 | normal-mode aliases (`* * *`→`---`, `~~~`→```` ``` ````, `## h ##`→`# h`) | `range` covers the accepted source, not the canonical form |
-| carriers (fences, markers, `{#id}`, caption/attribution lines) | inside the owning node's range (boundary rule), not the node's semantic content |
-| trivia (separating blank lines, terminating LF) | outside every node's range |
+| carriers (fences, markers, `{#id}`, caption/attribution lines) | inside the owning node's range (§7.9), not the node's semantic content |
+| trivia (separating blank lines, terminating LF) | outside the range of the node they separate or end (§7.9) |
 | transport (BOM, CRLF, lone CR) | already resolved by the coordinate-space projection — annotations are always in raw space |
 | entity / escape decoding, inline delimiters, Grid geometry reconstruction | `range` is the source extent; the decoded/normalised value differs |
 
@@ -249,8 +244,9 @@ is exactly **one** diagnostic list per operation — the one on the result.
 
 `Diagnostic.range`, when present, is a `Span` (mandatory `line`/`column`/
 `offset`) in the `ParseResult.offsetUnit` coordinate space — the same public
-raw space as the sidecar. `Diagnostic` lives in `src/diagnostics.ts`, not
-`src/ast.ts`.
+raw space as the sidecar. Every `syntax` and `semantic` error of `parse` has
+one, and §7.9 fixes the line and column of its start. `Diagnostic` lives in
+`src/diagnostics.ts`, not `src/ast.ts`.
 
 ## The sidecar: read-only view vs. builder
 

@@ -49,21 +49,27 @@
     },
     {
       "id": "transport.empty.canonical-newline",
-      "section": "7.4",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/rule-3/document"],
       "input": "",
       "expect": {
         "normal": { "valid": true, "canonical": "\n" },
         "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
-      }
+      },
+      "semanticAst": { "type": "document", "children": [], "footnotes": [] },
+      "ranges": { "": { "start": { "line": 1, "column": 1 }, "end": { "line": 1, "column": 1 } } }
     },
     {
       "id": "transport.empty.single-newline-canonical",
-      "section": "7.4",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/rule-3/document"],
       "input": "\n",
       "expect": {
         "normal": { "valid": true, "canonical": "\n" },
         "strict": { "valid": true, "canonical": "\n" }
-      }
+      },
+      "semanticAst": { "type": "document", "children": [], "footnotes": [] },
+      "ranges": { "": { "start": { "line": 1, "column": 1 }, "end": { "line": 2, "column": 1 } } }
     },
     {
       "id": "transport.bom.stripped",
@@ -109,20 +115,22 @@
     },
     {
       "id": "transport.cr.lone-invalid",
-      "section": "7",
+      "section": "7, 7.9",
+      "rules": ["7.9/fault-1/ill-formed-utf-8"],
       "input": "a\rb\n",
       "expect": {
-        "normal": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error" }] },
-        "strict": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error" }] }
+        "normal": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 2 } }] },
+        "strict": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 2 } }] }
       }
     },
     {
       "id": "transport.cr.trailing-lone-invalid",
-      "section": "7",
+      "section": "7, 7.9",
+      "rules": ["7.9/fault-1/ill-formed-utf-8"],
       "input": "a\r",
       "expect": {
-        "normal": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error" }] },
-        "strict": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error" }] }
+        "normal": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 2 } }] },
+        "strict": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 2 } }] }
       }
     },
     {
@@ -136,12 +144,96 @@
     },
     {
       "id": "transport.utf8.encoded-surrogate",
-      "section": "7.4",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/fault-1/ill-formed-utf-8"],
       "expect": {
-        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error" }] },
-        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error" }] }
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
       },
       "repair": { "line": 1, "from": [237, 160, 128], "to": "\uFFFD" }
+    },
+    {
+      "id": "transport.cr.before-ill-formed-byte",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/term-2/line"],
+      "input": [97, 13, 98, 255, 10],
+      "expect": {
+        "normal": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 2, "column": 2 } }] },
+        "strict": { "valid": false, "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 2, "column": 2 } }] }
+      },
+      "notes": "Two faults: the lone CR and the ill-formed byte. This implementation decodes first and reports the byte. Its start shows that a lone CR ends line 1."
+    },
+    {
+      "id": "position.space.byte-order-mark",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/term-1/coordinate-space"],
+      "expect": {
+        "normal": {},
+        "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [{ "type": "paragraph", "children": [{ "type": "text", "value": "Text." }] }],
+        "footnotes": []
+      },
+      "ranges": {
+        "": { "start": { "line": 1, "column": 1 }, "end": { "line": 2, "column": 1 } },
+        "/children/0": { "start": { "line": 1, "column": 1 }, "end": { "line": 1, "column": 6 } }
+      }
+    },
+    {
+      "id": "position.line.terminators",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/term-2/line"],
+      "expect": {
+        "normal": {},
+        "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [{ "type": "text", "value": "First" }] },
+          { "type": "paragraph", "children": [{ "type": "text", "value": "Second" }, { "type": "softBreak" }, { "type": "text", "value": "Third" }] }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": { "start": { "line": 1, "column": 1 }, "end": { "line": 5, "column": 1 } },
+        "/children/0": { "start": { "line": 1, "column": 1 }, "end": { "line": 1, "column": 6 } },
+        "/children/1": { "start": { "line": 3, "column": 1 }, "end": { "line": 4, "column": 6 } }
+      }
+    },
+    {
+      "id": "position.block.end",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/term-4/position", "7.9/rule-2/block-end", "7.9/rule-3/document"],
+      "expect": {
+        "normal": {},
+        "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [{ "type": "text", "value": "A" }] },
+          { "type": "paragraph", "children": [{ "type": "text", "value": "B" }] }
+        ],
+        "footnotes": []
+      },
+      "ranges": {
+        "": { "start": { "line": 1, "column": 1 }, "end": { "line": 3, "column": 2 } },
+        "/children/0": { "start": { "line": 1, "column": 1 }, "end": { "line": 1, "column": 4 } },
+        "/children/1": { "start": { "line": 3, "column": 1 }, "end": { "line": 3, "column": 2 } }
+      }
+    },
+    {
+      "id": "position.error.ill-formed-byte",
+      "section": "7.4, 7.9",
+      "rules": ["7.9/fault-1/ill-formed-utf-8"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 2, "column": 2 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 2, "column": 2 } }] }
+      },
+      "repair": { "line": 2, "from": [255], "to": "" }
     }
   ]
 }

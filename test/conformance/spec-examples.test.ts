@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
+import { blockTree, blocks as blocksOf } from '../helpers/block-ranges.ts';
 import { readCaseSchema } from '../helpers/case-schema.ts';
-import { loadCorpus } from '../helpers/corpus.ts';
+import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
 import { repairInput, runExample as compareExample } from '../helpers/run-examples.ts';
 import { extractExamples as scan, type DiagnosticKind, type SpecExample } from '../helpers/spec-examples.ts';
 import { readSpecRules } from '../helpers/spec-rules.ts';
@@ -40,7 +41,7 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 61, productions: 29, rows: 51 });
+  assert.deepEqual(counts, { steps: 61, productions: 29, rows: 82 });
 });
 
 test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {
@@ -167,6 +168,81 @@ test('a collision can cite an example from another section', () => {
   ).document.children[0];
   assert.ok(table?.type === 'table');
   checkCollisionIndex(table, examples);
+});
+
+const positionHeading = headings.find(heading => heading.section === '7.9');
+assert.ok(positionHeading);
+// The headings stand last first, so the heading after this section is the element before it.
+const afterPositions = headings[headings.indexOf(positionHeading) - 1]?.index;
+const positionTables = blocks.slice(positionHeading.index, afterPositions).filter(block => block.type === 'table');
+
+/**
+ * Each row of a table of §7.9 names published examples in its last cell. The record of each example cites the
+ * row's rule and states what the row describes: where the error starts for a fault, a range for any other row. A
+ * row named after a kind of block needs the range of a block of that kind.
+ */
+function checkPositionRows(table: Table, cases: ReadonlyMap<string, Fixture>, published: readonly SpecExample[]): void {
+  const header = table.head.cells[0]?.children[0];
+  assert.ok(header?.type === 'text');
+  const group = header.value.toLowerCase();
+  const publishedIds = new Set(published.map(example => example.id));
+  for (const [index, row] of table.body.entries()) {
+    const rule = [...rules].find(id => id.startsWith(`7.9/${group}-${index + 1}/`));
+    assert.ok(rule, `row ${index + 1} of the table ${header.value} has no rule`);
+    const label = row.cells[0]?.children[0];
+    assert.ok(label?.type === 'text');
+    const kind = label.value[0]!.toLowerCase() + label.value.slice(1).replace(/ ([a-z])/gu, (_, letter: string) => letter.toUpperCase());
+    const ids = row.cells.at(-1)!.children.filter(node => node.type === 'inlineCode').map(node => node.value);
+    assert.ok(ids.length, `${rule}: missing example`);
+    for (const id of ids) {
+      assert.ok(publishedIds.has(id), `${id}: ${rule} requires a published example`);
+      const fixture = cases.get(id);
+      assert.ok(fixture, id);
+      assert.ok(fixture.rules?.includes(rule), `${id}: missing citation of ${rule}`);
+      if (group === 'fault') {
+        assert.ok(fixture.expect.normal.diagnostics?.some(item => item.start), `${id}: ${rule} requires the start of an error`);
+        continue;
+      }
+      const stated = Object.keys(fixture.ranges ?? {});
+      assert.ok(stated.length, `${id}: ${rule} requires a stated range`);
+      const ofKind = blocksOf(blockTree(fixture.semanticAst!)).filter(place => place.type === kind).map(place => place.pointer);
+      assert.ok(!ofKind.length || ofKind.some(pointer => stated.includes(pointer)), `${id}: ${rule} requires the range of a ${kind}`);
+    }
+  }
+}
+
+test('each row of the position tables has published examples that cite it and state what it describes', () => {
+  assert.deepEqual(positionTables.map(table => table.body.length), [5, 20, 6]);
+  for (const table of positionTables) checkPositionRows(table, fixtures, examples);
+});
+
+test('a position row fails without a published example, a citation, a stated range or the range of its kind of block', () => {
+  const [terms, boundaries, faults] = positionTables;
+  const changed = (id: string, change: (fixture: Fixture) => Partial<Fixture>) => {
+    const fixture = fixtures.get(id)!;
+    return new Map([...fixtures, [id, { ...fixture, ...change(fixture) }]]);
+  };
+  const tab = 'position.column.tab';
+  assert.throws(() => checkPositionRows(terms!, fixtures, examples.filter(example => example.id !== tab)),
+    { message: `${tab}: 7.9/term-3/column requires a published example` });
+  assert.throws(() => checkPositionRows(terms!, changed(tab, () => ({ rules: ['7.9/term-2/line'] })), examples),
+    { message: `${tab}: missing citation of 7.9/term-3/column` });
+  assert.throws(() => checkPositionRows(terms!, changed(tab, () => ({ ranges: {} })), examples),
+    { message: `${tab}: 7.9/term-3/column requires a stated range` });
+  const grid = 'position.grid.spans';
+  const withoutCells = ({ ranges }: Fixture) =>
+    ({ ranges: Object.fromEntries(Object.entries(ranges!).filter(([pointer]) => !/\/cells\/\d+$/u.test(pointer))) });
+  assert.throws(() => checkPositionRows(boundaries!, changed(grid, withoutCells), examples),
+    { message: `${grid}: 7.9/rule-16/grid-cell requires the range of a gridCell` });
+  const quote = 'position.quote.prefixes';
+  const withoutRecords = ({ ranges }: Fixture) =>
+    ({ ranges: Object.fromEntries(Object.entries(ranges!).filter(([pointer]) => !/\/children\/0\/children\/\d+$/u.test(pointer))) });
+  assert.throws(() => checkPositionRows(boundaries!, changed(quote, withoutRecords), examples),
+    { message: `${quote}: 7.9/rule-8/quote-block requires the range of a quoteBlock` });
+  const divider = 'container.fenced.grid.header-duplicate-separator-invalid';
+  const withoutStart = ({ expect }: Fixture) => ({ expect: { ...expect, normal: { valid: false as const, diagnostics: [{ category: 'syntax' as const, severity: 'error' as const }] } } });
+  assert.throws(() => checkPositionRows(faults!, changed(divider, withoutStart), examples),
+    { message: `${divider}: 7.9/fault-4/second-divider requires the start of an error` });
 });
 
 test('the tilde fence row cites the rules for the fence, its priority and its unclosed error', () => {
@@ -315,11 +391,15 @@ test('a failed formatter or strict reparse fails the accepted example', () => {
   assert.match(failedReparse[0]!, /normal: strict reparse\n  expected "ok"\n  actual   "invalid"/u);
 });
 
-// The example's own input gets the given lists. Its repaired input keeps what the parser reports.
-function withReportedDiagnostics(example: SpecExample, normal: DiagnosticKind[], strict: DiagnosticKind[]): string[] {
+// The example's own input gets the given lists, each diagnostic where the parser's first one starts, moved by
+// `columns`. Its repaired input keeps what the parser reports.
+function withReportedDiagnostics(example: SpecExample, normal: DiagnosticKind[], strict: DiagnosticKind[], columns = 0): string[] {
   return runExample(example, sectionOf(example), (source, options) => {
     const result = parse(source, options);
-    return source === example.input ? { ...result, diagnostics: options?.strict ? strict : normal } : result;
+    if (source !== example.input) return result;
+    const range = result.diagnostics[0]?.range;
+    const moved = range && { ...range, start: { ...range.start, column: range.start.column + columns } };
+    return { ...result, diagnostics: (options?.strict ? strict : normal).map(kind => ({ ...kind, ...(moved && { range: moved }) })) };
   });
 }
 
@@ -342,6 +422,37 @@ for (const [id, category, severity] of [
     }
   });
 }
+
+test('an error that starts elsewhere than its record states fails the example in each mode', () => {
+  const example = examples.find(example => example.id === 'container.fenced.grid.header-duplicate-separator-invalid')!;
+  const reported: DiagnosticKind[] = [{ category: 'syntax', severity: 'error' }];
+  assert.deepEqual(withReportedDiagnostics(example, reported, reported), []);
+  const failures = withReportedDiagnostics(example, reported, reported, 1);
+  assert.deepEqual(failures.map(message => message.slice(message.indexOf('), ') + 3)), ['normal', 'strict'].map(mode =>
+    `${mode}: start of the syntax error\n  expected {"line":5,"column":1}\n  actual   [{"line":5,"column":2}]`));
+  // An error of another category at the stated start is not the stated error.
+  const other: DiagnosticKind[] = [...reported, { category: 'semantic', severity: 'error' }];
+  const withoutRange = compareExample(example, fixtures.get(example.id)!, '2.7.7', (source, options) => {
+    const result = parse(source, options);
+    return source === example.input ? { ...result, diagnostics: [reported[0]!, { ...other[1]!, range: result.diagnostics[0]!.range! }] } : result;
+  });
+  assert.equal(withoutRange.length, 2);
+  assert.match(withoutRange[0]!, /normal: start of the syntax error\n  expected \{"line":5,"column":1\}\n  actual   \[null\]/u);
+});
+
+test('a block range that differs from the stated one fails the example in each accepting mode', () => {
+  const example = examples.find(example => example.id === 'position.block.id-suffix')!;
+  const fixture = fixtures.get(example.id)!;
+  assert.deepEqual(compareExample(example, fixture, '7.9'), []);
+  const stated = fixture.ranges!['/children/0']!;
+  const shorter = { ...stated, end: { line: stated.end.line - 1, column: 1 } };
+  const failures = compareExample(example, { ...fixture, ranges: { ...fixture.ranges, '/children/0': shorter } }, '7.9');
+  assert.equal(failures.length, 2);
+  for (const [index, mode] of ['normal', 'strict'].entries()) assert.match(failures[index]!, new RegExp(`, ${mode}: block ranges\n`, 'u'));
+  // A pointer that names no block of the parsed document has no range to compare.
+  const unknown = compareExample(example, { ...fixture, ranges: { '/children/7': stated } }, '7.9');
+  assert.match(unknown[0]!, /normal: block ranges\n  expected \{"\/children\/7":.*\n  actual   \{\}/u);
+});
 
 test('omitting the warning permits warnings in either accepting form', () => {
   for (const source of [

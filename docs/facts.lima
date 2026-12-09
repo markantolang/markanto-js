@@ -7,9 +7,9 @@ package:
 language:
   version: "0.3.2"
 corpus:
-  cases: 970
+  cases: 993
 tests:
-  count: 2574
+  count: 2632
 commonmark:
   cases: 672
   failed: 0

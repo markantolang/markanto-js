@@ -33,6 +33,11 @@
       "inlineCases": 8
     },
     {
+      "path": "test/fixtures/positions/cases.json",
+      "group": "positions",
+      "cases": 18
+    },
+    {
       "path": "test/fixtures/quotes/cases.json",
       "group": "quotes",
       "cases": 54
@@ -50,7 +55,7 @@
     {
       "path": "test/fixtures/transport/cases.json",
       "group": "transport",
-      "cases": 15
+      "cases": 20
     },
     {
       "path": "test/fixtures/tolerance/cases.json",
@@ -58,5 +63,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 970
+  "caseCount": 993
 }

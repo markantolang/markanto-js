@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { decodeSource } from '../../src/source/decode.ts';
 import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
 import type { Diagnostic, Document, ParseResult } from '../../src/index.ts';
+import { blockTree, blocks, lineColumns, type Range } from './block-ranges.ts';
 import type { Repair } from './case-schema.ts';
 import type { Fixture } from './corpus.ts';
 import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
@@ -12,6 +13,22 @@ export function parseInput(input: Fixture['input'], strict: boolean, read = pars
   const text = typeof input === 'string' ? input : decodeSource(Buffer.from(input));
   if (typeof text === 'string') return read(text, { strict });
   return { status: 'invalid', diagnostics: [text] };
+}
+
+/** The range the parser gives each named block (§7.9), under the JSON Pointer that names it in the document. */
+export function rangesAt({ document, annotations }: Extract<ParseResult, { status: 'ok' }>, pointers: readonly string[]):
+  Record<string, Range | undefined> {
+  const nodes = new Map(blocks(blockTree(document)).map(place => [place.pointer, place.node]));
+  return Object.fromEntries(pointers.map(pointer => {
+    const node = nodes.get(pointer);
+    return [pointer, node && lineColumns(annotations.forNode(node)?.range)];
+  }));
+}
+
+/** Where each reported diagnostic of a category and severity starts. */
+function startsOf(diagnostics: readonly Diagnostic[], { category, severity }: DiagnosticKind) {
+  return diagnostics.filter(item => item.category === category && item.severity === severity)
+    .map(item => lineColumns(item.range)?.start);
 }
 
 /**
@@ -38,10 +55,11 @@ export function repairInput(input: Fixture['input'], { line, from, to }: Repair)
 }
 
 /**
- * Check §1.5 against the implementation and the supplement: the snapshot, with §7.2 on each accepted surface, and
- * the repair of an example that rejects.
+ * Check §1.5 against the implementation and the supplement: the snapshot and the stated ranges, with §7.2 on each
+ * accepted surface, and the stated start of the error and the repair of an example that rejects.
  */
-export function runExample(example: SpecExample, { semanticAst: tree, repair }: Pick<Fixture, 'semanticAst' | 'repair'>,
+export function runExample(example: SpecExample,
+  { semanticAst: tree, ranges = {}, repair, expect }: Partial<Pick<Fixture, 'semanticAst' | 'ranges' | 'repair' | 'expect'>>,
   section: string, read = parse): string[] {
   const failures: string[] = [];
   const compare = (mode: string, check: string, expected: unknown, actual: unknown): void => {
@@ -69,10 +87,17 @@ export function runExample(example: SpecExample, { semanticAst: tree, repair }: 
       const matches = (d: DiagnosticKind) => d.category === pair.category && d.severity === pair.severity;
       if (!diagnostics.some(matches)) compare(mode, 'required parse diagnostic', pair, diagnostics);
     }
+    for (const stated of expect?.[mode].diagnostics ?? []) {
+      const starts = startsOf(result.diagnostics, stated);
+      if (stated.start && !starts.some(start => isDeepStrictEqual(start, stated.start))) {
+        compare(mode, `start of the ${stated.category} ${stated.severity}`, stated.start, starts);
+      }
+    }
     if (!expected.valid || result.status !== 'ok') continue;
 
     checkAccepted(mode, 'errors on accepted input', diagnostics);
     checkTree(mode, 'source AST', tree!, result.document);
+    compare(mode, 'block ranges', ranges, rangesAt(result, Object.keys(ranges)));
     const formatted = format(result.document);
     compare(mode, 'formatter status', 'ok', formatted.status);
     if (formatted.status !== 'ok') continue;

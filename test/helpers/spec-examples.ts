@@ -3,9 +3,9 @@ import { isUtf8 } from 'node:buffer';
 import type { Diagnostic } from '../../src/diagnostics.ts';
 
 export type DiagnosticKind = Pick<Diagnostic, 'category' | 'severity'>;
-export type Expectation =
-  | { valid: true; canonical: string; diagnostics?: readonly DiagnosticKind[] }
-  | { valid: false; canonical?: never; diagnostics?: readonly DiagnosticKind[] };
+export type Expectation<Stated = DiagnosticKind> =
+  | { valid: true; canonical: string; diagnostics?: readonly Stated[] }
+  | { valid: false; canonical?: never; diagnostics?: readonly Stated[] };
 
 export interface SpecExample {
   id: string;

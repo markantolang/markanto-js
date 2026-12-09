@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { Document } from '../../src/ast.ts';
-import type { DiagnosticKind, SpecExample } from './spec-examples.ts';
+import type { Position, Range } from './block-ranges.ts';
+import type { DiagnosticKind, Expectation, SpecExample } from './spec-examples.ts';
 
 /** One replacement inside one line of the input. A fragment is text, or bytes where the input is given as bytes. */
 export interface Repair {
@@ -12,18 +13,26 @@ export interface Repair {
   to: string | readonly number[];
 }
 
+/** A diagnostic as a record lists it. Only a syntax or semantic error states where it starts (§7.9). */
+export type StatedDiagnostic = DiagnosticKind & { start?: Position };
+
 interface CaseFields {
   id: string;
   section: string;
   rules?: string[];
   semanticAst?: Document;
+  /** The range of a block, under the JSON Pointer (RFC 6901) that names the block in `semanticAst`. */
+  ranges?: Record<string, Range>;
   repair?: Repair;
   notes?: string;
 }
 
-export type Fixture = CaseFields & Pick<SpecExample, 'input' | 'expect'>;
+export interface Fixture extends CaseFields {
+  input: SpecExample['input'];
+  expect: Record<'normal' | 'strict', Expectation<StatedDiagnostic>>;
+}
 export interface Supplement extends CaseFields {
-  expect: Record<'normal' | 'strict', { diagnostics?: readonly DiagnosticKind[] }>;
+  expect: Record<'normal' | 'strict', { diagnostics?: readonly StatedDiagnostic[] }>;
 }
 
 type Check = (value: unknown, path: string) => string | undefined;

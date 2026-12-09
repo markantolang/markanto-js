@@ -1,48 +1,130 @@
 /**
- * Two laws of an `ok` parse about where a block ends, read from the source annotations.
+ * The blocks of a document with the JSON Pointers (RFC 6901) that name them, the coordinate space of an input,
+ * and the laws of §7.9 over the ranges of the blocks.
  */
-import type { ParseResult } from '../../src/parser-contract.ts';
+import { isDeepStrictEqual } from 'node:util';
 
-type Ok = Extract<ParseResult, { status: 'ok' }>;
-type Node = Record<string, unknown>;
+import type { AnnotatedRange, ParseResult } from '../../src/parser-contract.ts';
 
-const blockLists = ['children', 'items', 'rows', 'header', 'cells', 'head', 'body', 'alt'];
-const inlineTypes = new Set(['text', 'softBreak', 'hardBreak']);
+export interface Position { line: number; column: number }
+export interface Range { start: Position; end: Position }
 
-/** Visit every annotated node below `node` with its range and the type and range of the node that holds it. */
-function walk(result: Ok, node: Node, from: number, to: number, owner: string,
-  visit: (child: Node, start: number, end: number, owner: string, from: number, to: number, previousEnd: number) => void): void {
-  for (const key of blockLists) {
-    const value = node[key];
-    const list = Array.isArray(value) ? value as Node[] : value !== null && typeof value === 'object' ? [value as Node] : [];
-    let previousEnd = from;
-    for (const entry of list) {
-      // A quote's children are entries of a level and a block, annotated as the entry.
-      const child = (entry['block'] ?? entry) as Node;
-      if (typeof child['type'] !== 'string' || inlineTypes.has(child['type'])) continue;
-      const range = result.annotations.forNode(entry['block'] ? entry : child)?.range;
-      if (!range) continue;
-      visit(child, range.start.offset, range.end.offset, owner, from, to, previousEnd);
-      previousEnd = range.end.offset;
-      walk(result, child, range.start.offset, range.end.offset, child['type'], visit);
-    }
-  }
+/** A block in its tree, with the lists of its parts. */
+export interface Place {
+  pointer: string;
+  /** The node's `type`. An entry of a quote region has none and is a `quoteBlock`. */
+  type: string;
+  node: object;
+  lists: { key: string; parts: Place[] }[];
 }
 
 /**
- * The first block whose source range leaves the range of the block, cell, row, item or container that holds it, or
- * that overlaps the block before it; null when there is none. A reader that runs past the end of its container,
- * or a container that ends before its content does, breaks this.
+ * The fields that hold the parts of each block, in source order. A block that is not listed holds inline content
+ * or none. No field name needs escaping in a pointer.
  */
-export function blockOutsideParent(result: Ok, length: number): string | null {
-  let fault: string | null = null;
-  walk(result, result.document as unknown as Node, 0, length, 'document', (child, start, end, owner, from, to, previousEnd) => {
-    if (fault !== null) return;
-    if (start < from || end > to) fault = `${String(child['type'])} [${start},${end}] outside its ${owner} [${from},${to}]`;
-    else if (start < previousEnd) fault = `${String(child['type'])} [${start},${end}] overlaps the block before it in ${owner}`;
+const partLists: Record<string, readonly string[]> = {
+  document: ['children', 'footnotes'], recoveryDocument: ['children', 'footnotes'],
+  quoteRegion: ['children'], quoteBlock: ['block'], container: ['children'],
+  grid: ['header', 'rows'], gridRow: ['cells'], gridCell: ['children'],
+  list: ['items'], listItem: ['children'], table: ['head', 'body'], tableRow: ['cells'],
+};
+
+export function blockTree(root: object, pointer = '', type = String((root as Record<string, unknown>)['type'])): Place {
+  const partType = type === 'quoteRegion' ? 'quoteBlock' : undefined;
+  const lists = (partLists[type] ?? []).flatMap(key => {
+    const value: unknown = (root as Record<string, unknown>)[key];
+    if (value === undefined) return [];
+    const parts = Array.isArray(value)
+      ? value.map((part: object, index) => blockTree(part, `${pointer}/${key}/${index}`, partType))
+      : [blockTree(value as object, `${pointer}/${key}`, partType)];
+    return [{ key, parts }];
   });
-  return fault;
+  return { pointer, type, node: root, lists };
 }
+
+/** A block and every block below it, each before its parts. */
+export function blocks(place: Place): Place[] {
+  return [place, ...place.lists.flatMap(list => list.parts.flatMap(blocks))];
+}
+
+/**
+ * The number of scalar values on each line of an input (§7.9): a leading byte order mark is no part of it, and
+ * CRLF, CR and LF each end one line. This reader is independent of the parser's, so that the two can disagree.
+ */
+export function lineLengths(input: string | readonly number[]): number[] {
+  const text = typeof input === 'string' ? input : Buffer.from(input).toString('utf8');
+  return text.replace(/^\uFEFF/u, '').split(/\r\n|\r|\n/u).map(line => [...line].length);
+}
+
+/** Whether a position names a character of the input or the place after the last character of a line. */
+export function insideInput({ line, column }: Position, lengths: readonly number[]): boolean {
+  const length = lengths[line - 1];
+  return length !== undefined && column <= length + 1;
+}
+
+export function endOfInput(input: string | readonly number[]): Position {
+  const lengths = lineLengths(input);
+  return { line: lengths.length, column: lengths.at(-1)! + 1 };
+}
+
+/** Negative when `a` stands before `b`, zero when they are the same position. */
+export function comparePositions(a: Position, b: Position): number {
+  return a.line - b.line || a.column - b.column;
+}
+
+const notAfter = (a: Position, b: Position): boolean => comparePositions(a, b) <= 0;
+
+/** The part of a parser's range that the specification promises: lines and columns without offsets. */
+export function lineColumns(range: AnnotatedRange | undefined): Range | undefined {
+  return range && {
+    start: { line: range.start.line, column: range.start.column },
+    end: { line: range.end.line, column: range.end.column },
+  };
+}
+
+const show = ({ start, end }: Range): string => `${start.line}:${start.column}-${end.line}:${end.column}`;
+const name = (place: Place): string => `${place.type} at ${JSON.stringify(place.pointer)}`;
+
+/**
+ * The first breach of the laws of §7.9 in a tree, or null when the tree keeps them. Every block has a range that
+ * does not end before it starts. The root covers the coordinate space from 1:1 to `end`. A part lies inside the
+ * block that holds it. The parts of a block stand in source order and do not overlap. Two kinds of part only do
+ * not overlap: footnote definitions, which the tree lists in the order of §11.7, and the error blocks of a
+ * recovery tree, where the one of a duplicate footnote definition follows the other blocks.
+ */
+export function rangeLawFault(root: Place, rangeOf: (node: object) => Range | undefined, end: Position): string | null {
+  const ranges = new Map<Place, Range>();
+  for (const place of blocks(root)) {
+    const range = rangeOf(place.node);
+    if (!range) return `${name(place)} has no range`;
+    if (!notAfter(range.start, range.end)) return `${name(place)} ${show(range)} ends before it starts`;
+    ranges.set(place, range);
+  }
+  const whole = { start: { line: 1, column: 1 }, end };
+  if (!isDeepStrictEqual(ranges.get(root), whole)) return `${name(root)} ${show(ranges.get(root)!)} does not cover the input ${show(whole)}`;
+  for (const holder of ranges.keys()) {
+    const outer = ranges.get(holder)!;
+    const parts = holder.lists.flatMap(list => list.parts);
+    for (const part of parts) {
+      const inner = ranges.get(part)!;
+      if (notAfter(outer.start, inner.start) && notAfter(inner.end, outer.end)) continue;
+      return `${name(part)} ${show(inner)} outside ${name(holder)} ${show(outer)}`;
+    }
+    const listed = holder.lists.filter(list => list.key !== 'footnotes').flatMap(list => list.parts)
+      .filter(part => part.type !== 'errorBlock');
+    const byStart = [...parts].sort((a, b) => comparePositions(ranges.get(a)!.start, ranges.get(b)!.start));
+    for (const [sequence, breach] of [[listed, 'starts before the end of'], [byStart, 'overlaps']] as const) {
+      for (const [index, part] of sequence.entries()) {
+        const previous = sequence[index - 1];
+        if (!previous || notAfter(ranges.get(previous)!.end, ranges.get(part)!.start)) continue;
+        return `${name(part)} ${show(ranges.get(part)!)} ${breach} ${name(previous)} ${show(ranges.get(previous)!)}`;
+      }
+    }
+  }
+  return null;
+}
+
+type Ok = Extract<ParseResult, { status: 'ok' }>;
 
 /**
  * The first line `::`, `--` or `==` on the baseline of a fenced container that a paragraph holds (§2.7.7), or
@@ -51,10 +133,11 @@ export function blockOutsideParent(result: Ok, length: number): string | null {
 export function separatorAsText(result: Ok, source: string): string | null {
   const paragraphs: [number, number][] = [];
   const fenced: [number, number][] = [];
-  walk(result, result.document as unknown as Node, 0, source.length, 'document', (child, start, end) => {
-    if (child['type'] === 'paragraph') paragraphs.push([start, end]);
-    if (child['type'] === 'container' && child['form'] === 'fenced') fenced.push([start, end]);
-  });
+  for (const { node, type } of blocks(blockTree(result.document))) {
+    const range = result.annotations.forNode(node)!.range;
+    if (type === 'paragraph') paragraphs.push([range.start.offset, range.end.offset]);
+    if (type === 'container' && (node as { form?: unknown }).form === 'fenced') fenced.push([range.start.offset, range.end.offset]);
+  }
   const inside = (ranges: readonly [number, number][], start: number, end: number): boolean =>
     ranges.some(([from, to]) => from <= start && end <= to);
   let offset = 0;

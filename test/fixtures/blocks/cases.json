@@ -1425,7 +1425,11 @@
           "diagnostics": [
             {
               "category": "syntax",
-              "severity": "error"
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
             }
           ]
         },
@@ -1433,7 +1437,11 @@
           "diagnostics": [
             {
               "category": "syntax",
-              "severity": "error"
+              "severity": "error",
+              "start": {
+                "line": 1,
+                "column": 1
+              }
             }
           ]
         }

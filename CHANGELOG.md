@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Section 7.9 of the draft specification now promises source positions, so
+that a second implementation reports the same ones: the range of every block
+as lines and columns, with columns in Unicode scalar values, and the start
+of every `syntax` and `semantic` error. Its rule table settles the delimiter
+row of a table, the blank lines in a list item, the `>` prefixes in a quote
+and the marker lines of a Grid. A conformance record can state `ranges`,
+keyed by JSON Pointer into its `semanticAst`, and the `start` of an error
+(`docs/CONFORMANCE.md`). Offsets, the ranges of inline nodes and the end of
+an error's range stay the contract of this API (`docs/PARSER_CONTRACT.md`).
+The rules state what `parse` already returned, with the one change that
+follows.
+
 The source range of a `Grid`, a `GridRow` and a `GridCell` starts at its first
 content and ends after its last. A blank line beside a `--`, `==` or `::`
 line, after the opening fence or before the closing fence is outside it, as

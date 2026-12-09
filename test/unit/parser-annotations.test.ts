@@ -164,3 +164,18 @@ test('a Grid, its rows and its cells run from their first to their last content,
   assert.deepEqual(grid.rows.map(slice), ['A\n\n--\n\nB', '^\n\n--\n\nC']);
   assert.deepEqual(grid.rows.map(row => row.cells.map(slice)), [['A', 'B'], ['C']]);
 });
+
+test('a footnote reference starts at its bracket, and the blanks before it belong to no inline node', () => {
+  const source = 'Text  [^n] more.\n\n[^n]: Note.\n';
+  const result = parse(source);
+  assert.equal(result.status, 'ok');
+  if (result.status !== 'ok') return;
+  const paragraph = result.document.children[0];
+  assert.equal(paragraph?.type, 'paragraph');
+  if (paragraph?.type !== 'paragraph') return;
+  const slices = paragraph.children.map((node) => {
+    const { start, end } = result.annotations.forNode(node)!.range;
+    return [node.type, source.slice(start.offset, end.offset), start.column, end.column];
+  });
+  assert.deepEqual(slices, [['text', 'Text', 1, 5], ['footnoteReference', '[^n]', 7, 11], ['text', ' more.', 11, 17]]);
+});

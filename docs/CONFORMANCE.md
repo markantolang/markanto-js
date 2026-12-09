@@ -47,7 +47,8 @@ The family owns the exact ordered diagnostic pairs for each mode, including
 duplicates. An omitted `diagnostics` list means an empty list. The family also
 owns optional `notes` and `semanticAst`. Accepting published examples and
 accepting tolerance cases require a snapshot. A case that rejects in both
-modes must omit it.
+modes must omit it. The family also owns the source positions of a case, as
+the next section describes.
 
 A published example that rejects in both modes requires a `repair`, and no
 other record takes one. It is one replacement: `from` occurs exactly once in
@@ -60,6 +61,55 @@ written. The replacement may rewrite a line and may not remove or empty it.
 The example runner requires normal mode to accept the repaired input and to
 report no error for it. This is evidence that one edit fixes the input, not
 a proof that the input holds one fault (§1.5), and review reads each repair.
+
+## Source positions
+
+Section 7.9 of the draft promises a range for every block and a start for
+every `syntax` and `semantic` error. A record states them as positions: a
+`line` and a `column`, both counted from one, the column in Unicode scalar
+values. It states no offset.
+
+```json
+{
+  "id": "position.block.id-suffix",
+  "section": "5.1, 7.9",
+  "rules": ["7.9/rule-18/id-suffix"],
+  "expect": { "normal": {}, "strict": {} },
+  "semanticAst": {
+    "type": "document",
+    "children": [{ "type": "paragraph", "id": "p1", "children": [{ "type": "text", "value": "Paragraph." }] }],
+    "footnotes": []
+  },
+  "ranges": {
+    "": { "start": { "line": 1, "column": 1 }, "end": { "line": 3, "column": 1 } },
+    "/children/0": { "start": { "line": 1, "column": 1 }, "end": { "line": 2, "column": 6 } }
+  }
+}
+```
+
+`ranges` maps a JSON Pointer (RFC 6901) to the range of the block that the
+pointer names in `semanticAst`. The empty pointer names the document. A range
+runs from `start` up to `end`, which it does not include. A record states the
+ranges that its rules decide, and need not state every range. A block is the
+document, a block that stands in the document or in another block, a list
+item, a table row or cell, a Grid, a Grid row or cell, a `QuoteBlock` record
+or a footnote definition. An inline node has no specified range, so a pointer
+to one is refused.
+
+A diagnostic with category `syntax` or `semantic` and severity `error` can
+state its `start`, and no other diagnostic can.
+
+```json
+{ "category": "syntax", "severity": "error", "start": { "line": 2, "column": 1 } }
+```
+
+A published example that rejects in both modes states the start of its
+required error in each mode. A complete record states a start where its case
+is about one.
+
+Write a range or a start from the rule tables of §7.9 by counting lines and
+columns in the source, and then compare it with the parser. A position copied
+from the parser's output tests nothing.
 
 ## Rule identifiers
 
@@ -89,18 +139,28 @@ A runner in any language can implement the procedure used by the
 3. For each supplement, take `input` from the example with the same id.
    For each mode, take `valid` and any `canonical` bytes from its outcome,
    and take the exact diagnostic list from the supplement. Keep the
-   supplement's `section`, `rules`, `semanticAst`, `repair` and `notes`.
-   Validate the joined case against the complete-record schema.
+   supplement's `section`, `rules`, `semanticAst`, `ranges`, `repair` and
+   `notes`. Validate the joined case against the complete-record schema.
 4. Reject a repeated family record id, a complete record with an example,
    a supplement without an example, an example without a record, an
    accepting example without a snapshot, an example that rejects in both
    modes without a repair, or a complete record with one. Reject a repair
    whose text holds a lone surrogate and a byte fragment for an input that
-   the draft gives as text. Check manifest
+   the draft gives as text. Reject an example that rejects in both modes
+   when its record does not state, for each mode, the start of the error
+   that the outcome requires. Check manifest
    groups, versions and counts. The section audit checks each citation
    against the numbered headings in the same specification draft that
    supplied the examples.
-5. Derive the rule identifiers from that draft. Every form must match a
+5. Check the stated positions of each case. Count the lines of the input as
+   §7.9 does: drop one leading byte order mark, end a line at CRLF, at CR
+   and at LF, and count the scalar values of each line. For an input given
+   as bytes, decode with replacement characters first. Reject a range whose
+   pointer names no block of the snapshot, a range that ends before it
+   starts, and a range end, a range start or an error start that lies
+   outside the input. A position lies in the input when its line exists and
+   its column is at most one more than the length of that line.
+6. Derive the rule identifiers from that draft. Every form must match a
    classification entry and every entry must match a form. Each cited rule
    must exist and its section must appear in the case's `section` field.
    Reject any rule without a citing case. When adding a rule, reuse a case
@@ -109,10 +169,28 @@ A runner in any language can implement the procedure used by the
 
 Section 1.5 constrains diagnostic *presence*. The example runner checks
 each required pair against the implementation and checks that accepted
-parses, including strict reparses, report only warnings. The corpus sweep
-compares the whole ordered diagnostic list for every case and mode. These
+parses, including strict reparses, report only warnings. Where the record
+states the start of an error, the runner requires a reported error of that
+category at that start. The corpus sweep compares the whole ordered
+diagnostic list for every case and mode, with each stated start. These
 exact lists are regression data for this implementation, because which of
 several faults a parser reports is no rule of the language (§7.8).
+
+In each mode that accepts, the example runner and the corpus sweep compare
+every stated range with the range the parser gives the block at that pointer
+of the parsed document. The sweep also runs the laws of §7.9 over every
+accepted document, whether its record states a range or not:
+
+- every block has a range, and the range of the document runs from line 1,
+  column 1 to the end of the input, which the sweep counts itself;
+- the range of a block lies inside the range of the block that holds it;
+- the blocks that one block holds stand in source order and do not overlap,
+  where footnote definitions only do not overlap.
+
+For a rejected text the sweep parses again with error recovery and runs the
+same laws over the recovery tree, where an error block only must not
+overlap. It also requires every reported `syntax` and `semantic` error to
+start in the input.
 
 ## Transport inputs
 
@@ -134,9 +212,10 @@ the bytes to the strict decoder and compare its diagnostic when decoding fails.
 ## Semantic snapshots and publication checks
 
 A `semanticAst` is the expected document meaning. The corpus validator checks
-its structure and serializability. Source locations belong to tooling
-metadata. In each accepting mode, the parsed document must match the
-snapshot and format to the expected canonical bytes. See the
+its structure and serializability. Source positions are no part of it: a
+record states them beside it, in `ranges`. In each accepting mode, the parsed
+document must match the snapshot and format to the expected canonical bytes.
+See the
 [writer closure law](INVARIANTS.md#valid-semantic-ast--formatter-domain).
 
 For each accepting published mode, compare the parsed document with the
@@ -150,6 +229,10 @@ The publication check compares scanner ids and fence lines with the draft's
 top-level example blocks and checks reserved fence language tokens against
 §1.5. Each id in the §7.3.1 collision index must identify an example
 somewhere in the draft and cite a deciding section shared with the row.
+Each row of the three tables of §7.9 names examples in the draft. The record
+of each cites the rule of that row and states what the row describes: a
+range, the range of a block of the kind the row is named after, or for a
+fault the start of the error.
 
 Fixture changes must be justified against the specification and recorded in
 review history.

@@ -60,6 +60,19 @@ holds one replacement inside one line after which normal mode accepts the
 input (`docs/CONFORMANCE.md`). Section 2.7.7 gains the example of a closing
 fence that ends its container inside a would-be code span.
 
+Section 7.9 is new. It defines line, column and the coordinate space, and
+promises the range of every block and the start of every `syntax` and
+`semantic` error. A table of boundary rules and a table of where a fault
+starts each give an example per row, and the conformance record of each
+example states the positions (`docs/CONFORMANCE.md`). The ranges of inline
+nodes, the end of an error and every offset stay with each implementation's
+API, as the changed second layer of 7.7 says. The rules describe what the
+reference implementation returned before, with one change: a Grid, its rows
+and its cells no longer hold the blank lines that normal mode tolerates
+beside a separator or a fence. The start of an error is that of the block the fault
+lies in, which is coarser than the fault itself for a table or a list. A
+later version can narrow it.
+
 Markanto-js checks the scanner against the draft's parsed blocks. Its corpus
 keeps exact diagnostic lists and semantic snapshots, with the runner's checks
 and failure reports documented in `docs/CONFORMANCE.md`. The examples stand

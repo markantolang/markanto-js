@@ -267,6 +267,8 @@ resource budgets (7.5).
 The conformance corpus pairs each published example with a record keyed by
 its id. This supplement supplies the deciding sections, any rule identifiers,
 the exact diagnostics in each mode and the semantic AST for an accepted input.
+It can state ranges of the blocks of that AST, and it states where the error
+of a rejected input starts (7.9).
 
 ```markanto-example
 inline.tag-like.warns
@@ -3201,8 +3203,10 @@ Conformance distinguishes three layers:
 
 1. **semantic AST** — normative document meaning; its nodes contain no source
   ranges/offsets;
-2. **source annotations** — optional parser/tooling sidecar metadata, including
-  ranges whose offset unit is implementation/API policy, never semantic fields;
+2. **source annotations** — optional parser/tooling sidecar metadata, never
+  semantic fields. Section 7.9 fixes the line and column of each block's
+  range; the ranges of inline nodes and the unit of offsets are
+  implementation/API policy;
 3. **recovery/tooling data** — diagnostics and `ErrorBlock`-like recovery
   records for invalid input, never nodes of the semantic AST of a valid
   document.
@@ -3311,6 +3315,330 @@ of the grammar. In particular:
 - for an unclosed backtick run (10.9, error 10.4), if a table delimiter
   cuts the span before its closing run, give the cell spelling `\|` for the
   pipe (12.3). Otherwise say that `` \` `` writes a literal backtick.
+
+### 7.9 Source positions
+
+A parser that tells where a block or an error stands in its input uses the
+positions of this section. They belong to the source annotations and the
+diagnostics of 7.7: no position is a field of the semantic AST, and none
+takes part in semantic equality or in canonical output.
+
+**What has a position.** Every block has a range: the document, each block
+that stands in the document or in another block, each list item, each table
+row and table cell, each Grid with its rows and cells, each `QuoteBlock`
+record of a quote region (3.14) and each footnote definition. Every `syntax`
+and every `semantic` error has a start position. This specification does not
+fix the range of an inline node, the end of an error, the position of a
+warning or of a `noncanonical` or `resource` error, or an offset in bytes or
+code units. The API of a parser states those, with the unit of its offsets.
+
+**Coordinates.** The conformance record of each example in this section
+states the ranges or the error start that its row describes (1.5).
+
+| Term | Definition | Examples |
+| --- | --- | --- |
+| Coordinate space | The characters of the input (7.4) without one leading byte order mark (U+FEFF). The character after that mark has the first position. | `position.space.byte-order-mark` |
+| Line | The input is a sequence of lines, counted from 1. LF, CRLF and a CR that no LF follows each end one line. The characters after the last of them are a line, also when there are none. | `position.line.terminators` |
+| Column | The place of a character in its line, counted from 1 in Unicode scalar values. A tab is one column, whatever indentation it stands for, and so is a character outside the Basic Multilingual Plane. A line terminator stands in the column after the last character of the line it ends. | `position.column.tab`, `position.column.supplementary` |
+| Position | A line and a column. The end of the input is the position after its last character: on the last line, one column after the last character of that line. | `position.block.end`, `position.document.blank-edges` |
+| Range | A start position and an end position. The range holds the characters from its start up to its end, and not the character at its end. A range whose start is its end holds no character. | `position.column.supplementary`, `position.table.cells` |
+
+```markanto-example
+position.space.byte-order-mark
+⟨EF BB BF⟩
+Text.
+.
+normal mode only, written:
+Text.
+```
+
+```markanto-example
+position.line.terminators
+⟨46 69 72 73 74 0D 0A⟩
+⟨0D 0A⟩
+Second
+⟨54 68 69 72 64 0D 0A⟩
+.
+normal mode only, written:
+First
+
+Second
+Third
+```
+
+```markanto-example
+position.column.tab
+→a→b
+.
+normal mode only with advisory warning, written:
+a→b
+```
+
+```markanto-example
+position.column.supplementary
+A😀B
+.
+canonical
+```
+
+**Ranges of blocks.** A block's range holds what makes the block: its fences
+and markers, the prefixes and separators on the lines inside it, and the
+postfix lines that attach to it. It does not hold the blank lines that
+separate the block from its neighbours, nor the terminator of its last line.
+
+| Rule | Range | Examples |
+| --- | --- | --- |
+| Block start | A block starts at the first character of its first line that is no prefix of a block around it: after the base indentation of each list item (9.8) and after the quote prefix of each quote level (3.3) that holds the block. Spaces and tabs that indent the block itself are inside its range. | `position.block.start` |
+| Block end | A block ends after the last character of its last line, at the terminator of that line. Spaces and tabs at the end of that line are inside its range. The blank lines after it are outside. | `position.block.end` |
+| Document | The document's range is the whole coordinate space, from line 1, column 1 to the end of the input, with the blank lines before its first block and after its last one. | `position.document.blank-edges`, `position.block.end` |
+| Heading | The `#` run of a heading is inside its range, and so is a closing `#` run that normal mode reads (2.1). | `position.block.heading` |
+| Literal block | A code block, a math block and a comment run from the first character of the opening line to the last character of the closing line. | `position.block.fences` |
+| Container | A container runs from its first line to its closing fence. Its first line is the header line of a typed lined container and the opening fence of any other. | `position.container.nested` |
+| Quote region | A quote region runs from the `>` of its first line to the end of its last quote line or, when it has one, of its attribution line. Every quote prefix on its lines is inside it. | `position.quote.prefixes` |
+| Quote block | A `QuoteBlock` record has the range of its block. It starts after the quote prefix of its first line, and the prefixes of its further lines are inside it. | `position.quote.prefixes` |
+| List | A list runs from the marker of its first item to the end of its last item. The blank lines between its items are inside the list and in no item. | `position.list.items` |
+| List item | An item starts at its marker and ends with its last block. The blank lines between its blocks are inside it, and the blank lines after its last block are not. Its first paragraph starts at the first character after the marker, a task marker and the spaces that follow them. | `position.list.items` |
+| Table | A table runs from the start of its header row to the end of its last row. The delimiter row is inside the table and in no row. | `position.table.cells` |
+| Table row | A header row or a body row holds its line of the table, from where a block starts on that line by the rule “Block start” to the last character of the line, with the outer pipes. | `position.table.cells` |
+| Table cell | A cell holds its content without the whitespace around it and without the pipes. A cell without content has the empty range at the pipe that ends it. | `position.table.cells` |
+| Grid | A Grid runs from the start of its first row to the end of its last row. The `::` and `==` lines between its rows are inside the Grid and in no row. The fences of its container are outside it, and so are blank lines beside them. | `position.grid.spans`, `position.grid.blank-lines` |
+| Grid row | A row runs from the start of its first slot to the end of its last slot. The `--` lines between its slots are inside the row and in no cell. A continuation slot is the line of its `^` or `<`, inside the row and in no cell. | `position.grid.spans` |
+| Grid cell | A cell runs from the start of its first block to the end of its last block. The blank lines between its blocks are inside it. Blank lines between the cell and a separator or a fence are outside it. | `position.grid.spans`, `position.grid.blank-lines` |
+| Footnote definition | A footnote definition holds its line from `[^` to the last character. | `position.footnote.definitions` |
+| ID suffix | A block-ID line that attaches to a block or to a footnote definition (5.1) is inside the range of that block or definition. | `position.block.id-suffix`, `position.footnote.definitions` |
+| Attribution | The attribution line of a quote region (3.17) is inside the range of the region and in none of its `QuoteBlock` records. | `position.quote.prefixes` |
+| Caption | The caption line of a block resource (4.5) is inside the range of the resource. | `position.block.caption` |
+
+```markanto-example
+position.block.start
+  # Title
+.
+normal mode only, written:
+# Title
+```
+
+```markanto-example
+position.block.end
+⟨41 20 20 0A⟩
+
+⟨42⟩
+.
+normal mode only, written:
+A
+
+B
+```
+
+```markanto-example
+position.document.blank-edges
+
+A
+
+
+.
+normal mode only, written:
+A
+```
+
+```markanto-example
+position.block.heading
+## Title ##
+.
+normal mode only, written:
+## Title
+```
+
+````markanto-example
+position.block.fences
+```js
+code
+```
+
+<!--
+note
+-->
+.
+canonical
+````
+
+```markanto-example
+position.container.nested
+note Title
+___
+
+A
+
+::: Box
+x
+:::
+___
+.
+canonical
+```
+
+```markanto-example
+position.quote.prefixes
+> One
+> two
+>
+> Three
+> > Deeper
+-- Author
+.
+canonical
+```
+
+```markanto-example
+position.list.items
+- A
+
+  B
+
+- C
+.
+normal mode only, written:
+- A
+
+  B
+- C
+```
+
+```markanto-example
+position.table.cells
+| A | B |
+| --- | :---: |
+| 1 |  |
+.
+canonical
+```
+
+```markanto-example
+position.grid.spans
+:::
+H
+--
+<
+::
+A
+--
+B
+==
+^
+--
+C
+:::
+.
+canonical
+```
+
+```markanto-example
+position.grid.blank-lines
+:::
+
+A
+
+--
+
+B
+
+:::
+.
+normal mode only, written:
+:::
+A
+--
+B
+:::
+```
+
+```markanto-example
+position.footnote.definitions
+Text.[^a] More.[^b]
+
+[^a]: First.
+[^b]: Second.
+{#fn-b}
+.
+canonical
+```
+
+```markanto-example
+position.block.id-suffix
+Paragraph.
+{#p1}
+.
+canonical
+```
+
+```markanto-example
+position.block.caption
+![Alt](image.png)\
+*Caption.*
+.
+canonical
+```
+
+**Laws.** These hold in every accepted document:
+
+- the document's range is the whole coordinate space;
+- the range of a block lies inside the range of the block that holds it;
+- the blocks that one block holds stand in source order and do not overlap.
+  Footnote definitions are listed in the order of 11.7, so they only do not
+  overlap one another or a block of the document.
+
+A tree with ranges that a parser returns for a rejected input (7.5) keeps
+these laws too, except that the record of an error only does not overlap the
+blocks beside it: its place among them is not specified.
+
+**Where an error starts.** The fault of most errors lies in one block that
+stands in the document, in a container or in a Grid cell, and the error
+starts where that block starts. A fault in a list item, in a block or the
+attribution of a quote region, in a table row or cell, or in inline content
+is a fault of the list, the quote region, the table or the block that holds
+it. A block-ID line that is malformed or attaches to no block is such a
+block of its own. Five kinds of fault start elsewhere. Each published
+example with the outcome `syntax error` or `semantic error` has one fault
+(1.5), so its error has one start.
+
+| Fault | Start | Examples |
+| --- | --- | --- |
+| Ill-formed UTF-8 or a lone CR | The first byte that belongs to no well-formed sequence, at the position after the last character before it, or the CR that no LF follows. | `position.error.ill-formed-byte`, `transport.utf8.encoded-surrogate` |
+| Footnote reference without a definition | The `[` of the reference (11.3). | `position.error.footnote-reference` |
+| Quote line at a level it may not open | The first `>` of an empty quote line that opens a deeper level, or of a first non-empty quote line above level one (3.15.4). A quote line that rises by more than one level is a fault of its region. | `position.error.quote-line` |
+| Second divider | The first character of the line of a second `::` in a fenced body (2.7.7, step 6). | `container.fenced.grid.header-duplicate-separator-invalid` |
+| Grid shape | The start of the container that holds the Grid, when a slot, a region or a span of the Grid breaks 2.7.7. | `container.fenced.grid.rowspan-first-row-invalid`, `grid.region.empty-slot` |
+| Any other fault | The start of the block that holds the fault, by the rule “Block start”. | `grid.owner.span-cut`, `grid.marker.indented-divider`, `containers.lined.escaped-first-underscore-literal`, `position.error.id-line` |
+
+```markanto-example
+position.error.ill-formed-byte
+⟨61 0D 0A 62 FF 0A⟩
+.
+syntax error
+```
+
+```markanto-example
+position.error.footnote-reference
+Text.[^missing]
+.
+semantic error
+```
+
+```markanto-example
+position.error.quote-line
+> Text.
+> >
+.
+syntax error
+```
+
+```markanto-example
+position.error.id-line
+Paragraph.
+
+{#p1}
+.
+syntax error
+```
 
 ## 8. Scope boundaries and extension policy
 

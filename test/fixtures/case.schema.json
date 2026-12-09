@@ -23,6 +23,11 @@
     },
     "expect": {},
     "semanticAst": { "type": "object", "description": "A semantic document snapshot, checked by the AST validator." },
+    "ranges": {
+      "description": "The source range of a block (specification §7.9), keyed by the JSON Pointer (RFC 6901) that names the block in `semanticAst`. The empty pointer names the document.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/range" }
+    },
     "repair": {
       "description": "One replacement that makes a rejected example valid: `from` occurs once in the input's line `line` and gives way to `to`.",
       "type": "object",
@@ -106,7 +111,30 @@
       "required": ["category", "severity"],
       "properties": {
         "category": { "enum": ["syntax", "semantic", "resource", "noncanonical", "advisory"] },
-        "severity": { "enum": ["error", "warning"] }
+        "severity": { "enum": ["error", "warning"] },
+        "start": { "$ref": "#/$defs/position", "description": "Where the fault starts. Only a syntax or semantic error has a specified start (§7.9)." }
+      },
+      "if": { "properties": { "category": { "enum": ["syntax", "semantic"] }, "severity": { "const": "error" } } },
+      "else": { "not": { "required": ["start"] } }
+    },
+    "position": {
+      "description": "A line and a column of the input, both counted from 1, the column in Unicode scalar values (§7.9).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "column"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "range": {
+      "description": "From `start` up to, but not including, `end`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/position" },
+        "end": { "$ref": "#/$defs/position" }
       }
     }
   }

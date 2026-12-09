@@ -34,10 +34,18 @@ Create a small source/text abstraction responsible for:
 
 ### Source-location policy
 
-Source locations are not part of the portable semantic AST. Parsers and tools may
-expose ranges as sidecar/diagnostic metadata, and may use UTF-8 byte offsets,
-UTF-16 code-unit offsets, or another explicitly documented indexing convention.
-That API choice must not affect parsing, semantic equality, or canonical output.
+Source locations are not part of the portable semantic AST. Parsers and tools
+expose ranges as sidecar/diagnostic metadata. Section 7.9 of the draft
+specification fixes what a port must reproduce: the line and column of both
+ends of every block's range and of the start of every `syntax` and `semantic`
+error, with columns counted in Unicode scalar values. The conformance corpus
+states these positions (`docs/CONFORMANCE.md`), so a port runs the same
+records.
+
+The rest is each implementation's API: it may use UTF-8 byte offsets, UTF-16
+code-unit offsets, or another explicitly documented indexing convention, and
+it decides the ranges of inline nodes and the end of an error's range. No
+position affects parsing, semantic equality, or canonical output.
 
 `src/ast.ts` therefore does not attach source ranges to semantic nodes and does
 not fix one offset unit for Core. Tooling metadata that includes an offset declares

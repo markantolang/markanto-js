@@ -21,6 +21,11 @@ const draft = ['```markanto-example', id, '', '.', 'canonical with advisory warn
 const repair = { line: 1, from: 'a', to: 'b' };
 const rejected = { valid: false };
 const repaired = (value: unknown) => ({ ...complete, expect: { normal: rejected, strict: rejected }, repair: value });
+const position = { line: 1, column: 1 };
+const range = { start: position, end: position };
+const fault = { category: 'syntax', severity: 'error', start: position };
+const rejectingDraft = draft.replace('canonical with advisory warning', 'syntax error');
+const rejecting = { id, section, repair, expect: { normal: { diagnostics: [fault] }, strict: { diagnostics: [fault] } } };
 
 function readSample(t: TestContext, cases: unknown[], specification: string, expectedForms: string[] = []) {
   return loadCorpus(sampleCorpus(t, cases, specification), expectedForms);
@@ -53,18 +58,71 @@ test('an accepting published example requires a semantic snapshot', t => {
 });
 
 test('a rejecting published example requires a repair, and no other record takes one', t => {
-  const rejecting = draft.replace('canonical with advisory warning', 'syntax error');
-  const { semanticAst: _, ...withoutTree } = supplement;
-  assert.throws(() => readSample(t, [withoutTree], rejecting), /text.sample: rejecting example requires a repair/u);
-  assert.deepEqual(readSample(t, [{ ...withoutTree, repair }], rejecting).fixtures.get(id)?.repair, repair);
+  const { repair: _, ...withoutRepair } = rejecting;
+  assert.throws(() => readSample(t, [withoutRepair], rejectingDraft), /text.sample: rejecting example requires a repair/u);
+  assert.deepEqual(readSample(t, [rejecting], rejectingDraft).fixtures.get(id)?.repair, repair);
   assert.throws(() => readSample(t, [{ ...supplement, repair }], draft), /forbidden schema .*repair/u);
   assert.throws(() => readSample(t, [repaired(repair)], ''), /text.sample: only a specification example takes a repair/u);
 });
 
+test('a rejecting published example states where its error starts in each mode', t => {
+  const { start: _, ...pairOnly } = fault;
+  for (const mode of ['normal', 'strict'] as const) {
+    for (const stated of [[], [pairOnly], [{ ...fault, category: 'semantic' }], [{ category: 'advisory', severity: 'warning' }]]) {
+      const expect = { ...rejecting.expect, [mode]: { diagnostics: stated } };
+      assert.throws(() => readSample(t, [{ ...rejecting, expect }], rejectingDraft),
+        { message: `text.sample: rejecting example requires the start of its syntax error in ${mode} mode` });
+    }
+  }
+  assert.deepEqual(readSample(t, [rejecting], rejectingDraft).fixtures.get(id)?.expect.strict, { valid: false, diagnostics: [fault] });
+});
+
+test('a stated error start lies in the input', t => {
+  const read = (start: unknown, input: string | number[] = 'ab\r\nc') => readSample(t, [{ ...complete, input,
+    expect: { normal: rejected, strict: { valid: false, diagnostics: [{ ...fault, start }] } } }], '');
+  for (const start of [{ line: 1, column: 3 }, { line: 2, column: 1 }, { line: 2, column: 2 }]) read(start);
+  for (const [line, column] of [[1, 4], [2, 3], [3, 1]]) {
+    assert.throws(() => read({ line, column }),
+      { message: `text.sample: the start of the syntax error in strict mode lies outside the input at ${line}:${column}` });
+  }
+  // A byte order mark is no part of the input's lines, and an ill-formed byte takes one column.
+  read({ line: 1, column: 2 }, '\uFEFFa');
+  assert.throws(() => read({ line: 1, column: 3 }, '\uFEFFa'), /lies outside the input at 1:3/u);
+  read({ line: 2, column: 3 }, [0x61, 0x0d, 0x62, 0xff]);
+  assert.throws(() => read({ line: 2, column: 4 }, [0x61, 0x0d, 0x62, 0xff]), /lies outside the input at 2:4/u);
+});
+
+test('a stated range names a block of the snapshot, lies in the input and does not end before it starts', t => {
+  const text = { type: 'text', value: 'q' };
+  const paragraph = { type: 'paragraph', children: [text] };
+  const tree = { type: 'document', children: [{ type: 'quoteRegion', children: [{ level: 1, block: paragraph }] }], footnotes: [] };
+  const read = (ranges: unknown, snapshot: object = { semanticAst: tree }) => readSample(t, [{ ...complete, input: '> q\n', ...snapshot, ranges,
+    expect: { normal: { valid: true, canonical: '> q\n' }, strict: { valid: true, canonical: '> q\n' } } }], '');
+  const whole = { start: position, end: { line: 2, column: 1 } };
+  const block = { start: { line: 1, column: 3 }, end: { line: 1, column: 4 } };
+  const region = { start: position, end: block.end };
+  read({ '': whole, '/children/0': region, '/children/0/children/0': block, '/children/0/children/0/block': block });
+
+  // The text of the paragraph is inline content, and the other pointers name no node.
+  for (const pointer of ['/children/0/children/0/block/children/0', '/children', '/children/1', '/children/00', '/footnotes/0',
+    'children/0', '/children/0/', '/type']) {
+    assert.throws(() => read({ [pointer]: block }),
+      { message: `text.sample: the range of ${JSON.stringify(pointer)} names no block of the semanticAst` });
+  }
+  assert.throws(() => read({ '': whole }, {}), { message: 'text.sample: the range of "" names no block of the semanticAst' });
+
+  for (const [outside, at] of [[{ start: position, end: { line: 3, column: 1 } }, '3:1'],
+    [{ start: position, end: { line: 1, column: 5 } }, '1:5'], [{ start: { line: 2, column: 2 }, end: { line: 2, column: 2 } }, '2:2']] as const) {
+    assert.throws(() => read({ '': outside }), { message: `text.sample: the range of "" lies outside the input at ${at}` });
+  }
+  assert.throws(() => read({ '/children/0': { start: block.end, end: block.start } }),
+    { message: 'text.sample: the range of "/children/0" ends before it starts' });
+  assert.throws(() => read({ '/children/0': { start: { line: 2, column: 1 }, end: { line: 1, column: 4 } } }), /ends before it starts/u);
+});
+
 test('a repair is text without a lone surrogate, and only an example given as bytes takes bytes', t => {
   const example = (input: string) => ['```markanto-example', id, input, '.', 'syntax error', '```', ''].join('\n');
-  const { semanticAst: _, ...withoutTree } = supplement;
-  const read = (value: unknown, input = '') => readSample(t, [{ ...withoutTree, repair: value }], example(input));
+  const read = (value: unknown, input = '') => readSample(t, [{ ...rejecting, repair: value }], example(input));
   for (const lone of ['\uD800', 'a\uDC00', '\uDC00\uD800']) {
     assert.throws(() => read({ ...repair, to: lone }), /text.sample: a repair fragment holds a lone surrogate/u);
     assert.throws(() => read({ ...repair, from: lone }), /text.sample: a repair fragment holds a lone surrogate/u);
@@ -87,7 +145,16 @@ test('the schema accepts both record shapes and the transport input channels', (
     { ...complete, input: [0, 255], expect: { normal: { valid: false }, strict: { valid: false, diagnostics: [] } } },
     { ...supplement, expect: { normal: {}, strict: {} } },
     repaired(repair), repaired({ line: 2, from: [237, 160, 128], to: '' }), { ...supplement, repair },
+    { ...supplement, ranges: {} }, { ...complete, semanticAst, ranges: { '': range, '/children/0': range } }, rejecting,
+    { ...complete, expect: { normal: rejected, strict: { valid: false, diagnostics: [{ ...fault, category: 'semantic' }, pair] } } },
   ]) validateRecord(record, 'sample');
+});
+
+test('only a syntax or semantic error states where it starts', () => {
+  for (const [category, severity] of [['noncanonical', 'error'], ['resource', 'error'], ['advisory', 'warning'], ['syntax', 'warning']]) {
+    const expect = { normal: rejected, strict: { valid: false, diagnostics: [{ category, severity, start: position }] } };
+    assert.throws(() => validateRecord({ ...complete, expect }, 'sample'), /sample\.expect\.strict\.diagnostics\[0\] matches forbidden schema/u);
+  }
 });
 
 // Follow the schema from the record root. Applicators route the value to assertions.
@@ -129,6 +196,8 @@ function rejectingKeywords(root: unknown): Set<string> {
 test('every rejecting keyword in the case schema has a record failing at that keyword', () => {
   const mode = (normal: unknown) => ({ ...complete, expect: { normal, strict: accepted } });
   const diagnostics = (values: unknown) => mode({ ...accepted, diagnostics: values });
+  const ranged = (value: unknown) => ({ ...complete, semanticAst, ranges: { '': value } });
+  const located = (start: unknown) => mode({ valid: false, diagnostics: [{ ...fault, start }] });
   const witnesses: Record<string, unknown> = {
     '#/type': null,
     '#/additionalProperties': { ...complete, unexpected: 1 },
@@ -150,6 +219,17 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/$defs/byte/minimum': { ...complete, input: [-1] },
     '#/$defs/byte/maximum': { ...complete, input: [256] },
     '#/properties/semanticAst/type': { ...complete, semanticAst: [] },
+    '#/properties/ranges/type': { ...complete, semanticAst, ranges: [range] },
+    '#/$defs/range/type': ranged([position, position]),
+    '#/$defs/range/additionalProperties': ranged({ ...range, offset: 0 }),
+    '#/$defs/range/required': ranged({ start: position }),
+    '#/$defs/position/type': ranged({ ...range, end: '1:1' }),
+    '#/$defs/position/additionalProperties': ranged({ ...range, end: { ...position, offset: 0 } }),
+    '#/$defs/position/required': ranged({ ...range, end: { line: 1 } }),
+    '#/$defs/position/properties/line/type': ranged({ ...range, end: { line: 1.5, column: 1 } }),
+    '#/$defs/position/properties/line/minimum': ranged({ ...range, end: { line: 0, column: 1 } }),
+    '#/$defs/position/properties/column/type': located({ line: 1, column: '1' }),
+    '#/$defs/position/properties/column/minimum': located({ line: 1, column: 0 }),
     '#/properties/repair/type': repaired([]),
     '#/properties/repair/additionalProperties': repaired({ ...repair, column: 1 }),
     '#/properties/repair/required': repaired({ line: 1, from: 'a' }),
@@ -186,6 +266,7 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/$defs/diagnostic/additionalProperties': diagnostics([{ ...pair, message: 'extra' }]),
     '#/$defs/diagnostic/properties/category/enum': diagnostics([{ ...pair, category: 'other' }]),
     '#/$defs/diagnostic/properties/severity/enum': diagnostics([{ ...pair, severity: 'fatal' }]),
+    '#/$defs/diagnostic/else/not': diagnostics([{ ...pair, start: position }]),
   };
   assert.deepEqual(new Set(Object.keys(witnesses)), rejectingKeywords(schema));
   for (const [pointer, record] of Object.entries(witnesses)) {
@@ -236,8 +317,7 @@ test('the manifest accounts for the inline math subset', t => {
 test('complete and supplemented cases can carry a snapshot only if a mode accepts', t => {
   const record = { ...complete, semanticAst, expect: { normal: rejected, strict: rejected } };
   assert.throws(() => readSample(t, [record], ''), /forbidden schema .*semanticAst/u);
-  assert.throws(() => readSample(t, [{ ...supplement, repair }], draft.replace('canonical with advisory warning', 'syntax error')),
-    /forbidden schema .*semanticAst/u);
+  assert.throws(() => readSample(t, [{ ...rejecting, semanticAst }], rejectingDraft), /forbidden schema .*semanticAst/u);
   for (const expect of [{ normal: rejected, strict: accepted }, { normal: accepted, strict: rejected }]) {
     readSample(t, [{ ...record, expect }], '');
   }
