@@ -147,6 +147,10 @@ test('the reference gives no verdict on a body with a line whose owner it does n
     // A line that closes the body, after which the document goes on outside it.
     [['a', ':::'], 'a line begins no block of the domain'],
     [['a', '--', '::::\t', 'b'], 'a line begins no block of the domain'],
+    // A letter outside ASCII as a paragraph, in a quote and in a table cell.
+    [['é'], 'a line begins no block of the domain'],
+    [['> Å'], 'a quote holds more than text'],
+    [['| é |', '| - |'], 'a pipe outside the rows of a table'],
   ]) {
     assert.deepEqual(partition(lines), { unknown: reason }, JSON.stringify(lines));
   }

@@ -2,8 +2,8 @@
 // stand between its opener and its closer.
 //
 // The reference is a partial function with a fixed domain: the bodies whose every line has one of the forms
-// below. Words are a letter and then letters, digits, spaces and full stops. An ID is `{#`, then letters, digits,
-// underscores and hyphens, then `}` (5.2). Blanks are spaces and tabs.
+// below. Letters and digits are the ASCII ones. Words are a letter and then letters, digits, spaces and full
+// stops. An ID is `{#`, then letters, digits, underscores and hyphens, then `}` (5.2). Blanks are spaces and tabs.
 //
 //   - A blank line, which holds blanks at most.
 //   - A separator: `--`, `==` or `::`, and then blanks at most.

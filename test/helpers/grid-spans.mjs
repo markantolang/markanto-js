@@ -1,7 +1,7 @@
 // Span resolution and canonical writing (specification 2.7.7, steps 7 to 11) on a partitioned Grid: its rows of
 // slots and the number of header rows. A slot is '^', '<' or the lines its anchor's blocks are written with.
-// The result holds the category of each fault found, and the Grid when there is none. A finding does not end the
-// search. The claim is the set of these categories, as for the partition (grid-partition.mjs).
+// The result holds the category of each fault found, and the Grid when there is none. The claim is the set of
+// these categories, as for the partition (grid-partition.mjs).
 
 const isMarker = slot => slot === '^' || slot === '<';
 
