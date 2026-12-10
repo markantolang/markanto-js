@@ -39,7 +39,8 @@ function listFault(list: List): List | ListItem | null {
 
 /**
  * A rule that refuses a part of a block names the part: a list item, a quote record, the first node of an
- * attribution, a row or a cell, a Grid. The fault stands where the part starts, and the block still owns it.
+ * attribution, a row or a cell, a Grid, an inline node. The fault stands where the part starts, and the block
+ * still owns it.
  */
 export interface PartProblem {
   readonly message: string;

@@ -13,10 +13,13 @@ import { DEFAULT_MAX_FRAMES, hasDocumentBlockType, hasInlineType, type Grid, typ
 import { cellLiteralProblem } from '../parser/inline/cell.ts';
 import { hasUnpairedBracket } from '../parser/inline/lexemes.ts';
 import { gridSlotCount } from '../parser/grid.ts';
+import type { PartProblem } from './domain.ts';
 
 export type ShapeResult =
   | { readonly status: 'ok'; readonly nodes: number; readonly surfaceUnits: number;
-      readonly maxGridSlots: number; readonly totalGridSlots: number; readonly inlineProblem?: string }
+      readonly maxGridSlots: number; readonly totalGridSlots: number;
+      /** For each block that has one, its first inline value without a spelling where it stands. */
+      readonly inlineProblems: ReadonlyMap<object, PartProblem> }
   | { readonly status: 'invalid'; readonly diagnostics: readonly Diagnostic[] }
   | { readonly status: 'resource'; readonly diagnostics: readonly Diagnostic[] };
 
@@ -106,7 +109,11 @@ function childFits(parent: string, field: string, child: unknown): boolean {
 }
 
 type Expect = 'node' | 'quoteBlock';
-interface Work { readonly value: unknown; readonly expect: Expect; readonly depth: number; readonly inLabel?: boolean; readonly inCell?: boolean }
+interface Work {
+  readonly value: unknown; readonly expect: Expect; readonly depth: number; readonly inLabel?: boolean; readonly inCell?: boolean;
+  /** The nearest block around the value. It holds the problems of its inline content. */
+  readonly block?: object | undefined;
+}
 
 interface ShapeWalk {
   readonly stack: Work[];
@@ -136,14 +143,14 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
   const stack: Work[] = [{ value: root, expect: 'node', depth: 0 }];
   const walk: ShapeWalk = { stack, visited: new Set(), stringUnits: 0 };
   let nodes = 0;
-  let inlineProblem: string | undefined;
+  const inlineProblems = new Map<object, PartProblem>();
   let totalGridSlots = 0;
   let maxGridSlots = 0;
   const resource = (what: string): ShapeResult => ({ status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: `validation ${what} budget exceeded` })] });
   const fail = (message: string): ShapeResult => ({ status: 'invalid', diagnostics: [diagnostic('semantic', 'error', { message })] });
 
   while (stack.length > 0) {
-    const { value, expect, depth, inLabel, inCell } = stack.pop()!;
+    const { value, expect, depth, inLabel, inCell, block } = stack.pop()!;
     nodes += 1;
     // The parser counts the document's contents, including helper records.
     if (nodes - 1 > maxNodes) return resource('node');
@@ -180,22 +187,27 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       if (key === 'type') continue;
       if (!Object.prototype.hasOwnProperty.call(schema, key)) return fail(`${type} has an unexpected property ${JSON.stringify(key)}`);
     }
+    const around = hasDocumentBlockType(value) || type === 'footnoteDefinition' ? value : block;
     for (const [name, field] of Object.entries(schema)) {
       const present = Object.prototype.hasOwnProperty.call(record, name);
       if (!present) {
         if (field.optional) continue;
         return fail(`${type} is missing required property ${JSON.stringify(name)}`);
       }
-      const error = checkField(type, name, field.kind, record[name], blockDepth, walk, inLabel === true, inCell === true);
+      const error = checkField(type, name, field.kind, record[name], blockDepth, walk, inLabel === true, inCell === true, around);
       if (error !== null) return fail(error);
     }
+    let problem: string | undefined;
     if (inLabel && (type === 'sup' || type === 'sub') && hasUnpairedBracket(record['value'] as string)) {
       const kind = type === 'sup' ? 'superscript' : 'subscript';
-      inlineProblem ??= `a ${kind} containing an unpaired bracket has no spelling in a link label or image alt`;
+      problem = `a ${kind} containing an unpaired bracket has no spelling in a link label or image alt`;
     }
     if (inCell && typeof record['value'] === 'string') {
-      inlineProblem ??= cellLiteralProblem(type, record['value']) ?? undefined;
+      problem ??= cellLiteralProblem(type, record['value']) ?? undefined;
     }
+    // A label or a cell of a document stands in a block. The stack gives back the later nodes of a block first, so
+    // the problem that is met last is the first of its block.
+    if (problem !== undefined && block !== undefined) inlineProblems.set(block, { message: problem, part: value });
     // A continuation slot has a spelling even though it has no AST node.
     if (type === 'grid') {
       const slots = Math.max(0, gridSlotCount(value as Grid));
@@ -208,10 +220,11 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
   // metadata tags, a carrier, a destination and title punctuation even with no
   // payload. Escaped text and protective code fences expand the string fields.
   const surfaceUnits = 64 * nodes + 8 * walk.stringUnits + totalGridSlots;
-  return { status: 'ok', nodes, surfaceUnits, maxGridSlots, totalGridSlots, ...(inlineProblem && { inlineProblem }) };
+  return { status: 'ok', nodes, surfaceUnits, maxGridSlots, totalGridSlots, inlineProblems };
 }
 
-function checkField(type: string, name: string, kind: FieldKind, value: unknown, depth: number, walk: ShapeWalk, inLabel: boolean, inCell: boolean): string | null {
+function checkField(type: string, name: string, kind: FieldKind, value: unknown, depth: number, walk: ShapeWalk,
+  inLabel: boolean, inCell: boolean, block: object | undefined): string | null {
   if (typeof value === 'string') walk.stringUnits += value.length;
   const where = `${type}.${name}`;
   if (Array.isArray(value) && seenBefore(value, walk.visited)) return `${where} repeats an array`;
@@ -238,7 +251,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return `${where} must be an object`;
       if (inherits(value)) return `${where} must be a plain object`;
       if (!childFits(type, name, value)) return `invalid node in ${where}`;
-      walk.stack.push({ value, expect: 'node', depth });
+      walk.stack.push({ value, expect: 'node', depth, block });
       return null;
     case 'nodeArray': {
       // The content of a wrapper is a sequence of its own (§10.5.1): no bracket of a label around it is open there. A
@@ -251,7 +264,7 @@ function checkField(type: string, name: string, kind: FieldKind, value: unknown,
         // childFits reads the entry's type, so the entry must be plain data first.
         if (entry !== null && typeof entry === 'object' && inherits(entry)) return `${where} entries must be plain`;
         if (!childFits(type, name, entry)) return `invalid node in ${where}`;
-        walk.stack.push({ value: entry, expect: 'node', depth, inLabel: label, inCell: inCell || type === 'tableCell' });
+        walk.stack.push({ value: entry, expect: 'node', depth, inLabel: label, inCell: inCell || type === 'tableCell', block });
       }
       return null;
     }

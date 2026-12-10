@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Container, Document, DocumentBlock, Grid, GridCell, List, ListItem, Paragraph, QuoteRegion, Table, TableRow } from '../../src/ast.ts';
+import type { Container, Document, DocumentBlock, Grid, GridCell, Inline, List, ListItem, Paragraph, QuoteRegion, Table, TableRow } from '../../src/ast.ts';
 import { runAdopt, runFormat } from '../../src/cli.ts';
 import * as api from '../../src/index.ts';
 import { checkCanonical, parse, validate } from '../../src/index.ts';
@@ -524,15 +524,19 @@ function splitList(container: Container): GridCell {
   return cell;
 }
 
+/** `line:column message` of each diagnostic of the source-backed check, for the tree of `source` after `change`. */
+function toldAfter(source: string, change: (document: Document) => void): string[] {
+  const read = parse(source);
+  assert.equal(read.status, 'ok', source);
+  change(read.document);
+  return checkParsedSpelling(source, read.document, read.annotations).diagnostics
+    .map(({ message, range }) => `${range?.start.line}:${range?.start.column} ${message}`);
+}
+
 test('the fault of a part stands where the part starts, and its error where the owner starts', () => {
   const language = 'invalid code language';
-  const told = (source: string, change: (blocks: DocumentBlock[]) => void): string[] => {
-    const read = parse(source);
-    assert.equal(read.status, 'ok', source);
-    change(read.document.children);
-    return checkParsedSpelling(source, read.document, read.annotations).diagnostics
-      .map(({ message, range }) => `${range?.start.line}:${range?.start.column} ${message}`);
-  };
+  const told = (source: string, change: (blocks: DocumentBlock[]) => void): string[] =>
+    toldAfter(source, document => change(document.children));
   // No parsed list has an item that a rule refuses, so the second item gets a number here. The code block of the
   // first item stands before it, and the list owns both faults.
   assert.deepEqual(told(`- a\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n- b\n`, ([list]) => { (list as List).items[1]!.value = 2; }),
@@ -548,6 +552,43 @@ test('the fault of a part stands where the part starts, and its error where the 
       Object.assign(((container as Container).children[0] as Grid).rows[0]!.cells[1]!, change);
     }), [`2:1 ${language}`, '1:1 invalid grid geometry or placement'], JSON.stringify(change));
   }
+});
+
+test('an inline problem of one block hides no error of another block', () => {
+  const noSpelling = (kind: string): string => `a ${kind} containing an unpaired bracket has no spelling in a link label or image alt`;
+  const sub: Inline = { type: 'sub', value: '[' };
+  const sup: Inline = { type: 'sup', value: ']' };
+  const video = (...label: Inline[]): DocumentBlock => ({ type: 'videoBlock', src: 'https://example.com/a', label });
+  const fence: DocumentBlock = { type: 'codeBlock', value: 'a', lang: 'x`y' };
+  const errors = (...children: DocumentBlock[]): (string | undefined)[] => {
+    const tree: Document = { type: 'document', children, footnotes: [] };
+    const told = validate(tree).diagnostics.map(entry => entry.message);
+    assert.deepEqual(api.format(tree).diagnostics.map(entry => entry.message), told);
+    return told;
+  };
+  // Each block gives its error when it stands alone, and both give theirs in the order of the rule walk.
+  assert.deepEqual(errors(video(sub)), [noSpelling('subscript')]);
+  assert.deepEqual(errors(video(sup)), [noSpelling('superscript')]);
+  assert.deepEqual(errors(video({ ...sub }), video({ ...sup })), [noSpelling('subscript'), noSpelling('superscript')]);
+  assert.deepEqual(errors(video({ ...sup }), video({ ...sub })), [noSpelling('superscript'), noSpelling('subscript')]);
+  // The problem of another rule stands beside it, before it or after it.
+  assert.deepEqual(errors({ ...fence }, video({ ...sub })), ['invalid code language', noSpelling('subscript')]);
+  assert.deepEqual(errors(video({ ...sub }), { ...fence }), [noSpelling('subscript'), 'invalid code language']);
+  // One block gives one error: its first inline problem, which comes before a problem that another rule finds.
+  assert.deepEqual(errors(video({ ...sub }, { type: 'text', value: ' ' }, { ...sup })), [noSpelling('subscript')]);
+  assert.deepEqual(errors({ ...video({ ...sup }, { ...sub }), attrs: {} } as DocumentBlock), [noSpelling('superscript')]);
+
+  // With a source the errors stand in its order, each at its owner. The rules meet the footnote definition first,
+  // and it stands last. No parsed label holds such a value, so both labels get theirs here.
+  const source = '- a\n\n  <m video>[b](https://example.com/b)</m>\n\nc[^n]\n\n[^n]: [d](u)\n';
+  assert.deepEqual(toldAfter(source, ({ children, footnotes }) => {
+    Object.assign((children[0] as List).items[0]!.children[1]!, { label: [{ ...sub }] });
+    Object.assign(footnotes[0]!.children[0]!, { children: [{ ...sup }] });
+  }), [`1:1 ${noSpelling('subscript')}`, `7:1 ${noSpelling('superscript')}`]);
+  // The fault stands where the inline value stands: in an attribution, after the code block of the region.
+  assert.deepEqual(toldAfter(`> ${FENCE[0]}\n> ${FENCE[1]}\n-- [d](u)\n`, ({ children }) => {
+    Object.assign((children[0] as QuoteRegion).attribution![0]!, { children: [{ ...sup }] });
+  }), ['1:1 invalid code language', `1:1 ${noSpelling('superscript')}`]);
 });
 
 /**

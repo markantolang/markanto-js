@@ -3,7 +3,7 @@ import type {
 } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
 import type { ContainerContext as Placement } from '../parser/blocks.ts';
-import { blockProblem, joinedLists } from './domain.ts';
+import { blockProblem, joinedLists, type PartProblem } from './domain.ts';
 import { inlinePlanner } from '../formatter/inline.ts';
 import { isIdentifier } from '../parser/block-id.ts';
 import { collectFootnoteReferences, canonicalFootnoteOrder } from '../parser/footnotes.ts';
@@ -44,10 +44,12 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
     let prefixes = 0;
     for (const block of document.children) prefixes += prefixUnits(block, limit - prefixes);
     const work = new InlineWork(inlineWorkLimit(shape.surfaceUnits + prefixes));
-    if (shape.inlineProblem) {
+    if (shape.inlineProblems.size > 0) {
+      // A block with an inline problem has no spelling, so no candidate is written. Every block gives its first
+      // problem, as for a spelling that failed.
       const diagnostics: Diagnostic[] = [];
       documentRelations(document, options, work, diagnostics, true);
-      diagnostics.push(diagnostic('semantic', 'error', { message: shape.inlineProblem }));
+      for (const refusal of domainDiagnostics(document, work, sourced?.faults, shape.inlineProblems)) diagnostics.push(refusal);
       return { status: 'invalid', diagnostics };
     }
     const spelling = spell(document, work, budget, sourced?.source);
@@ -163,10 +165,12 @@ function documentRelations(document: Document, options: ValidationOptions, work:
 }
 
 /**
- * The values that the domain rules refuse: the first problem of each block. Each refusal names its node in
- * `faults`: the block, the part of it that the rule refuses, or the document for its boundaries.
+ * The values that the domain rules refuse: the first problem of each block, which is its inline problem when the
+ * shape check found one. Each refusal names its node in `faults`: the block, the part of it that the rule refuses,
+ * or the document for its boundaries.
  */
-export function domainDiagnostics(document: Document, work: InlineWork, faults = new Map<Diagnostic, object>()): Diagnostic[] {
+export function domainDiagnostics(document: Document, work: InlineWork, faults = new Map<Diagnostic, object>(),
+  inlineProblems: ReadonlyMap<object, PartProblem> = new Map()): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const refuse = (message: string, node: object): void => {
     const refusal = diagnostic('semantic', 'error', { message });
@@ -179,7 +183,7 @@ export function domainDiagnostics(document: Document, work: InlineWork, faults =
   }
   const plan = inlinePlanner(work);
   walkPlacedBlocks(document, (block, placement) => {
-    const problem = blockProblem(block, placement, plan, work);
+    const problem = inlineProblems.get(block) ?? blockProblem(block, placement, plan, work);
     if (typeof problem === 'string') refuse(problem, block);
     else if (problem !== null) refuse(problem.message, problem.part);
   });
