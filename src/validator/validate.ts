@@ -12,7 +12,7 @@ import type { CanonicalFormatResult, ValidationOptions, ValidationResult } from 
 import { InlineWork, inlineWorkLimit } from '../parser/inline/work.ts';
 import { checkShape } from './shape.ts';
 import { writeDocument, writerAt, type WritingRecord } from '../formatter/write.ts';
-import { attempt, prefixLimit, totalMatrixLimit, matrixSlotLimit, checkMatrixSlots, resourceFailure } from '../shared/resource.ts';
+import { prefixLimit, totalMatrixLimit, matrixSlotLimit, checkMatrixSlots, resourceFailure } from '../shared/resource.ts';
 import { prefixUnits } from '../shared/line-prefixes.ts';
 import { parse } from '../parser/parse.ts';
 import { semanticDocumentEquals } from '../semantic-equality.ts';
@@ -26,12 +26,12 @@ export function validate(document: Document, options: ValidationOptions = {}): V
 /**
  * What a caller that knows where the nodes of the tree stand in a source gives the check. `faults` takes, for each
  * semantic error of a failed spelling, the node of the tree that holds the fault: the step that finds a fault names
- * the node it has in hand. `source` is the source that was parsed into this very tree: written bytes identical to it
- * witness the reading, which spares the second one.
+ * the node it has in hand. `source` is the source that was parsed into this very tree, if there is one: written
+ * bytes identical to it witness the reading, which spares the second one.
  */
 export interface SourcedTree {
   readonly faults: Map<Diagnostic, object>;
-  readonly source?: string;
+  readonly source: string | undefined;
 }
 
 /** Bound the tree, write it, and compare the normal reading. Relations add advisories and profile errors; domain
@@ -65,9 +65,7 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
       // relation explains the failure: the rules and the writer then disagree about this tree, and no fault is
       // reported twice.
       if (!related && refusals.length === 0) {
-        // The verdict stands here. The node of the failure only says where this error starts, so a host that
-        // refuses the search for it leaves the error without a node.
-        const node = sourced && attempt(() => failedAt(document, spelling));
+        const node = sourced && failedAt(document, spelling);
         for (const entry of spelling.diagnostics) {
           diagnostics.push(entry);
           if (node) sourced.faults.set(entry, node);

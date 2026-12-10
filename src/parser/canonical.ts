@@ -2,9 +2,9 @@ import type { Document, ResourceBudget } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
 import { checkSpelling } from '../validator/validate.ts';
 import { placesOf } from '../validator/owners.ts';
-import { attempt } from '../shared/resource.ts';
+import { resourceFailure } from '../shared/resource.ts';
 import { InlineWork } from './inline/work.ts';
-import type { CanonicalCheckResult, CanonicalFormatResult, SourceAnnotations } from '../parser-contract.ts';
+import type { CanonicalCheckResult, CanonicalFormatResult, SourceAnnotations, ValidationOptions } from '../parser-contract.ts';
 import { isCanonicalTransport, normalizeTransport, type TransportReport } from '../source/index.ts';
 
 /** Shared canonicality verdict for an already normally parsed document, with the annotations of that reading. */
@@ -23,9 +23,7 @@ export function checkParsedCanonical(source: string, document: Document, annotat
  */
 export function checkParsedSpelling(source: string, document: Document, annotations: SourceAnnotations,
   budget?: ResourceBudget): CanonicalFormatResult {
-  const faults = new Map<Diagnostic, object>();
-  const checked = checkSpelling(document, budget === undefined ? {} : { resourceBudget: budget }, { source, faults });
-  return atSource(checked, faults, document, document, annotations);
+  return checkAtSource(document, document, annotations, budget === undefined ? {} : { resourceBudget: budget }, source);
 }
 
 /**
@@ -33,25 +31,20 @@ export function checkParsedSpelling(source: string, document: Document, annotati
  * node of the copy stands where the node at the same place of the parsed tree stands.
  */
 export function checkAdoptedSpelling(adopted: Document, parsed: Document, annotations: SourceAnnotations): CanonicalFormatResult {
-  const faults = new Map<Diagnostic, object>();
-  const checked = checkSpelling(adopted, {}, { faults });
-  return atSource(checked, faults, adopted, parsed, annotations);
+  return checkAtSource(adopted, parsed, annotations, {}, undefined);
 }
 
-/**
- * The verdict of `checked`, with a start for each error. The verdict stands before this function runs. A host that
- * refuses the search for the owners leaves every error at the document, and one that refuses even that leaves the
- * errors as the check made them: neither changes the verdict.
- */
-function atSource(checked: CanonicalFormatResult, faults: ReadonlyMap<Diagnostic, object>, tree: Document,
-  parsed: Document, annotations: SourceAnnotations): CanonicalFormatResult {
-  if (checked.status !== 'invalid') return checked;
-  // With no fault named, every error starts at the document.
-  const unnamed = new Map<Diagnostic, object>();
-  const diagnostics = attempt(() => atOwners(checked.diagnostics, faults, tree, parsed, annotations))
-    ?? attempt(() => atOwners(checked.diagnostics, unnamed, tree, parsed, annotations))
-    ?? checked.diagnostics;
-  return { status: 'invalid', diagnostics };
+/** A refusal of the host anywhere in the check is a resource result, also while the starts of its errors are found. */
+function checkAtSource(tree: Document, parsed: Document, annotations: SourceAnnotations, options: ValidationOptions,
+  source: string | undefined): CanonicalFormatResult {
+  try {
+    const faults = new Map<Diagnostic, object>();
+    const checked = checkSpelling(tree, options, { faults, source });
+    if (checked.status !== 'invalid') return checked;
+    return { status: 'invalid', diagnostics: atOwners(checked.diagnostics, faults, tree, parsed, annotations) };
+  } catch (error) {
+    return resourceFailure(error);
+  }
 }
 
 /**
@@ -60,7 +53,8 @@ function atSource(checked: CanonicalFormatResult, faults: ReadonlyMap<Diagnostic
  */
 function atOwners(diagnostics: readonly Diagnostic[], faults: ReadonlyMap<Diagnostic, object>, tree: Document,
   parsed: Document, annotations: SourceAnnotations): Diagnostic[] {
-  // These steps cannot change the verdict, so they count on a counter of their own, without a limit.
+  // The verdict stands before this search. Its steps count on a counter of their own, without a limit: no budget
+  // turns the verdict into a resource result here.
   const work = new InlineWork(Infinity);
   const places = placesOf(new Set(faults.values()), tree, parsed, node => annotations.has(node), () => work.step());
   const whole = annotations.forNode(parsed)?.range;

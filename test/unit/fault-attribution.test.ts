@@ -14,13 +14,12 @@ import type { Container, Document, DocumentBlock, Grid, GridCell, List, ListItem
 import { runAdopt, runFormat } from '../../src/cli.ts';
 import * as api from '../../src/index.ts';
 import { checkCanonical, parse, validate } from '../../src/index.ts';
-import type { Diagnostic, SourceAnnotations } from '../../src/index.ts';
+import type { Diagnostic } from '../../src/index.ts';
 import { checkParsedSpelling } from '../../src/parser/canonical.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { PART_FIELDS } from '../../src/shared/tree-pairs.ts';
 import { domainDiagnostics } from '../../src/validator/validate.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
-import { withRefusedFinding } from '../helpers/finding-seam.ts';
 import { assertParseGrowth, measuredReading } from '../helpers/inline-scaling.ts';
 import { paragraphText, withWritingFaults, type WritingFault } from '../helpers/writer-seam.ts';
 
@@ -582,66 +581,6 @@ test('the check writes a document once, and each step names its node from that w
   withWritingFaults(once({ written: 'x[^seam]' }), () => assertFive('p\n\nq\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]));
 });
 
-test('a host that refuses a step of the search for a start changes no verdict', () => {
-  const language = 'invalid code language';
-  for (const [source, errors] of [
-    ['p\n\n' + FENCE_SOURCE, [`3:1 ${language}`]],
-    ['p\n\n' + FENCE_SOURCE + '\n' + FENCE_SOURCE, [`3:1 ${language}`, `6:1 ${language}`]],
-    ['p\n\nrefused\n', [`3:1 ${SEAM_MESSAGES.refused}`]],
-    ['p\n\nrefused\n\n' + FENCE_SOURCE, [`5:1 ${language}`]],
-    ['p\n\nunreadable\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]],
-    ['p\n\n- a\n- another\n', [`3:1 ${SEAM_MESSAGES.another}`]],
-  ] as const) {
-    const run = () => withWritingFaults(seamFault, () => ({
-      told: fiveOperations(source),
-      statuses: [parse(source, { strict: true }).status, parse(source, { readBack: true }).status, checkCanonical(source).status],
-      recovered: parse(source, { readBack: true, errorRecovery: true }),
-    }));
-    withWritingFaults(seamFault, () => assertFive(source, errors));
-    /** The start and the message of an error that an operation told. */
-    const split = (error: string): [start: string, message: string] =>
-      [error.slice(0, error.indexOf(' ')), error.slice(error.indexOf(' ') + 1).replace(NO_FORM, '')];
-    const known = errors.map(split);
-
-    let refusals = 0;
-    for (let refused = 1; ; refused += 1) {
-      // No error is thrown: each operation returns.
-      const { result, steps } = withRefusedFinding(refused, run);
-      if (steps < refused) break;
-      refusals += 1;
-      const name = `step ${refused} of ${JSON.stringify(source)}`;
-      assert.deepEqual(result.statuses, ['invalid', 'invalid', 'invalid'], name);
-      assert.ok(result.recovered.status === 'invalid' && result.recovered.recovery, name);
-      for (const [operation, told] of Object.entries(result.told)) {
-        // The same errors, of which `readBack` names one. Each starts where its owner starts, or at the document
-        // when the host refused the search.
-        const found = told.map(split);
-        if (operation === 'readBack') assert.equal(found.length, 1, `${operation}, ${name}`);
-        else assert.deepEqual(found.map(([, message]) => message).sort(), known.map(([, message]) => message).sort(), `${operation}, ${name}`);
-        for (const [start, message] of found) {
-          assert.ok(known.some(([own, text]) => text === message && (start === own || start === '1:1')), `${operation}, ${name}: ${start} ${message}`);
-        }
-      }
-    }
-    assert.ok(refusals > 0, `the search for a start of ${JSON.stringify(source)} takes steps`);
-  }
-});
-
-test('a host that refuses every range leaves the errors of the verdict as the check made them', () => {
-  const source = 'p\n\n' + FENCE_SOURCE;
-  const read = parse(source);
-  assert.equal(read.status, 'ok');
-  const refuse = (): never => { throw new RangeError('the host refuses this range'); };
-  // Without the lookup that finds the owners, each error starts at the document.
-  const noOwners: SourceAnnotations = { offsetUnit: read.annotations.offsetUnit, has: refuse, forNode: node => read.annotations.forNode(node) };
-  assert.deepEqual(reported(checkParsedSpelling(source, read.document, noOwners).diagnostics), semanticErrors([DOCUMENT_START]));
-  // Without any range, no error has a start, and the verdict stands.
-  const noRanges: SourceAnnotations = { offsetUnit: read.annotations.offsetUnit, has: refuse, forNode: refuse };
-  const checked = checkParsedSpelling(source, read.document, noRanges);
-  assert.deepEqual([checked.status, checked.diagnostics.map(entry => [entry.category, entry.message, entry.range])],
-    ['invalid', [['semantic', 'invalid code language', undefined]]]);
-});
-
 test('the first difference follows the source, whatever the order of the properties of a node', () => {
   // The seam writes the paragraph of the header and that of the row as another text: the header comes first.
   const source = 'p\n\n:::\nhead\n::\nbody\n:::\n';
@@ -681,6 +620,43 @@ test('every field that holds the parts of a node has its place in the source ord
     }
   }
   assert.deepEqual([...unplaced], []);
+});
+
+/**
+ * The search for a start counts its work on a counter without a limit, and no other step of a check has one. While
+ * `run` executes, `onSteps` sees each count of such a counter.
+ */
+function watchingSearch<T>(onSteps: (count: number) => void, run: () => T): T {
+  const step = InlineWork.prototype.step;
+  InlineWork.prototype.step = function (this: InlineWork, count = 1): void {
+    if (this.limit === Infinity) onSteps(count);
+    step.call(this, count);
+  };
+  try {
+    return run();
+  } finally {
+    InlineWork.prototype.step = step;
+  }
+}
+
+test('a host that refuses during the search for a start gives a resource result in every operation', () => {
+  const source = 'p\n\n' + FENCE_SOURCE;
+  assertFive(source, ['3:1 invalid code language']);
+  const refuse = (): never => { throw new RangeError('the host refuses this step'); };
+  // Nothing is thrown: each operation returns.
+  const refused = watchingSearch(refuse, () => ({
+    'strict mode': parse(source, { strict: true }).status,
+    readBack: parse(source, { readBack: true }).status,
+    'readBack with recovery': parse(source, { readBack: true, errorRecovery: true }).status,
+    checkCanonical: checkCanonical(source).status,
+    'markanto format': runFormat(source),
+    'markanto adopt': runAdopt(source),
+  }));
+  const printed = { output: 'error[resource]: the host refuses this step', exitCode: 1 };
+  assert.deepEqual(refused, {
+    'strict mode': 'resource', readBack: 'resource', 'readBack with recovery': 'resource', checkCanonical: 'resource',
+    'markanto format': printed, 'markanto adopt': printed,
+  });
 });
 
 test('the check does linear work when many footnote definitions hold a fault each', { timeout: 120_000 }, () => {
