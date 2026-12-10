@@ -653,14 +653,14 @@ test('the search for a start counts each entry that it inspects, and the pass th
 
 test('the search for a start counts each pass of its ordering', () => {
   // `n` fences without a spelling stand at starts that need two bytes, so the ordering takes two passes over the
-  // errors. The search for the owners takes one step for each block.
+  // errors. Each pass counts its entries and its 256 buckets at once. The other counts are the single steps of the
+  // owner search and the pass that builds the index of the source.
   const n = 512;
   const source = (FENCE_SOURCE + '\n').repeat(n);
   assert.ok(source.length > 256 && source.length <= 65_536);
-  let steps = 0;
-  const checked = watchingSearch((count) => { steps += count; }, () => checkCanonical(source));
-  assert.deepEqual(starts(checked.diagnostics), Array.from({ length: n }, (_, index) => `semantic error ${3 * index + 1}:1`));
-  assert.ok(steps >= 3 * n, `${steps} steps for ${n} errors`);
+  const { counts, told } = searchCounts(source);
+  assert.deepEqual(told, Array.from({ length: n }, (_, index) => `semantic error ${3 * index + 1}:1`));
+  assert.deepEqual(counts.filter(count => count !== 1 && count !== source.length + 1), [n + 256, n + 256]);
 });
 
 test('the check does linear work when many footnote definitions hold a fault each', { timeout: 120_000 }, () => {
