@@ -17,7 +17,6 @@ import { prefixUnits } from '../shared/line-prefixes.ts';
 import { parse } from '../parser/parse.ts';
 import { semanticDocumentEquals } from '../semantic-equality.ts';
 import { firstDifference } from '../shared/tree-pairs.ts';
-import { placesOf } from './owners.ts';
 
 export function validate(document: Document, options: ValidationOptions = {}): ValidationResult {
   const { status, diagnostics } = checkSpelling(document, options);
@@ -36,7 +35,7 @@ export interface SourcedTree {
 }
 
 /** Bound the tree, write it, and compare the normal reading. Relations add advisories and profile errors; domain
- * rules explain failed spellings. */
+ * rules explain failed spellings. The error of a failed spelling itself stands only when neither explains it. */
 export function checkSpelling(document: Document, options: ValidationOptions, sourced?: SourcedTree): CanonicalFormatResult {
   try {
     const budget = options.resourceBudget;
@@ -60,15 +59,18 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
     const diagnostics: Diagnostic[] = [];
     const related = documentRelations(document, options, work, diagnostics, spelling.status === 'invalid');
     if (spelling.status === 'invalid') {
-      const faults = sourced?.faults ?? new Map<Diagnostic, object>();
-      for (const reason of domainDiagnostics(document, work, faults)) diagnostics.push(reason);
-      // The verdict stands here. Where the spelling failed only says whether one of these reasons is its error
-      // already, so a host that refuses the search leaves the error of the failed spelling beside them.
-      const failure = related ? 'explained' : attempt(() => unexplainedFailure(document, spelling, new Set(faults.values())));
-      if (failure !== 'explained') {
+      const refusals = domainDiagnostics(document, work, sourced?.faults);
+      for (const refusal of refusals) diagnostics.push(refusal);
+      // The error of the failed spelling is a safety net. It stands only when no rule gives an error and no
+      // relation explains the failure: the rules and the writer then disagree about this tree, and no fault is
+      // reported twice.
+      if (!related && refusals.length === 0) {
+        // The verdict stands here. The node of the failure only says where this error starts, so a host that
+        // refuses the search for it leaves the error without a node.
+        const node = sourced && attempt(() => failedAt(document, spelling));
         for (const entry of spelling.diagnostics) {
           diagnostics.push(entry);
-          if (failure !== undefined) faults.set(entry, failure);
+          if (node) sourced.faults.set(entry, node);
         }
       }
       return { status: 'invalid', diagnostics };
@@ -118,43 +120,22 @@ function spell(document: Document, work: InlineWork, budget: ResourceBudget | un
 }
 
 /**
- * The node that holds the fault of a failed spelling, or `'explained'` when a rule has named that node or a node
- * inside it: the rule's error is then the error of this fault. Undefined when the step that failed names no node.
- *
- * The steps of this search cannot change the verdict, so they count on a counter of their own, without a limit.
+ * The node at which a step failed, or undefined when the step names none. The writer gives up at a block. The
+ * reading of the candidate fails at a line, which a block wrote. The comparison finds its first difference in a
+ * block.
  */
-function unexplainedFailure(document: Document, failed: FailedSpelling, named: ReadonlySet<object>): object | 'explained' | undefined {
-  const work = new InlineWork(Infinity);
-  const count = (): void => work.step();
-  const node = failedAt(document, failed, count);
-  if (node === undefined) return undefined;
-  const pending: object[] = [node];
-  while (pending.length > 0) {
-    const part = pending.pop()!;
-    if (named.has(part)) return 'explained';
-    count();
-    for (const value of Object.values(part)) if (value !== null && typeof value === 'object') pending.push(value);
-  }
-  return node;
-}
-
-/**
- * Where each step fails. The writer gives up at a block. The comparison finds its first difference in a block. The
- * reading of the candidate fails in a block of the candidate, and its error starts where the owner of that block
- * starts (§7.9): the node that wrote this line stands in the same owner of the tree, and the fault lies somewhere
- * in that owner.
- */
-function failedAt(document: Document, failed: FailedSpelling, count: () => void): object | undefined {
+function failedAt(document: Document, failed: FailedSpelling): object | undefined {
   switch (failed.step) {
     case 'write': return failed.refusedAt;
-    case 'compare': return firstDifference(document, failed.read, isBlock, count) ?? undefined;
     case 'read': {
       const place = failed.error?.range?.start.offset;
-      if (place === undefined) return undefined;
       // No node wrote the end of the output. It belongs to the document, as the lines between its blocks do.
-      const writer = writerAt(failed.record, place) ?? document;
-      // The tree stands for itself here, and the owner needs no range.
-      return placesOf(new Set([writer]), document, document, () => false, count).get(writer)?.owner;
+      return place === undefined ? undefined : writerAt(failed.record, place) ?? document;
+    }
+    case 'compare': {
+      // This search cannot change the verdict, so it counts on a counter of its own, without a limit.
+      const work = new InlineWork(Infinity);
+      return firstDifference(document, failed.read, isBlock, () => work.step()) ?? undefined;
     }
   }
 }

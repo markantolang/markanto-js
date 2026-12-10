@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Container, DocumentBlock, Grid } from '../../src/ast.ts';
+import type { Container, Document, DocumentBlock, Grid, List, Paragraph } from '../../src/ast.ts';
 import { runAdopt, runFormat } from '../../src/cli.ts';
 import * as api from '../../src/index.ts';
 import { checkCanonical, parse, validate } from '../../src/index.ts';
@@ -284,10 +284,8 @@ for (const dressing of DRESSINGS) {
       check(`${kind} twice`, [intro, seam, definition, later], [1], mark);
       check(`${kind} before the definition`, [intro, seam, definition, END], [1], mark);
       check(`${kind} after the definition`, [intro, definition, later], [2], mark);
-      // The rule of the fence names the fence. It explains no failure of another block: the refusal that the writer
-      // meets first stands beside it. The other three need a candidate, and the writer gives up at the fence
-      // before there is one, as it does when the fence comes first.
-      check(`${kind} before a fence`, [intro, seam, definition, fence], kind === 'refused' ? [1, 3] : [3]);
+      // A rule gives an error for the fence, so the error of the failed spelling does not stand beside it.
+      check(`${kind} before a fence`, [intro, seam, definition, fence], [3]);
       check(`${kind} after a fence`, [intro, fence, definition, later], [1]);
     }
   });
@@ -443,42 +441,44 @@ test('errors that share an owner come in the order of their faults', () => {
   for (const around of [inList, inQuote]) {
     // A rule names each block. The list or the quote region owns both, so both errors start there.
     assertFive(around(COLLISION), ['1:1 invalid inline sequence', '1:1 invalid code language']);
-    // The check meets the failed spelling after the faults of the rules. Its block stands before the fence.
-    withWritingFaults(seamFault, () => assertFive(around('refused'), ['1:1 cannot format document', '1:1 invalid code language']));
   }
 });
 
-test('a rule explains a failed spelling only where it names the same fault', () => {
+test('the error of a failed spelling stands only when no rule gives an error', () => {
+  const language = 'invalid code language';
   withWritingFaults(seamFault, () => {
-    // The writer gives up at the paragraph, and the rule names the fence: two faults, two errors.
-    assertFive('refused\n\n' + FENCE_SOURCE, ['1:1 cannot format document', '3:1 invalid code language']);
-    // Here it gives up at the fence, which the rule names: one fault. The writer never reaches the paragraph.
-    assertFive(FENCE_SOURCE + '\nrefused\n', ['1:1 invalid code language']);
+    // No rule refuses a value: the failure of each step gives its error, at the owner of its block.
+    for (const [kind, message] of Object.entries(SEAM_MESSAGES)) assertFive(`p\n\n${kind}\n`, [`3:1 ${message}`]);
+    // A rule refuses the fence. Its error is the only one, whether the writer gave up before the fence or at it.
+    assertFive('refused\n\n' + FENCE_SOURCE, [`3:1 ${language}`]);
+    assertFive(FENCE_SOURCE + '\nrefused\n', [`1:1 ${language}`]);
   });
-
   // A candidate is read only when the writer gives up nowhere, so the seam writes the fence as a paragraph here.
-  // The rule still names the fence for its language.
+  // The rule still refuses its language, and neither the failed reading nor the other tree adds an error.
   const fenceWritten = (block: DocumentBlock): WritingFault | undefined => block.type === 'codeBlock' ? { written: 'fence' } : seamFault(block);
   withWritingFaults(fenceWritten, () => {
-    for (const [kind, message] of Object.entries(SEAM_MESSAGES)) {
-      assertFive(`${kind}\n\n` + FENCE_SOURCE, [`1:1 ${message}`, '3:1 invalid code language']);
+    for (const kind of Object.keys(SEAM_MESSAGES)) {
+      assertFive(`${kind}\n\n` + FENCE_SOURCE, [`3:1 ${language}`]);
+      assertFive(FENCE_SOURCE + `\n${kind}\n`, [`1:1 ${language}`]);
     }
-    assertFive(FENCE_SOURCE + '\nrefused\n', ['1:1 invalid code language', `4:1 ${SEAM_MESSAGES.refused}`]);
-    assertFive(FENCE_SOURCE + '\nunreadable\n', ['1:1 invalid code language', `4:1 ${SEAM_MESSAGES.unreadable}`]);
-    // The first difference of this candidate is the fence itself, which the rule names.
-    assertFive(FENCE_SOURCE + '\nanother\n', ['1:1 invalid code language']);
   });
 
-  // A rule that names a block inside the node of the failure explains it too. The candidate of this tree reads as
-  // another quote region, and the rule names the code block in the region.
-  const told = (block: DocumentBlock): (string | undefined)[] =>
-    validate({ type: 'document', children: [block], footnotes: [] }).diagnostics.map(entry => entry.message);
-  assert.deepEqual(told({ type: 'quoteRegion', children: [{ level: 1, block: { type: 'codeBlock', value: 'a\n> b' } }] }),
-    ['literal line begins with a quote marker']);
-  // The candidate of this tree does not parse. Its error starts where the quote region starts, on a line that the
-  // paragraph wrote: the failure names the region that owns the paragraph, which the rule names too.
-  const paragraph: DocumentBlock = { type: 'paragraph', children: [{ type: 'text', value: 'a' }] };
-  assert.deepEqual(told({ type: 'quoteRegion', children: [{ level: 2, block: paragraph }] }), ['invalid quote region']);
+  // Trees that no parser makes. In each, the step that fails does so at another block than the one a rule names.
+  const paragraph = (value: string): Paragraph => ({ type: 'paragraph', children: [{ type: 'text', value }] });
+  const list = (first: Paragraph): List => ({ type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [first] }] });
+  const errors = (tree: Document): (string | undefined)[] =>
+    validate(tree).diagnostics.filter(entry => entry.severity === 'error').map(entry => entry.message);
+  // The two lists would join, and the definition is written as a paragraph: the candidate has as many blocks as
+  // the tree, and its first difference lies in the first list.
+  assert.deepEqual(errors({ type: 'document', children: [list(paragraph('a')), list(paragraph('b'))],
+    footnotes: [{ type: 'footnoteDefinition', identifier: '', children: [{ type: 'text', value: 'd' }] }] }),
+  ['unrepresentable document boundary', 'invalid footnote definition']);
+  // The rule refuses the item for its task label, and the writer gives up at the paragraph of the item.
+  const label: Paragraph = { type: 'paragraph', children: [{ type: 'link', href: 'u', children: [{ type: 'text', value: 'x' }] }] };
+  assert.deepEqual(errors({ type: 'document', children: [list(label)], footnotes: [] }), ['invalid list item, number or boundary']);
+  // A relation of the document explains a failed spelling too: the candidate of this tree does not parse.
+  const reference: Paragraph = { type: 'paragraph', children: [{ type: 'text', value: 'a' }, { type: 'footnoteReference', identifier: 'n' }] };
+  assert.deepEqual(errors({ type: 'document', children: [reference], footnotes: [] }), ['footnote reference [^n] has no definition']);
 });
 
 test('the check writes a document once, and each step names its node from that writing', () => {
@@ -501,7 +501,7 @@ test('a host that refuses a step of the search for a start changes no verdict', 
   for (const [source, errors] of [
     ['p\n\n' + FENCE_SOURCE, [`3:1 ${language}`]],
     ['p\n\n' + FENCE_SOURCE + '\n' + FENCE_SOURCE, [`3:1 ${language}`, `6:1 ${language}`]],
-    ['p\n\nrefused\n\n' + FENCE_SOURCE, [`3:1 ${SEAM_MESSAGES.refused}`, `5:1 ${language}`]],
+    ['p\n\nrefused\n', [`3:1 ${SEAM_MESSAGES.refused}`]],
     ['p\n\nunreadable\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]],
     ['p\n\n- a\n- another\n', [`3:1 ${SEAM_MESSAGES.another}`]],
   ] as const) {
