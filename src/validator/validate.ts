@@ -83,7 +83,7 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
 }
 
 /** A candidate that is no spelling of the tree, with what the step that found this out still holds. */
-type FailedSpelling = Extract<CanonicalFormatResult, { status: 'invalid' }> & (
+export type FailedSpelling = Extract<CanonicalFormatResult, { status: 'invalid' }> & (
   /** The node at which the writer gave up. */
   | { readonly step: 'write'; readonly refusedAt: object | undefined }
   /** The record of the writing, and the first error of the candidate's reading. */
@@ -95,7 +95,7 @@ type FailedSpelling = Extract<CanonicalFormatResult, { status: 'invalid' }> & (
  * Write a candidate and read it, unless its bytes are the source that was parsed into the tree. The one writing
  * keeps the record of its lines: a failed spelling is never written again to ask where it failed.
  */
-function spell(document: Document, work: InlineWork, budget: ResourceBudget | undefined,
+export function spell(document: Document, work: InlineWork, budget: ResourceBudget | undefined,
   parsedSource: string | undefined): Extract<CanonicalFormatResult, { status: 'ok' | 'resource' }> | FailedSpelling {
   const record: WritingRecord = { chunks: [], writers: [] };
   const written = writeDocument(document, work, budget, record);

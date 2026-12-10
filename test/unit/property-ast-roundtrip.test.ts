@@ -5,7 +5,7 @@ import type { Document, DocumentBlock } from '../../src/ast.ts';
 import { format, parse, validate } from '../../src/index.ts';
 import { writeDocument } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
-import { domainDiagnostics } from '../../src/validator/validate.ts';
+import { domainDiagnostics, spell } from '../../src/validator/validate.ts';
 import { generateAst, mulberry32 } from '../helpers/generate-ast.ts';
 import { hostileTree } from '../helpers/hostile-tree.ts';
 import { writtenClosureFault } from '../helpers/block-closure.ts';
@@ -34,10 +34,11 @@ function checkClosure(tree: Document, expectValid: boolean, formatted: ReturnTyp
       if (formatted.status !== 'ok') return 'rejected a tree that reads back';
     }
   }
-  // The error of a failed reading may stand beside the error of a rule that names another block. It never stands alone.
-  const errors = formatted.diagnostics.filter(d => d.severity === 'error');
-  if (formatted.status === 'invalid' && errors.every(d => d.message?.startsWith('the written source'))) {
-    return 'refused only by the reading';
+  // The error of a failed spelling is a safety net for a gap between the rules and the writer, and no draw may
+  // reach it. Each step has its own: the writer's refusal, the failed reading and the other tree.
+  const spelled = spell(tree, new InlineWork(Infinity), undefined, undefined);
+  if (spelled.status === 'invalid' && spelled.diagnostics.some(own => formatted.diagnostics.some(told => isDeepStrictEqual(told, own)))) {
+    return `no rule gives an error for a spelling that fails at the ${spelled.step} step`;
   }
   if (formatted.status !== 'ok') return expectValid ? 'rejected a constructively valid tree' : null;
   return writtenClosureFault(tree, formatted);
