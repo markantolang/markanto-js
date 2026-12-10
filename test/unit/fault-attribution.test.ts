@@ -628,6 +628,18 @@ test('a host that refuses during the search for a start gives a resource result 
   });
 });
 
+test('the search for a start counts each pass of its ordering', () => {
+  // `n` fences without a spelling stand at starts that need two bytes, so the ordering takes two passes over the
+  // errors. The search for the owners takes one step for each block.
+  const n = 512;
+  const source = (FENCE_SOURCE + '\n').repeat(n);
+  assert.ok(source.length > 256 && source.length <= 65_536);
+  let steps = 0;
+  const checked = watchingSearch((count) => { steps += count; }, () => checkCanonical(source));
+  assert.deepEqual(starts(checked.diagnostics), Array.from({ length: n }, (_, index) => `semantic error ${3 * index + 1}:1`));
+  assert.ok(steps >= 3 * n, `${steps} steps for ${n} errors`);
+});
+
 test('the check does linear work when many footnote definitions hold a fault each', { timeout: 120_000 }, () => {
   // `n` definitions stand in another order than their references, and the tree lists them by reference (§11.7). Each
   // holds a carrier collision, so the check finds the faults in an order that is not the order of the source.
