@@ -10,13 +10,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Container, Document, DocumentBlock, Grid, List, Paragraph } from '../../src/ast.ts';
+import type { Container, Document, DocumentBlock, Grid, GridCell, List, ListItem, Paragraph, QuoteRegion, Table, TableRow } from '../../src/ast.ts';
 import { runAdopt, runFormat } from '../../src/cli.ts';
 import * as api from '../../src/index.ts';
 import { checkCanonical, parse, validate } from '../../src/index.ts';
 import type { Diagnostic, SourceAnnotations } from '../../src/index.ts';
 import { checkParsedSpelling } from '../../src/parser/canonical.ts';
+import { InlineWork } from '../../src/parser/inline/work.ts';
 import { PART_FIELDS } from '../../src/shared/tree-pairs.ts';
+import { domainDiagnostics } from '../../src/validator/validate.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
 import { withRefusedFinding } from '../helpers/finding-seam.ts';
 import { assertParseGrowth, measuredReading } from '../helpers/inline-scaling.ts';
@@ -442,6 +444,9 @@ test('errors that share an owner come in the order of their faults', () => {
     // A rule names each block. The list or the quote region owns both, so both errors start there.
     assertFive(around(COLLISION), ['1:1 invalid inline sequence', '1:1 invalid code language']);
   }
+  // The rule of the quote region refuses the attribution, which stands after the code block of the region. The
+  // rules meet the region before its blocks.
+  assertFive(`> ${FENCE[0]}\n> ${FENCE[1]}\n-- ${COLLISION}\n`, ['1:1 invalid code language', '1:1 invalid quote attribution']);
 });
 
 test('the error of a failed spelling stands only when no rule gives an error', () => {
@@ -479,6 +484,85 @@ test('the error of a failed spelling stands only when no rule gives an error', (
   // A relation of the document explains a failed spelling too: the candidate of this tree does not parse.
   const reference: Paragraph = { type: 'paragraph', children: [{ type: 'text', value: 'a' }, { type: 'footnoteReference', identifier: 'n' }] };
   assert.deepEqual(errors({ type: 'document', children: [reference], footnotes: [] }), ['footnote reference [^n] has no definition']);
+});
+
+test('a rule that refuses a part of a block names the part as the node of its fault', () => {
+  const paragraph = (value: string): Paragraph => ({ type: 'paragraph', children: [{ type: 'text', value }] });
+  const list = (...items: ListItem[]): List => ({ type: 'list', kind: 'unordered', items: items as List['items'] });
+  const item = (value: string): ListItem => ({ type: 'listItem', children: [paragraph(value)] });
+  const row = (...values: string[]): TableRow => ({ type: 'tableRow', cells: values.map(value => ({ type: 'tableCell', children: [{ type: 'text', value }] })) });
+  /** The one refusal of a document with this block has this message and names this very node. */
+  const assertNamed = (block: DocumentBlock, message: string, node: object | undefined): void => {
+    assert.ok(node, message);
+    const faults = new Map<Diagnostic, object>();
+    const refusals = domainDiagnostics({ type: 'document', children: [block], footnotes: [] }, new InlineWork(Infinity), faults);
+    assert.deepEqual(refusals.map(refusal => refusal.message), [message]);
+    assert.equal(faults.get(refusals[0]!), node, message);
+  };
+  const parsed = (source: string): DocumentBlock => {
+    const read = parse(source);
+    assert.equal(read.status, 'ok', source);
+    return read.document.children[0]!;
+  };
+
+  // A list item: the second item states the number that it has anyway.
+  const numbered: List = { ...list(item('a'), { ...item('b'), value: 2 }), kind: 'ordered' };
+  assertNamed(numbered, 'invalid list item, number or boundary', numbered.items[1]);
+  // A value of the list itself is no part: the list starts at the number that it has anyway.
+  const started: List = { ...list(item('a')), kind: 'ordered', start: 1 };
+  assertNamed(started, 'invalid list item, number or boundary', started);
+
+  // A quote record: its level, and a list that would join the list of the record before it.
+  const deep: QuoteRegion = { type: 'quoteRegion', children: [{ level: 1, block: paragraph('a') }, { level: 3, block: paragraph('b') }] };
+  assertNamed(deep, 'invalid quote level', deep.children[1]);
+  const below: QuoteRegion = { type: 'quoteRegion', children: [{ level: 2, block: paragraph('a') }] };
+  assertNamed(below, 'invalid quote region', below.children[0]);
+  const joining: QuoteRegion = { type: 'quoteRegion', children: [{ level: 1, block: list(item('a')) }, { level: 1, block: list(item('b')) }] };
+  assertNamed(joining, 'adjacent lists in quote', joining.children[1]);
+
+  // An attribution: its first node, and the region when it has none.
+  const attributed = parsed(`> a\n-- b ${COLLISION}\n`) as QuoteRegion;
+  assertNamed(attributed, 'invalid quote attribution', attributed.attribution![0]);
+  const empty = { ...below, children: deep.children.slice(0, 1), attribution: [] } as unknown as QuoteRegion;
+  assertNamed(empty, 'invalid quote attribution', empty);
+
+  // A table row of another width, and a cell that has no spelling.
+  const wide: Table = { type: 'table', alignments: ['default'], head: row('h'), body: [row('a'), row('b', 'c')] };
+  assertNamed(wide, 'table width mismatch', wide.body[1]);
+  const table = parsed(`| h | i |\n| --- | --- |\n| a | b |\n| c | ${COLLISION} |\n`) as Table;
+  assertNamed(table, 'invalid table cell', table.body[1]!.cells[1]);
+
+  // A Grid cell whose lists would join.
+  const grid = parsed(':::\na\n--\n- a\n- b\n:::\n') as Container;
+  const joined = splitList(grid);
+  assertNamed(grid, 'adjacent lists in grid cell', joined);
+});
+
+/** Split the list of two items in the second cell of a Grid into two lists, which no parsed cell holds. */
+function splitList(container: Container): GridCell {
+  const cell = (container.children[0] as Grid).rows[0]!.cells[1]!;
+  const [first, second] = (cell.children[0] as List).items;
+  cell.children = [{ type: 'list', kind: 'unordered', items: [first] }, { type: 'list', kind: 'unordered', items: [second!] }];
+  return cell;
+}
+
+test('the fault of a part stands where the part starts, and its error where the owner starts', () => {
+  const language = 'invalid code language';
+  const told = (source: string, change: (blocks: DocumentBlock[]) => void): string[] => {
+    const read = parse(source);
+    assert.equal(read.status, 'ok', source);
+    change(read.document.children);
+    return checkParsedSpelling(source, read.document, read.annotations).diagnostics
+      .map(({ message, range }) => `${range?.start.line}:${range?.start.column} ${message}`);
+  };
+  // No parsed list has an item that a rule refuses, so the second item gets a number here. The code block of the
+  // first item stands before it, and the list owns both faults.
+  assert.deepEqual(told(`- a\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n- b\n`, ([list]) => { (list as List).items[1]!.value = 2; }),
+    [`1:1 ${language}`, '1:1 invalid list item, number or boundary']);
+  // No parsed Grid cell has two lists that would join, so the list of the second cell is split here. The code
+  // block of the first cell owns its fault, and the container owns the fault of its cell.
+  assert.deepEqual(told(`:::\n${FENCE[0]}\n${FENCE[1]}\n--\n- a\n- b\n:::\n`, ([container]) => { splitList(container as Container); }),
+    [`2:1 ${language}`, '1:1 adjacent lists in grid cell']);
 });
 
 test('the check writes a document once, and each step names its node from that writing', () => {

@@ -1,9 +1,9 @@
 import { MAX_ORDERED_LIST_NUMBER, MIN_ORDERED_LIST_NUMBER } from '../ast.ts';
-import type { Block, DocumentBlock, Grid, List } from '../ast.ts';
+import type { Block, DocumentBlock, Grid, List, ListItem } from '../ast.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { blockResourceLine } from '../parser/paragraph.ts';
 import type { ContainerContext } from '../parser/blocks.ts';
-import { resourceFields, writeHeading, writeResource, writeRow } from '../formatter/units.ts';
+import { resourceFields, writeCell, writeHeading, writeResource } from '../formatter/units.ts';
 import { planParagraph } from '../formatter/inline.ts';
 import type { InlinePlanner } from '../formatter/inline.ts';
 import { isIdentifier } from '../parser/block-id.ts';
@@ -20,23 +20,34 @@ export function joinedLists(blocks: readonly (DocumentBlock | Grid)[]): boolean 
   return blocks.some((right, i) => listsJoin(blocks[i - 1], right));
 }
 
-function validList(list: List): boolean {
-  if (!list.items.length || list.start === 1 || list.kind !== 'ordered' && list.start !== undefined) return false;
+/** The first item of a list that a rule refuses, the list itself for a fault of its own values, or null. */
+function listFault(list: List): List | ListItem | null {
+  if (!list.items.length || list.start === 1 || list.kind !== 'ordered' && list.start !== undefined) return list;
   let visible = list.start ?? 1;
   for (let i = 0; i < list.items.length; i += 1) {
     const item = list.items[i]!;
-    if (item.children[0]?.type !== 'paragraph' || joinedLists(item.children)) return false;
-    if (item.task && list.kind === 'definition') return false;
-    if (item.value !== undefined && (!i || list.kind !== 'ordered' || item.value === visible)) return false;
+    if (item.children[0]?.type !== 'paragraph' || joinedLists(item.children)) return item;
+    if (item.task && list.kind === 'definition') return item;
+    if (item.value !== undefined && (!i || list.kind !== 'ordered' || item.value === visible)) return item;
     visible = item.value ?? visible;
-    if (!Number.isInteger(visible) || visible < MIN_ORDERED_LIST_NUMBER || visible > MAX_ORDERED_LIST_NUMBER) return false;
+    if (!Number.isInteger(visible) || visible < MIN_ORDERED_LIST_NUMBER || visible > MAX_ORDERED_LIST_NUMBER) return item;
     visible += 1;
-    if (item.task === undefined && list.kind !== 'definition' && taskLabel(item.children[0].children[0])) return false;
+    if (item.task === undefined && list.kind !== 'definition' && taskLabel(item.children[0].children[0])) return item;
   }
-  return true;
+  return null;
 }
 
-export function blockProblem(block: Block, placement: ContainerContext, plan: InlinePlanner, work: InlineWork): string | null {
+/**
+ * A rule that refuses a part of a block names the part: a list item, a quote record, the first node of an
+ * attribution, a row or a cell. The fault stands where the part starts, and the block still owns it.
+ */
+export interface PartProblem {
+  readonly message: string;
+  readonly part: object;
+}
+
+/** The first problem of a block that a rule refuses: its message, with the part when the rule refuses a part. */
+export function blockProblem(block: Block, placement: ContainerContext, plan: InlinePlanner, work: InlineWork): string | PartProblem | null {
   // The quote consumes every physical prefix before reading its blocks (§3.15.3).
   // Only the opening line of a comment shares its line with the literal's delimiter.
   if (placement === 'quote' && (block.type === 'codeBlock' || block.type === 'mathBlock' || block.type === 'commentBlock')) {
@@ -58,17 +69,22 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
     case 'footnoteDefinition':
       if (!isIdentifier(block.identifier) || collectFootnoteReferences(block.children, work).length) return 'invalid footnote definition';
       return plan(block.children, { footnote: true }) ? null : 'invalid inline sequence';
-    case 'list': return validList(block) ? null : 'invalid list item, number or boundary';
+    case 'list': {
+      const part = listFault(block);
+      return part && { message: 'invalid list item, number or boundary', part };
+    }
     case 'quoteRegion': {
       if (placement === 'quote' || !block.children.length) return 'invalid quote region';
       let level = 0;
       for (let i = 0; i < block.children.length; i += 1) {
         const entry = block.children[i]!;
-        if (!quoteLevelAllowed(level, entry.level)) return i === 0 ? 'invalid quote region' : 'invalid quote level';
-        if (quoteListsJoin(block.children[i - 1], entry)) return 'adjacent lists in quote';
+        if (!quoteLevelAllowed(level, entry.level)) return { message: i === 0 ? 'invalid quote region' : 'invalid quote level', part: entry };
+        if (quoteListsJoin(block.children[i - 1], entry)) return { message: 'adjacent lists in quote', part: entry };
         level = entry.level;
       }
-      if (block.attribution && !plan(block.attribution)) return 'invalid quote attribution';
+      // An attribution is a sequence without a start of its own: its first node has one. A tree that no parser
+      // made can hold an empty attribution, which is a fault of the region.
+      if (block.attribution && !plan(block.attribution)) return { message: 'invalid quote attribution', part: block.attribution[0] ?? block };
       return null;
     }
     case 'container': {
@@ -82,7 +98,8 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
         if (child.type === 'grid') {
           if (block.form !== 'fenced' || block.children.length !== 1 || gridGeometry(child) === null) return 'invalid grid geometry or placement';
           for (const rows of [child.header ?? [], child.rows]) for (const row of rows) {
-            if (row.cells.some(cell => joinedLists(cell.children))) return 'adjacent lists in grid cell';
+            const part = row.cells.find(cell => joinedLists(cell.children));
+            if (part) return { message: 'adjacent lists in grid cell', part };
           }
         }
       }
@@ -101,8 +118,9 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
     case 'table':
       if (!block.alignments.length) return 'empty table alignment';
       for (const row of [block.head, ...block.body]) {
-        if (row.cells.length !== block.alignments.length) return 'table width mismatch';
-        if (writeRow(row, plan) === null) return 'invalid table cell';
+        if (row.cells.length !== block.alignments.length) return { message: 'table width mismatch', part: row };
+        const part = row.cells.find(cell => writeCell(cell, plan) === null);
+        if (part) return { message: 'invalid table cell', part };
       }
       return null;
     case 'imageBlock': case 'audioBlock': case 'videoBlock': case 'embedBlock': case 'downloadBlock': {

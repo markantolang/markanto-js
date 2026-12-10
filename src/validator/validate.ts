@@ -211,7 +211,10 @@ function documentRelations(document: Document, options: ValidationOptions, work:
   return explained;
 }
 
-/** The values that the domain rules refuse. Each refusal names its node in `faults`: the block, or the document for its boundaries. */
+/**
+ * The values that the domain rules refuse: the first problem of each block. Each refusal names its node in
+ * `faults`: the block, the part of it that the rule refuses, or the document for its boundaries.
+ */
 export function domainDiagnostics(document: Document, work: InlineWork, faults = new Map<Diagnostic, object>()): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const refuse = (message: string, node: object): void => {
@@ -226,7 +229,8 @@ export function domainDiagnostics(document: Document, work: InlineWork, faults =
   const plan = inlinePlanner(work);
   walkPlacedBlocks(document, (block, placement) => {
     const problem = blockProblem(block, placement, plan, work);
-    if (problem !== null) refuse(problem, block);
+    if (typeof problem === 'string') refuse(problem, block);
+    else if (problem !== null) refuse(problem.message, problem.part);
   });
 
   return diagnostics;

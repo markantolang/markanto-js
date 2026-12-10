@@ -1,4 +1,4 @@
-import type { AudioBlock, DownloadBlock, EmbedBlock, Heading, ImageBlock, TableRow, VideoBlock } from '../ast.ts';
+import type { AudioBlock, DownloadBlock, EmbedBlock, Heading, ImageBlock, TableCell, TableRow, VideoBlock } from '../ast.ts';
 import { splitSameLineId } from '../parser/block-id.ts';
 import { hasAttrs, isBlockOnlyKind } from '../parser/resources.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
@@ -24,10 +24,14 @@ export function writeHeading(block: Heading, work: InlineWork): string | null {
   return sweepPieces(pieces, false, work, { heading: { hasId: false }, finalReference: true });
 }
 
+export function writeCell(cell: TableCell, plan: InlinePlanner): string | null {
+  return cell.children.length ? plan(cell.children, { table: true, edges: true }) : '';
+}
+
 export function writeRow(row: TableRow, plan: InlinePlanner): string | null {
   const cells: string[] = [];
   for (const cell of row.cells) {
-    const value = cell.children.length ? plan(cell.children, { table: true, edges: true }) : '';
+    const value = writeCell(cell, plan);
     if (value === null) return null;
     cells.push(value);
   }
