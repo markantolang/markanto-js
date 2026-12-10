@@ -123,14 +123,14 @@ The fault of a part of a block stands where the part starts, so
 and then `invalid quote attribution`. `validate` and `format` report the
 faults of the blocks of one list, quote region, container or Grid in source
 order too, where they came backwards. A rule names the first problem of a
-block that it refuses. The error of a failed spelling, such as
-`cannot format document`, stands only when no rule gives an error: it then
-means a gap between the rules and the writer, and no second report of a
-fault. `markanto format` and `markanto adopt` print the start too, where
-they printed
-`error[semantic]: invalid code language` without a position, and
-`markanto adopt` does so for a failure that only the added IDs bring. A host
-that refuses memory while the starts are looked up changes no verdict
+block that it refuses. An inline value without a spelling in a link label,
+an image alt or a table cell is such a problem of its block: it no longer
+hides the errors of the other blocks. The error of a failed spelling, such
+as `cannot format document`, stands only when no rule gives an error: it
+then means a gap between the rules and the writer, and no second report of
+a fault, and it starts at the document. `markanto format` and
+`markanto adopt` print the start too, where they printed
+`error[semantic]: invalid code language` without a position
 (`docs/PARSER_CONTRACT.md`).
 
 `LineMap` is exported, so one result of its `pointAt` changed with the rule

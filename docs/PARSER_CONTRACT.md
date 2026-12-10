@@ -326,39 +326,27 @@ gave: the reason alone in strict mode and from `checkCanonical`, and
 The rules of the formatter domain give these errors. Each fault that a rule
 finds has an error of its own, at its owner, in source order. A rule names
 the first problem of a block that it refuses, so one block gives one error.
-The node of the fault is the block or the footnote definition whose value
-the rule refuses. Where the rule refuses a part of the block, the node is
-that part: a list item, a quote record, the first node of an attribution, a
-table row or cell, or a Grid cell. A relation of the whole document, such as
-a duplicate block ID or a footnote reference without a definition, names no
-node. The parser keeps these relations in every tree it reads.
+An inline value that has no spelling in a link label, an image alt or a
+table cell is the first problem of its block, and it hides no error of
+another block. The node of the fault is the block or the footnote definition
+whose value the rule refuses. Where the rule refuses a part of the block,
+the node is that part: a list item, a quote record, the first node of an
+attribution, a table row or cell, such an inline value, or a part of a
+Grid. That part is the cell whose value breaks the geometry, the row of a
+slot that no cell covers, a cell whose lists would join, or the Grid itself
+for a fault of the whole or of its place. A relation of the whole document,
+such as a duplicate block ID or a footnote reference without a definition,
+names no node. The parser keeps these relations in every tree it reads.
 
 The check also writes the document, reads the candidate and compares the
 two trees. Each of these steps stops at its first failure and has one error
 for it. This error is a safety net: it stands only when no rule gives an
 error and no relation of the document explains the failure. It then means a
 gap between the rules and the writer of this implementation, and no second
-report of a fault. A property test guards the gap: no generated tree reaches
-this error (`test/unit/property-ast-roundtrip.test.ts`). The step names the
-node at which it failed:
-
-- The writer gives up. It names the block or the footnote definition at
-  which it gave up.
-- The candidate fails to parse. Its error starts at a line of the
-  candidate, and the step names the node that wrote this line. The writer
-  keeps a record for it: a line belongs to the block or the footnote
-  definition that wrote it, with its prefixes and its line ending, a blank
-  line between two blocks and a marker line belong to the node that holds
-  them, and the end of the output belongs to the document.
-- The candidate reads as another tree. The comparison names the block at the
-  first difference in source order. It visits the parts of a node as they
-  stand in a source, a Grid's header before its rows, whatever the order of
-  the properties of the object. A child sequence of another length is a
-  difference of the block that holds the sequence.
-
-The document is written once. The writing keeps the node at which it gave
-up and the record of its lines, and no step writes the document again to
-ask where it failed.
+report of a fault. It is a fault of the implementation and of no block, so
+it names no node and starts at the document. A property test guards the
+gap: no generated tree reaches this error
+(`test/unit/property-ast-roundtrip.test.ts`).
 
 This is the behaviour of this implementation. §7.9 of the draft says where
 an error starts. It does not say how many errors several faults give.
@@ -374,8 +362,9 @@ sequence. Two lists of the document that would join are a fault of the
 document, and so is a lined container whose TYPE would start the written
 document with U+FEFF. Adjacent lists in a container or in a cell of its Grid
 are a fault of the container, in a list item a fault of the list, and in a
-quote region a fault of the region. An error for which the check names no
-node starts at the document.
+quote region a fault of the region. A Grid whose geometry breaks is a fault
+of its container, whichever part breaks it. An error for which the check
+names no node starts at the document.
 
 The errors stand in the source order of their faults: by the start of the
 node that holds the fault, or of the nearest node around it that has a
@@ -389,15 +378,14 @@ The fault of a part stands where the part starts:
 and then `invalid quote attribution`, both at `1:1`. With `readBack` the one
 error names the first of them.
 
-No block is written or read on its own to find a fault, and the errors are
-put in order by their starts without a comparison of two of them, so the
-work stays linear in the source. Finding a start changes no verdict. A
-budget that runs out while the candidate is written or read, before a
-verdict, returns `resource`. Once the check has its verdict, a host that
-refuses a step of the search for the owners leaves the status and the
-errors as they are: the errors then start at the document, and they have no
-start only where the host refuses that range too. `checkCanonical` throws no
-such refusal.
+The search for the starts follows the verdict and changes none. It finds
+the owners in one walk of the tree and puts the errors in order by their
+starts without a comparison of two of them, so its work is linear. It
+counts against no budget: no budget turns the verdict that it follows into
+`resource`. A budget that runs out while the candidate is written or read,
+before a verdict, returns `resource`. So does a refusal of the host anywhere
+in the check, also while the starts are found: `parse`, `checkCanonical`,
+`validate`, `format` and the commands return it and throw no such refusal.
 
 Normal parsing with `readBack` and recovery returns `invalid` with a
 recovery in which one error block owns the document, whatever the range of
@@ -413,8 +401,8 @@ blocks of one sequence in source order. The commands `markanto format` and
 `markanto check --strict`: each prints the start of such an error.
 `markanto adopt` writes the copy with the added IDs through the same check.
 Adoption adds nothing but IDs, so each block of the copy stands where the
-block at the same place of the parsed tree stands, and a failure that the
-IDs bring starts at the owner of that block.
+block at the same place of the parsed tree stands, and an error of a rule
+for the copy starts at the owner of that block.
 
 The option defaults to false. Strict mode already checks the spelling and
 also requires byte equality. Setting both options performs that check once
