@@ -57,7 +57,10 @@ function atOwners(diagnostics: readonly Diagnostic[], faults: ReadonlyMap<Diagno
   // turns the verdict into a resource result here.
   const work = new InlineWork(Infinity);
   const places = placesOf(new Set(faults.values()), tree, parsed, node => annotations.has(node), () => work.step());
+  // The first range that is asked for builds the line index of the source in one pass over it, unless a reading
+  // has built it. The annotations do not tell which, so the pass is counted in either case.
   const whole = annotations.forNode(parsed)?.range;
+  if (whole) work.step(whole.end.offset + 1);
   const located = diagnostics.map((entry) => {
     if (entry.severity !== 'error') return { entry, start: 0 };
     const node = faults.get(entry);

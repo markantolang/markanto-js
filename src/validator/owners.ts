@@ -17,7 +17,7 @@ export interface Place {
  * a quote region those of its records and its attribution, a table those of its rows and cells, a container those of
  * the rows and cells of its Grid, and each block those of its inline content. The document holds its own.
  *
- * `count` takes one step for each object that the search visits.
+ * `count` takes one step for each entry of a field that the search inspects.
  */
 export function placesOf(wanted: ReadonlySet<object>, tree: Document, parsed: Document,
   hasRange: (node: object) => boolean, count: () => void): Map<object, Place> {
@@ -25,7 +25,6 @@ export function placesOf(wanted: ReadonlySet<object>, tree: Document, parsed: Do
   const pending: Array<Place & { readonly node: object; readonly twin: object }> =
     [{ node: tree, twin: parsed, owner: parsed, ranged: parsed }];
   while (pending.length > 0 && places.size < wanted.size) {
-    count();
     const { node, twin, owner, ranged } = pending.pop()!;
     if (wanted.has(node)) places.set(node, { owner, ranged });
     const type = (node as { type?: unknown }).type;
@@ -35,6 +34,7 @@ export function placesOf(wanted: ReadonlySet<object>, tree: Document, parsed: Do
       const parts: readonly unknown[] = Array.isArray(value) ? value : [value];
       const twins: readonly unknown[] = Array.isArray(twinValue) ? twinValue : [twinValue];
       for (const [index, part] of parts.entries()) {
+        count();
         const twinPart = twins[index];
         if (part === null || typeof part !== 'object' || twinPart === null || typeof twinPart !== 'object') continue;
         const standsThere = holdsBlocks && (field === 'children' || field === 'footnotes') && (part as { type?: unknown }).type !== 'grid';

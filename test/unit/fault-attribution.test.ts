@@ -628,6 +628,29 @@ test('a host that refuses during the search for a start gives a resource result 
   });
 });
 
+/** The counts of the search for a start while `checkCanonical` reads `source`, and the errors of that check. */
+function searchCounts(source: string): { readonly counts: number[]; readonly told: string[] } {
+  const counts: number[] = [];
+  const checked = watchingSearch((count) => { counts.push(count); }, () => checkCanonical(source));
+  return { counts, told: starts(checked.diagnostics) };
+}
+
+test('the search for a start counts each entry that it inspects, and the pass that builds the index of the source', () => {
+  // `n` paragraphs stand before one fence without a spelling. The search inspects each block of the document before
+  // it takes the fence, one step for each. Its first range builds the line index in one pass over the source.
+  const samples = [16, 128, 1024].map((n) => {
+    const source = 'p\n\n'.repeat(n) + FENCE_SOURCE;
+    const { counts, told } = searchCounts(source);
+    assert.deepEqual(told, [`semantic error ${2 * n + 1}:1`]);
+    // One error needs no ordering, so the one count above a single step is that of the index.
+    assert.deepEqual(counts.filter(count => count !== 1), [source.length + 1], `${n} paragraphs`);
+    return { n, entries: counts.filter(count => count === 1).length };
+  });
+  // Each paragraph before the fault is one more entry: beside the paragraphs the search inspects the same few.
+  const beside = samples.map(({ n, entries }) => entries - n);
+  assert.ok(beside[0]! > 0 && beside.every(count => count === beside[0]), JSON.stringify(samples));
+});
+
 test('the search for a start counts each pass of its ordering', () => {
   // `n` fences without a spelling stand at starts that need two bytes, so the ordering takes two passes over the
   // errors. The search for the owners takes one step for each block.
