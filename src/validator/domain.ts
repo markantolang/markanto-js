@@ -47,7 +47,10 @@ export interface PartProblem {
   readonly part: object;
 }
 
-/** The first problem of a block that a rule refuses: its message, with the part when the rule refuses a part. */
+/**
+ * A problem of a block that a rule refuses: its message, with the part when the rule refuses a part. A block with
+ * several problems gives one of them, and which one is not promised.
+ */
 export function blockProblem(block: Block, placement: ContainerContext, plan: InlinePlanner, work: InlineWork): string | PartProblem | null {
   // The quote consumes every physical prefix before reading its blocks (§3.15.3).
   // Only the opening line of a comment shares its line with the literal's delimiter.

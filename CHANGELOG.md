@@ -110,9 +110,9 @@ mode accepted both as literal text and wrote `- [x] \> q` and
 `- [x] \{#i}`. The continuation column of an item stays anchored to its
 list marker (§9.4).
 
-In strict mode, with `readBack` and from `checkCanonical`, an error for a
-tree without a canonical spelling has the range of the block that owns the
-fault, and no longer none or that of the document: in
+In strict mode, with `readBack` and from `checkCanonical`, an error of a
+rule that names a block has the range of the block that owns the fault, and
+no longer none or that of the document: in
 ``"prefix\n\n~~~x`y\n~~~"`` it starts at the code block on line 3. Each
 such fault has an error of its own, and `readBack` names the first. The
 errors stand in the source order of their faults, also where two faults
@@ -122,13 +122,14 @@ The fault of a part of a block stands where the part starts, so
 ``"> ~~~x`y\n> ~~~\n-- *^</i>^*<i>x</i>"`` gives `invalid code language`
 and then `invalid quote attribution`. `validate` and `format` report the
 faults of the blocks of one list, quote region, container or Grid in source
-order too, where they came backwards. A rule names the first problem of a
-block that it refuses. An inline value without a spelling in a link label,
-an image alt or a table cell is such a problem of its block: it no longer
-hides the errors of the other blocks. The error of a failed spelling, such
-as `cannot format document`, stands only when no rule gives an error: it
-then means a gap between the rules and the writer, and no second report of
-a fault, and it starts at the document. `markanto format` and
+order too, where they came backwards. A block that the rules refuse gives
+one error, and which of several problems of the block that error names is
+not promised. An inline value without a spelling in a link label, an image
+alt or a table cell is such a problem of its block: it no longer hides the
+errors of the other blocks. The error of a failed spelling, such as
+`cannot format document`, stands only when no rule gives an error: it then
+means a gap between the rules and the writer, and no second report of a
+fault, and it has the range of the document. `markanto format` and
 `markanto adopt` print the start too, where they printed
 `error[semantic]: invalid code language` without a position
 (`docs/PARSER_CONTRACT.md`).

@@ -18,7 +18,7 @@ import type { PartProblem } from './domain.ts';
 export type ShapeResult =
   | { readonly status: 'ok'; readonly nodes: number; readonly surfaceUnits: number;
       readonly maxGridSlots: number; readonly totalGridSlots: number;
-      /** For each block that has one, its first inline value without a spelling where it stands. */
+      /** For each block that has one, an inline value without a spelling where it stands. */
       readonly inlineProblems: ReadonlyMap<object, PartProblem> }
   | { readonly status: 'invalid'; readonly diagnostics: readonly Diagnostic[] }
   | { readonly status: 'resource'; readonly diagnostics: readonly Diagnostic[] };
@@ -206,7 +206,7 @@ export function checkShape(root: unknown, budget?: ResourceBudget): ShapeResult 
       problem ??= cellLiteralProblem(type, record['value']) ?? undefined;
     }
     // A label or a cell of a document stands in a block. The stack gives back the later nodes of a block first, so
-    // the problem that is met last is the first of its block.
+    // today the problem that is kept is the first of its block in the source. No contract promises which one.
     if (problem !== undefined && block !== undefined) inlineProblems.set(block, { message: problem, part: value });
     // A continuation slot has a spelling even though it has no AST node.
     if (type === 'grid') {

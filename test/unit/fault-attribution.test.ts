@@ -555,6 +555,9 @@ test('the fault of a part stands where the part starts, and its error where the 
 });
 
 test('an inline problem of one block hides no error of another block', () => {
+  // Which problem of a block its error names is not promised (`docs/PARSER_CONTRACT.md`). Every block here has a
+  // problem of another rule beside its inline problem, and the messages pin the behaviour of today: the error
+  // names the inline problem, and of two the first in the source.
   const noSpelling = (kind: string): string => `a ${kind} containing an unpaired bracket has no spelling in a link label or image alt`;
   const sub: Inline = { type: 'sub', value: '[' };
   const sup: Inline = { type: 'sup', value: ']' };
@@ -574,7 +577,7 @@ test('an inline problem of one block hides no error of another block', () => {
   // The problem of another rule stands beside it, before it or after it.
   assert.deepEqual(errors({ ...fence }, video({ ...sub })), ['invalid code language', noSpelling('subscript')]);
   assert.deepEqual(errors(video({ ...sub }), { ...fence }), [noSpelling('subscript'), 'invalid code language']);
-  // One block gives one error: its first inline problem, which comes before a problem that another rule finds.
+  // One block gives one error. Today it names the first inline problem, also where a rule refuses the `attrs`.
   assert.deepEqual(errors(video({ ...sub }, { type: 'text', value: ' ' }, { ...sup })), [noSpelling('subscript')]);
   assert.deepEqual(errors({ ...video({ ...sup }, { ...sub }), attrs: {} } as DocumentBlock), [noSpelling('superscript')]);
 

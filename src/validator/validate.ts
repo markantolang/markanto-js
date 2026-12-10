@@ -45,8 +45,8 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
     for (const block of document.children) prefixes += prefixUnits(block, limit - prefixes);
     const work = new InlineWork(inlineWorkLimit(shape.surfaceUnits + prefixes));
     if (shape.inlineProblems.size > 0) {
-      // A block with an inline problem has no spelling, so no candidate is written. Every block gives its first
-      // problem, as for a spelling that failed.
+      // A block with an inline problem has no spelling, so no candidate is written. Every block that the rules
+      // refuse gives its error, as for a spelling that failed.
       const diagnostics: Diagnostic[] = [];
       documentRelations(document, options, work, diagnostics, true);
       for (const refusal of domainDiagnostics(document, work, sourced?.faults, shape.inlineProblems)) diagnostics.push(refusal);
@@ -165,9 +165,9 @@ function documentRelations(document: Document, options: ValidationOptions, work:
 }
 
 /**
- * The values that the domain rules refuse: the first problem of each block, which is its inline problem when the
- * shape check found one. Each refusal names its node in `faults`: the block, the part of it that the rule refuses,
- * or the document for its boundaries.
+ * The values that the domain rules refuse: one problem of each block that they refuse. Which of several problems
+ * of a block that is, is not promised: today it is the inline problem when the shape check found one. Each refusal
+ * names its node in `faults`: the block, the part of it that the rule refuses, or the document for its boundaries.
  */
 export function domainDiagnostics(document: Document, work: InlineWork, faults = new Map<Diagnostic, object>(),
   inlineProblems: ReadonlyMap<object, PartProblem> = new Map()): Diagnostic[] {

@@ -323,20 +323,20 @@ A failed spelling reports `semantic` errors with the reason that the check
 gave: the reason alone in strict mode and from `checkCanonical`, and
 `source has no canonical form: …` with `readBack`.
 
-The rules of the formatter domain give these errors. Each fault that a rule
-finds has an error of its own, at its owner, in source order. A rule names
-the first problem of a block that it refuses, so one block gives one error.
-An inline value that has no spelling in a link label, an image alt or a
-table cell is the first problem of its block, and it hides no error of
-another block. The node of the fault is the block or the footnote definition
-whose value the rule refuses. Where the rule refuses a part of the block,
-the node is that part: a list item, a quote record, the first node of an
-attribution, a table row or cell, such an inline value, or a part of a
-Grid. That part is the cell whose value breaks the geometry, the row of a
-slot that no cell covers, a cell whose lists would join, or the Grid itself
-for a fault of the whole or of its place. A relation of the whole document,
-such as a duplicate block ID or a footnote reference without a definition,
-names no node. The parser keeps these relations in every tree it reads.
+The rules of the formatter domain give these errors. A block that the rules
+refuse gives one error, at its owner. Which of several problems of one block
+that error names is not promised. An inline value that has no spelling in a
+link label, an image alt or a table cell is a problem of its block, and it
+hides no error of another block. The node of the fault is the block or the
+footnote definition whose value the rule refuses. Where the rule refuses a
+part of the block, the node is that part: a list item, a quote record, the
+first node of an attribution, a table row or cell, such an inline value, or
+a part of a Grid. That part is the cell whose value breaks the geometry, the
+row of a slot that no cell covers, a cell whose lists would join, or the
+Grid itself for a fault of the whole or of its place. The error is ordered
+by the part that it names. A relation of the whole document, such as a
+duplicate block ID or a footnote reference without a definition, names no
+node. The parser keeps these relations in every tree it reads.
 
 The check also writes the document, reads the candidate and compares the
 two trees. Each of these steps stops at its first failure and has one error
@@ -378,14 +378,17 @@ The fault of a part stands where the part starts:
 and then `invalid quote attribution`, both at `1:1`. With `readBack` the one
 error names the first of them.
 
-The search for the starts follows the verdict and changes none. It finds
-the owners in one walk of the tree and puts the errors in order by their
-starts without a comparison of two of them, so its work is linear. It
-counts against no budget: no budget turns the verdict that it follows into
-`resource`. A budget that runs out while the candidate is written or read,
-before a verdict, returns `resource`. So does a refusal of the host anywhere
-in the check, also while the starts are found: `parse`, `checkCanonical`,
-`validate`, `format` and the commands return it and throw no such refusal.
+The search for the starts follows the verdict and changes none through a
+budget. It finds the owners in one walk of the tree and puts the errors in
+order by their starts without a comparison of two of them, so its work is
+linear. It counts against no budget: no budget turns the verdict that it
+follows into `resource`. A budget that runs out while the candidate is
+written or read, before a verdict, returns `resource`. So does a refusal of
+the host anywhere in the check, also while the starts are found or the bytes
+of the source are compared: `parse`, `checkCanonical`, `validate`, `format`
+and the commands return it and throw no such refusal. A command returns it
+too for a refusal while it builds its result. What a command prints is not
+guarded.
 
 Normal parsing with `readBack` and recovery returns `invalid` with a
 recovery in which one error block owns the document, whatever the range of
