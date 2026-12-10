@@ -12,6 +12,7 @@ import { checkAdoptedSpelling, checkParsedSpelling, compareCanonical } from './p
 import { parse } from './parser/parse.ts';
 import type { IdGenerator } from './ast.ts';
 import type { AnnotatedPoint, ParseResult } from './parser-contract.ts';
+import { isResourceFailure, resourceFailure } from './shared/resource.ts';
 import { adoptDocument } from './validator/adopt.ts';
 
 export interface CommandResult {
@@ -42,7 +43,31 @@ function statusError(status: 'invalid' | 'resource', operation: string): string 
   return `error[${status === 'resource' ? 'resource' : 'semantic'}]: ${operation} ${status === 'resource' ? 'exhausted its resource budget; raise the budget or use a smaller input' : 'failed'}`;
 }
 
+/**
+ * The boundary of the three commands: a refusal of the host while a command builds its result is a resource result
+ * of the command. Printing the result is outside it.
+ */
+function atHostBoundary(build: () => CommandResult): CommandResult {
+  try {
+    return build();
+  } catch (error) {
+    return { output: formatDiagnostic(resourceFailure(error).diagnostics[0]), exitCode: 1 };
+  }
+}
+
 export function runCheck(source: string, options: CheckOptions = {}): CommandResult {
+  return atHostBoundary(() => checkCommand(source, options));
+}
+
+export function runFormat(source: string, options: FormatOptions = {}): CommandResult {
+  return atHostBoundary(() => formatCommand(source, options));
+}
+
+export function runAdopt(source: string, options: AdoptOptions = {}): CommandResult {
+  return atHostBoundary(() => adoptCommand(source, options));
+}
+
+function checkCommand(source: string, options: CheckOptions): CommandResult {
   const parsed = parse(source, { strict: options.strict ?? false, errorRecovery: true });
   const diagnostics = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed));
   if (parsed.status !== 'ok') {
@@ -51,7 +76,7 @@ export function runCheck(source: string, options: CheckOptions = {}): CommandRes
   return { output: diagnostics.output, exitCode: diagnostics.hasErrors ? 1 : 0 };
 }
 
-export function runFormat(source: string, options: FormatOptions = {}): CommandResult {
+function formatCommand(source: string, options: FormatOptions): CommandResult {
   if (options.check === true && options.stdout === true) return { output: 'error[syntax]: --check and --stdout are mutually exclusive', exitCode: 1 };
   const parsed = parse(source, { strict: options.strict ?? false, errorRecovery: true });
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
@@ -75,7 +100,7 @@ export function runFormat(source: string, options: FormatOptions = {}): CommandR
   return { output, exitCode: 0, newContent: formatted.source };
 }
 
-export function runAdopt(source: string, options: AdoptOptions = {}): CommandResult {
+function adoptCommand(source: string, options: AdoptOptions): CommandResult {
   if (options.check === true && options.stdout === true) return { output: 'error[syntax]: --check and --stdout are mutually exclusive', exitCode: 1 };
   const parsed = parse(source, { errorRecovery: true });
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
@@ -90,6 +115,8 @@ export function runAdopt(source: string, options: AdoptOptions = {}): CommandRes
   try {
     adopted = adoptDocument(parsed.document, options.createId ?? createId);
   } catch (error) {
+    // This catch is for the ID generator of the caller. A refusal of the host goes on to the boundary.
+    if (isResourceFailure(error)) throw error;
     return { output: appendOutput(output, `error[semantic]: ${error instanceof Error ? error.message : String(error)}`), exitCode: 1 };
   }
   // The copy has no annotations of its own: a failure that the added IDs bring starts where the parsed tree says.

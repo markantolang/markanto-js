@@ -204,6 +204,28 @@ test('a host that refuses during the byte comparison gives a resource result', (
   assert.equal(refusingOnce(String.prototype, 'indexOf', readsTransport, () => compareCanonical('p', 'p\n')).status, 'resource');
 });
 
+test('a host that refuses while a command joins its diagnostic lines gives a resource result', () => {
+  // Each command prints the advisory of this source, and the host refuses to join the lines of its output.
+  const source = '[^unused]: note\n';
+  const joinsLines: HostCall = (lines, [separator]) =>
+    separator === '\n' && Array.isArray(lines) && String(lines[0]).includes('warning[advisory]');
+  for (const run of [runCheck, runFormat, runAdopt]) {
+    assert.match(run(source).output, /warning\[advisory\]/u, run.name);
+    assert.deepEqual(refusingOnce(Array.prototype, 'join', joinsLines, () => run(source)), REFUSED, run.name);
+  }
+});
+
+test('a host that refuses while adoption copies the tree gives a resource result', () => {
+  const copiesBlocks: HostCall = (blocks, args) =>
+    args.length === 0 && Array.isArray(blocks) && (blocks[0] as DocumentBlock | undefined)?.type === 'paragraph';
+  assert.deepEqual(refusingOnce(Array.prototype, 'slice', copiesBlocks, () => runAdopt('p\n')), REFUSED);
+  // Only adoption copies the blocks: `format` meets no such refusal.
+  assert.equal(refusingOnce(Array.prototype, 'slice', copiesBlocks, () => runFormat('p\n')).exitCode, 0);
+  // An error of the caller's ID generator stays an error of the adoption.
+  const createId = (): never => { throw new Error('no ID is left'); };
+  assert.deepEqual(runAdopt('p\n', { createId }), { output: 'error[semantic]: no ID is left', exitCode: 1 });
+});
+
 test('invalid input reports a shared line-and-column diagnostic', () => {
   const checked = runCheck('# \n');
   assert.equal(checked.exitCode, 1);

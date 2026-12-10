@@ -32,10 +32,15 @@ export function checkMatrixSlots(largest: number, total: number, perGridLimit: n
   if (total > totalLimit) throw new ResourceExceeded('Grid exceeds maxTotalMatrixSlots');
 }
 
-/** A refused string, typed array or traversal allocation is an operational failure. */
+/** A budget that ran out, or a string, typed array or traversal allocation that the host refused. */
+export function isResourceFailure(error: unknown): error is Error {
+  if (error instanceof InternalRangeError) return false;
+  return error instanceof ResourceExceeded || error instanceof RangeError ||
+    error instanceof Error && error.name === 'OutOfMemoryError';
+}
+
+/** Such a failure is an operational result. Every other error is thrown on. */
 export function resourceFailure(error: unknown) {
-  if (error instanceof InternalRangeError) throw error;
-  if (!(error instanceof ResourceExceeded || error instanceof RangeError ||
-    error instanceof Error && error.name === 'OutOfMemoryError')) throw error;
+  if (!isResourceFailure(error)) throw error;
   return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: error.message })] } as const;
 }
