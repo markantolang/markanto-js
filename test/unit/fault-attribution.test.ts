@@ -443,6 +443,8 @@ test('errors that share an owner come in the order of their faults', () => {
   for (const around of [inList, inQuote]) {
     // A rule names each block. The list or the quote region owns both, so both errors start there.
     assertFive(around(COLLISION), ['1:1 invalid inline sequence', '1:1 invalid code language']);
+    // The writer gives up at the first block, and a rule refuses the fence after it: the rule's error stands alone.
+    withWritingFaults(seamFault, () => assertFive(around('refused'), ['1:1 invalid code language']));
   }
   // The rule of the quote region refuses the attribution, which stands after the code block of the region. The
   // rules meet the region before its blocks.
@@ -586,6 +588,7 @@ test('a host that refuses a step of the search for a start changes no verdict', 
     ['p\n\n' + FENCE_SOURCE, [`3:1 ${language}`]],
     ['p\n\n' + FENCE_SOURCE + '\n' + FENCE_SOURCE, [`3:1 ${language}`, `6:1 ${language}`]],
     ['p\n\nrefused\n', [`3:1 ${SEAM_MESSAGES.refused}`]],
+    ['p\n\nrefused\n\n' + FENCE_SOURCE, [`5:1 ${language}`]],
     ['p\n\nunreadable\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]],
     ['p\n\n- a\n- another\n', [`3:1 ${SEAM_MESSAGES.another}`]],
   ] as const) {
