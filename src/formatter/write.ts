@@ -290,7 +290,7 @@ function headerOf(type: string | null, title: string | null): string {
 
 function* expandGrid(grid: Grid, prefix: PrefixSpec): BlockLines {
   const geometry = gridGeometry(grid);
-  if (geometry === null) return false;
+  if ('brokenAt' in geometry) return false;
   function* region(model: RegionModel, rows: readonly GridRow[]): BlockLines {
     for (let r = 0; r < rows.length; r++) {
       if (r > 0) yield { kind: 'line', value: '==', prefix };

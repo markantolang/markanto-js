@@ -39,7 +39,7 @@ function listFault(list: List): List | ListItem | null {
 
 /**
  * A rule that refuses a part of a block names the part: a list item, a quote record, the first node of an
- * attribution, a row or a cell. The fault stands where the part starts, and the block still owns it.
+ * attribution, a row or a cell, a Grid. The fault stands where the part starts, and the block still owns it.
  */
 export interface PartProblem {
   readonly message: string;
@@ -96,7 +96,10 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
       for (const child of block.children) {
         if (child.type === 'container' && (block.form !== 'lined' || child.form !== 'fenced')) return 'forbidden container nesting';
         if (child.type === 'grid') {
-          if (block.form !== 'fenced' || block.children.length !== 1 || gridGeometry(child) === null) return 'invalid grid geometry or placement';
+          // A misplaced Grid is refused as a whole. The geometry names the cell or the row that breaks it.
+          const placed = block.form === 'fenced' && block.children.length === 1;
+          const geometry = placed ? gridGeometry(child) : { brokenAt: child };
+          if ('brokenAt' in geometry) return { message: 'invalid grid geometry or placement', part: geometry.brokenAt };
           for (const rows of [child.header ?? [], child.rows]) for (const row of rows) {
             const part = row.cells.find(cell => joinedLists(cell.children));
             if (part) return { message: 'adjacent lists in grid cell', part };

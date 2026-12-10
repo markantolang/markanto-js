@@ -494,6 +494,26 @@ test('a rule that refuses a part of a block names the part as the node of its fa
   const grid = parsed(':::\na\n--\n- a\n- b\n:::\n') as Container;
   const joined = splitList(grid);
   assertNamed(grid, 'adjacent lists in grid cell', joined);
+
+  // The geometry of a Grid of two rows and two columns: `broken` changes it and gives the part that breaks it.
+  const assertGeometry = (broken: (grid: Grid, container: Container) => object): void => {
+    const container = parsed(':::\na\n--\nb\n==\nc\n--\nd\n:::\n') as Container;
+    assertNamed(container, 'invalid grid geometry or placement', broken(container.children[0] as Grid, container));
+  };
+  // A cell: a span of one column, which no cell states, and a cell without content.
+  assertGeometry(({ rows }) => Object.assign(rows[0]!.cells[1]!, { colSpan: 1 }));
+  assertGeometry(({ rows }) => Object.assign(rows[1]!.cells[0]!, { children: [] }));
+  // A row: no cell covers its second slot.
+  assertGeometry(({ rows }) => {
+    rows[1]!.cells.pop();
+    return rows[1]!;
+  });
+  // The Grid: a fault of the whole, and a place beside another block.
+  assertGeometry(whole => Object.assign(whole, { columns: 0 }));
+  assertGeometry((whole, container) => {
+    container.children.push(paragraph('e'));
+    return whole;
+  });
 });
 
 /** Split the list of two items in the second cell of a Grid into two lists, which no parsed cell holds. */
@@ -521,6 +541,13 @@ test('the fault of a part stands where the part starts, and its error where the 
   // block of the first cell owns its fault, and the container owns the fault of its cell.
   assert.deepEqual(told(`:::\n${FENCE[0]}\n${FENCE[1]}\n--\n- a\n- b\n:::\n`, ([container]) => { splitList(container as Container); }),
     [`2:1 ${language}`, '1:1 adjacent lists in grid cell']);
+  // No parsed Grid has a cell that breaks its geometry, so the second cell gets a span of one column here, or
+  // loses its content. The code block of the first cell stands before it.
+  for (const change of [{ colSpan: 1 }, { children: [] }]) {
+    assert.deepEqual(told(`:::\n${FENCE[0]}\n${FENCE[1]}\n--\nb\n:::\n`, ([container]) => {
+      Object.assign(((container as Container).children[0] as Grid).rows[0]!.cells[1]!, change);
+    }), [`2:1 ${language}`, '1:1 invalid grid geometry or placement'], JSON.stringify(change));
+  }
 });
 
 /**
