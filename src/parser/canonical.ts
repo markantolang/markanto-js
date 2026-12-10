@@ -17,9 +17,9 @@ export function checkParsedCanonical(source: string, document: Document, annotat
 }
 
 /**
- * The spelling check of a document that was parsed from `source`. Each error of a failed spelling starts where the
- * block that holds its fault starts (§7.9), or at the document where the check names no block. The errors come in
- * the source order of their faults, after any diagnostic that is no error.
+ * The spelling check of a document that was parsed from `source`. Each error of a rule starts where the block that
+ * holds its fault starts (§7.9), and every other error at the document. The errors come in the source order of
+ * their faults, after any diagnostic that is no error.
  */
 export function checkParsedSpelling(source: string, document: Document, annotations: SourceAnnotations,
   budget?: ResourceBudget): CanonicalFormatResult {

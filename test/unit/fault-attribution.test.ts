@@ -5,7 +5,8 @@
  * A generator builds each source from parts and counts lines, columns and offsets as it joins them. It knows where
  * it placed each fault, so no expected start comes from the parser. Real faults are used where the language has
  * them. The seam of the writer (`test/helpers/writer-seam.ts`) reaches the three ways in which a spelling fails
- * without a rule that explains it: refused, written as text that does not parse, written as another tree.
+ * without a rule that explains it: refused, written as text that does not parse, written as another tree. The error
+ * of such a failure names no block and starts at the document.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -17,9 +18,7 @@ import { checkCanonical, parse, validate } from '../../src/index.ts';
 import type { Diagnostic } from '../../src/index.ts';
 import { checkParsedSpelling } from '../../src/parser/canonical.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
-import { PART_FIELDS } from '../../src/shared/tree-pairs.ts';
 import { domainDiagnostics } from '../../src/validator/validate.ts';
-import { loadCorpus } from '../helpers/corpus.ts';
 import { assertParseGrowth, measuredReading } from '../helpers/inline-scaling.ts';
 import { paragraphText, withWritingFaults, type WritingFault } from '../helpers/writer-seam.ts';
 
@@ -36,15 +35,12 @@ const PARAGRAPH_SEAM = new Map<string, WritingFault>([
   // A footnote reference without a definition: the candidate does not parse.
   ['unreadable', { written: 'x[^seam]' }],
   ['another', { written: 'another text' }],
-  // Two paragraphs where one stood: the sequence around the block has another length.
-  ['longer', { written: 'one\n\ntwo' }],
 ]);
 /** A table whose body cell is one of these words is written through the seam, with the fault inside the table. */
 const TABLE_SEAM = new Map<string, WritingFault>([
   ['refused', 'refused'],
   ['unreadable', { written: '| h |\n| --- |\n| x[^seam] |' }],
   ['another', { written: '| h |\n| --- |\n| another text |' }],
-  ['longer', { written: '| h |\n| --- |\n| one |\n| two |' }],
 ]);
 const SEAM_KINDS = [...PARAGRAPH_SEAM.keys()];
 
@@ -58,14 +54,12 @@ function seamFault(block: DocumentBlock): WritingFault | undefined {
 
 /**
  * One block of the document with its lines. `owner` is the line of it on which the owner of a fault in the inner
- * block starts, after `indent` spaces. `holder` is that line for the owner of the sequence around the inner block,
- * and `document` when the document holds that sequence. A holder starts in column 1.
+ * block starts, after `indent` spaces.
  */
 interface Part {
   readonly lines: readonly string[];
   readonly owner?: number;
   readonly indent?: number;
-  readonly holder?: number | 'document';
 }
 
 const indented = (inner: readonly string[], marker: string): string[] =>
@@ -74,20 +68,20 @@ const quoted = (inner: readonly string[]): string[] => inner.map(line => '> ' + 
 
 /** Every place for a block, by name. The inner block may begin an item only when it is a paragraph. */
 const PLACEMENTS: Record<string, (inner: readonly string[]) => Part> = {
-  'in the document': inner => ({ lines: inner, owner: 0, holder: 'document' }),
+  'in the document': inner => ({ lines: inner, owner: 0 }),
   // A block starts at its first character that is no space (§7.9, "Block start").
-  'after three spaces in the document': inner => ({ lines: inner.map(line => '   ' + line), owner: 0, indent: 3, holder: 'document' }),
-  'first in a list item': inner => ({ lines: ['- a', ...indented(inner, '- ')], owner: 0, holder: 0 }),
-  'later in a list item': inner => ({ lines: ['- a', '', ...indented(inner, '  ')], owner: 0, holder: 0 }),
-  'in a nested list': inner => ({ lines: ['- a', ...indented(inner, '  - ')], owner: 0, holder: 0 }),
-  'in a quote region': inner => ({ lines: ['> a', '>', ...quoted(inner)], owner: 0, holder: 0 }),
-  'in a list in a quote region': inner => ({ lines: ['> - a', ...quoted(indented(inner, '- '))], owner: 0, holder: 0 }),
-  'in a lined container': inner => ({ lines: ['note T', '___', '', 'a', '', ...inner, '___'], owner: 5, holder: 0 }),
-  'in a fenced container': inner => ({ lines: [':::', 'a', '', ...inner, ':::'], owner: 3, holder: 0 }),
-  'in a Grid cell': inner => ({ lines: [':::', 'a', '--', 'b', '', ...inner, ':::'], owner: 5, holder: 0 }),
-  'in a list in a Grid cell': inner => ({ lines: [':::', 'a', '--', '- b', ...indented(inner, '- '), ':::'], owner: 3, holder: 3 }),
+  'after three spaces in the document': inner => ({ lines: inner.map(line => '   ' + line), owner: 0, indent: 3 }),
+  'first in a list item': inner => ({ lines: ['- a', ...indented(inner, '- ')], owner: 0 }),
+  'later in a list item': inner => ({ lines: ['- a', '', ...indented(inner, '  ')], owner: 0 }),
+  'in a nested list': inner => ({ lines: ['- a', ...indented(inner, '  - ')], owner: 0 }),
+  'in a quote region': inner => ({ lines: ['> a', '>', ...quoted(inner)], owner: 0 }),
+  'in a list in a quote region': inner => ({ lines: ['> - a', ...quoted(indented(inner, '- '))], owner: 0 }),
+  'in a lined container': inner => ({ lines: ['note T', '___', '', 'a', '', ...inner, '___'], owner: 5 }),
+  'in a fenced container': inner => ({ lines: [':::', 'a', '', ...inner, ':::'], owner: 3 }),
+  'in a Grid cell': inner => ({ lines: [':::', 'a', '--', 'b', '', ...inner, ':::'], owner: 5 }),
+  'in a list in a Grid cell': inner => ({ lines: [':::', 'a', '--', '- b', ...indented(inner, '- '), ':::'], owner: 3 }),
   // The table is the block that the seam writes, and the fault lies in its cell or its rows.
-  'in a table cell': inner => ({ lines: ['| h |', '| --- |', `| ${inner[0]} |`], owner: 0, holder: 0 }),
+  'in a table cell': inner => ({ lines: ['| h |', '| --- |', `| ${inner[0]} |`], owner: 0 }),
 };
 /** The places that take a paragraph only: the first block of a list item, and a table cell. */
 const PARAGRAPH_ONLY = ['first in a list item', 'in a nested list', 'in a list in a quote region', 'in a list in a Grid cell', 'in a table cell'];
@@ -114,9 +108,8 @@ const DOCUMENT_START: Start = { line: 1, column: 1, offset: 0 };
 
 interface Placed {
   readonly source: string;
-  /** The start of each part's owner and holder, by the index of the part. */
+  /** The start of each part's owner, by the index of the part. */
   readonly owners: readonly (Start | undefined)[];
-  readonly holders: readonly (Start | undefined)[];
   /** The length of the source in UTF-16 units, without a BOM. */
   readonly length: number;
 }
@@ -125,7 +118,6 @@ interface Placed {
 function place(parts: readonly Part[], { bom, newline }: Dressing): Placed {
   const lines: string[] = [];
   const owners: (Start | undefined)[] = [];
-  const holders: (Start | undefined)[] = [];
   let offset = 0;
   const add = (line: string): Start => {
     const start = { line: lines.length + 1, column: 1, offset };
@@ -139,9 +131,8 @@ function place(parts: readonly Part[], { bom, newline }: Dressing): Placed {
     const indent = part.indent ?? 0;
     const owner = part.owner === undefined ? undefined : starts[part.owner]!;
     owners.push(owner && { line: owner.line, column: 1 + indent, offset: owner.offset + indent });
-    holders.push(part.holder === 'document' ? DOCUMENT_START : part.holder === undefined ? undefined : starts[part.holder]!);
   }
-  return { source: (bom ? '\uFEFF' : '') + lines.map(line => line + newline).join(''), owners, holders, length: offset };
+  return { source: (bom ? '\uFEFF' : '') + lines.map(line => line + newline).join(''), owners, length: offset };
 }
 
 // --- Assertions -----------------------------------------------------------------------------------------------
@@ -213,7 +204,6 @@ test('the seam reaches each way in which a spelling fails without a rule that ex
     ['refused', 'cannot format document'],
     ['unreadable', 'the written source fails to parse: footnote reference [^seam] has no definition'],
     ['another', 'the written source reads back as another tree'],
-    ['longer', 'the written source reads back as another tree'],
   ]);
 });
 
@@ -221,36 +211,30 @@ for (const dressing of DRESSINGS) {
   test(`a fault starts at its owner in every place, ${dressing.name}`, () => {
     let cases = 0;
     for (const [where, placement] of Object.entries(PLACEMENTS)) {
-      const run = (fault: string, inner: readonly string[], mark: 'owners' | 'holders'): void => {
+      const run = (fault: string, inner: readonly string[], at: 'owner' | 'document'): void => {
         const placed = place([{ lines: [dressing.intro] }, placement(inner), END], dressing);
-        assertFaults(`${fault} ${where}`, placed, [placed[mark][1]!]);
+        assertFaults(`${fault} ${where}`, placed, [at === 'owner' ? placed.owners[1]! : DOCUMENT_START]);
         cases += 1;
       };
-      // A sequence of another length is a fault of what holds the sequence. Any other fault is the block's.
-      for (const kind of SEAM_KINDS) run(kind, [kind], kind === 'longer' ? 'holders' : 'owners');
-      run('a carrier collision', [COLLISION], 'owners');
-      if (!PARAGRAPH_ONLY.includes(where)) run('a fence language', FENCE, 'owners');
+      // No rule gives an error for a block that the seam writes: the error of the failed spelling names no block.
+      for (const kind of SEAM_KINDS) run(kind, [kind], 'document');
+      run('a carrier collision', [COLLISION], 'owner');
+      if (!PARAGRAPH_ONLY.includes(where)) run('a fence language', FENCE, 'owner');
     }
-    assert.equal(cases, 12 * 5 + 7);
+    assert.equal(cases, 12 * 4 + 7);
   });
 
   test(`a fault starts at its owner after a prefix that changes how it is written, ${dressing.name}`, () => {
     const prefixes: Record<string, Part[]> = {
       // Written first, this container would start the document with U+FEFF and have no spelling.
       'a container whose TYPE starts with U+FEFF': [{ lines: ['\uFEFFnote', '___', '', 'x', '___'] }],
-      // The sublist makes the writer replace the line that it has written for the item. A paragraph keeps the
-      // list apart from a list that follows.
-      'a list whose header line is replaced': [{ lines: ['- a \\|', '  - |'] }, { lines: ['between'] }],
       'a footnote definition that moves to the end': [{ lines: ['q[^n]'] }, { lines: ['[^n]: note'] }],
     };
     for (const [name, prefix] of Object.entries(prefixes)) {
       for (const where of ['in the document', 'later in a list item', 'in a Grid cell']) {
-        const parts = (inner: readonly string[]): Part[] => [{ lines: [dressing.intro] }, ...prefix, PLACEMENTS[where]!(inner), END];
-        for (const [fault, inner] of [...SEAM_KINDS.map(kind => [kind, [kind]] as const), ['a fence language', FENCE] as const]) {
-          const placed = place(parts(inner), dressing);
-          const mark = fault === 'longer' ? placed.holders : placed.owners;
-          assertFaults(`${fault} ${where} after ${name}`, placed, [mark[parts(inner).length - 2]!]);
-        }
+        const parts: Part[] = [{ lines: [dressing.intro] }, ...prefix, PLACEMENTS[where]!(FENCE), END];
+        const placed = place(parts, dressing);
+        assertFaults(`a fence language ${where} after ${name}`, placed, [placed.owners[parts.length - 2]!]);
       }
     }
   });
@@ -261,10 +245,10 @@ for (const dressing of DRESSINGS) {
     const definition: Part = { lines: ['[^n]: note'] };
     const fence = PLACEMENTS['in a fenced container']!(FENCE);
     const collision = PLACEMENTS['in a table cell']!([COLLISION]);
-    /** The parts at `faults` hold a fault each, in this order. */
-    const check = (name: string, parts: readonly Part[], faults: readonly number[], mark: 'owners' | 'holders' = 'owners'): void => {
+    /** The parts at `faults` hold a fault each, in this order. An error that names no block starts at the document. */
+    const check = (name: string, parts: readonly Part[], faults: readonly (number | 'document')[]): void => {
       const placed = place(parts, dressing);
-      assertFaults(name, placed, faults.map(index => placed[mark][index]!));
+      assertFaults(name, placed, faults.map(index => index === 'document' ? DOCUMENT_START : placed.owners[index]!));
     };
 
     // A rule explains each of these faults, and each gives its own error.
@@ -277,44 +261,17 @@ for (const dressing of DRESSINGS) {
     check('a fault in the definition', [intro, faulty, END], [1]);
     check('faults around and in the definition', [intro, fence, faulty, collision], [1, 2, 3]);
 
-    // The writer, the reader and the comparison each stop at the first failure, so one error names the first block.
+    // The writer, the reader and the comparison each stop at the first failure, so two such blocks give one error.
     for (const kind of SEAM_KINDS) {
-      const mark = kind === 'longer' ? 'holders' : 'owners';
       const seam = PLACEMENTS['in a quote region']!([kind]);
       const later = PLACEMENTS['in a lined container']!([kind]);
-      check(`${kind} twice`, [intro, seam, definition, later], [1], mark);
-      check(`${kind} before the definition`, [intro, seam, definition, END], [1], mark);
-      check(`${kind} after the definition`, [intro, definition, later], [2], mark);
+      check(`${kind} twice`, [intro, seam, definition, later], ['document']);
       // A rule gives an error for the fence, so the error of the failed spelling does not stand beside it.
       check(`${kind} before a fence`, [intro, seam, definition, fence], [3]);
       check(`${kind} after a fence`, [intro, fence, definition, later], [1]);
     }
   });
 
-  test(`a failure that the candidate shows outside the faulty block starts at the node that wrote that place, ${dressing.name}`, () => {
-    const intro: Part = { lines: [dressing.intro + '[^n]'] };
-    const definition: Part = { lines: ['[^n]: note'], owner: 0 };
-    const seam: Part = { lines: ['seam'] };
-    const container: Part = { lines: [':::', 'a', '', 'seam', ':::'], owner: 0 };
-    for (const [written, message, parts, owner] of [
-      // The seam writes a second definition of [^n]. The reader refuses the later one, which the writer has moved
-      // to the end of the candidate. Its place in the source is that of the definition, before or after the block.
-      ['x\n\n[^n]: again', 'duplicate footnote definition [^n]', [intro, definition, seam, END], definition],
-      ['x\n\n[^n]: again', 'duplicate footnote definition [^n]', [intro, seam, END, definition], definition],
-      // The seam writes a closing fence. The reader then finds the fence that the container wrote unclosed.
-      [':::', 'unclosed fenced container', [intro, container, definition], container],
-    ] as const) {
-      const placed = place(parts, dressing);
-      const start = placed.owners[parts.indexOf(owner)]!;
-      withWritingFaults(block => paragraphText(block) === 'seam' ? { written } : undefined, () => {
-        const strict = parse(placed.source, { strict: true });
-        assert.deepEqual(strict.diagnostics.map(entry => entry.message), ['the written source fails to parse: ' + message]);
-        for (const result of [strict, parse(placed.source, { readBack: true }), checkCanonical(placed.source)]) {
-          assert.deepEqual(reported(result.diagnostics), semanticErrors([start]), message);
-        }
-      });
-    }
-  });
 }
 
 // --- Regressions ----------------------------------------------------------------------------------------------
@@ -383,7 +340,7 @@ test('finding where a fault starts adds no resource result to the verdict', () =
   assert.deepEqual(read.recovery.children.map(child => child.type), ['errorBlock']);
 });
 
-// --- Order, explanation and the search for a start ------------------------------------------------------------
+// --- Order, the safety net and the search for a start ---------------------------------------------------------
 
 /** `line:column message` of each error that each operation with the source-backed check reports for a source. */
 function fiveOperations(source: string): Record<string, string[]> {
@@ -453,8 +410,9 @@ test('errors that share an owner come in the order of their faults', () => {
 test('the error of a failed spelling stands only when no rule gives an error', () => {
   const language = 'invalid code language';
   withWritingFaults(seamFault, () => {
-    // No rule refuses a value: the failure of each step gives its error, at the owner of its block.
-    for (const [kind, message] of Object.entries(SEAM_MESSAGES)) assertFive(`p\n\n${kind}\n`, [`3:1 ${message}`]);
+    // No rule refuses a value: the failure of each step gives its error. It names no block and starts at the
+    // document.
+    for (const [kind, message] of Object.entries(SEAM_MESSAGES)) assertFive(`p\n\n${kind}\n`, [`1:1 ${message}`]);
     // A rule refuses the fence. Its error is the only one, whether the writer gave up before the fence or at it.
     assertFive('refused\n\n' + FENCE_SOURCE, [`3:1 ${language}`]);
     assertFive(FENCE_SOURCE + '\nrefused\n', [`1:1 ${language}`]);
@@ -474,8 +432,7 @@ test('the error of a failed spelling stands only when no rule gives an error', (
   const list = (first: Paragraph): List => ({ type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [first] }] });
   const errors = (tree: Document): (string | undefined)[] =>
     validate(tree).diagnostics.filter(entry => entry.severity === 'error').map(entry => entry.message);
-  // The two lists would join, and the definition is written as a paragraph: the candidate has as many blocks as
-  // the tree, and its first difference lies in the first list.
+  // The two lists would join, and the definition is written as a paragraph: the candidate reads as another tree.
   assert.deepEqual(errors({ type: 'document', children: [list(paragraph('a')), list(paragraph('b'))],
     footnotes: [{ type: 'footnoteDefinition', identifier: '', children: [{ type: 'text', value: 'd' }] }] }),
   ['unrepresentable document boundary', 'invalid footnote definition']);
@@ -564,62 +521,6 @@ test('the fault of a part stands where the part starts, and its error where the 
   // block of the first cell owns its fault, and the container owns the fault of its cell.
   assert.deepEqual(told(`:::\n${FENCE[0]}\n${FENCE[1]}\n--\n- a\n- b\n:::\n`, ([container]) => { splitList(container as Container); }),
     [`2:1 ${language}`, '1:1 adjacent lists in grid cell']);
-});
-
-test('the check writes a document once, and each step names its node from that writing', () => {
-  // This host refuses to expand a block a second time. No check asks for it: the first writing keeps the node at
-  // which the writer gave up, and the record of its lines.
-  const once = (fault: WritingFault) => {
-    const expanded = new Set<DocumentBlock>();
-    return (block: DocumentBlock): WritingFault | undefined => {
-      if (expanded.has(block)) throw new RangeError('the host refuses a second writing');
-      expanded.add(block);
-      return paragraphText(block) === 'q' ? fault : undefined;
-    };
-  };
-  withWritingFaults(once('refused'), () => assertFive('p\n\nq\n', [`3:1 ${SEAM_MESSAGES.refused}`]));
-  withWritingFaults(once({ written: 'x[^seam]' }), () => assertFive('p\n\nq\n', [`3:1 ${SEAM_MESSAGES.unreadable}`]));
-});
-
-test('the first difference follows the source, whatever the order of the properties of a node', () => {
-  // The seam writes the paragraph of the header and that of the row as another text: the header comes first.
-  const source = 'p\n\n:::\nhead\n::\nbody\n:::\n';
-  const other = (block: DocumentBlock): WritingFault | undefined =>
-    ['head', 'body'].includes(paragraphText(block) ?? '') ? { written: 'other' } : undefined;
-  for (const order of [['header', 'rows'], ['rows', 'header']] as const) {
-    const read = parse(source);
-    assert.equal(read.status, 'ok');
-    const grid = (read.document.children[1] as Container).children[0] as Grid;
-    const parts = { header: grid.header, rows: grid.rows };
-    delete (grid as Partial<Grid>).header;
-    delete (grid as Partial<Grid>).rows;
-    for (const field of order) Object.assign(grid, { [field]: parts[field] });
-    assert.deepEqual(Object.keys(grid).filter(field => field === 'header' || field === 'rows'), order);
-    const checked = withWritingFaults(other, () => checkParsedSpelling(source, read.document, read.annotations));
-    assert.deepEqual(starts(checked.diagnostics), ['semantic error 4:1'], order.join(' before '));
-  }
-});
-
-test('every field that holds the parts of a node has its place in the source order', () => {
-  // The search for the first difference visits the fields of `PART_FIELDS` in their order, after every other field.
-  const unplaced = new Set<string>();
-  const { fixtures } = loadCorpus();
-  const isNode = (value: unknown): boolean => typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
-  for (const fixture of fixtures.values()) {
-    const read = typeof fixture.input === 'string' ? parse(fixture.input) : undefined;
-    const pending: unknown[] = [fixture.semanticAst, read?.status === 'ok' ? read.document : undefined];
-    while (pending.length > 0) {
-      const value = pending.pop();
-      if (typeof value !== 'object' || value === null) continue;
-      for (const [field, part] of Object.entries(value)) {
-        // Attributes hold the author's strings: `<m data-type=x>` is no node.
-        if (field === 'attrs') continue;
-        if (!Array.isArray(value) && (isNode(part) || Array.isArray(part) && part.some(isNode)) && !PART_FIELDS.includes(field)) unplaced.add(field);
-        pending.push(part);
-      }
-    }
-  }
-  assert.deepEqual([...unplaced], []);
 });
 
 /**

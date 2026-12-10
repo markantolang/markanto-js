@@ -6,8 +6,10 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import type { DocumentBlock } from '../../src/ast.ts';
+import type { Container, DocumentBlock } from '../../src/ast.ts';
 import { runAdopt, runCheck, runFormat } from '../../src/cli.ts';
+import { adoptDocument, parse } from '../../src/index.ts';
+import { checkAdoptedSpelling } from '../../src/parser/canonical.ts';
 import { LineCursor } from '../../src/source/lines.ts';
 import { paragraphText, withWritingFaults } from '../helpers/writer-seam.ts';
 
@@ -134,23 +136,36 @@ test('format and adopt report a document without a canonical spelling where its 
   }
 });
 
-test('adopt reports a failure that the added IDs bring where the block stands in the source', () => {
+test('adopt reports a failure that the added IDs bring at the document', () => {
   // The seam refuses a paragraph `q` only when it has an ID: the source has its spelling, and the adopted copy has
-  // none. The copy has no positions of its own, and its blocks stand where the blocks of the parsed tree stand.
+  // none. No rule gives an error, so the error of the failed spelling stands, and it names no block.
   const withId = (block: DocumentBlock) => paragraphText(block) === 'q' && 'id' in block ? 'refused' as const : undefined;
-  for (const [source, start] of [
-    ['p\n\nq\n', '3:1'],
-    // IDs go to the blocks of a container too, and to no block of a list.
-    ['p\n\n:::\na\n\nq\n:::\n', '6:1'],
-    ['- q\n\n\nq\n', '4:1'],
-  ] as const) {
+  // IDs go to the blocks of a container too, and to no block of a list.
+  for (const source of ['p\n\nq\n', 'p\n\n:::\na\n\nq\n:::\n', '- q\n\n\nq\n']) {
     let ids = 0;
     const adopt = (check: boolean) => withWritingFaults(withId, () => runAdopt(source, { check, createId: () => `id${ids += 1}` }));
     for (const check of [false, true]) {
-      assert.deepEqual(adopt(check), { output: `${start}: error[semantic]: cannot format document`, exitCode: 1 }, source);
+      assert.deepEqual(adopt(check), { output: '1:1: error[semantic]: cannot format document', exitCode: 1 }, source);
     }
     assert.equal(withWritingFaults(withId, () => runFormat(source)).exitCode, 0, source);
   }
+});
+
+test('an error of a rule for the adopted copy starts where its block stands in the source', () => {
+  // The copy has no positions of its own, and its blocks stand where the blocks of the parsed tree stand. No rule
+  // is known to refuse a block for an ID alone, so the code block of the copy gets a language without a spelling.
+  const source = 'p\n\n:::\na\n\n~~~x\nb\n~~~\n:::\n';
+  const parsed = parse(source);
+  assert.equal(parsed.status, 'ok');
+  let ids = 0;
+  const adopted = adoptDocument(parsed.document, () => `id${ids += 1}`);
+  assert.equal(adopted.addedIds, 4);
+  const code = (adopted.document.children[1] as Container).children[1];
+  assert.ok(code?.type === 'codeBlock');
+  code.lang = 'x`y';
+  const checked = checkAdoptedSpelling(adopted.document, parsed.document, parsed.annotations);
+  assert.deepEqual(checked.diagnostics.map(({ message, range }) => `${range?.start.line}:${range?.start.column} ${message}`),
+    ['6:1 invalid code language']);
 });
 
 test('invalid input reports a shared line-and-column diagnostic', () => {

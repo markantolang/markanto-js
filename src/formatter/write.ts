@@ -41,68 +41,21 @@ class WrittenSource {
   }
 }
 
-/**
- * Which node wrote which part of a candidate, for a check that asks where a failed spelling comes from. A line
- * belongs to one node, with its prefixes and its line ending: a line of a block to that block, a footnote
- * definition's lines to the definition. A line between two blocks of a sequence and a marker line belong to the node
- * that holds them: a container's fences and the separators of its Grid, the document's blank lines.
- */
-export interface WritingRecord {
-  /** The chunks of the output, and the node that wrote each of them. */
-  chunks: readonly string[];
-  readonly writers: object[];
-  /** The node at which the writer gave up. */
-  refusedAt?: object;
-}
-
-/** Every chunk that has no writer yet was written by `node`. A replaced last line keeps the node that wrote it. */
-function credit(record: WritingRecord | undefined, node: object): void {
-  if (record) while (record.writers.length < record.chunks.length) record.writers.push(node);
-}
-
-/** A line ending was written by the node of the line it ends. Before every line, it ends a blank line of the document. */
-function creditLineEnd(record: WritingRecord | undefined, document: Document): void {
-  if (record) credit(record, record.writers[record.writers.length - 1] ?? document);
-}
-
-/** The node that wrote the unit at `offset` of the output, or undefined at its end. */
-export function writerAt(record: WritingRecord, offset: number): object | undefined {
-  let end = 0;
-  for (let index = 0; index < record.chunks.length; index += 1) {
-    end += record.chunks[index]!.length;
-    if (offset < end) return record.writers[index]!;
-  }
-  return undefined;
-}
-
 /** Write a candidate spelling. The caller has either checked its shape or parsed it. */
-export function writeDocument(document: Document, work: InlineWork, budget?: ResourceBudget, record?: WritingRecord): CanonicalFormatResult {
+export function writeDocument(document: Document, work: InlineWork, budget?: ResourceBudget): CanonicalFormatResult {
   try {
     const output = new WrittenSource(work, budget?.maxSourceBytes);
-    if (record) record.chunks = output.chunks;
-    const refuse = (node: object, message: string): CanonicalFormatResult => {
-      if (record) record.refusedAt = node;
-      return invalid(message);
-    };
     const plan = inlinePlanner(work);
-    if (!formatBlockLines(plan, document, work, output, record)) return invalid('cannot format document');
+    if (!formatBlockLines(plan, document.children, work, output)) return invalid('cannot format document');
     for (const [index, definition] of document.footnotes.entries()) {
-      output.append('\n');
-      creditLineEnd(record, document);
-      if (index === 0) {
-        // A blank line of the document stands before the definitions.
-        output.append('\n');
-        credit(record, document);
-      }
+      output.append(index === 0 ? '\n\n' : '\n');
       const content = plan(definition.children, { footnote: true });
-      if (!content) return refuse(definition, 'footnotes are not in canonical form');
+      if (!content) return invalid('footnotes are not in canonical form');
       output.append(`[^${definition.identifier}]: ${content}`);
       if (definition.id !== undefined) output.append(`\n{#${definition.id}}`);
-      credit(record, definition);
     }
-    if (output.chunks[0]?.charCodeAt(0) === 0xfeff) return refuse(document, 'a document-initial container type starts with a BOM');
+    if (output.chunks[0]?.charCodeAt(0) === 0xfeff) return invalid('a document-initial container type starts with a BOM');
     output.append('\n');
-    creditLineEnd(record, document);
     return { status: 'ok', source: output.chunks.join(''), diagnostics: [] };
   } catch (error) {
     return resourceFailure(error);
@@ -125,21 +78,15 @@ function* sequence(blocks: readonly DocumentBlock[], first: PrefixSpec, rest: Pr
 }
 
 /** Explicit-stack block writer. Every final line is prefixed and emitted once. */
-function formatBlockLines(plan: InlinePlanner, document: Document, work: InlineWork,
-  output: WrittenSource, record?: WritingRecord): boolean {
-  const frames = [sequence(document.children, NO_PREFIX, NO_PREFIX, { placement: 'document' })];
-  // For a record, the node whose lines each frame writes: the block it expands, and the document for its sequence.
-  const nodes: object[] = [document];
+function formatBlockLines(plan: InlinePlanner, blocks: readonly DocumentBlock[], work: InlineWork,
+  output: WrittenSource): boolean {
+  const frames = [sequence(blocks, NO_PREFIX, NO_PREFIX, { placement: 'document' })];
   let pending: LineTask | undefined;
   while (frames.length) {
     const next = frames[frames.length - 1]!.next();
     if (next.done) {
-      if (!next.value) {
-        if (record) record.refusedAt = nodes[nodes.length - 1]!;
-        return false;
-      }
+      if (!next.value) return false;
       frames.pop();
-      if (record) nodes.pop();
       continue;
     }
     let task = next.value;
@@ -147,12 +94,8 @@ function formatBlockLines(plan: InlinePlanner, document: Document, work: InlineW
       const { value, surface } = task;
       pending = task.nextIndent !== undefined && surface ? task : undefined;
       const prefix = value.length === 0 ? task.prefix.blank : task.prefix.text;
-      if (output.chunks.length) {
-        output.append('\n');
-        creditLineEnd(record, document);
-      }
+      if (output.chunks.length) output.append('\n');
       output.append(prefix + value);
-      credit(record, nodes[nodes.length - 1]!);
       continue;
     }
     if (task.block.type === 'paragraph' && pending?.surface && pending.nextIndent !== undefined) {
@@ -169,7 +112,6 @@ function formatBlockLines(plan: InlinePlanner, document: Document, work: InlineW
       pending = undefined;
     }
     frames.push(blockWriter.expand(plan, task, output.chunks.length === 0 && task.first.text.length === 0, work));
-    if (record) nodes.push(task.block);
   }
   return true;
 }

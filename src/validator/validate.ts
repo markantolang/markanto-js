@@ -1,6 +1,5 @@
-import {
-  hasDocumentBlockType,
-  type Block, type Container, type Document, type Grid, type GridRow, type IdScope, type List, type QuoteRegion, type ResourceBudget,
+import type {
+  Block, Container, Document, Grid, GridRow, IdScope, List, QuoteRegion, ResourceBudget,
 } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
 import type { ContainerContext as Placement } from '../parser/blocks.ts';
@@ -11,12 +10,11 @@ import { collectFootnoteReferences, canonicalFootnoteOrder } from '../parser/foo
 import type { CanonicalFormatResult, ValidationOptions, ValidationResult } from '../parser-contract.ts';
 import { InlineWork, inlineWorkLimit } from '../parser/inline/work.ts';
 import { checkShape } from './shape.ts';
-import { writeDocument, writerAt, type WritingRecord } from '../formatter/write.ts';
+import { writeDocument } from '../formatter/write.ts';
 import { prefixLimit, totalMatrixLimit, matrixSlotLimit, checkMatrixSlots, resourceFailure } from '../shared/resource.ts';
 import { prefixUnits } from '../shared/line-prefixes.ts';
 import { parse } from '../parser/parse.ts';
 import { semanticDocumentEquals } from '../semantic-equality.ts';
-import { firstDifference } from '../shared/tree-pairs.ts';
 
 export function validate(document: Document, options: ValidationOptions = {}): ValidationResult {
   const { status, diagnostics } = checkSpelling(document, options);
@@ -25,9 +23,8 @@ export function validate(document: Document, options: ValidationOptions = {}): V
 
 /**
  * What a caller that knows where the nodes of the tree stand in a source gives the check. `faults` takes, for each
- * semantic error of a failed spelling, the node of the tree that holds the fault: the step that finds a fault names
- * the node it has in hand. `source` is the source that was parsed into this very tree, if there is one: written
- * bytes identical to it witness the reading, which spares the second one.
+ * error that a rule gives, the node of the tree that holds the fault. `source` is the source that was parsed into
+ * this very tree, if there is one: written bytes identical to it witness the reading, which spares the second one.
  */
 export interface SourcedTree {
   readonly faults: Map<Diagnostic, object>;
@@ -63,14 +60,8 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
       for (const refusal of refusals) diagnostics.push(refusal);
       // The error of the failed spelling is a safety net. It stands only when no rule gives an error and no
       // relation explains the failure: the rules and the writer then disagree about this tree, and no fault is
-      // reported twice.
-      if (!related && refusals.length === 0) {
-        const node = sourced && failedAt(document, spelling);
-        for (const entry of spelling.diagnostics) {
-          diagnostics.push(entry);
-          if (node) sourced.faults.set(entry, node);
-        }
-      }
+      // reported twice. It is a fault of this implementation, so it names no node of the tree.
+      if (!related && refusals.length === 0) for (const entry of spelling.diagnostics) diagnostics.push(entry);
       return { status: 'invalid', diagnostics };
     }
     if (diagnostics.some(entry => entry.severity === 'error')) return { status: 'invalid', diagnostics };
@@ -80,66 +71,28 @@ export function checkSpelling(document: Document, options: ValidationOptions, so
   }
 }
 
-/** A candidate that is no spelling of the tree, with what the step that found this out still holds. */
-export type FailedSpelling = Extract<CanonicalFormatResult, { status: 'invalid' }> & (
-  /** The node at which the writer gave up. */
-  | { readonly step: 'write'; readonly refusedAt: object | undefined }
-  /** The record of the writing, and the first error of the candidate's reading. */
-  | { readonly step: 'read'; readonly record: WritingRecord; readonly error: Diagnostic | undefined }
-  /** The tree that the candidate reads as. */
-  | { readonly step: 'compare'; readonly read: Document });
+/** A candidate that is no spelling of the tree, with the step that found this out. */
+export type FailedSpelling = Extract<CanonicalFormatResult, { status: 'invalid' }> & { readonly step: 'write' | 'read' | 'compare' };
 
-/**
- * Write a candidate and read it, unless its bytes are the source that was parsed into the tree. The one writing
- * keeps the record of its lines: a failed spelling is never written again to ask where it failed.
- */
+/** Write a candidate and read it, unless its bytes are the source that was parsed into the tree. */
 export function spell(document: Document, work: InlineWork, budget: ResourceBudget | undefined,
   parsedSource: string | undefined): Extract<CanonicalFormatResult, { status: 'ok' | 'resource' }> | FailedSpelling {
-  const record: WritingRecord = { chunks: [], writers: [] };
-  const written = writeDocument(document, work, budget, record);
-  if (written.status === 'invalid') return { ...written, step: 'write', refusedAt: record.refusedAt };
+  const written = writeDocument(document, work, budget);
+  if (written.status === 'invalid') return { ...written, step: 'write' };
   if (written.status === 'resource' || written.source === parsedSource) return written;
 
   const read = parse(written.source, budget === undefined ? {} : { resourceBudget: budget });
   if (read.status === 'resource') return { status: 'resource', diagnostics: read.diagnostics };
   if (read.status === 'invalid') {
-    const error = read.diagnostics.find(entry => entry.severity === 'error');
-    const message = error?.message ? 'the written source fails to parse: ' + error.message : 'the written source fails to parse';
-    return { ...invalid(message), step: 'read', record, error };
+    const message = read.diagnostics.find(entry => entry.severity === 'error')?.message;
+    return { ...invalid(message ? 'the written source fails to parse: ' + message : 'the written source fails to parse'), step: 'read' };
   }
 
   // Shape and parse already bounded both trees. Equality's standalone budget
   // counts fields and pending siblings, independently of AST nodes and depth.
   const equal = semanticDocumentEquals(document, read.document, { maxNodes: Infinity, maxFrames: Infinity });
-  if (equal.status !== 'ok' || !equal.equal) {
-    return { ...invalid('the written source reads back as another tree'), step: 'compare', read: read.document };
-  }
+  if (equal.status !== 'ok' || !equal.equal) return { ...invalid('the written source reads back as another tree'), step: 'compare' };
   return written;
-}
-
-/**
- * The node at which a step failed, or undefined when the step names none. The writer gives up at a block. The
- * reading of the candidate fails at a line, which a block wrote. The comparison finds its first difference in a
- * block.
- */
-function failedAt(document: Document, failed: FailedSpelling): object | undefined {
-  switch (failed.step) {
-    case 'write': return failed.refusedAt;
-    case 'read': {
-      const place = failed.error?.range?.start.offset;
-      // No node wrote the end of the output. It belongs to the document, as the lines between its blocks do.
-      return place === undefined ? undefined : writerAt(failed.record, place) ?? document;
-    }
-    case 'compare': {
-      // This search cannot change the verdict, so it counts on a counter of its own, without a limit.
-      const work = new InlineWork(Infinity);
-      return firstDifference(document, failed.read, isBlock, () => work.step()) ?? undefined;
-    }
-  }
-}
-
-function isBlock(node: object): boolean {
-  return hasDocumentBlockType(node) || (node as { type?: unknown }).type === 'footnoteDefinition';
 }
 
 function invalid(message: string): Extract<CanonicalFormatResult, { status: 'invalid' }> {
