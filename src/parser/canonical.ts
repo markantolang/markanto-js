@@ -87,20 +87,28 @@ function inSourceOrder<Entry extends { readonly start: number }>(entries: Entry[
   return ordered;
 }
 
-export function compareCanonical(source: string, canonical: string,
-  transport = normalizeTransport(source).report): CanonicalCheckResult {
-  if (isCanonicalTransport(transport) && canonical === source) {
-    return { status: 'canonical', diagnostics: [] };
-  }
+/**
+ * The verdict on the bytes of `source` against its canonical spelling. A refusal of the host is a resource result
+ * here too, also while the transport of `source` is read for a caller that has no report of it.
+ */
+export function compareCanonical(source: string, canonical: string, transport?: TransportReport): CanonicalCheckResult {
+  try {
+    const report = transport ?? normalizeTransport(source).report;
+    if (isCanonicalTransport(report) && canonical === source) {
+      return { status: 'canonical', diagnostics: [] };
+    }
 
-  const diagnostics: Diagnostic[] = [];
-  if (transport.hadBom) diagnostics.push(noncanonical('input has a UTF-8 BOM'));
-  if (transport.crlfCount > 0) diagnostics.push(noncanonical('input uses CRLF line endings'));
-  if (transport.trailingLfCount !== 1) {
-    diagnostics.push(noncanonical('input does not end with exactly one newline'));
+    const diagnostics: Diagnostic[] = [];
+    if (report.hadBom) diagnostics.push(noncanonical('input has a UTF-8 BOM'));
+    if (report.crlfCount > 0) diagnostics.push(noncanonical('input uses CRLF line endings'));
+    if (report.trailingLfCount !== 1) {
+      diagnostics.push(noncanonical('input does not end with exactly one newline'));
+    }
+    if (diagnostics.length === 0) diagnostics.push(noncanonical('surface differs from the canonical form'));
+    return { status: 'noncanonical', canonical, diagnostics };
+  } catch (error) {
+    return resourceFailure(error);
   }
-  if (diagnostics.length === 0) diagnostics.push(noncanonical('surface differs from the canonical form'));
-  return { status: 'noncanonical', canonical, diagnostics };
 }
 
 function noncanonical(message: string): Diagnostic {

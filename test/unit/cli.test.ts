@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 import type { Container, DocumentBlock } from '../../src/ast.ts';
 import { runAdopt, runCheck, runFormat } from '../../src/cli.ts';
-import { adoptDocument, parse } from '../../src/index.ts';
-import { checkAdoptedSpelling } from '../../src/parser/canonical.ts';
+import type { Diagnostic } from '../../src/diagnostics.ts';
+import { adoptDocument, checkCanonical, parse } from '../../src/index.ts';
+import { checkAdoptedSpelling, compareCanonical } from '../../src/parser/canonical.ts';
 import { LineCursor } from '../../src/source/lines.ts';
 import { paragraphText, withWritingFaults } from '../helpers/writer-seam.ts';
 
@@ -166,6 +167,41 @@ test('an error of a rule for the adopted copy starts where its block stands in t
   const checked = checkAdoptedSpelling(adopted.document, parsed.document, parsed.annotations);
   assert.deepEqual(checked.diagnostics.map(({ message, range }) => `${range?.start.line}:${range?.start.column} ${message}`),
     ['6:1 invalid code language']);
+});
+
+/** A call of a method of the host: the value it is called on, and its arguments. */
+type HostCall = (receiver: unknown, args: readonly unknown[]) => boolean;
+
+/** While `run` executes, the host refuses once: the first call of `prototype[name]` that `refuses` accepts throws. */
+function refusingOnce<Result>(prototype: object, name: string, refuses: HostCall, run: () => Result): Result {
+  const methods = prototype as Record<string, (...args: unknown[]) => unknown>;
+  const method = methods[name]!;
+  let refused = false;
+  methods[name] = function (this: unknown, ...args: unknown[]): unknown {
+    if (!refused && refuses(this, args)) {
+      refused = true;
+      throw new RangeError('the host refuses this step');
+    }
+    return method.apply(this, args);
+  };
+  try {
+    return run();
+  } finally {
+    methods[name] = method;
+  }
+}
+
+const REFUSED = { output: 'error[resource]: the host refuses this step', exitCode: 1 };
+
+test('a host that refuses during the byte comparison gives a resource result', () => {
+  // `p` has no final newline, and only the byte comparison says so. The host refuses to keep that diagnostic.
+  const keepsVerdict: HostCall = (_, [entry]) => (entry as Diagnostic | undefined)?.category === 'noncanonical';
+  assert.equal(checkCanonical('p').status, 'noncanonical');
+  assert.equal(refusingOnce(Array.prototype, 'push', keepsVerdict, () => checkCanonical('p')).status, 'resource');
+  assert.deepEqual(refusingOnce(Array.prototype, 'push', keepsVerdict, () => runFormat('p', { check: true })), REFUSED);
+  // A caller without a report of the transport has the source read for it, and the host refuses that reading.
+  const readsTransport: HostCall = (_, [needle]) => needle === '\r';
+  assert.equal(refusingOnce(String.prototype, 'indexOf', readsTransport, () => compareCanonical('p', 'p\n')).status, 'resource');
 });
 
 test('invalid input reports a shared line-and-column diagnostic', () => {
