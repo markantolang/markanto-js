@@ -118,13 +118,16 @@ such fault has an error of its own, and `readBack` names the first. The
 errors stand in the source order of their faults, also where two faults
 share an owner: ``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives
 `invalid inline sequence` and then `invalid code language`, both at `1:1`.
-`validate` and `format` report the faults of the blocks of one list, quote
-region, container or Grid in source order too, where they came backwards.
-A block that the writer cannot write no longer goes unreported because
-another block breaks a rule: the error of a failed spelling is dropped only
-when a rule names the same block or a block inside it, so `validate` can
-return it beside the error of a rule. `markanto format` and `markanto adopt`
-print the start too, where they printed
+The fault of a part of a block stands where the part starts, so
+``"> ~~~x`y\n> ~~~\n-- *^</i>^*<i>x</i>"`` gives `invalid code language`
+and then `invalid quote attribution`. `validate` and `format` report the
+faults of the blocks of one list, quote region, container or Grid in source
+order too, where they came backwards. A rule names the first problem of a
+block that it refuses. The error of a failed spelling, such as
+`cannot format document`, stands only when no rule gives an error: it then
+means a gap between the rules and the writer, and no second report of a
+fault. `markanto format` and `markanto adopt` print the start too, where
+they printed
 `error[semantic]: invalid code language` without a position, and
 `markanto adopt` does so for a failure that only the added IDs bring. A host
 that refuses memory while the starts are looked up changes no verdict

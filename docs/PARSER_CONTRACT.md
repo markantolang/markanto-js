@@ -321,20 +321,35 @@ normal parsing.
 
 A failed spelling reports `semantic` errors with the reason that the check
 gave: the reason alone in strict mode and from `checkCanonical`, and
-`source has no canonical form: …` with `readBack`. The step that detects a
-fault names the node it has in hand:
+`source has no canonical form: …` with `readBack`.
 
-- A rule refuses a value. It names the block or the footnote definition
-  whose value it is.
+The rules of the formatter domain give these errors. Each fault that a rule
+finds has an error of its own, at its owner, in source order. A rule names
+the first problem of a block that it refuses, so one block gives one error.
+The node of the fault is the block or the footnote definition whose value
+the rule refuses. Where the rule refuses a part of the block, the node is
+that part: a list item, a quote record, the first node of an attribution, a
+table row or cell, or a Grid cell. A relation of the whole document, such as
+a duplicate block ID or a footnote reference without a definition, names no
+node. The parser keeps these relations in every tree it reads.
+
+The check also writes the document, reads the candidate and compares the
+two trees. Each of these steps stops at its first failure and has one error
+for it. This error is a safety net: it stands only when no rule gives an
+error and no relation of the document explains the failure. It then means a
+gap between the rules and the writer of this implementation, and no second
+report of a fault. A property test guards the gap: no generated tree reaches
+this error (`test/unit/property-ast-roundtrip.test.ts`). The step names the
+node at which it failed:
+
 - The writer gives up. It names the block or the footnote definition at
   which it gave up.
-- The candidate fails to parse. Its error starts where a block of the
-  candidate starts. The writer keeps a record of the node that wrote each
-  line: a line belongs to the block or the footnote definition that wrote
-  it, with its prefixes and its line ending, a blank line between two blocks
-  and a marker line belong to the node that holds them, and the end of the
-  output belongs to the document. The fault lies in the owner of the node
-  that wrote the line of that start, and the failure names this owner.
+- The candidate fails to parse. Its error starts at a line of the
+  candidate, and the step names the node that wrote this line. The writer
+  keeps a record for it: a line belongs to the block or the footnote
+  definition that wrote it, with its prefixes and its line ending, a blank
+  line between two blocks and a marker line belong to the node that holds
+  them, and the end of the output belongs to the document.
 - The candidate reads as another tree. The comparison names the block at the
   first difference in source order. It visits the parts of a node as they
   stand in a source, a Grid's header before its rows, whatever the order of
@@ -345,15 +360,8 @@ The document is written once. The writing keeps the node at which it gave
 up and the record of its lines, and no step writes the document again to
 ask where it failed.
 
-The writer, the reader and the comparison stop at the first failure, which
-gives one error. This error is dropped only when a rule explains the same
-fault: when a rule names the node of the failure, or a node inside it. The
-rule's error is then the error of this fault. Otherwise both stand, each at
-its own owner: a block that the writer cannot write and a code block with
-an invalid language give two errors. A relation of the whole document, such
-as a duplicate block ID or a footnote reference without a definition, names
-no node and explains a failed spelling as a whole. The parser keeps these
-relations in every tree it reads.
+This is the behaviour of this implementation. §7.9 of the draft says where
+an error starts. It does not say how many errors several faults give.
 
 Each error has the range of the block that owns that node by §7.9, “Where an
 error starts”. The owner is the block itself when it stands in the document,
@@ -371,12 +379,14 @@ node starts at the document.
 
 The errors stand in the source order of their faults: by the start of the
 node that holds the fault, or of the nearest node around it that has a
-range. Each fault that a rule explains has an error of its own:
-``"prefix\n\n~~~x`y\n~~~\n\n~~~x`y\n~~~"`` gives one error at line 3 and
-one at line 6 in strict mode and from `checkCanonical`. Two faults of one
-owner have the same range and stand in the order of their blocks:
-``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives `invalid inline sequence`
-and then `invalid code language`, both at `1:1`. With `readBack` the one
+range. ``"prefix\n\n~~~x`y\n~~~\n\n~~~x`y\n~~~"`` gives one error at
+line 3 and one at line 6 in strict mode and from `checkCanonical`. Two
+faults of one owner have the same range and stand in the order of their
+nodes: ``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives
+`invalid inline sequence` and then `invalid code language`, both at `1:1`.
+The fault of a part stands where the part starts:
+``"> ~~~x`y\n> ~~~\n-- *^</i>^*<i>x</i>"`` gives `invalid code language`
+and then `invalid quote attribution`, both at `1:1`. With `readBack` the one
 error names the first of them.
 
 No block is written or read on its own to find a fault, and the errors are
