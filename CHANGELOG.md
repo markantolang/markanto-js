@@ -114,7 +114,8 @@ In strict mode, with `readBack` and from `checkCanonical`, an error of a
 rule that names a block has the range of the block that owns the fault, and
 no longer none or that of the document: in
 ``"prefix\n\n~~~x`y\n~~~"`` it starts at the code block on line 3. Each
-such fault has an error of its own, and `readBack` names the first. The
+block that the rules refuse has an error of its own, and `readBack` names
+the first. The
 errors stand in the source order of their faults, also where two faults
 share an owner: ``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives
 `invalid inline sequence` and then `invalid code language`, both at `1:1`.
