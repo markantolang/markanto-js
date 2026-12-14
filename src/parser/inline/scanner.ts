@@ -27,6 +27,10 @@ interface Frame {
   recovered: boolean;
 }
 
+export function lineLocalFrame(kind: Kind | 'root'): boolean {
+  return kind === 'obsolete' || kind === 'insert' || kind === 'mark';
+}
+
 /** What stays for a whole run: its tables, the closers its scopes ask, and how far its underscore runs are measured. */
 export interface ReaderRun {
   readonly tables: InlineTables;
@@ -159,7 +163,9 @@ export interface Body {
 }
 function scope(body: Body, outerOpen: boolean) {
   const frames: Frame[] = [{ kind: 'root', delimiter: '', start: body.start, childrenAt: 0, recovered: false }];
-  return { ...body, outerOpen, frames, nodes: [] as Inline[], openCounts: new Map<string, number>() };
+  // The oldest line-local frame on this physical line, and the next break within this scope.
+  return { ...body, outerOpen, frames, nodes: [] as Inline[], openCounts: new Map<string, number>(),
+    expiry: undefined as { from: number; at: number } | undefined };
 }
 
 export function parseInline(text: string, start: number, end: number,
@@ -223,8 +229,9 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
       mergeText(last, node.value, to);
       return;
     }
-    // Text may coalesce. A child behind a tentative delimiter may need its opener for a nesting diagnostic.
-    if (node.type === 'text' || frames.length > 1) spans.set(node, { start: from, end: to });
+    // Text may coalesce. Recovery can expose a same-kind child, even at a wrapper's root when a
+    // line-local frame expires before that child closes. Keep its opener for the nesting diagnostic.
+    if (node.type === 'text' || frames.length > 1 || node.type === current.owner?.kind) spans.set(node, { start: from, end: to });
     nodes.push(node); annotations.set(node, from, to); nodeCount += 1;
   };
   if (plain > start) {
@@ -235,18 +242,17 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
   const popFrame = (): Frame => {
     const { frames, openCounts } = current;
     const frame = frames.pop()!;
+    if (frames.length === current.expiry?.from) current.expiry = undefined;
     openCounts.set(frame.delimiter, openCounts.get(frame.delimiter)! - 1);
     return frame;
   };
   // Leave an unmatched opener and its children in source order. Only the frame that finally owns
   // those children needs to coalesce their text, once, when it closes.
-  const recoverTopFrame = (): void => {
-    const frame = popFrame();
-    const { nodes, frames } = current;
-    const opener = nodes[frame.childrenAt - 1]!;
+  const recoverFrame = (frame: Frame, parent: Frame): void => {
+    const opener = current.nodes[frame.childrenAt - 1]!;
     annotations.set(opener, frame.start, frame.start + frame.delimiter.length);
     spans.set(opener, { start: frame.start, end: frame.start + frame.delimiter.length, recoveredKind: frame.kind as Kind });
-    frames[frames.length - 1]!.recovered = true;
+    parent.recovered = true;
     nodeCount += 1;
   };
   const takeChildren = (frame: Frame): Inline[] | Fault => {
@@ -281,10 +287,29 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     work.step();
 
     const { start, end, frames, nodes, openCounts, context } = current;
+    // A child scope or a code span may have advanced past the break. Compact just the frames
+    // opened since the first local opener on that line. A surviving multiline frame is visited
+    // once here: every later line starts its own suffix above it.
+    if (current.expiry && cursor >= current.expiry.at) {
+      let kept = current.expiry.from;
+      work.step(frames.length - kept);
+      for (let i = kept; i < frames.length; i++) {
+        const frame = frames[i]!;
+        if (lineLocalFrame(frame.kind)) {
+          openCounts.set(frame.delimiter, openCounts.get(frame.delimiter)! - 1);
+          recoverFrame(frame, frames[kept - 1]!);
+        } else frames[kept++] = frame;
+      }
+      frames.length = kept;
+      current.expiry = undefined;
+    }
     if (cursor >= end) {
       visit?.(cursor);
       work.step(frames.length - 1);
-      while (frames.length > 1) recoverTopFrame();
+      while (frames.length > 1) {
+        const frame = popFrame();
+        recoverFrame(frame, frames[frames.length - 1]!);
+      }
       const children = takeChildren(frames[0]!);
       if ('status' in children) return children;
       if (!current.owner) return { status: 'ok', nodes: children, nodeCount };
@@ -299,12 +324,6 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     const softBreak = breakCursor?.advance(cursor, end);
     if (softBreak?.position === cursor) {
       visit?.(cursor);
-      while (frames.length > 1) {
-        work.step();
-        const active = frames[frames.length - 1]!;
-        if (active.kind !== 'obsolete' && active.kind !== 'insert' && active.kind !== 'mark') break;
-        recoverTopFrame();
-      }
       const last = nodes.at(-1);
       if (last?.type === 'text') {
         trimText(last, 'end', work);
@@ -391,6 +410,9 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
         continue;
       }
       case 'open':
+        if (softBreak && !current.expiry && lineLocalFrame(found.frame)) {
+          current.expiry = { from: frames.length, at: softBreak.position };
+        }
         nodes.push({ type: 'text', value: found.delimiter });
         frames.push({ kind: found.frame, delimiter: found.delimiter, start: cursor, childrenAt: nodes.length, recovered: false });
         openCounts.set(found.delimiter, (openCounts.get(found.delimiter) ?? 0) + 1);

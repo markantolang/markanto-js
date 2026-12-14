@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Document } from '../../src/ast.ts';
-import { checkCanonical, format, parse, validate } from '../../src/index.ts';
+import type { Document, Inline, Paragraph } from '../../src/ast.ts';
+import { domainDiagnostics } from '../../src/validator/validate.ts';
+import { writeDocument } from '../../src/formatter/write.ts';
+import { InlineWork } from '../../src/parser/inline/work.ts';
+import { type Diagnostic, checkCanonical, format, parse, validate } from '../../src/index.ts';
 import { writtenClosureFault } from '../helpers/block-closure.ts';
 
 /** Recovery owns the consumed block. Its diagnostic can point to a later line inside that block. */
@@ -105,4 +108,77 @@ test('a reference is forbidden only where the label reader reaches it', () => {
   canonical('[a ![`[^n] [^m]`](v) $`[^p]`$](u)\n', '[a ![`[^n] [^m]`](v) $`[^p]`$](u)\n');
   canonical('[a ![^n](v) b](u)\n', '[a ![^n](v) b](u)\n');
   canonical('[a ![b](v[^n]) c](u)\n', '[a ![b](v[^n]) c](u)\n');
+});
+
+/** These faults are decided while reading, before strict mode or read-back compares a spelling. */
+function readerRefusal(source: string, category: 'syntax' | 'semantic', message: string, line: number, column: number): void {
+  for (const options of [{}, { strict: true }, { readBack: true }]) {
+    const read = parse(source, options);
+    assert.equal(read.status, 'invalid', source);
+    assert.equal(read.document, undefined);
+    assert.deepEqual(read.diagnostics.map(d => [d.category, d.severity, d.message, d.range?.start.line, d.range?.start.column]),
+      [[category, 'error', message, line, column]], source);
+  }
+}
+
+function treeRefusal(tree: Document, message: string): void {
+  for (const result of [validate(tree), format(tree)]) {
+    assert.equal(result.status, 'invalid');
+    assert.deepEqual(result.diagnostics.map(d => [d.category, d.severity, d.message]), [['semantic', 'error', message]]);
+  }
+}
+
+test('the container TYPE alphabet applies to both the source and its NFC value', () => {
+  const message = 'the normalized container name contains a forbidden character — choose another name';
+  for (const form of ['fenced', 'lined'] as const) {
+    const source = (type: string) => 'p\n\n' + (form === 'fenced' ? '::: ' + type + '\nx\n:::\n' : type + '\n___\n\nx\n___\n');
+    readerRefusal(source('a\u1FEFb'), 'syntax', message, 3, 1);
+    readerRefusal(source('a|b'), 'syntax', 'invalid TYPE character', 3, 1);
+    treeRefusal({ type: 'document', footnotes: [], children: [{ type: 'container', form, containerType: 'a`b', title: null,
+      children: [{ type: 'paragraph', children: [{ type: 'text', value: 'x' }] }] }] }, message);
+    canonical(source('e\u0301 Title `'), source('é Title `'));
+  }
+});
+
+test('the first written block is checked after extracting footnote definitions', () => {
+  const message = 'U+FEFF at the start of the lined container name would be read as a byte order mark — put a block before the container';
+  const lined = '\uFEFFT\n___\nx\n___\n';
+  for (const source of ['\n' + lined, '[^1]: n\n\n' + lined + '\nsee[^1]\n', '\uFEFF' + lined]) {
+    readerRefusal(source, 'semantic', message, 1, 1);
+    const recovery = parse(source, { errorRecovery: true }).recovery;
+    assert.equal(recovery?.children.length, 1);
+    assert.equal(recovery?.children[0]?.type, 'errorBlock');
+  }
+  const tree: Document = { type: 'document', footnotes: [], children: [{ type: 'container', form: 'lined',
+    containerType: '\uFEFFT', title: null, children: [{ type: 'paragraph', children: [{ type: 'text', value: 'x' }] }] }] };
+  treeRefusal(tree, message);
+  assert.equal(writeDocument(tree, new InlineWork(Infinity)).status, 'invalid');
+  const faults = new Map<Diagnostic, object>();
+  domainDiagnostics(tree, new InlineWork(Infinity), faults);
+  assert.deepEqual([...faults.values()], [tree]);
+  canonical(lined, 'T\n___\n\nx\n___\n'); // the initial character belongs to transport
+  canonical('p\n\n' + lined, 'p\n\n\uFEFFT\n___\n\nx\n___\n');
+  canonical('::: \uFEFFT\nx\n:::\n', '::: \uFEFFT\nx\n:::\n');
+  canonical('T\uFEFF\n___\nx\n___\n', 'T\uFEFF\n___\n\nx\n___\n');
+});
+
+test('a paragraph whose inline tildes would start a fence is refused at its owner', () => {
+  const message = 'deletion starting with a subscript would open a tilde fence — put text before it on this line';
+  for (const [source, line, column] of [
+    ['    ~~~q~~~', 1, 5], ['&#32;~~~q~~~', 1, 1], ['x\n    ~~~q~~~', 1, 1], ['x\\\n    ~~~q~~~', 1, 1],
+    ['*a\n    ~~~q~~~ b*', 1, 1], ['[a\n    ~~~q~~~ b](u)', 1, 1],
+    ['> &#32;~~~q~~~', 1, 1], ['> x\n>     ~~~q~~~', 1, 1],
+    ['- &#32;~~~q~~~', 1, 1], ['- x\n      ~~~q~~~', 1, 1], ['- x\n\n  &#32;~~~q~~~', 1, 1],
+    ['___\n\n&#32;~~~q~~~\n___', 3, 1], [':::\n&#32;~~~q~~~\n:::', 2, 1],
+    [':::\nx\n--\n&#32;~~~q~~~\n:::', 4, 1],
+  ] as const) readerRefusal(source + '\n', 'semantic', message, line, column);
+
+  const deletion: Inline = { type: 'deletion', children: [{ type: 'sub', value: 'q' }] };
+  const continuation: Paragraph['children'] = [{ type: 'text', value: 'x' }, { type: 'softBreak' }, deletion];
+  for (const children of [[deletion], continuation, [{ type: 'em', children: continuation }]] satisfies Paragraph['children'][]) {
+    treeRefusal({ type: 'document', footnotes: [], children: [{ type: 'paragraph', children }] }, message);
+  }
+  for (const source of ['p ~~~q~~~ r', '*~~~q~~~*', '~~\\~x~~', '\\~~~~q~~~', '\\~~~q\\~~~', '# ~~~q~~~']) canonical(source + '\n', source + '\n');
+  canonical('    ```a```\n', '`a`\n');
+  canonical('`a``b`\n', '```a``b```\n');
 });

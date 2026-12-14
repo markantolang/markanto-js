@@ -5,7 +5,7 @@ import { utf8ByteLength } from '../source/utf8.ts';
 import { InlineWork } from '../parser/inline/work.ts';
 import { gridGeometry, type RegionModel } from '../validator/grid.ts';
 import type { Container, Document, DocumentBlock, Grid, GridRow, List, QuoteRegion, ResourceBudget, Table } from '../ast.ts';
-import { containerHeader } from '../parser/containers.ts';
+import { containerHeader, initialContainerProblem } from '../parser/containers.ts';
 import { codeLanguageProblem, validCodeMeta } from '../parser/code-fence.ts';
 import { diagnostic } from '../diagnostics.ts';
 import type { CanonicalFormatResult } from '../parser-contract.ts';
@@ -54,7 +54,7 @@ export function writeDocument(document: Document, work: InlineWork, budget?: Res
       output.append(`[^${definition.identifier}]: ${content}`);
       if (definition.id !== undefined) output.append(`\n{#${definition.id}}`);
     }
-    if (output.chunks[0]?.charCodeAt(0) === 0xfeff) return invalid('a document-initial container type starts with a BOM');
+    if (initialContainerProblem(document.children[0])) return invalid('cannot format document');
     output.append('\n');
     return { status: 'ok', source: output.chunks.join(''), diagnostics: [] };
   } catch (error) {

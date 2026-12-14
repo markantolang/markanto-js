@@ -3,6 +3,7 @@ import type {
 } from '../ast.ts';
 import { diagnostic, type Diagnostic } from '../diagnostics.ts';
 import type { ContainerContext as Placement } from '../parser/blocks.ts';
+import { initialContainerProblem } from '../parser/containers.ts';
 import { blockProblem, joinedLists, type PartProblem } from './domain.ts';
 import { inlinePlanner } from '../formatter/inline.ts';
 import { isIdentifier } from '../parser/block-id.ts';
@@ -177,10 +178,9 @@ export function domainDiagnostics(document: Document, work: InlineWork, faults =
     diagnostics.push(refusal);
     faults.set(refusal, node);
   };
-  const first = document.children[0];
-  if (joinedLists(document.children) || first?.type === 'container' && first.form === 'lined' && first.containerType?.startsWith('\ufeff')) {
-    refuse('unrepresentable document boundary', document);
-  }
+  const boundary = initialContainerProblem(document.children[0]);
+  if (boundary) refuse(boundary, document);
+  else if (joinedLists(document.children)) refuse('unrepresentable document boundary', document);
   const plan = inlinePlanner(work);
   walkPlacedBlocks(document, (block, placement) => {
     const problem = inlineProblems.get(block) ?? blockProblem(block, placement, plan, work);

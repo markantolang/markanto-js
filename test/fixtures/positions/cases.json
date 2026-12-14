@@ -1908,7 +1908,7 @@
       "id": "position.error.id-line",
       "section": "5.1, 7.9",
       "rules": [
-        "7.9/fault-6/any-other-fault"
+        "7.9/fault-7/any-other-fault"
       ],
       "expect": {
         "normal": {
@@ -3595,7 +3595,7 @@
       "id": "position.error.typed-container-closer-in-literal",
       "section": "2.7.1, 7.9",
       "rules": [
-        "7.9/fault-6/any-other-fault"
+        "7.9/fault-7/any-other-fault"
       ],
       "input": "Before.\n\nnote Title\n___\n\n```\n___\n```\n",
       "expect": {

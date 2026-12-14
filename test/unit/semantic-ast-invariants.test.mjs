@@ -149,6 +149,13 @@ test('container TITLE requires a non-empty TYPE', () => {
   }]), /containerType must be non-empty/);
 });
 
+test('a container TYPE in a snapshot uses the TYPE alphabet and the written document boundary', () => {
+  const lined = { type: 'container', form: 'lined', containerType: '\uFEFFnote', title: null, children: [paragraph([text('x')])] };
+  rejects(doc([lined]), /byte order mark/);
+  assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([text('p')]), lined])));
+  rejects(doc([{ ...lined, containerType: '`' }]), /forbidden character/);
+});
+
 test('lined container canonical header must not become a competing block', () => {
   rejects(doc([{
     type: 'container', form: 'lined', containerType: '#', title: 'Title', children: [paragraph([text('x')])],

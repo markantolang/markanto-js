@@ -3216,7 +3216,8 @@
     },
     {
       "id": "containers.lined.typed-header-collision-table",
-      "section": "2.7.1",
+      "section": "2.7.1, 2.7.4",
+      "rules": ["2.7.4/step-1/check-the-characters-of"],
       "expect": {
         "normal": {
           "diagnostics": [
@@ -3278,7 +3279,7 @@
       "id": "containers.lined.escaped-first-underscore-literal",
       "section": "2.7.3, 7.9",
       "rules": [
-        "7.9/fault-6/any-other-fault"
+        "7.9/fault-7/any-other-fault"
       ],
       "expect": {
         "normal": {
@@ -5458,7 +5459,7 @@
       "rules": [
         "2.7.7/step-1/find-the-owner-of",
         "2.7.7/marker-1/header-divider",
-        "7.9/fault-6/any-other-fault"
+        "7.9/fault-7/any-other-fault"
       ],
       "expect": {
         "normal": {
@@ -5699,7 +5700,7 @@
       "section": "2.7.7, 10.8, 10.9, 15.1, 7.9",
       "rules": [
         "2.7.7/step-1/find-the-owner-of",
-        "7.9/fault-6/any-other-fault"
+        "7.9/fault-7/any-other-fault"
       ],
       "expect": {
         "normal": {
@@ -6318,6 +6319,44 @@
         }
       },
       "notes": "The indentation gives the second line to the list item, whose grammar reads it as the thematic break of grid.cell.thematic-break-tab. A list item admits none (9.8)."
+    },
+    {
+      "id": "containers.type.forbidden-after-nfc",
+      "section": "2.7.4, 7.9",
+      "rules": ["2.7.4/step-2/normalise-the-type-to", "7.9/fault-7/any-other-fault"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 1, "from": "`", "to": "T" }
+    },
+    {
+      "id": "containers.lined.initial-byte-order-mark",
+      "section": "2.7.1, 7.4, 7.9",
+      "rules": ["7.9/fault-6/document-initial-lined-container"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "semantic", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "semantic", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 2, "from": "\uFEFFT", "to": "T" }
+    },
+    {
+      "id": "containers.lined.later-byte-order-mark",
+      "section": "2.7.1, 7.4",
+      "input": "p\n\n\uFEFFT\n___\nx\n___\n",
+      "expect": {
+        "normal": { "valid": true, "canonical": "p\n\n\uFEFFT\n___\n\nx\n___\n" },
+        "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [{ "type": "text", "value": "p" }] },
+          { "type": "container", "form": "lined", "containerType": "\uFEFFT", "title": null,
+            "children": [{ "type": "paragraph", "children": [{ "type": "text", "value": "x" }] }] }
+        ],
+        "footnotes": []
+      }
     }
   ]
 }

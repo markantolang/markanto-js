@@ -1,4 +1,5 @@
-import type { FencedContainer, LinedContainer } from '../ast.ts';
+import type { DocumentBlock, FencedContainer, LinedContainer } from '../ast.ts';
+import type { InlineWork } from './inline/work.ts';
 import type { LineCursor } from '../source/index.ts';
 import { codePointAt, isUnicodeWhitespace } from './inline/unicode.ts';
 import { frameLimitExceeded, isAsciiBlankCode, parseBlockSequence, sequenceScope, type BlockResult, type ContainerContext, type BlockState } from './blocks.ts';
@@ -22,7 +23,8 @@ function isValidTypeCodePoint(code: number): boolean {
   );
 }
 
-export function isValidTypeString(value: string): boolean {
+export function isValidTypeString(value: string, work?: InlineWork): boolean {
+  work?.step(value.length);
   for (let index = 0; index < value.length; ) {
     const code = codePointAt(value, index, value.length);
     if (!isValidTypeCodePoint(code)) return false;
@@ -31,25 +33,31 @@ export function isValidTypeString(value: string): boolean {
   return true;
 }
 
+export const INVALID_NORMALIZED_TYPE = 'the normalized container name contains a forbidden character — choose another name';
+
+/** Definitions move to the end. The first written block must survive transport BOM removal (§7.4). */
+export function initialContainerProblem(first: DocumentBlock | undefined): string | null {
+  return first?.type === 'container' && first.form === 'lined' && first.containerType?.startsWith('\uFEFF')
+    ? 'U+FEFF at the start of the lined container name would be read as a byte order mark — put a block before the container'
+    : null;
+}
+
 export type HeaderParse =
   | { readonly kind: 'anonymous' }
   | { readonly kind: 'typed'; readonly type: string; readonly title: string | null }
   | { readonly kind: 'error'; readonly message: string; readonly category?: 'semantic' };
 
 /** Parse `TYPE [TITLE]` from a header region; `start..end` may carry leading blanks. */
-export function parseTypeTitle(text: string, start: number, end: number): HeaderParse {
+export function parseTypeTitle(text: string, start: number, end: number, work?: InlineWork): HeaderParse {
   let index = start;
   while (index < end && isAsciiBlankCode(text.charCodeAt(index))) index += 1;
   if (index >= end) return { kind: 'anonymous' };
   const typeStart = index;
   while (index < end && !isAsciiBlankCode(text.charCodeAt(index))) index += 1;
-  const typeEnd = index;
-  for (let cursor = typeStart; cursor < typeEnd; ) {
-    const code = codePointAt(text, cursor, typeEnd);
-    if (!isValidTypeCodePoint(code)) return { kind: 'error', message: 'invalid TYPE character' };
-    cursor += code > 0xffff ? 2 : 1;
-  }
-  const type = normalizeType(text.slice(typeStart, typeEnd));
+  const raw = text.slice(typeStart, index);
+  if (!isValidTypeString(raw, work)) return { kind: 'error', message: 'invalid TYPE character' };
+  const type = normalizeType(raw);
+  if (type !== raw && !isValidTypeString(type, work)) return { kind: 'error', message: INVALID_NORMALIZED_TYPE };
   while (index < end && isAsciiBlankCode(text.charCodeAt(index))) index += 1;
   const titleStart = index;
   const titleEnd = trimAsciiBlankEnd(text, titleStart, end);

@@ -41,7 +41,7 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 65, productions: 29, rows: 82 });
+  assert.deepEqual(counts, { steps: 71, productions: 29, rows: 83 });
 });
 
 test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {
@@ -235,7 +235,7 @@ function checkPositionRows(table: Table, cases: ReadonlyMap<string, Fixture>, pu
 }
 
 test('each row of the position tables has published examples that cite it and state what it describes', () => {
-  assert.deepEqual(positionTables.map(table => table.body.length), [5, 20, 6]);
+  assert.deepEqual(positionTables.map(table => table.body.length), [5, 20, 7]);
   for (const table of positionTables) checkPositionRows(table, fixtures, examples);
   // Each boundary row has its blocks, and no entry of `rowBlocks` names a row that is gone.
   const boundaryRules = [...rules].filter(id => id.startsWith('7.9/rule-')).map(id => id.slice(id.lastIndexOf('/') + 1));

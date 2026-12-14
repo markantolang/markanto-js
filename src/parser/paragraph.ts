@@ -126,12 +126,12 @@ function countTrailing(text: InlineText, start: number, end: number, code: numbe
 }
 
 /**
- * A paragraph line that is a block resource (§4.4): one that begins with a download, or that an image fills. A line
+ * A paragraph line whose inline structure would open a fence (§2.5) or a block resource (§4.4). A line
  * begins after a break at any depth; inside a wrapper, the first and the last line also hold the wrapper's own
  * delimiters. An image before a hard break is inline content: the line after it is no caption, or it would have
  * been read as one.
  */
-export function blockResourceLine(children: readonly Inline[], work: InlineWork): string | null {
+export function paragraphLineProblem(children: readonly Inline[], work: InlineWork): string | null {
   const pending: { nodes: readonly Inline[]; nested: boolean }[] = [{ nodes: children, nested: false }];
   while (pending.length > 0) {
     const { nodes, nested } = pending.pop()!;
@@ -142,6 +142,9 @@ export function blockResourceLine(children: readonly Inline[], work: InlineWork)
       if (lines !== null) pending.push({ nodes: lines, nested: true });
       const before = nodes[i - 1];
       if (before === undefined ? nested : before.type !== 'softBreak' && before.type !== 'hardBreak') continue;
+      if (node.type === 'deletion' && node.children[0]?.type === 'sub') {
+        return 'deletion starting with a subscript would open a tilde fence — put text before it on this line';
+      }
       if (node.type === 'link' && node.download) return 'a paragraph line starts with a block download';
       const after = nodes[i + 1];
       if (node.type === 'inlineImage' && (after === undefined ? !nested : after.type === 'softBreak')) return 'a paragraph line consists of a block image';

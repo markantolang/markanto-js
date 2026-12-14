@@ -323,6 +323,17 @@ formatting reject a client tree with an invalid language, meta without a
 language, or empty meta, as well as meta containing a backtick, CR or LF or
 starting or ending with an ASCII space or tab.
 
+Both modes check the TYPE alphabet before and after NFC. A forbidden
+character gives a syntax error at the container start. When the first block
+after footnote extraction is a lined container with a TYPE starting with
+U+FEFF, the reader reports a semantic error at the document start.
+
+The reader checks each completed paragraph for a deletion beginning with a
+subscript at a written line start. Its semantic error starts at the owner
+given by §7.9. A physical line end inside a descendant or inside inline code
+expires an open line-local delimiter even when the code stores a space.
+Normal mode returns the literal delimiter and the descendant.
+
 Normal parsing without `readBack` can still accept other trees that lack a
 canonical spelling. For example, the carrier collision in `*^</i>^*<i>x</i>`
 produces such an inline sequence.

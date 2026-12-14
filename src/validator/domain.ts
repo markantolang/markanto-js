@@ -1,14 +1,14 @@
 import { MAX_ORDERED_LIST_NUMBER, MIN_ORDERED_LIST_NUMBER } from '../ast.ts';
 import type { Block, DocumentBlock, Grid, List, ListItem } from '../ast.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
-import { blockResourceLine } from '../parser/paragraph.ts';
+import { paragraphLineProblem } from '../parser/paragraph.ts';
 import type { ContainerContext } from '../parser/blocks.ts';
 import { resourceFields, writeCell, writeHeading, writeResource } from '../formatter/units.ts';
 import { planParagraph } from '../formatter/inline.ts';
 import type { InlinePlanner } from '../formatter/inline.ts';
 import { isIdentifier } from '../parser/block-id.ts';
 import { isLinedHeaderIntroducer } from '../parser/line-start.ts';
-import { containerHeader, isValidTypeString, normalizeType } from '../parser/containers.ts';
+import { containerHeader, INVALID_NORMALIZED_TYPE, isValidTypeString, normalizeType } from '../parser/containers.ts';
 import { collectFootnoteReferences } from '../parser/footnotes.ts';
 import { codeLanguageProblem, validCodeMeta } from '../parser/code-fence.ts';
 import { quoteLevelAllowed, quoteListsJoin } from '../parser/quotes.ts';
@@ -62,7 +62,7 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
   }
   switch (block.type) {
     case 'paragraph': {
-      const problem = blockResourceLine(block.children, work);
+      const problem = paragraphLineProblem(block.children, work);
       if (problem) return problem;
       return planParagraph(block.children, work, { placement }) ? null : 'invalid inline sequence';
     }
@@ -94,7 +94,10 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
     case 'container': {
       const { containerType: type, title } = block;
       if (placement !== 'document' && placement !== 'lined-body' && placement !== 'fenced-body' || !block.children.length || joinedLists(block.children)) return 'invalid container content';
-      if (type !== null && (!type.length || !isValidTypeString(type) || type !== normalizeType(type))) return 'invalid container type';
+      if (type !== null) {
+        if (!type.length || type !== normalizeType(type)) return 'invalid container type';
+        if (!isValidTypeString(type, work)) return INVALID_NORMALIZED_TYPE;
+      }
       if (title !== null && (type === null || !title.length || /^[ \t]|[ \t]$|[\r\n]/u.test(title))) return 'invalid container title';
       if (block.form === 'lined' && type !== null && isLinedHeaderIntroducer(containerHeader(type, title))) return 'ambiguous lined header';
       for (const child of block.children) {

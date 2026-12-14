@@ -4,6 +4,7 @@ import { DiagnosticSink } from '../diagnostics.ts';
 import { createSourceAnnotationBuilder, type ParserOptions, type ParseResult, type SourceAnnotationBuilder } from '../parser-contract.ts';
 import { openSource, type PhysicalLine } from '../source/index.ts';
 import { blockStart, frameLimitExceeded, recognizeBlock, sequenceScope, type BlockState, type BlockWork, type NextLine } from './blocks.ts';
+import { initialContainerProblem } from './containers.ts';
 import { listsJoin } from './lists.ts';
 import { lineStart } from './line-start.ts';
 import { attachStandaloneId, isIdentifier } from './block-id.ts';
@@ -247,6 +248,11 @@ function readDocument(raw: string, options: ParserOptions, inlineWork: InlineWor
     const recovery: RecoveryDocument = { type: 'recoveryDocument', children: recoveryChildren, footnotes: footnoteResolution.footnotes };
     annotations.set(recovery, 0, text.length);
     return { status: 'invalid', offsetUnit: OFFSET_UNIT, diagnostics: diagnostics.drain(), recovery, annotations: annotations.seal() };
+  }
+  const boundary = initialContainerProblem(children[0]);
+  if (boundary) {
+    diagnostics.semanticError({ message: boundary, range: spanFor(0, text.length) });
+    return documentFault(boundary);
   }
   const document: Document = { type: 'document', children, footnotes: footnoteResolution.footnotes };
   annotations.set(document, 0, text.length);

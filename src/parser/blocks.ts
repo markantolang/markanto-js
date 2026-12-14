@@ -10,7 +10,7 @@ import { FirstFencedSlot } from './first-slot.ts';
 import type { ContainerIndex } from './container-index.ts';
 import { commentCloseOnLine } from './literal-lines.ts';
 import { attachStandaloneId, trimAsciiBlankEnd } from './block-id.ts';
-import { blockResourceLine, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
+import { paragraphLineProblem, parseParagraphInline, type ParagraphLine } from './paragraph.ts';
 import { parseInline, readRun } from './inline/scanner.ts';
 import { readFencedContainer, readLinedContainer } from './containers.ts';
 import { readBlockResource, resourceLine, type ResourceClaim } from './resources.ts';
@@ -486,7 +486,7 @@ function recognizeParagraph(lines: LineCursor, state: BlockState, first: LineFac
   const inline = parseParagraphInline(text, consumed, annotations, onAdvisory, inlineWork, first.tables);
   if (inline.status === 'error') return { status: 'error', message: inline.message, start, safeEnd: end,
     ...(inline.category && { category: inline.category }), ...(next && { next }) };
-  const problem = blockResourceLine(inline.children, inlineWork);
+  const problem = paragraphLineProblem(inline.children, inlineWork);
   if (problem) return { status: 'error', message: problem, start, safeEnd: end, category: 'semantic', ...(next && { next }) };
   const node: Paragraph = { type: 'paragraph', children: inline.children };
   // Paragraph recognition consumes its continuation lines. Only the first

@@ -5,7 +5,7 @@ import { InlineTables } from '../parser/inline/boundaries.ts';
 import type { InlineClosers } from '../parser/inline/brackets.ts';
 import { characterReference, longestReference } from '../parser/inline/entities.ts';
 import { GrowingFill } from '../parser/inline/markers.ts';
-import { beginsAt, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope, type TokenBreaks } from '../parser/inline/scanner.ts';
+import { beginsAt, lineLocalFrame, readToken, type Beginning, type InlineContext, type Kind, type ReaderRun, type ReaderScope, type TokenBreaks } from '../parser/inline/scanner.ts';
 import { delimiterAt, escapable, footnoteEnd, isInlineStart, mayBeginInline, literalDelimiterEscape, rawTagLength } from '../parser/inline/tokens.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import { hardBreakStart } from '../parser/paragraph.ts';
@@ -776,7 +776,7 @@ function writePieces(pieces: readonly Piece[], table: boolean, work: InlineWork,
       case 'raw':
         if (piece.node !== undefined) return settle({ kind: 'node', node: piece.node, length: value.length }, at);
         // A line ending: the reader gives up the line-local frames there (§10.7), so the tree may have none open.
-        if (scope.frames.length > 1 && ['obsolete', 'insert', 'mark'].includes(scope.frames[scope.frames.length - 1]!.kind)) return false;
+        if (lineLocalFrame(scope.frames[scope.frames.length - 1]!.kind)) return false;
         softBreaks.set(position, position + 1);
         lineEnd = { position, hard: false };
         return true;

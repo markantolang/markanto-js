@@ -2197,6 +2197,16 @@
         ],
         "footnotes": []
       }
+    },
+    {
+      "id": "block.paragraph.structural-tilde-fence",
+      "section": "2.5, 7.9, 10.11",
+      "rules": ["2.5/step-1/consider-the-first-inline", "2.5/step-2/if-the-line-starts", "7.9/fault-7/any-other-fault"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "semantic", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "semantic", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 2, "from": "    ", "to": "p " }
     }
   ]
 }

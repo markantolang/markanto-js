@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 
+import { initialContainerProblem, isValidTypeString, normalizeType } from '../src/parser/containers.ts';
 import unicodeClasses from '../data/unicode-classes-v0.1.0.json' with { type: 'json' };
 
 /**
@@ -137,8 +138,8 @@ function validateAttrs(attrs, label, kind) {
 function validateContainerType(value, label) {
   if (value === null) return;
   string(value, label, { nonEmpty: true });
-  assert.equal(value.normalize('NFC'), value, `${label} must be NFC-normalized`);
-  assert.equal(/[\s\p{Cc}<>\[\]{}|\\`]/u.test(value), false, `${label} contains a forbidden character`);
+  assert.equal(normalizeType(value), value, `${label} must be NFC-normalized`);
+  assert.ok(isValidTypeString(value), `${label} contains a forbidden character`);
 }
 
 function validateLinedHeaderRepresentability(node, label) {
@@ -640,6 +641,8 @@ export function validateSemanticAstSnapshot(doc, label = 'semanticAst', options 
     else assert.fail(`unknown validation task ${task.kind}`);
   }
 
+  const boundary = initialContainerProblem(doc.children[0]);
+  if (boundary) assert.fail(`${label}: ${boundary}`);
   for (const ref of state.refs) assert.equal(state.defs.has(ref), true, `missing footnote definition ${ref}`);
 
   const referenced = [...state.refs];

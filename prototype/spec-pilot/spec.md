@@ -644,6 +644,27 @@ Second line.
 
 denotes a single paragraph. Two paragraphs still require a blank line.
 
+On completing a paragraph, check whether its inline structure would open a
+fence when written (2.4, 10.11).
+
+1. Consider the first inline node on each written line, after the outer block
+  prefixes. A break inside a multiline span or label also starts a line. An
+  opening delimiter before the first child of a span occupies that line start.
+2. If the line starts with a deletion whose first child is a subscript, its
+  three opening tildes would start a fence. This is a semantic error in both
+  modes. A tilde belonging to literal text can be escaped (10.8).
+
+This applies in the document, a quote, a list item, a lined or fenced container
+body and a Grid cell.
+
+```markanto-example
+block.paragraph.structural-tilde-fence
+p
+    ~~~q~~~
+.
+semantic error
+```
+
 ### 2.6 Structural taxonomy
 
 Markanto distinguishes six categories of block construct:
@@ -725,6 +746,23 @@ a lined-header candidate under this test. The formatter rejects a lined
 container whose composed canonical header would instead begin another
 recognised block construct.
 
+After footnote definitions are taken out, a lined container whose TYPE begins
+with U+FEFF cannot be the first block of the document. Its written header
+would begin with a byte order mark (7.4). Both modes report a semantic error
+at the document start (7.9). A preceding block permits the header.
+
+```markanto-example
+containers.lined.initial-byte-order-mark
+
+⟨EF BB BF 54 0A⟩
+___
+
+x
+___
+.
+semantic error
+```
+
 #### 2.7.2 Fenced container
 
 A fenced container places its optional header on the opener:
@@ -790,9 +828,8 @@ escape is introduced.
 #### 2.7.4 TYPE
 
 `TYPE` is the first non-empty whitespace-free token of a non-empty container
-header. It is Unicode and case-sensitive. The parser normalises `TYPE` to
-Unicode NFC; no transliteration, ASCII projection, case folding, or global
-Unicode normalisation is performed.
+header. It is Unicode and case-sensitive. Normalisation applies only to TYPE
+in the header. There is no transliteration, ASCII projection or case folding.
 
 `TYPE` may contain any Unicode scalar value except:
 
@@ -810,6 +847,21 @@ out of the author-defined TYPE token, including the inline-code delimiter. Quota
 characters. Container headers are parsed before inline escaping; inline
 backslash escaping is not applied to `TITLE`. A backslash cannot occur in
 `TYPE` at all.
+
+1. Check the characters of the TYPE as written against these exclusions.
+2. Normalise the TYPE to NFC and check the same exclusions before storing it.
+
+A forbidden character at either step is a syntax error at the container start
+in both modes. For example, U+1FEF GREEK VARIA normalises to the backtick.
+
+```markanto-example
+containers.type.forbidden-after-nfc
+::: `
+x
+:::
+.
+syntax error
+```
 
 Examples:
 
@@ -3216,7 +3268,9 @@ normal mode only, written:
   (`syntax`/`error`).
 - UTF-8 without BOM is canonical. Normal mode accepts one initial UTF-8 BOM
   and removes it before parsing; strict mode rejects a BOM as
-  `noncanonical`/`error`.
+  `noncanonical`/`error` for otherwise valid input. If the first block after
+  definition extraction is a lined container, a U+FEFF at the start of its
+  TYPE is the document-boundary error of 2.7.1.
 - LF is canonical. Normal mode normalises CRLF to LF before syntax parsing;
   strict mode rejects CRLF as `noncanonical`/`error`. A lone CR is invalid in
   both modes.
@@ -3393,6 +3447,14 @@ of the grammar. In particular:
   9.4) says how many spaces the line has and which indentations are read there:
   none for a new list, or two, the parent's content column, or four for a
   nested one;
+- a character forbidden after normalisation of a container name (2.7.4)
+  calls for a different name;
+- a lined container name that would start the document with U+FEFF (2.7.1)
+  explains its reading as a byte order mark and suggests placing a block
+  before the container;
+- a deletion beginning with a subscript at a paragraph line start (2.5)
+  explains that the tildes would open a fence and suggests placing text
+  before the deletion on that line;
 - a backtick in a tilde fence's language or meta (2.4) names the field and
   tells the author to remove the backtick from it;
 - Unicode whitespace in the fence language (2.4) names the code point, such
@@ -3735,7 +3797,7 @@ starts where that block starts. A fault in a list item, in a block or the
 attribution of a quote region, in a table row or cell, or in inline content
 is a fault of the list, the quote region, the table or the block that holds
 it. A block-ID line that is malformed or attaches to no block is such a
-block of its own. Five kinds of fault start elsewhere. Each published
+block of its own. Six kinds of fault start elsewhere. Each published
 example with the outcome `syntax error` or `semantic error` has one fault
 (1.5), so its error has one start.
 
@@ -3746,6 +3808,7 @@ example with the outcome `syntax error` or `semantic error` has one fault
 | Quote line at a level it may not open | The first `>` of an empty quote line that opens a deeper level, or of a first non-empty quote line above level one (3.15.4). A quote line that rises by more than one level is a fault of its region. | `position.error.quote-line` |
 | Second divider | The first character of the line of a second `::` in a fenced body (2.7.7, step 6). | `container.fenced.grid.header-duplicate-separator-invalid` |
 | Grid shape | The start of the container that holds the Grid, when a slot, a region or a span of the Grid breaks 2.7.7. | `container.fenced.grid.rowspan-first-row-invalid`, `grid.region.empty-slot` |
+| Document-initial lined container TYPE beginning with U+FEFF | The document start (line 1, column 1), including when a blank line or a footnote definition precedes the container in the source (2.7.1). | `containers.lined.initial-byte-order-mark` |
 | Any other fault | The start of the block that holds the fault, by the rule “Block start”. | `grid.owner.span-cut`, `grid.marker.indented-divider`, `containers.lined.escaped-first-underscore-literal`, `position.error.id-line` |
 
 ```markanto-example
@@ -5025,7 +5088,7 @@ In multiline-capable block content, `Em`, `Strong`, `Deletion`, kindless
 `MetadataSpan`, and direct-link label / image-alt content may cross a normal
 paragraph line ending and preserve it as `SoftBreak`. Inline-code line endings
 instead collapse to one ASCII space (§10.9). `Obsolete`, `Insert`, `Mark`,
-`Sup`, and `Sub` remain line-local. A trailing backslash produces `HardBreak`
+`Sup`, and `Sub` remain line-local at every nesting depth (10.10). A trailing backslash produces `HardBreak`
 and is canonical; no inline construct in the multiline subset may cross it.
 Two or more trailing ASCII spaces before LF are accepted as a hard break in
 normal mode and normalised to `\`.
@@ -5268,17 +5331,44 @@ Canonical:   ``` `` ```
 
 ### 10.10 Unclosed tokens
 
-For `*`, `_`, `~~`, `--`, `++`, and `==`, an opener not closed by its permitted
-boundary becomes ordinary literal `Text` in normal mode. At the boundary the
-scanner resolves unmatched delimiter-stack entries left-to-right; consumed
-input is not reconsidered and no backtracking occurs. For the multiline subset
-in §10.7 the boundary is the containing block boundary; for line-local tokens
-and single-line owning contexts it is the physical line end. The formatter
-escapes any resulting literal opener, and strict mode rejects the original
+For `*`, `_`, `~~`, `--`, `++`, and `==`, resolve an unmatched opener by its
+permitted boundary.
+
+1. Determine the boundary from the owning context and the token (10.7). In a
+  multiline run, a line-local pair ends at the physical line end even when
+  that line ends inside a descendant span, link label, image alt or inline code.
+  A multiline opener can remain open until the block boundary. A hard break
+  ends the run. In a single-line owning context the physical line end is the
+  boundary for both.
+2. At the boundary, resolve the unmatched openers that end there left to right
+  as literal Text in normal mode. A matched multiline descendant keeps its
+  SoftBreak, and inline code keeps the space it reads for the line end (10.9).
+  Consumed input is never reconsidered.
+
+The formatter escapes any resulting literal opener, and strict mode rejects the original
 unescaped surface as noncanonical. This holds for every literal delimiter that
 could open its construct, also where another token comes next and no closer
 follows: Text `*` before the code span `` `c` `` is written ``\*`c` ``. A
 delimiter that cannot open stays plain: `2 * 3`, `a*b`, `snake_case_name`.
+
+```markanto-example
+inline.line-local.break-in-emphasis
+==*a
+b*==
+.
+normal mode only, written:
+\==*a
+b*==
+```
+
+```markanto-example
+inline.line-local.break-in-code
+==`a
+b`==
+.
+normal mode only, written:
+\==`a b`==
+```
 
 Other committed tokens — including inline code, inline math, direct-link
 groups, and MIB wrappers — remain syntax errors when unclosed.

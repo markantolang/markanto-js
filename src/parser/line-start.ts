@@ -98,7 +98,7 @@ function classify(text: string, line: PhysicalLine, next: PhysicalLine | null, s
     const followingRun = linedFenceRun(text, next, work);
     if (followingRun >= (scope.closer?.kind === 'lined' ? scope.closer.run : 3) &&
         (scope.context !== 'lined-body' || scope.nestedLined?.(line))) {
-      const header = parseTypeTitle(text, line.start, line.contentEnd);
+      const header = parseTypeTitle(text, line.start, line.contentEnd, work);
       if (header.kind === 'typed') {
         const canonical = containerHeader(header.type, header.title);
         if (canonical !== text.slice(line.start, line.contentEnd) && isLinedHeaderIntroducer(canonical)) {
@@ -135,7 +135,7 @@ function markerStart(text: string, line: PhysicalLine, indent: number, first: nu
         const after = marker + run;
         const header: HeaderParse = after < end && !isAsciiBlankCode(text.charCodeAt(after))
           ? { kind: 'error', message: "a fenced container's name follows its fence after a space" }
-          : parseTypeTitle(text, after, end);
+          : parseTypeTitle(text, after, end, work);
         return { kind: 'fenced', run, header };
       }
       break;
