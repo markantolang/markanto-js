@@ -3,8 +3,11 @@
 ## Unreleased
 
 `CodeBlock` gains an optional `meta` string for literal fence information following `lang`.
-Both parser modes report a `syntax` error for a backtick in tilde-fence info
-or Unicode whitespace inside the language token.
+Multi-field code fence info strings now parse, and a fence opener with meta
+ends a table. Both parser modes report a `syntax` error for a backtick in
+tilde-fence info or Unicode whitespace inside the language token. CommonMark
+import keeps representable meta after trimming ASCII spaces and tabs from its
+ends and reports `content-dropped` for meta the block cannot carry.
 
 Section 7.9 of the draft specification now requires source positions, so
 that a second implementation reports the same ones: the range of every block
@@ -129,8 +132,8 @@ errors of the other blocks. The error of a failed spelling, such as
 `cannot format document`, stands only when no rule gives an error: it then
 means a gap between the rules and the writer, and no second report of a
 fault, and it has the range of the document. `markanto format` and
-`markanto adopt` print the start too, where they printed
-`error[semantic]: invalid code language` without a position
+`markanto adopt` print the start too, for example
+`3:1: error[semantic]: invalid table cell` for a faulty table on line 3
 (`docs/PARSER_CONTRACT.md`).
 
 `LineMap` is exported, so one result of its `pointAt` changed with the rule

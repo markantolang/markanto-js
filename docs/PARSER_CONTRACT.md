@@ -376,8 +376,9 @@ names no node starts at the document.
 
 The errors stand in the source order of their faults: by the start of the
 node that holds the fault, or of the nearest node around it that has a
-range. Two paragraphs containing the carrier collision above, on lines 3 and
-6, give one error at each paragraph in strict mode and from `checkCanonical`.
+range. With the carrier collision above on the first line, a blank line and
+the same collision on the third line, strict mode and `checkCanonical`
+report one error at line 1 and one at line 3, both in column 1.
 Two faults of one owner have the same range and stand in the order of their
 nodes. For example, in a quote with a faulty table cell and a faulty
 attribution, the error for the cell comes first. With `readBack` the one

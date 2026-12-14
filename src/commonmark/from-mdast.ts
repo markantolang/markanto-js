@@ -108,6 +108,15 @@ function optionalTitle(url: string, title: string | null | undefined, position: 
 
 type BlockParent = 'document' | 'list item' | 'quote';
 
+function trimmedFenceMeta(meta: string | null | undefined): string | undefined {
+  if (!meta) return undefined;
+  const start = meta.search(/[^ \t]/u);
+  if (start < 0) return undefined;
+  let end = meta.length;
+  while (meta[end - 1] === ' ' || meta[end - 1] === '\t') end--;
+  return meta.slice(start, end);
+}
+
 function convertBlocks(nodes: readonly MdNode[], context: Context, parent: 'list item'): [] | ListItem['children'];
 function convertBlocks(nodes: readonly MdNode[], context: Context, parent: 'quote'): QuoteBlock['block'][];
 function convertBlocks(nodes: readonly MdNode[], context: Context, parent: 'document'): DocumentBlock[];
@@ -145,7 +154,7 @@ function convertBlocks(nodes: readonly MdNode[], context: Context, parent: Block
       }
       case 'code': {
         const lang = node.lang ?? undefined;
-        const meta = node.meta ?? undefined;
+        const meta = trimmedFenceMeta(node.meta);
         const value = node.value ?? '';
         if (lang === 'math' && validMathBlock(value)) {
           if (meta !== undefined) context.diagnostics.add('content-dropped', 'math fence meta was dropped', node.position);

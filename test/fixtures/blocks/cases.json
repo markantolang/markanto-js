@@ -753,6 +753,41 @@
       }
     },
     {
+      "id": "block.code.blank-info",
+      "section": "2.4, 7.4",
+      "rules": ["2.4/step-2/skip-leading-ascii-spaces"],
+      "input": "``` \t \n```\n",
+      "expect": {
+        "normal": { "valid": true, "canonical": "```\n```\n" },
+        "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+      },
+      "semanticAst": { "type": "document", "children": [{ "type": "codeBlock", "value": "" }], "footnotes": [] }
+    },
+    {
+      "id": "block.code.language-followed-by-blanks",
+      "section": "2.4, 7.4",
+      "rules": ["2.4/step-3/skip-ascii-spaces-and"],
+      "input": "```go\t \n```\n",
+      "expect": {
+        "normal": { "valid": true, "canonical": "```go\n```\n" },
+        "strict": { "valid": false, "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
+      },
+      "semanticAst": { "type": "document", "children": [{ "type": "codeBlock", "lang": "go", "value": "" }], "footnotes": [] }
+    },
+    {
+      "id": "block.code.interior-meta-whitespace",
+      "section": "2.4",
+      "rules": ["2.4/step-3/skip-ascii-spaces-and"],
+      "input": "```go x\ty\u00a0z\n```\n",
+      "expect": {
+        "normal": { "valid": true, "canonical": "```go x\ty\u00a0z\n```\n" },
+        "strict": { "valid": true, "canonical": "```go x\ty\u00a0z\n```\n" }
+      },
+      "semanticAst": {
+        "type": "document", "children": [{ "type": "codeBlock", "lang": "go", "meta": "x\ty\u00a0z", "value": "" }], "footnotes": []
+      }
+    },
+    {
       "id": "block.code.language-whitespace",
       "section": "2.4",
       "rules": ["2.4/step-2/skip-leading-ascii-spaces"],
@@ -765,6 +800,16 @@
     {
       "id": "block.code.tilde-language-backtick",
       "section": "2.4",
+      "rules": ["2.4/step-1/inspect-the-whole-info"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 1, "from": "a`b", "to": "ab" }
+    },
+    {
+      "id": "block.code.tilde-meta-backtick",
+      "section": "2.4, 7.8",
       "rules": ["2.4/step-1/inspect-the-whole-info"],
       "expect": {
         "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },

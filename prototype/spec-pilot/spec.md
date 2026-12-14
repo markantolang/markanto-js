@@ -123,7 +123,7 @@ table.
 | Setext headings | not recognised — a paragraph line directly followed by a line of only `=`, or of three or more `-`, is a syntax error (2.1), never a heading and never silently a paragraph with a thematic break; the import path (16) converts one to ATX |
 | thematic breaks | retained, but `_` form excluded; `---` canonical; malformed delimiter-looking paragraph text follows the normal-mode literal-delimiter fallback rule |
 | indented code blocks | excluded; fenced code blocks only; a 4-space-indented line is not an indented-code construct. When an ordinary paragraph's first line carries four or more leading spaces, or a tab in its leading whitespace — the surface CommonMark reads as indented code — normal mode keeps the prose and drops the indentation, but emits an **advisory** diagnostic so the discarded surface is not silent (7.4); a list marker behind such indentation is a list error (9.13); strict mode rejects the surface as noncanonical. The import path (16) rewrites real indented code to a fenced block |
-| fenced code blocks | retained with Markanto canonicalisation |
+| fenced code blocks | CommonMark permits a backtick in tilde-fence info and Unicode whitespace in a language token. Markanto rejects both so every accepted fence can be written with canonical backticks and one ASCII space between language and meta (2.4). A `MathBlock` cannot store meta. Rejecting meta on `math` prevents silent loss and allows a future version to add math meta without breaking a file. |
 | fence info strings | CommonMark decodes backslash escapes and character references. Markanto keeps the language and meta literal (2.4), so a highlighter reading `title="a.js"` receives the bytes the author wrote. |
 | HTML blocks / raw inline HTML | excluded; tag-like text such as `<br>`, `<div class="x">` or `</div>` stays text and, in ordinary inline text, gets a warning in normal mode within the bounds of 10.4 |
 | HTML comments | retained only as the dedicated `CommentBlock` syntax in 2.4.1; visible text after `-->` on the closing line is a syntax error |
@@ -408,22 +408,23 @@ by canonical formatting. Tilde fences are always normalised to a sufficiently
 long backtick form. Opener and closer use the same character; the closer is at
 least as long as the opener.
 
-The info string is the rest of the opening line after the fence run. Read it
-in four steps.
+The info string is the rest of the opening line after the fence run. An
+error in it starts at the opener or, in a list or quote, at the owner
+as defined by §7.9. Read the info string in four steps.
 
 1. Inspect the whole info string for a backtick. After a backtick run, a
   backtick there makes the line ordinary inline content (10.4). After a tilde
-  run, a backtick there is a syntax error at the opener in both modes.
+  run, a backtick there is a syntax error in both modes.
 2. Skip leading ASCII spaces and tabs. Read the language token up to the
   next ASCII space or tab or the end of the line. An empty token leaves
   both language and meta absent. Unicode whitespace in the token is a
-  syntax error at the opener in both modes.
+  syntax error in both modes.
 3. Skip ASCII spaces and tabs after the token. Take the rest of the line as
   meta, removing trailing ASCII spaces and tabs. Empty meta is absent.
   Preserve all whitespace inside meta, including interior ASCII tabs and
   Unicode whitespace.
   The exact token `math` denotes a `MathBlock`. Meta on a math fence is a
-  syntax error at the opener in both modes (7.8).
+  syntax error in both modes (7.8).
 4. Store the language and meta of a `CodeBlock` as written, including
   backslashes and character references. A suffix such as `{#x}` in meta is
   literal text. A code block's ID stands on its own line after the closer
@@ -432,16 +433,21 @@ in four steps.
 Canonical output places the language immediately after the fence run and,
 when meta is present, one ASCII space between language and meta. Normal mode
 accepts the surrounding spaces and tabs described above. Strict mode
-requires the canonical spelling (7.4). Within lists and quote regions, the
-owner of an opener fault supplies its diagnostic position (7.9).
+requires the canonical spelling (7.4).
 
+A present `CodeBlock.lang` is non-empty, contains no backtick or Unicode
+whitespace, and differs from the reserved token `math`.
 A present `CodeBlock.meta` requires `CodeBlock.lang`. Its value is non-empty,
 contains no backtick, CR or LF, and begins and ends with a character other
 than ASCII space or tab.
 
-The CommonMark import (16) keeps the meta value supplied by the CommonMark
-reader when the code block can carry it. Otherwise it drops that field and
-reports `content-dropped`.
+The CommonMark import (16) trims ASCII spaces and tabs from both ends of
+the CommonMark reader's decoded meta. An empty result is absent, with no
+diagnostic. For an unrepresentable language, as in `` ~~~a`b c ``, import
+preserves the entire fenced source as literal code and reports
+`unrepresentable`. Otherwise it drops non-empty meta with a `content-dropped`
+diagnostic if the fence language is `math` or the meta contains a backtick,
+CR or LF. It keeps all other trimmed meta.
 
 Fence-line indentation is syntactic tolerance only: it does not strip or
 rebase indentation from literal content lines. After outer list/quote/container
@@ -502,6 +508,14 @@ syntax error
 ```markanto-example
 block.code.tilde-language-backtick
 ~~~a`b
+~~~
+.
+syntax error
+```
+
+```markanto-example
+block.code.tilde-meta-backtick
+~~~js a`b
 ~~~
 .
 syntax error
@@ -3379,6 +3393,10 @@ of the grammar. In particular:
   9.4) says how many spaces the line has and which indentations are read there:
   none for a new list, or two, the parent's content column, or four for a
   nested one;
+- a backtick in a tilde fence's language or meta (2.4) names the field and
+  tells the author to remove the backtick from it;
+- Unicode whitespace in the fence language (2.4) names the code point, such
+  as `U+00A0`, and says to separate language and meta with an ASCII space;
 - meta after the language `math` (2.4) says that a math fence cannot have meta;
 - for an unclosed backtick run (10.9, error 10.4), if a table delimiter
   cuts the span before its closing run, give the cell spelling `\|` for the
@@ -6782,7 +6800,7 @@ Markanto source text, together with a list of conversion diagnostics. It never
 runs as a parser mode and never changes the Markanto AST of source that the
 Markanto parser already accepts.
 
-The per-construct subsections 3.21, 9.16, 11.9, 12.7 and 13.7 are normative for the
+The per-construct subsections 2.4, 3.21, 9.16, 11.9, 12.7 and 13.7 are normative for the
 individual transforms; this chapter states the shared contract.
 
 ### 16.2 Pipeline
@@ -6812,6 +6830,7 @@ Where the construct fits, the following transforms apply.
 | lazy continuation inside a block quote | every belonging physical line receives the full explicit quote prefix (3.21) |
 | Setext heading | converted to the equivalent ATX heading |
 | indented code block | converted to a fenced code block |
+| fenced code block | Import keeps trimmed meta, omits empty meta, and reports `content-dropped` for refused meta, including meta on `math` (2.4). For an unrepresentable language it preserves the source as literal code with `unrepresentable`. |
 | `_`-form thematic break | converted to `---` |
 | `***`/`___` mixed or padded thematic break | converted to `---` |
 | trailing-space hard break | converted to the canonical trailing `\` |

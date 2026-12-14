@@ -6,7 +6,7 @@ import { InlineWork } from '../parser/inline/work.ts';
 import { gridGeometry, type RegionModel } from '../validator/grid.ts';
 import type { Container, Document, DocumentBlock, Grid, GridRow, List, QuoteRegion, ResourceBudget, Table } from '../ast.ts';
 import { containerHeader } from '../parser/containers.ts';
-import { validCodeLanguage, validCodeMeta } from '../shared/code-fence.ts';
+import { codeLanguageProblem, validCodeMeta } from '../parser/code-fence.ts';
 import { diagnostic } from '../diagnostics.ts';
 import type { CanonicalFormatResult } from '../parser-contract.ts';
 import { attributionNeedsReference, settleLine, type PlannedLine, type LineContext } from './lines.ts';
@@ -176,7 +176,7 @@ function formatLeafBlock(block: DocumentBlock, work: InlineWork): string | null 
       return `---${block.id === undefined ? '' : ` {#${block.id}}`}`;
     case 'codeBlock': {
       const { lang, meta } = block;
-      if (!validCodeLanguage(lang, work) || !validCodeMeta(lang, meta, work)) return null;
+      if (codeLanguageProblem(lang, work) !== null || !validCodeMeta(lang, meta, work)) return null;
       const info = meta === undefined ? lang ?? '' : `${lang} ${meta}`;
       return formatFence(block.value, info, block.id, work);
     }

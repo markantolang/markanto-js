@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, validate, type CodeBlock, type Document } from '../../src/index.ts';
+import { writeDocument } from '../../src/formatter/write.ts';
+import { InlineWork } from '../../src/parser/inline/work.ts';
 import { writtenClosureFault } from '../helpers/block-closure.ts';
 
 test('code fence info round-trips through the public tree and canonical spelling', () => {
@@ -39,30 +41,42 @@ test('code fence info round-trips through the public tree and canonical spelling
 });
 
 test('invalid fence info is a syntax error at the opener before a tree is returned', () => {
-  for (const [fence, info] of [['~~~', 'a`b'], ['~~~', 'js x`y'], ['```', 'js\u00a0x'], ['```', 'math x']]) {
+  for (const [opener, message] of [
+    ['~~~a`b', 'remove the backtick from the code fence language'],
+    ['~~~js x`y', 'remove the backtick from the code fence meta'],
+    ['```js\u00a0x', 'U+00A0 in the code fence language: separate language and meta with an ASCII space'],
+    ['~~~go\u2003x', 'U+2003 in the code fence language: separate language and meta with an ASCII space'],
+    ['```math x', 'a math fence cannot have meta'],
+  ] as const) {
     for (const strict of [false, true]) {
-      const source = `above\n\n  ${fence}${info}\nbody\n${fence}\n`;
+      const source = `above\n\n  ${opener}\nbody\n${opener.slice(0, 3)}\n`;
       const result = parse(source, { strict });
       assert.equal(result.status, 'invalid', source);
       assert.equal(result.document, undefined);
-      assert.deepEqual(result.diagnostics.map(({ category, severity, range }) =>
-        [category, severity, range?.start.line, range?.start.column]), [['syntax', 'error', 3, 3]]);
+      assert.deepEqual(result.diagnostics.map(d =>
+        [d.category, d.severity, d.message, d.range?.start.line, d.range?.start.column]), [['syntax', 'error', message, 3, 3]]);
     }
   }
 });
 
-test('validation and formatting refuse client fence fields outside the parser domain', () => {
-  const invalid: Pick<CodeBlock, 'lang' | 'meta'>[] = [
-    { lang: '' }, { lang: 'a`b' }, { lang: 'js\u00a0x' }, { lang: 'math', meta: 'x' }, { meta: 'x' },
-    ...['', ' x', 'x ', '\tx', 'x\t', 'x`y', 'x\ry', 'x\ny'].map(meta => ({ lang: 'js', meta })),
-  ];
-  for (const fields of invalid) {
+const invalidFields: Record<string, Pick<CodeBlock, 'lang' | 'meta'>[]> = {
+  'invalid code language': [
+    ...['', 'a`b', 'a b', 'a\tb', 'js\u00a0x', 'math'].map(lang => ({ lang })), { lang: 'math', meta: 'x' },
+  ],
+  'invalid code meta': [
+    { meta: 'x' }, ...['', ' x', 'x ', '\tx', 'x\t', 'x`y', 'x\ry', 'x\ny'].map(meta => ({ lang: 'js', meta })),
+  ],
+};
+
+for (const [reason, cases] of Object.entries(invalidFields)) test(`validation and writing refuse ${reason}`, () => {
+  for (const fields of cases) {
     const block: CodeBlock = { type: 'codeBlock', value: 'x', ...fields };
     const document: Document = { type: 'document', children: [block], footnotes: [] };
     for (const result of [validate(document), format(document)]) {
       assert.equal(result.status, 'invalid', JSON.stringify(fields));
-      assert.deepEqual(result.diagnostics.map(d => [d.category, d.severity]), [['semantic', 'error']]);
+      assert.deepEqual(result.diagnostics.map(d => [d.category, d.severity, d.message]), [['semantic', 'error', reason]]);
     }
+    assert.equal(writeDocument(document, new InlineWork(Infinity)).status, 'invalid', JSON.stringify(fields));
   }
 });
 

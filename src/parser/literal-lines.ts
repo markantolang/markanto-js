@@ -1,5 +1,5 @@
 import type { CodeBlock } from '../ast.ts';
-import { validCodeLanguage, validCodeMeta } from '../shared/code-fence.ts';
+import { codeLanguageProblem, validCodeMeta } from './code-fence.ts';
 import { trimAsciiBlankEnd } from './block-id.ts';
 import { isAsciiBlankCode } from './inline/unicode.ts';
 import type { InlineWork } from './inline/work.ts';
@@ -35,15 +35,14 @@ export function codeFenceInfo(text: string, start: number, end: number, work?: I
   let at = start;
   while (at < to && !isAsciiBlankCode(text.charCodeAt(at))) at++;
   const lang = text.slice(start, at);
-  if (lang !== 'math' && !validCodeLanguage(lang, work)) {
-    return { error: 'code fence language cannot contain whitespace or a backtick' };
-  }
+  if (lang === 'math') return at === to ? { lang } : { error: 'a math fence cannot have meta' };
+  const error = codeLanguageProblem(lang, work);
+  if (error !== null) return { error };
   if (at === to) return { lang };
   while (at < to && isAsciiBlankCode(text.charCodeAt(at))) at++;
   const meta = text.slice(at, to);
-  if (!validCodeMeta(lang, meta, work)) {
-    return { error: lang === 'math' ? 'a math fence cannot have meta' : 'code fence meta cannot contain a backtick' };
-  }
+  // This slice of a physical line already meets the tree's language, length, line-ending and edge-blank rules.
+  if (!validCodeMeta(lang, meta, work)) return { error: 'remove the backtick from the code fence meta' };
   return { lang, meta };
 }
 

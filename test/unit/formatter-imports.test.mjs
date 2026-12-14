@@ -7,6 +7,7 @@ import ts from 'typescript';
 const classifiers = {
   'block-id': ['isIdentifier', 'headingSuffixAt', 'splitSameLineId'],
   blocks: ['closingHashes'],
+  'code-fence': ['codeLanguageProblem', 'validCodeMeta'],
   containers: ['containerHeader'],
   'definition-label': ['labelCloses'],
   grid: ['gridContinuation'],

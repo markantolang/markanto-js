@@ -134,8 +134,9 @@ function table(ctx: Ctx): string {
 
 function codeFence(ctx: Ctx): string {
   const lang = chance(ctx, 0.5) ? pick(ctx, ['js', 'rust', 'text', 'math']) : '';
+  const meta = lang && lang !== 'math' ? pick(ctx, ['', ' title="a.js"', '  x\ty', '\tx\u00a0y\t', ' x\ry']) : '';
   const body = `${word(ctx)}\n${word(ctx)} ${word(ctx)}`;
-  return `\`\`\`${lang}\n${body}\n\`\`\``;
+  return `\`\`\`${lang}${meta}\n${body}\n\`\`\``;
 }
 
 function resourceBlock(ctx: Ctx): string {

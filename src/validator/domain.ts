@@ -10,7 +10,7 @@ import { isIdentifier } from '../parser/block-id.ts';
 import { isLinedHeaderIntroducer } from '../parser/line-start.ts';
 import { containerHeader, isValidTypeString, normalizeType } from '../parser/containers.ts';
 import { collectFootnoteReferences } from '../parser/footnotes.ts';
-import { validCodeLanguage, validCodeMeta } from '../shared/code-fence.ts';
+import { codeLanguageProblem, validCodeMeta } from '../parser/code-fence.ts';
 import { quoteLevelAllowed, quoteListsJoin } from '../parser/quotes.ts';
 import { listsJoin, taskLabel } from '../parser/lists.ts';
 import { canonicalAttributes, hasAttrs, validDestinationValue } from '../parser/resources.ts';
@@ -114,7 +114,7 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
     }
     case 'codeBlock':
       work.step(block.value.length);
-      if (!validCodeLanguage(block.lang, work)) return 'invalid code language';
+      if (codeLanguageProblem(block.lang, work) !== null) return 'invalid code language';
       if (!validCodeMeta(block.lang, block.meta, work)) return 'invalid code meta';
       return block.value.includes('\r') ? 'carriage return in code' : null;
     case 'mathBlock':
