@@ -1,3 +1,7 @@
+import type { CodeBlock } from '../ast.ts';
+import { validCodeLanguage, validCodeMeta } from '../shared/code-fence.ts';
+import { trimAsciiBlankEnd } from './block-id.ts';
+import { isAsciiBlankCode } from './inline/unicode.ts';
 import type { InlineWork } from './inline/work.ts';
 import type { PhysicalLine } from '../source/index.ts';
 import { findInSlice } from '../source/search.ts';
@@ -11,7 +15,7 @@ export function codeFenceOpener(text: string, line: PhysicalLine, work?: InlineW
   if (code !== 0x60 && code !== 0x7e) return null;
   const length = runLength(text, start, code, line.contentEnd, work);
   if (length < 3) return null;
-  // A backtick fence's info token may not contain a backtick (spec §2.4); with
+  // A backtick fence's info string may not contain a backtick (spec §2.4); with
   // one, the line is a paragraph whose leading run opens an inline code span.
   if (code === 0x60) {
     for (let index = start + length; index < line.contentEnd; index += 1) {
@@ -20,6 +24,27 @@ export function codeFenceOpener(text: string, line: PhysicalLine, work?: InlineW
     }
   }
   return { char: code, length };
+}
+
+export function codeFenceInfo(text: string, start: number, end: number, work?: InlineWork):
+  Pick<CodeBlock, 'lang' | 'meta'> | { error: string } {
+  work?.step(end - start);
+  const to = trimAsciiBlankEnd(text, start, end);
+  while (start < to && isAsciiBlankCode(text.charCodeAt(start))) start++;
+  if (start === to) return {};
+  let at = start;
+  while (at < to && !isAsciiBlankCode(text.charCodeAt(at))) at++;
+  const lang = text.slice(start, at);
+  if (lang !== 'math' && !validCodeLanguage(lang, work)) {
+    return { error: 'code fence language cannot contain whitespace or a backtick' };
+  }
+  if (at === to) return { lang };
+  while (at < to && isAsciiBlankCode(text.charCodeAt(at))) at++;
+  const meta = text.slice(at, to);
+  if (!validCodeMeta(lang, meta, work)) {
+    return { error: lang === 'math' ? 'a math fence cannot have meta' : 'code fence meta cannot contain a backtick' };
+  }
+  return { lang, meta };
 }
 
 export function codeFenceCloser(text: string, line: PhysicalLine, char: number, length: number): boolean {

@@ -10,7 +10,7 @@ import { isIdentifier } from '../parser/block-id.ts';
 import { isLinedHeaderIntroducer } from '../parser/line-start.ts';
 import { containerHeader, isValidTypeString, normalizeType } from '../parser/containers.ts';
 import { collectFootnoteReferences } from '../parser/footnotes.ts';
-import { isUnicodeWhitespace } from '../parser/inline/unicode.ts';
+import { validCodeLanguage, validCodeMeta } from '../shared/code-fence.ts';
 import { quoteLevelAllowed, quoteListsJoin } from '../parser/quotes.ts';
 import { listsJoin, taskLabel } from '../parser/lists.ts';
 import { canonicalAttributes, hasAttrs, validDestinationValue } from '../parser/resources.ts';
@@ -114,7 +114,8 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
     }
     case 'codeBlock':
       work.step(block.value.length);
-      if (block.lang !== undefined && !validCodeLanguage(block.lang, work)) return 'invalid code language';
+      if (!validCodeLanguage(block.lang, work)) return 'invalid code language';
+      if (!validCodeMeta(block.lang, block.meta, work)) return 'invalid code meta';
       return block.value.includes('\r') ? 'carriage return in code' : null;
     case 'mathBlock':
       work.step(block.value.length);
@@ -138,10 +139,4 @@ export function blockProblem(block: Block, placement: ContainerContext, plan: In
     }
     default: return 'invalid block type';
   }
-}
-
-export function validCodeLanguage(value: string, work: InlineWork): boolean {
-  work.step(value.length);
-  return value.length > 0 && value !== 'math' && !value.includes('`') &&
-    ![...value].some(c => isUnicodeWhitespace(c.codePointAt(0)!));
 }

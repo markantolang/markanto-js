@@ -20,14 +20,9 @@ import { checkParsedSpelling } from '../../src/parser/canonical.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { domainDiagnostics } from '../../src/validator/validate.ts';
 import { assertParseGrowth, measuredReading } from '../helpers/inline-scaling.ts';
-import { paragraphText, withWritingFaults, type WritingFault } from '../helpers/writer-seam.ts';
+import { carrierCollision as COLLISION, unwritableTable as TABLE, paragraphText, withWritingFaults, type WritingFault } from '../helpers/writer-seam.ts';
 
 // --- Faults ---------------------------------------------------------------------------------------------------
-
-/** A code language with a backtick: normal mode reads it, and no fence can carry it. */
-const FENCE = ['~~~x`y', '~~~'];
-/** Raw HTML after a Sup that ends in the same carrier: normal mode reads it, and the writer has no spelling. */
-const COLLISION = '*^</i>^*<i>x</i>';
 
 /** A paragraph with one of these words is written through the seam. */
 const PARAGRAPH_SEAM = new Map<string, WritingFault>([
@@ -219,7 +214,7 @@ for (const dressing of DRESSINGS) {
       // No rule gives an error for a block that the seam writes: the error of the failed spelling names no block.
       for (const kind of SEAM_KINDS) run(kind, [kind], 'document');
       run('a carrier collision', [COLLISION], 'owner');
-      if (!PARAGRAPH_ONLY.includes(where)) run('a fence language', FENCE, 'owner');
+      if (!PARAGRAPH_ONLY.includes(where)) run('a table cell', TABLE, 'owner');
     }
     assert.equal(cases, 12 * 4 + 7);
   });
@@ -232,9 +227,9 @@ for (const dressing of DRESSINGS) {
     };
     for (const [name, prefix] of Object.entries(prefixes)) {
       for (const where of ['in the document', 'later in a list item', 'in a Grid cell']) {
-        const parts: Part[] = [{ lines: [dressing.intro] }, ...prefix, PLACEMENTS[where]!(FENCE), END];
+        const parts: Part[] = [{ lines: [dressing.intro] }, ...prefix, PLACEMENTS[where]!(TABLE), END];
         const placed = place(parts, dressing);
-        assertFaults(`a fence language ${where} after ${name}`, placed, [placed.owners[parts.length - 2]!]);
+        assertFaults(`a table cell ${where} after ${name}`, placed, [placed.owners[parts.length - 2]!]);
       }
     }
   });
@@ -243,7 +238,7 @@ for (const dressing of DRESSINGS) {
     const plain: Part = { lines: [dressing.intro] };
     const intro: Part = { lines: [dressing.intro + '[^n]'] };
     const definition: Part = { lines: ['[^n]: note'] };
-    const fence = PLACEMENTS['in a fenced container']!(FENCE);
+    const table = PLACEMENTS['in a fenced container']!(TABLE);
     const collision = PLACEMENTS['in a table cell']!([COLLISION]);
     /** The parts at `faults` hold a fault each, in this order. An error that names no block starts at the document. */
     const check = (name: string, parts: readonly Part[], faults: readonly (number | 'document')[]): void => {
@@ -252,23 +247,23 @@ for (const dressing of DRESSINGS) {
     };
 
     // A rule explains each of these faults, and each gives its own error.
-    check('two fences', [plain, fence, END, { lines: FENCE, owner: 0 }], [1, 3]);
-    check('a fence before the definition', [intro, fence, definition, END], [1]);
-    check('a fence after the definition', [intro, definition, fence], [2]);
-    check('a collision and a fence around the definition', [intro, collision, definition, fence], [1, 3]);
+    check('two tables', [plain, table, END, { lines: TABLE, owner: 0 }], [1, 3]);
+    check('a table before the definition', [intro, table, definition, END], [1]);
+    check('a table after the definition', [intro, definition, table], [2]);
+    check('a collision and a table around the definition', [intro, collision, definition, table], [1, 3]);
     // A footnote definition is the owner of the faults of its content.
     const faulty: Part = { lines: ['[^n]: ' + COLLISION], owner: 0 };
     check('a fault in the definition', [intro, faulty, END], [1]);
-    check('faults around and in the definition', [intro, fence, faulty, collision], [1, 2, 3]);
+    check('faults around and in the definition', [intro, table, faulty, collision], [1, 2, 3]);
 
     // The writer, the reader and the comparison each stop at the first failure, so two such blocks give one error.
     for (const kind of SEAM_KINDS) {
       const seam = PLACEMENTS['in a quote region']!([kind]);
       const later = PLACEMENTS['in a lined container']!([kind]);
       check(`${kind} twice`, [intro, seam, definition, later], ['document']);
-      // A rule gives an error for the fence, so the error of the failed spelling does not stand beside it.
-      check(`${kind} before a fence`, [intro, seam, definition, fence], [3]);
-      check(`${kind} after a fence`, [intro, fence, definition, later], [1]);
+      // A rule gives an error for the table, so the error of the failed spelling does not stand beside it.
+      check(`${kind} before a table`, [intro, seam, definition, table], [3]);
+      check(`${kind} after a table`, [intro, table, definition, later], [1]);
     }
   });
 
@@ -278,7 +273,7 @@ for (const dressing of DRESSINGS) {
 // Four inputs on which the check once wrote each block again on its own to find the fault. Their starts are
 // counted by hand.
 
-const FENCE_SOURCE = '~~~x`y\n~~~\n';
+const TABLE_SOURCE = TABLE.join('\n') + '\n';
 const SOURCE_CHECKS: Record<string, (source: string) => { readonly status: string; readonly diagnostics: readonly Diagnostic[] }> = {
   'strict mode': source => parse(source, { strict: true }),
   readBack: source => parse(source, { readBack: true }),
@@ -288,16 +283,16 @@ const starts = (diagnostics: readonly Diagnostic[]): string[] => diagnostics.map
   `${category} ${severity} ${range?.start.line}:${range?.start.column}`);
 
 test('a block that has a spelling only after the blocks before it does not take the fault of a later block', () => {
-  // Written alone, the container would start a document with U+FEFF. It stands after a paragraph, and the fence
+  // Written alone, the container would start a document with U+FEFF. It stands after a paragraph, and the table
   // in line 9 holds the only fault.
-  const source = 'p\n\n\uFEFFnote\n___\n\nx\n___\n\n' + FENCE_SOURCE;
+  const source = 'p\n\n\uFEFFnote\n___\n\nx\n___\n\n' + TABLE_SOURCE;
   for (const [name, check] of Object.entries(SOURCE_CHECKS)) {
     assert.deepEqual(starts(check(source).diagnostics), ['semantic error 9:1'], name);
   }
 });
 
 test('each of two faults is reported where it stands', () => {
-  const source = 'prefix\n\n' + FENCE_SOURCE + '\n' + FENCE_SOURCE;
+  const source = 'prefix\n\n' + TABLE_SOURCE + '\n' + TABLE_SOURCE;
   const both = ['semantic error 3:1', 'semantic error 6:1'];
   assert.deepEqual(starts(SOURCE_CHECKS['strict mode']!(source).diagnostics), both);
   assert.deepEqual(starts(SOURCE_CHECKS['checkCanonical']!(source).diagnostics), both);
@@ -305,9 +300,9 @@ test('each of two faults is reported where it stands', () => {
 });
 
 test('the check does linear work when every block refers to one long footnote definition', { timeout: 120_000 }, () => {
-  // `n` paragraphs refer to one definition of 12n characters, and one fence has no spelling. A check that writes
+  // `n` paragraphs refer to one definition of 12n characters, and one table has no spelling. A check that writes
   // each block again with the definitions it refers to does quadratic work here.
-  const family = (n: number): string => 'p[^n]\n\n'.repeat(n) + FENCE_SOURCE + '\n[^n]: ' + 'x'.repeat(12 * n) + '\n';
+  const family = (n: number): string => 'p[^n]\n\n'.repeat(n) + TABLE_SOURCE + '\n[^n]: ' + 'x'.repeat(12 * n) + '\n';
   for (const [name, check] of Object.entries(SOURCE_CHECKS)) {
     const samples = [32, 64, 128, 256].map(n => {
       const source = family(n);
@@ -321,21 +316,20 @@ test('the check does linear work when every block refers to one long footnote de
 
 test('finding where a fault starts adds no resource result to the verdict', () => {
   // The source fills its byte budget, and its canonical spelling is longer. The verdict needs no spelling.
-  const source = FENCE_SOURCE + '\n[^n]: ' + 'http://x '.repeat(6) + 'z\n';
-  const resourceBudget = { maxSourceBytes: 74 };
-  assert.equal(new TextEncoder().encode(source).length, 74);
+  const source = TABLE_SOURCE + '\n[^n]: ' + 'http://x '.repeat(6) + 'z\n';
+  const resourceBudget = { maxSourceBytes: new TextEncoder().encode(source).length };
   assert.equal(parse(source, { resourceBudget }).status, 'ok');
   const errors = (diagnostics: readonly Diagnostic[]) => diagnostics.filter(entry => entry.severity === 'error')
     .map(({ category, message, range }) => [category, message, range?.start.line, range?.start.column]);
 
   const strict = parse(source, { strict: true, resourceBudget });
-  assert.deepEqual([strict.status, errors(strict.diagnostics)], ['invalid', [['semantic', 'invalid code language', 1, 1]]]);
+  assert.deepEqual([strict.status, errors(strict.diagnostics)], ['invalid', [['semantic', 'invalid table cell', 1, 1]]]);
   const checked = checkCanonical(source);
-  assert.deepEqual([checked.status, errors(checked.diagnostics)], ['invalid', [['semantic', 'invalid code language', 1, 1]]]);
+  assert.deepEqual([checked.status, errors(checked.diagnostics)], ['invalid', [['semantic', 'invalid table cell', 1, 1]]]);
 
   const read = parse(source, { readBack: true, errorRecovery: true, resourceBudget });
   assert.deepEqual([read.status, errors(read.diagnostics)],
-    ['invalid', [['semantic', 'source has no canonical form: invalid code language', 1, 1]]]);
+    ['invalid', [['semantic', 'source has no canonical form: invalid table cell', 1, 1]]]);
   assert.ok(read.status === 'invalid' && read.recovery);
   assert.deepEqual(read.recovery.children.map(child => child.type), ['errorBlock']);
 });
@@ -374,18 +368,18 @@ const SEAM_MESSAGES = {
 
 test('the rules visit the blocks of a sequence in source order', () => {
   // Without a source no start orders the errors: they come as the walk of the rules meets the blocks.
-  const fence = FENCE.join('\n');
+  const table = TABLE.join('\n');
   const inline = 'invalid inline sequence';
-  const language = 'invalid code language';
+  const cell = 'invalid table cell';
   for (const [source, order] of [
     // No order reads the same backwards.
-    [`${COLLISION}\n\n${fence}\n\n${fence}\n`, [inline, language, language]],
-    [`- ${COLLISION}\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n- a\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n`, [inline, language, language]],
-    [`> ${COLLISION}\n>\n> ${FENCE[0]}\n> ${FENCE[1]}\n`, [inline, language]],
-    [`:::\n${COLLISION}\n\n${fence}\n:::\n`, [inline, language]],
-    [`note T\n___\n\n${COLLISION}\n\n${fence}\n___\n`, [inline, language]],
+    [`${COLLISION}\n\n${table}\n\n${table}\n`, [inline, cell, cell]],
+    [`- ${COLLISION}\n\n  ${TABLE[0]}\n  ${TABLE[1]}\n- a\n\n  ${TABLE[0]}\n  ${TABLE[1]}\n`, [inline, cell, cell]],
+    [`> ${COLLISION}\n>\n> ${TABLE[0]}\n> ${TABLE[1]}\n`, [inline, cell]],
+    [`:::\n${COLLISION}\n\n${table}\n:::\n`, [inline, cell]],
+    [`note T\n___\n\n${COLLISION}\n\n${table}\n___\n`, [inline, cell]],
     // A Grid: the cells of the header before the cells of the row.
-    [`:::\n${COLLISION}\n--\n${fence}\n::\n${fence}\n--\n${COLLISION}\n:::\n`, [inline, language, language, inline]],
+    [`:::\n${COLLISION}\n--\n${table}\n::\n${table}\n--\n${COLLISION}\n:::\n`, [inline, cell, cell, inline]],
   ] as const) {
     const read = parse(source);
     assert.equal(read.status, 'ok', source);
@@ -394,36 +388,36 @@ test('the rules visit the blocks of a sequence in source order', () => {
 });
 
 test('errors that share an owner come in the order of their faults', () => {
-  const inList = (first: string): string => `- ${first}\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n`;
-  const inQuote = (first: string): string => `> ${first}\n>\n> ${FENCE[0]}\n> ${FENCE[1]}\n`;
+  const inList = (first: string): string => `- ${first}\n\n  ${TABLE[0]}\n  ${TABLE[1]}\n`;
+  const inQuote = (first: string): string => `> ${first}\n>\n> ${TABLE[0]}\n> ${TABLE[1]}\n`;
   for (const around of [inList, inQuote]) {
     // A rule names each block. The list or the quote region owns both, so both errors start there.
-    assertFive(around(COLLISION), ['1:1 invalid inline sequence', '1:1 invalid code language']);
-    // The writer gives up at the first block, and a rule refuses the fence after it: the rule's error stands alone.
-    withWritingFaults(seamFault, () => assertFive(around('refused'), ['1:1 invalid code language']));
+    assertFive(around(COLLISION), ['1:1 invalid inline sequence', '1:1 invalid table cell']);
+    // The writer gives up at the first block, and a rule refuses the table after it: the rule's error stands alone.
+    withWritingFaults(seamFault, () => assertFive(around('refused'), ['1:1 invalid table cell']));
   }
-  // The rule of the quote region refuses the attribution, which stands after the code block of the region. The
+  // The rule of the quote region refuses the attribution, which stands after the table of the region. The
   // rules meet the region before its blocks.
-  assertFive(`> ${FENCE[0]}\n> ${FENCE[1]}\n-- ${COLLISION}\n`, ['1:1 invalid code language', '1:1 invalid quote attribution']);
+  assertFive(`> ${TABLE[0]}\n> ${TABLE[1]}\n-- ${COLLISION}\n`, ['1:1 invalid table cell', '1:1 invalid quote attribution']);
 });
 
 test('the error of a failed spelling stands only when no rule gives an error', () => {
-  const language = 'invalid code language';
+  const cell = 'invalid table cell';
   withWritingFaults(seamFault, () => {
     // No rule refuses a value: the failure of each step gives its error. It names no block and starts at the
     // document.
     for (const [kind, message] of Object.entries(SEAM_MESSAGES)) assertFive(`p\n\n${kind}\n`, [`1:1 ${message}`]);
-    // A rule refuses the fence. Its error is the only one, whether the writer gave up before the fence or at it.
-    assertFive('refused\n\n' + FENCE_SOURCE, [`3:1 ${language}`]);
-    assertFive(FENCE_SOURCE + '\nrefused\n', [`1:1 ${language}`]);
+    // A rule refuses the table. Its error is the only one, whether the writer gave up before the table or at it.
+    assertFive('refused\n\n' + TABLE_SOURCE, [`3:1 ${cell}`]);
+    assertFive(TABLE_SOURCE + '\nrefused\n', [`1:1 ${cell}`]);
   });
-  // A candidate is read only when the writer gives up nowhere, so the seam writes the fence as a paragraph here.
-  // The rule still refuses its language, and neither the failed reading nor the other tree adds an error.
-  const fenceWritten = (block: DocumentBlock): WritingFault | undefined => block.type === 'codeBlock' ? { written: 'fence' } : seamFault(block);
-  withWritingFaults(fenceWritten, () => {
+  // A candidate is read only when the writer gives up nowhere, so the seam writes the table as a paragraph here.
+  // The rule still refuses its cell, and neither the failed reading nor the other tree adds an error.
+  const tableWritten = (block: DocumentBlock): WritingFault | undefined => block.type === 'table' ? { written: 'table' } : seamFault(block);
+  withWritingFaults(tableWritten, () => {
     for (const kind of Object.keys(SEAM_MESSAGES)) {
-      assertFive(`${kind}\n\n` + FENCE_SOURCE, [`3:1 ${language}`]);
-      assertFive(FENCE_SOURCE + `\n${kind}\n`, [`1:1 ${language}`]);
+      assertFive(`${kind}\n\n` + TABLE_SOURCE, [`3:1 ${cell}`]);
+      assertFive(TABLE_SOURCE + `\n${kind}\n`, [`1:1 ${cell}`]);
     }
   });
 
@@ -534,23 +528,23 @@ function toldAfter(source: string, change: (document: Document) => void): string
 }
 
 test('the fault of a part stands where the part starts, and its error where the owner starts', () => {
-  const language = 'invalid code language';
+  const cell = 'invalid table cell';
   const told = (source: string, change: (blocks: DocumentBlock[]) => void): string[] =>
     toldAfter(source, document => change(document.children));
-  // No parsed list has an item that a rule refuses, so the second item gets a number here. The code block of the
+  // No parsed list has an item that a rule refuses, so the second item gets a number here. The table of the
   // first item stands before it, and the list owns both faults.
-  assert.deepEqual(told(`- a\n\n  ${FENCE[0]}\n  ${FENCE[1]}\n- b\n`, ([list]) => { (list as List).items[1]!.value = 2; }),
-    [`1:1 ${language}`, '1:1 invalid list item, number or boundary']);
-  // No parsed Grid cell has two lists that would join, so the list of the second cell is split here. The code
-  // block of the first cell owns its fault, and the container owns the fault of its cell.
-  assert.deepEqual(told(`:::\n${FENCE[0]}\n${FENCE[1]}\n--\n- a\n- b\n:::\n`, ([container]) => { splitList(container as Container); }),
-    [`2:1 ${language}`, '1:1 adjacent lists in grid cell']);
+  assert.deepEqual(told(`- a\n\n  ${TABLE[0]}\n  ${TABLE[1]}\n- b\n`, ([list]) => { (list as List).items[1]!.value = 2; }),
+    [`1:1 ${cell}`, '1:1 invalid list item, number or boundary']);
+  // No parsed Grid cell has two lists that would join, so the list of the second cell is split here. The table
+  // of the first cell owns its fault, and the container owns the fault of its cell.
+  assert.deepEqual(told(`:::\n${TABLE[0]}\n${TABLE[1]}\n--\n- a\n- b\n:::\n`, ([container]) => { splitList(container as Container); }),
+    [`2:1 ${cell}`, '1:1 adjacent lists in grid cell']);
   // No parsed Grid has a cell that breaks its geometry, so the second cell gets a span of one column here, or
-  // loses its content. The code block of the first cell stands before it.
+  // loses its content. The table of the first cell stands before it.
   for (const change of [{ colSpan: 1 }, { children: [] }]) {
-    assert.deepEqual(told(`:::\n${FENCE[0]}\n${FENCE[1]}\n--\nb\n:::\n`, ([container]) => {
+    assert.deepEqual(told(`:::\n${TABLE[0]}\n${TABLE[1]}\n--\nb\n:::\n`, ([container]) => {
       Object.assign(((container as Container).children[0] as Grid).rows[0]!.cells[1]!, change);
-    }), [`2:1 ${language}`, '1:1 invalid grid geometry or placement'], JSON.stringify(change));
+    }), [`2:1 ${cell}`, '1:1 invalid grid geometry or placement'], JSON.stringify(change));
   }
 });
 
@@ -588,10 +582,10 @@ test('an inline problem of one block hides no error of another block', () => {
     Object.assign((children[0] as List).items[0]!.children[1]!, { label: [{ ...sub }] });
     Object.assign(footnotes[0]!.children[0]!, { children: [{ ...sup }] });
   }), [`1:1 ${noSpelling('subscript')}`, `7:1 ${noSpelling('superscript')}`]);
-  // The fault stands where the inline value stands: in an attribution, after the code block of the region.
-  assert.deepEqual(toldAfter(`> ${FENCE[0]}\n> ${FENCE[1]}\n-- [d](u)\n`, ({ children }) => {
+  // The fault stands where the inline value stands: in an attribution, after the table of the region.
+  assert.deepEqual(toldAfter(`> ${TABLE[0]}\n> ${TABLE[1]}\n-- [d](u)\n`, ({ children }) => {
     Object.assign((children[0] as QuoteRegion).attribution![0]!, { children: [{ ...sup }] });
-  }), ['1:1 invalid code language', `1:1 ${noSpelling('superscript')}`]);
+  }), ['1:1 invalid table cell', `1:1 ${noSpelling('superscript')}`]);
 });
 
 /**
@@ -612,8 +606,8 @@ function watchingSearch<T>(onSteps: (count: number) => void, run: () => T): T {
 }
 
 test('a host that refuses during the search for a start gives a resource result in every operation', () => {
-  const source = 'p\n\n' + FENCE_SOURCE;
-  assertFive(source, ['3:1 invalid code language']);
+  const source = 'p\n\n' + TABLE_SOURCE;
+  assertFive(source, ['3:1 invalid table cell']);
   const refuse = (): never => { throw new RangeError('the host refuses this step'); };
   // Nothing is thrown: each operation returns.
   const refused = watchingSearch(refuse, () => ({
@@ -639,10 +633,10 @@ function searchCounts(source: string): { readonly counts: number[]; readonly tol
 }
 
 test('the search for a start counts each entry that it inspects, and the pass that builds the index of the source', () => {
-  // `n` paragraphs stand before one fence without a spelling. The search inspects each block of the document before
-  // it takes the fence, one step for each. Its first range builds the line index in one pass over the source.
+  // `n` paragraphs stand before one table without a spelling. The search inspects each block of the document before
+  // it takes the table, one step for each. Its first range builds the line index in one pass over the source.
   const samples = [16, 128, 1024].map((n) => {
-    const source = 'p\n\n'.repeat(n) + FENCE_SOURCE;
+    const source = 'p\n\n'.repeat(n) + TABLE_SOURCE;
     const { counts, told } = searchCounts(source);
     assert.deepEqual(told, [`semantic error ${2 * n + 1}:1`]);
     // One error needs no ordering, so the one count above a single step is that of the index.
@@ -655,11 +649,11 @@ test('the search for a start counts each entry that it inspects, and the pass th
 });
 
 test('the search for a start counts each pass of its ordering', () => {
-  // `n` fences without a spelling stand at starts that need two bytes, so the ordering takes two passes over the
+  // `n` tables without a spelling stand at starts that need two bytes, so the ordering takes two passes over the
   // errors. Each pass counts its entries and its 256 buckets at once. The other counts are the single steps of the
   // owner search and the pass that builds the index of the source.
   const n = 512;
-  const source = (FENCE_SOURCE + '\n').repeat(n);
+  const source = (TABLE_SOURCE + '\n').repeat(n);
   assert.ok(source.length > 256 && source.length <= 65_536);
   const { counts, told } = searchCounts(source);
   assert.deepEqual(told, Array.from({ length: n }, (_, index) => `semantic error ${3 * index + 1}:1`));

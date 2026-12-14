@@ -70,7 +70,7 @@ export function constructsFor(section: string, markdown: string, referenceKinds:
     case 'ATX headings': return ['ATX headings'];
     case 'Setext headings': return ['Setext headings'];
     case 'Indented code blocks': return ['Indented code blocks'];
-    case 'Fenced code blocks': return ['Fenced code blocks', ...(referenceKinds.has('heading') ? ['Setext headings'] : [])];
+    case 'Fenced code blocks': return ['Fenced code blocks', 'Fence info strings', ...(referenceKinds.has('heading') ? ['Setext headings'] : [])];
     case 'HTML blocks':
       return markdown.trimStart().startsWith('<!--') ? ['HTML comments'] : ['HTML blocks / raw inline HTML'];
     case 'Block quotes': return ['Block quotes', 'Block quote starting at depth > 1'];

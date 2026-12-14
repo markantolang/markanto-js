@@ -153,13 +153,10 @@ later version explicitly revisits them:
 - whether `SoftBreak` remains part of semantic identity;
 - any Core document-metadata / front-matter facility.
 
-## Known limitations
+## Whitespace
 
-The remaining limits include rejected edge cases and conservative resource
-refusals:
-
-- A fence info token containing non-ASCII whitespace (NBSP, U+3000) parses `ok`
-  but has no canonical surface.
+Unicode whitespace inside a fence language token gives a syntax error at the
+opener. Fence meta can carry Unicode whitespace (§2.4 of the draft).
 
 The four-space-indentation advisory now uses the common paragraph path, including
 quotes, container bodies, Grid cells, and list items. It applies only to a new

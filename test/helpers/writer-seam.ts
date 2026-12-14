@@ -6,6 +6,10 @@
 import type { DocumentBlock } from '../../src/ast.ts';
 import { blockWriter, leafLines, type BlockLines } from '../../src/formatter/write.ts';
 
+/** A carrier collision that normal parsing accepts but the writer cannot spell, in prose or in a table. */
+export const carrierCollision = '*^</i>^*<i>x</i>';
+export const unwritableTable = [`| ${carrierCollision} |`, '| --- |'] as const;
+
 /**
  * What becomes of a block in place of its writing:
  *  - `refused`: the writer gives up at the block, as for a value without a spelling;

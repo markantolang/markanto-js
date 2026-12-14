@@ -9,8 +9,12 @@ function blockStart(line, next, owner) {
   const typeTitle = /^[^\s\p{Cc}<>[\]{}|\\`]+(?:[ \t]+.*)?$/u;
   const container = /^:{3,}(?:[ \t]+(.*))?$/u.exec(line);
   if (container && (!container[1] || typeTitle.test(container[1]))) return 'fenced';
-  const fence = /^ {0,3}(?:`{3,}[ \t]*([^\s`]*)|~{3,}[ \t]*(\S*))[ \t]*$/u.exec(line);
-  if (fence) return (fence[1] ?? fence[2]) === 'math' ? 'mathBlock' : 'codeBlock';
+  const fence = /^ {0,3}(?:`{3,}|~{3,})([^`]*)$/u.exec(line);
+  if (fence) {
+    const [lang, ...meta] = fence[1].split(/[ \t]+/u).filter(Boolean);
+    if (lang === 'math' && !meta.length) return 'mathBlock';
+    if (lang !== 'math' && !/\p{White_Space}/u.test(lang ?? '')) return 'codeBlock';
+  }
   if (/^ {0,3}<!--/u.test(line)) return 'commentBlock';
   if (/^ {0,3}#{1,6} +\S/u.test(line)) {
     const suffix = / \{#([^{}]*)\}[ \t]*$/u.exec(line);
@@ -100,7 +104,7 @@ export function* extentCases(owner) {
 
     const tails = ['', '{#t}', 'ordinary', 'only\\|literal', '|', '---',
       '-1 | 2', '1.a|b', ':--- | ---:', '{x} | {y}', '{#a|b}', '1000000000. a|b',
-      ':::Box a|b', '::: a|b', '~~~ lang x|y', '```math\nx\n```', '- [x]a|b', '# a {#x|y}',
+      ':::Box a|b', '::: a|b', '~~~ math x|y', '~~~ lang x|y\nz\n~~~', '```math\nx\n```', '- [x]a|b', '# a {#x|y}',
       '--- {#a|b}', '![a|b](bad target', ...widths.map(n => row(n, 'b'))];
     for (const text of ['x', 'x|y', 'x|y|z']) {
       tails.push('# ' + text, '![' + text + '](u)', '<!-- ' + text + ' -->', '> ' + text,

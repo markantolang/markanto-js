@@ -6,7 +6,7 @@ import { InlineWork } from '../parser/inline/work.ts';
 import { gridGeometry, type RegionModel } from '../validator/grid.ts';
 import type { Container, Document, DocumentBlock, Grid, GridRow, List, QuoteRegion, ResourceBudget, Table } from '../ast.ts';
 import { containerHeader } from '../parser/containers.ts';
-import { validCodeLanguage } from '../validator/domain.ts';
+import { validCodeLanguage, validCodeMeta } from '../shared/code-fence.ts';
 import { diagnostic } from '../diagnostics.ts';
 import type { CanonicalFormatResult } from '../parser-contract.ts';
 import { attributionNeedsReference, settleLine, type PlannedLine, type LineContext } from './lines.ts';
@@ -175,8 +175,10 @@ function formatLeafBlock(block: DocumentBlock, work: InlineWork): string | null 
     case 'horizontalRule':
       return `---${block.id === undefined ? '' : ` {#${block.id}}`}`;
     case 'codeBlock': {
-      if (block.lang !== undefined && !validCodeLanguage(block.lang, work)) return null;
-      return formatFence(block.value, block.lang, block.id, work);
+      const { lang, meta } = block;
+      if (!validCodeLanguage(lang, work) || !validCodeMeta(lang, meta, work)) return null;
+      const info = meta === undefined ? lang ?? '' : `${lang} ${meta}`;
+      return formatFence(block.value, info, block.id, work);
     }
     case 'mathBlock':
       return formatFence(block.value, 'math', block.id, work);
@@ -316,9 +318,9 @@ function* expandGrid(grid: Grid, prefix: PrefixSpec): BlockLines {
   return yield* region(geometry.bodyModel, grid.rows);
 }
 
-function formatFence(value: string, language: string | undefined, id: string | undefined, work: InlineWork): string {
+function formatFence(value: string, info: string, id: string | undefined, work: InlineWork): string {
   const fence = '`'.repeat(Math.max(3, longestBacktickRun(value, work) + 1));
-  return `${fence}${language ?? ''}\n${value}${value.length === 0 ? '' : '\n'}${fence}${id === undefined ? '' : `\n{#${id}}`}`;
+  return `${fence}${info}\n${value}${value.length === 0 ? '' : '\n'}${fence}${id === undefined ? '' : `\n{#${id}}`}`;
 }
 
 function invalid(message: string): CanonicalFormatResult {

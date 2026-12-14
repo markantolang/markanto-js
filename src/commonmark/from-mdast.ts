@@ -11,6 +11,7 @@ interface MdNode {
   readonly value?: string;
   readonly depth?: number;
   readonly lang?: string | null;
+  readonly meta?: string | null;
   readonly url?: string;
   readonly title?: string | null;
   readonly alt?: string;
@@ -144,8 +145,15 @@ function convertBlocks(nodes: readonly MdNode[], context: Context, parent: Block
       }
       case 'code': {
         const lang = node.lang ?? undefined;
-        if (lang === 'math' && validMathBlock(node.value ?? '')) blocks.push({ type: 'mathBlock', value: node.value ?? '' });
-        else blocks.push({ type: 'codeBlock', value: node.value ?? '', ...(lang === undefined || lang === 'math' ? {} : { lang }) });
+        const meta = node.meta ?? undefined;
+        const value = node.value ?? '';
+        if (lang === 'math' && validMathBlock(value)) {
+          if (meta !== undefined) context.diagnostics.add('content-dropped', 'math fence meta was dropped', node.position);
+          blocks.push({ type: 'mathBlock', value });
+        } else {
+          blocks.push({ type: 'codeBlock', value, ...(lang === undefined || lang === 'math' ? {} : { lang }),
+            ...(meta === undefined ? {} : { meta }) });
+        }
         break;
       }
       case 'blockquote': {
@@ -169,6 +177,14 @@ function convertBlocks(nodes: readonly MdNode[], context: Context, parent: Block
     for (let index = firstAdded; index < blocks.length; index += 1) {
       const block = blocks[index]!;
       if (blockIsStable(block) || containsFootnoteReference(block)) continue;
+      if (block.type === 'codeBlock' && block.meta !== undefined) {
+        const { meta, ...withoutMeta } = block;
+        if (blockIsStable(withoutMeta)) {
+          context.diagnostics.add('content-dropped', 'unrepresentable code fence meta was dropped', node.position);
+          blocks[index] = withoutMeta;
+          continue;
+        }
+      }
       const message = `${node.type} has no direct byte-stable Markanto surface`;
       if (parent !== 'document' && block.type === 'paragraph') {
         blocks[index] = literalParagraph(node, context, `${message} and was preserved as a literal paragraph`);

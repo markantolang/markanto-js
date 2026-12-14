@@ -7,6 +7,7 @@ import { checkParsedCanonical } from '../../src/parser/canonical.ts';
 import { createSourceAnnotationBuilder } from '../../src/parser-contract.ts';
 import { openSource } from '../../src/source/index.ts';
 import { loadCorpus } from '../helpers/corpus.ts';
+import { unwritableTable } from '../helpers/writer-seam.ts';
 
 test('accepts canonical source', () => {
   assert.deepEqual(checkCanonical('# Title\n'), { status: 'canonical', diagnostics: [] });
@@ -98,13 +99,12 @@ test('readBack applies the source budget to the canonical spelling', () => {
 });
 
 test('a tree without a canonical spelling is reported at the block that has none, in strict mode and with readBack', () => {
-  // No fence carries a code language with a backtick, so the tree has no spelling. Normal mode without `readBack`
-  // does not ask for one.
-  const fence = '~~~x`y\n~~~\n';
+  // The writer cannot spell the carrier collision in the table cell.
+  const table = unwritableTable.join('\n') + '\n';
   for (const [source, line] of [
-    ['prefix\n\n' + fence, 3],
-    ['note Title\n___\n\nA\n\n' + fence + '___\n', 6],
-    [':::\nA\n--\nB\n\n' + fence + ':::\n', 6],
+    ['prefix\n\n' + table, 3],
+    ['note Title\n___\n\nA\n\n' + table + '___\n', 6],
+    [':::\nA\n--\nB\n\n' + table + ':::\n', 6],
   ] as const) {
     assert.equal(parse(source).status, 'ok', source);
     const starts = (options: Parameters<typeof parse>[1]) => {
@@ -119,15 +119,15 @@ test('a tree without a canonical spelling is reported at the block that has none
     assert.equal(checked.status, 'invalid', source);
     assert.deepEqual(checked.diagnostics.map(({ range }) => [range?.start.line, range?.start.column]), [[line, 1]], source);
   }
-  const read = parse('prefix\n\n' + fence, { readBack: true });
-  assert.equal(read.diagnostics[0]?.message, 'source has no canonical form: invalid code language');
-  // With recovery, one error block owns the document, and the diagnostic keeps the range of the code block.
-  const recovered = parse('prefix\n\n' + fence, { readBack: true, errorRecovery: true });
+  const read = parse('prefix\n\n' + table, { readBack: true });
+  assert.equal(read.diagnostics[0]?.message, 'source has no canonical form: invalid table cell');
+  // With recovery, one error block owns the document, and the diagnostic keeps the range of the table.
+  const recovered = parse('prefix\n\n' + table, { readBack: true, errorRecovery: true });
   assert.ok(recovered.status === 'invalid' && recovered.recovery);
   assert.deepEqual(recovered.recovery.children.map(child => child.type), ['errorBlock']);
   assert.deepEqual(recovered.diagnostics.map(({ range }) => range?.start.line), [3]);
   // Strict mode refuses the source and recovers nothing.
-  const strict = parse('prefix\n\n' + fence, { strict: true, errorRecovery: true });
+  const strict = parse('prefix\n\n' + table, { strict: true, errorRecovery: true });
   assert.deepEqual([strict.status, strict.recovery], ['invalid', undefined]);
 });
 

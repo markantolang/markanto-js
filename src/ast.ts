@@ -206,6 +206,8 @@ export interface CodeBlock {
   type: 'codeBlock';
   /** `math` is represented by MathBlock instead. */
   lang?: string;
+  /** Literal remainder of the fence info string, present only with a language. */
+  meta?: string;
   /** Literal fenced content; excludes the structural LF immediately before the closer. */
   value: string;
   id?: NodeId;

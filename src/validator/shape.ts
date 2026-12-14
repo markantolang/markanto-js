@@ -43,7 +43,7 @@ const SCHEMA: Record<string, Record<string, Field>> = {
   heading: { level: req('number'), children: req('nodeArray'), id: opt('string') },
   paragraph: { children: req('nodeArray'), id: opt('string') },
   horizontalRule: { id: opt('string') },
-  codeBlock: { value: req('string'), lang: opt('string'), id: opt('string') },
+  codeBlock: { value: req('string'), lang: opt('string'), meta: opt('string'), id: opt('string') },
   mathBlock: { value: req('string'), id: opt('string') },
   commentBlock: { value: req('string') },
 

@@ -12,7 +12,7 @@ import type { Diagnostic } from '../../src/diagnostics.ts';
 import { adoptDocument, checkCanonical, parse } from '../../src/index.ts';
 import { checkAdoptedSpelling, compareCanonical } from '../../src/parser/canonical.ts';
 import { LineCursor } from '../../src/source/lines.ts';
-import { paragraphText, withWritingFaults } from '../helpers/writer-seam.ts';
+import { unwritableTable, paragraphText, withWritingFaults } from '../helpers/writer-seam.ts';
 
 const cli = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 
@@ -127,13 +127,12 @@ test('a wide paragraph before the fault does not stop the CLI from reporting it'
 });
 
 test('format and adopt report a document without a canonical spelling where its fault starts', () => {
-  // No fence carries this code language. `check --strict`, `format` and `adopt` use one source-backed check.
-  const fence = '~~~x`y\n~~~\n';
+  const table = unwritableTable.join('\n') + '\n';
   for (const run of [(source: string) => runCheck(source, { strict: true }), runFormat, runAdopt,
     (source: string) => runFormat(source, { check: true }), (source: string) => runAdopt(source, { check: true })]) {
-    assert.deepEqual(run('p\n\n' + fence), { output: '3:1: error[semantic]: invalid code language', exitCode: 1 });
-    assert.deepEqual(run('p\n\n' + fence + '\n' + fence), { exitCode: 1,
-      output: '3:1: error[semantic]: invalid code language\n6:1: error[semantic]: invalid code language' });
+    assert.deepEqual(run('p\n\n' + table), { output: '3:1: error[semantic]: invalid table cell', exitCode: 1 });
+    assert.deepEqual(run('p\n\n' + table + '\n' + table), { exitCode: 1,
+      output: '3:1: error[semantic]: invalid table cell\n6:1: error[semantic]: invalid table cell' });
   }
 });
 

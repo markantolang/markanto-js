@@ -18,6 +18,7 @@ const classification: Readonly<Record<string, Policy>> = {
   '1.2/table Baseline construct': 'Comparison with Markdown.',
   '1.4/ebnf': 'Example of EBNF notation.',
   '1.5/list': 'Fields of a published example.',
+  '2.4/list': includeAll,
   '2.6/table Category': 'Structural taxonomy.',
   '2.7.3/ebnf': includeAll,
   '2.7.7/table Marker': includeAll,

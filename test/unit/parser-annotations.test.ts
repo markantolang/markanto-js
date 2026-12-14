@@ -88,7 +88,7 @@ test('every nested Phase-2 inline node is annotated at its carrier extent', () =
 });
 
 test('every node of a recovery document is recursively annotated', () => {
-  const source = 'before\n\n```js extra\nbody\n```\n\n<!-- unterminated\n';
+  const source = 'before\n\n```math extra\nbody\n```\n\n<!-- unterminated\n';
   const result = parse(source, { errorRecovery: true });
   assert.equal(result.status, 'invalid');
   if (result.status !== 'invalid' || result.recovery === undefined) {

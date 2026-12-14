@@ -731,29 +731,56 @@
       }
     },
     {
-      "id": "block.code.extra-info-invalid",
-      "section": "2.4",
-      "input": "```js linenums\nx\n```\n",
-      "expect": {
-        "normal": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "syntax",
-              "severity": "error"
-            }
-          ]
-        },
-        "strict": {
-          "valid": false,
-          "diagnostics": [
-            {
-              "category": "syntax",
-              "severity": "error"
-            }
-          ]
-        }
+      "id": "block.code.literal-meta",
+      "section": "2.4, 5.1",
+      "rules": ["2.4/step-4/store-the-language-and"],
+      "expect": { "normal": {}, "strict": {} },
+      "semanticAst": {
+        "type": "document",
+        "children": [{ "type": "codeBlock", "lang": "js", "meta": "title=\"a.js\" \\* &amp; {#x}", "value": "x", "id": "code" }],
+        "footnotes": []
       }
+    },
+    {
+      "id": "block.code.meta-spacing",
+      "section": "2.4, 7.4",
+      "rules": ["2.4/step-2/skip-leading-ascii-spaces", "2.4/step-3/skip-ascii-spaces-and"],
+      "expect": { "normal": {}, "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] } },
+      "semanticAst": {
+        "type": "document",
+        "children": [{ "type": "codeBlock", "lang": "go", "meta": "{linenos=true}", "value": "x" }],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "block.code.language-whitespace",
+      "section": "2.4",
+      "rules": ["2.4/step-2/skip-leading-ascii-spaces"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 1, "from": "js\u00a0x", "to": "js x" }
+    },
+    {
+      "id": "block.code.tilde-language-backtick",
+      "section": "2.4",
+      "rules": ["2.4/step-1/inspect-the-whole-info"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 1, "from": "a`b", "to": "ab" }
+    },
+    {
+      "id": "block.code.math-meta",
+      "section": "2.4, 7.8",
+      "rules": ["2.4/step-3/skip-ascii-spaces-and"],
+      "expect": {
+        "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
+        "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
+      },
+      "repair": { "line": 1, "from": "math x", "to": "math" }
     },
     {
       "id": "block.code.backtick-in-info-is-inline-code",
@@ -784,6 +811,7 @@
     {
       "id": "block.code.backtick-fence-info-token",
       "section": "2.4",
+      "rules": ["2.4/step-1/inspect-the-whole-info"],
       "input": "````math ``` ```` is inline code, not a fence\n",
       "expect": {
         "normal": { "valid": true, "canonical": "````math ``` ```` is inline code, not a fence\n" },

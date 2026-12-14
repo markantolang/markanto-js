@@ -221,7 +221,7 @@ function interruptsTable(start: LineStart): boolean {
     case 'suffix': return start.id !== undefined;
     case 'lined': return start.header?.kind !== 'error';
     case 'fenced': return start.header.kind !== 'error';
-    case 'fence': return start.info !== null;
+    case 'fence': return !('error' in start.info);
     case 'heading': return start.suffix.error === undefined;
     case 'thematicBreak': return !start.mixed && start.suffix.error === undefined;
     default: return true;
@@ -392,16 +392,16 @@ function readFence(lines: LineCursor, text: string, fence: Extract<LineStart, { 
     lines.advance('fence');
   }
   const safeEnd = (closer ?? lastConsumed).contentEnd;
-  if (info === null) {
-    return { status: 'error', message: 'code fence info string must be one token: only the language stands after the fence, as in ```python', start: opener.start, safeEnd };
+  if ('error' in info) {
+    return { status: 'error', message: info.error, start: opener.start, safeEnd };
   }
   if (closer === null) {
     return { status: 'error', message: 'unclosed code fence', start: opener.start, safeEnd };
   }
   const value = parts.join('\n');
-  const node: CodeBlock | MathBlock = info === 'math'
+  const node: CodeBlock | MathBlock = info.lang === 'math'
     ? { type: 'mathBlock', value }
-    : { type: 'codeBlock', value, ...(info.length === 0 ? {} : { lang: info }) };
+    : { type: 'codeBlock', value, ...info };
   return { status: 'ok', node, start: opener.start, end: closer.contentEnd, nodeCount: 1 };
 }
 

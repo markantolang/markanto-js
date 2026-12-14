@@ -313,11 +313,19 @@ already witnesses the reading. Otherwise it parses the candidate in normal
 mode and compares the two semantic trees. Success returns the original tree,
 annotations and advisories, including for tolerated input.
 
-Normal parsing without `readBack` can still accept a document that has no
-canonical spelling: it reads ``"~~~x`y\n~~~"`` as a code block whose language
-no fence can carry. `readBack` and strict mode detect such a document, and
-`validate` and `format` refuse its tree. A later version closes this gap in
-normal parsing.
+A fenced `CodeBlock` can carry `lang?: string` and, with a language,
+`meta?: string`. The reader preserves both literally. It uses ASCII spaces
+and tabs to split the language from meta and trims those separators at the
+edges. The writer emits one space between the fields. A tilde opener with
+a backtick anywhere in its info string, Unicode whitespace in a language,
+and meta on `math` give `syntax` errors during reading. Validation and
+formatting reject a client tree with an invalid language, meta without a
+language, or empty meta, as well as meta containing a backtick, CR or LF or
+starting or ending with an ASCII space or tab.
+
+Normal parsing without `readBack` can still accept other trees that lack a
+canonical spelling. For example, the carrier collision in `*^</i>^*<i>x</i>`
+produces such an inline sequence.
 
 A failed spelling reports `semantic` errors with the reason that the check
 gave: the reason alone in strict mode and from `checkCanonical`, and
@@ -368,15 +376,12 @@ names no node starts at the document.
 
 The errors stand in the source order of their faults: by the start of the
 node that holds the fault, or of the nearest node around it that has a
-range. ``"prefix\n\n~~~x`y\n~~~\n\n~~~x`y\n~~~"`` gives one error at
-line 3 and one at line 6 in strict mode and from `checkCanonical`. Two
-faults of one owner have the same range and stand in the order of their
-nodes: ``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives
-`invalid inline sequence` and then `invalid code language`, both at `1:1`.
-The fault of a part stands where the part starts:
-``"> ~~~x`y\n> ~~~\n-- *^</i>^*<i>x</i>"`` gives `invalid code language`
-and then `invalid quote attribution`, both at `1:1`. With `readBack` the one
-error names the first of them.
+range. Two paragraphs containing the carrier collision above, on lines 3 and
+6, give one error at each paragraph in strict mode and from `checkCanonical`.
+Two faults of one owner have the same range and stand in the order of their
+nodes. For example, in a quote with a faulty table cell and a faulty
+attribution, the error for the cell comes first. With `readBack` the one
+error names the first fault.
 
 The search for the starts follows the verdict and changes none through a
 budget. It finds the owners in one walk of the tree and puts the errors in

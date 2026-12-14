@@ -42,7 +42,7 @@ test('each numbered group needs distinct nonempty openings and each production a
 test('every physical form outside sample fences needs its own classification', () => {
   const table = '| No. | Description |\n| --- | --- |\n| 1 | Something happens |\n';
   for (const [section, body, name] of [
-    ['2.4', '1. Decide this.\n', '2.4/list'],
+    ['2.3', '1. Decide this.\n', '2.3/list'],
     ['2.4', '```ebnf\nnewRule = x\n```\n', '2.4/ebnf'],
     ['2.4', table, '2.4/table No.'],
     ['7.8', '| Surface | Result |\n| --- | --- |\n| Test | Warn |\n\n' + table, '7.8/table No.'],

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+`CodeBlock` gains an optional `meta` string for literal fence information following `lang`.
+Both parser modes report a `syntax` error for a backtick in tilde-fence info
+or Unicode whitespace inside the language token.
+
 Section 7.9 of the draft specification now requires source positions, so
 that a second implementation reports the same ones: the range of every block
 as lines and columns, with columns in Unicode scalar values, and the start
@@ -111,19 +115,13 @@ mode accepted both as literal text and wrote `- [x] \> q` and
 list marker (§9.4).
 
 In strict mode, with `readBack` and from `checkCanonical`, an error of a
-rule that names a block has the range of the block that owns the fault, and
-no longer none or that of the document: in
-``"prefix\n\n~~~x`y\n~~~"`` it starts at the code block on line 3. Each
-block that the rules refuse has an error of its own, and `readBack` names
-the first. The
-errors stand in the source order of their faults, also where two faults
-share an owner: ``"- *^</i>^*<i>x</i>\n\n  ~~~x`y\n  ~~~"`` gives
-`invalid inline sequence` and then `invalid code language`, both at `1:1`.
-The fault of a part of a block stands where the part starts, so
-``"> ~~~x`y\n> ~~~\n-- *^</i>^*<i>x</i>"`` gives `invalid code language`
-and then `invalid quote attribution`. `validate` and `format` report the
-faults of the blocks of one list, quote region, container or Grid in source
-order too, where they came backwards. A block that the rules refuse gives
+rule that names a block has the range of the block that owns the fault.
+Each block that the rules refuse has an error of its own, and `readBack` names
+the first. Errors stand in the source order of their faults, also where two
+faults share an owner. In a quote with an unwritable table cell followed by
+an unwritable attribution, `invalid table cell` precedes `invalid quote attribution`.
+`validate` and `format` report the faults of the blocks of one list, quote
+region, container or Grid in source order too, where they came backwards. A block that the rules refuse gives
 one error, and which of several problems of the block that error names is
 not promised. An inline value without a spelling in a link label, an image
 alt or a table cell is such a problem of its block: it no longer hides the

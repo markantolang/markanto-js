@@ -52,10 +52,10 @@ test('a malformed destination says what is wrong with it (§10.5.1)', () => {
   assert.equal(parse('[a](foo%20bar)\n').status, 'ok');
 });
 
-test('an unclosed backtick and an info string with more than one field say what to write (§10.9, §2.4)', () => {
+test('an unclosed backtick and meta on a math fence say what to write (§10.9, §2.4)', () => {
   assert.equal(parse('use `foo\n').diagnostics[0]?.message, 'unclosed inline code: write \\` for a literal backtick');
-  assert.equal(parse('```python {1-3}\nx\n```\n').diagnostics[0]?.message,
-    'code fence info string must be one token: only the language stands after the fence, as in ```python');
+  assert.equal(parse('```math {1-3}\nx\n```\n').diagnostics[0]?.message,
+    'a math fence cannot have meta');
 });
 
 test('a line without `>` after a quote is reported on that line (§3.7)', () => {

@@ -189,7 +189,7 @@ test('the error of a lone surrogate starts at the surrogate, which counts as one
 
 test('every Phase-1 syntax family has deterministic recovery', () => {
   const sources = [
-    '##\n', '-*-\n', '```js extra\nx\n```\n', '```\nx\n',
+    '##\n', '-*-\n', '```math extra\nx\n```\n', '```\nx\n',
     '<!-- x\n', '<!-- x --> visible\n', 'Heading\n===\n', 'p\n{id: p}\n',
   ];
   for (const source of sources) {
@@ -202,7 +202,7 @@ test('every Phase-1 syntax family has deterministic recovery', () => {
 });
 
 test('recovery children remain in source order and fenced failures consume their body', () => {
-  const result = parse('before\n\n```js extra\n# not a heading\n```\n\nafter\n', { errorRecovery: true });
+  const result = parse('before\n\n```math extra\n# not a heading\n```\n\nafter\n', { errorRecovery: true });
   assert.equal(result.status, 'invalid');
   if (result.status === 'invalid' && result.recovery !== undefined) {
     assert.deepEqual(result.recovery.children.map((node) => node.type), ['paragraph', 'errorBlock', 'paragraph']);

@@ -1,10 +1,10 @@
 import { wholeLine, type PhysicalLine } from '../source/lines.ts';
 import { containerHeader, parseTypeTitle, type HeaderParse } from './containers.ts';
-import { parseStandaloneSuffix, splitSameLineId, trimAsciiBlankEnd, type SameLineIdResult } from './block-id.ts';
+import { parseStandaloneSuffix, splitSameLineId, type SameLineIdResult } from './block-id.ts';
 import { isAsciiBlankCode, leadingSpaces, onlyAsciiBlank, runLength, type ContainerContext } from './blocks.ts';
 import { fencedCloserRun, linedFenceRun } from './container-index.ts';
 import { footnoteDefinitionContentStart } from './footnotes.ts';
-import { codeFenceCloser, codeFenceOpener, commentContentStart } from './literal-lines.ts';
+import { codeFenceCloser, codeFenceInfo, codeFenceOpener, commentContentStart } from './literal-lines.ts';
 import { gridSeparator, type GridSeparator } from './grid.ts';
 import type { InlineWork } from './inline/work.ts';
 import { scanListMarker, type ScannedMarker } from './lists.ts';
@@ -40,7 +40,7 @@ export type LineStart =
   | { readonly kind: 'lined'; readonly header?: HeaderParse; readonly fence: PhysicalLine; readonly run: number }
   | { readonly kind: 'fenced'; readonly run: number; readonly header: HeaderParse }
   | { readonly kind: 'comment'; readonly contentStart: number }
-  | { readonly kind: 'fence'; readonly char: number; readonly length: number; readonly info: string | null }
+  | { readonly kind: 'fence'; readonly char: number; readonly length: number; readonly info: ReturnType<typeof codeFenceInfo> }
   | { readonly kind: 'heading'; readonly level: number; readonly afterMarker: number; readonly suffix: SameLineIdResult }
   | { readonly kind: 'thematicBreak'; readonly suffix: SameLineIdResult; readonly mixed: boolean; readonly underline: boolean }
   | { readonly kind: 'quote'; readonly prefix: NonNullable<ReturnType<typeof scanQuotePrefix>> }
@@ -146,15 +146,7 @@ function markerStart(text: string, line: PhysicalLine, indent: number, first: nu
     }
     case 0x60: case 0x7e: {
       const fence = codeFenceOpener(text, line, work);
-      if (!fence) return TEXT;
-      let from = marker + fence.length;
-      while (from < end && isAsciiBlankCode(text.charCodeAt(from))) from++;
-      const to = trimAsciiBlankEnd(text, from, end);
-      work?.step(end - marker);
-      for (let i = from; i < to; i++) {
-        if (isAsciiBlankCode(text.charCodeAt(i))) return { kind: 'fence', ...fence, info: null };
-      }
-      return { kind: 'fence', ...fence, info: text.slice(from, to) };
+      return fence ? { kind: 'fence', ...fence, info: codeFenceInfo(text, marker + fence.length, end, work) } : TEXT;
     }
     case 0x23: {
       if (indent > 3) return TEXT;
