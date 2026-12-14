@@ -19,7 +19,7 @@
     {
       "path": "test/fixtures/inline/cases.json",
       "group": "inline",
-      "cases": 206
+      "cases": 209
     },
     {
       "path": "test/fixtures/lists/cases.json",
@@ -63,5 +63,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 1055
+  "caseCount": 1058
 }

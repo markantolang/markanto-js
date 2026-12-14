@@ -180,9 +180,10 @@ depth** inside nested inline wrappers:
 
 - `Em`, `Strong`, `Deletion`, `Obsolete`, insert, and mark children are non-empty
 - in multiline-capable block content, `Em`, `Strong` (incl. `<i>`/`<b>`),
-  `Deletion`, `Mark`, `Insert`, `Obsolete`, `MetadataSpan`, a link label, and an
-  image alt may contain a `SoftBreak` at any depth but never a `HardBreak`.
-  The atomic values of `Sup` and `Sub` stay on one line (spec §10.7)
+  `Deletion`, `Mark`, `MetadataSpan`, a link label, and an image alt may
+  contain a `SoftBreak` at any depth but never a `HardBreak`.
+  `Insert` and `Obsolete` stay on one line at every depth, as do the atomic
+  values of `Sup` and `Sub` (spec §10.7)
 - a soft break inside any of those multiline sequences must have inline
   content on both sides within that sequence
 - a `SoftBreak` inside any of those spans still has no Unicode whitespace on

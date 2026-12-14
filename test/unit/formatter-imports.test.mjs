@@ -17,7 +17,7 @@ const classifiers = {
   // The writer asks the reader what begins at a position and how a paragraph line ends; it does not call the reader.
   'inline/brackets': ['OpenBrackets'],
   'inline/lexemes': ['hasUnpairedBracket'],
-  'inline/scanner': ['beginsAt', 'readToken'],
+  'inline/scanner': ['beginsAt', 'lineLocalFrame', 'readToken'],
   paragraph: ['equalsOnly', 'hardBreakStart'],
   resources: ['bareAttributeCharacter', 'canonicalAttributes', 'hasAttrs', 'isBlockOnlyKind', 'resourceLine', 'startsMOpen', 'validDestinationValue'],
   tables: ['tableHeader'],

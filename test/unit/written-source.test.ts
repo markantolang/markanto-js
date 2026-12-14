@@ -101,13 +101,11 @@ test('a literal opener before a strong span is escaped, whatever stands between 
     '\\__`c`**d**\n');
 });
 
-test('an obsolete opener before a later triple hyphen is escaped only when literal', () => {
-  const rest = '`|`>>1.\n\\|---\n\\--`|`---[x\n';
-  for (const opener of ['--', '\\--']) {
-    const read = parse('p\n*' + opener + rest);
-    assert.equal(read.status, 'ok');
-    written(read.document, 'p\n\\*' + opener + rest);
-  }
+test('an escape before a triple hyphen stays where the reader would close an obsolete span', () => {
+  const source = 'p\n\\*\\--`|`>>1.\n\\|---\n\\--`|`---[x\n';
+  const read = parse('p\n*--`|`>>1.\n\\|---\n\\--`|`---[x\n');
+  assert.equal(read.status, 'ok');
+  written(read.document, source);
 });
 
 test('an underscore after the underscores of a strong emphasis needs no escape', () => {

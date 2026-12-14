@@ -2,6 +2,7 @@ import { ParagraphLines, type PlannedLine, type LineContext } from './lines.ts';
 import { equalsOnly } from '../parser/paragraph.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import type { Inline } from '../ast.ts';
+import { lineLocalFrame } from '../parser/inline/scanner.ts';
 import { openingFlanks, closingFlanks } from '../parser/inline/tokens.ts';
 import { codePointBefore, isAsciiBlankCode, isUnicodeWhitespace } from '../parser/inline/unicode.ts';
 import { hasUnpairedBracket } from '../parser/inline/lexemes.ts';
@@ -105,7 +106,8 @@ function* build(pieces: Piece[], children: readonly Inline[], context: Context, 
         }
         const isolated = delimiter[0] === '<';
         put(delimiter, isolated ? 'enter' : 'open', node);
-        yield { children: node.children, context: { ...nested, parent: node.type, underline, open: !isolated && context.open === true } };
+        yield { children: node.children, context: { ...nested, parent: node.type, underline, open: !isolated && context.open === true,
+          breaks: context.breaks && !lineLocalFrame(node.type) } };
         put(close, isolated ? 'leave' : 'close', node);
         break;
       }

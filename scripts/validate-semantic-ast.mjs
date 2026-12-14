@@ -307,7 +307,11 @@ function validateInlineTask(state, node, label, ctx = {}) {
     default:
       if (inlineWrapperTypes.has(node.type)) {
         pushInlineArray(state, node.children, `${label}.children`, {
-          ...ctx, nonEmpty: true, noHardBreak: true, directWrapperType: node.type,
+          ...ctx, nonEmpty: true,
+          ...(node.type === 'em' || node.type === 'strong' || node.type === 'deletion' || node.type === 'mark'
+            ? { noHardBreak: true }
+            : { singleLine: true }),
+          directWrapperType: node.type,
         });
         break;
       }

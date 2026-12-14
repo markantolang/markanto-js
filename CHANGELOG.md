@@ -6,16 +6,19 @@
   TYPE normalizes to a backtick and gives a syntax error at the container start.
 - A first lined container whose TYPE starts with U+FEFF after transport BOM
   removal and footnote extraction gives a semantic error at the document start.
-- Highlight (`==`), insertion (`++`) and obsolete text (`--`) can cross a
-  paragraph soft break, including inside emphasis and links.
-- A soft line ending inside inline code keeps its enclosing spans.
-  For example, ``"*==`a\nb`==*"`` reads as emphasis around highlighted code.
-- An option prefix and a later decrement can pair across lines as obsolete
-  text. Write `` `--flag` `` or `\--flag` to keep the option literal.
-- A second opening delimiter or a crossing closer on a later line can now
-  give the same nesting or overlap error as on one line.
-- Validation and canonical formatting accept soft breaks inside these three
-  spans in multiline owners. Strict parsing preserves the written tree.
+- Highlights (`==`) can cross a paragraph soft break, including inside
+  emphasis and link labels. Validation and canonical formatting accept
+  multiline highlights, and strict parsing preserves their tree.
+- A highlight around multiline inline code or emphasis stays open, so a
+  later closer can finish the highlight inside its original parent.
+  ``"*==`a\nb`==*"`` now reads as emphasis around highlighted code.
+- A highlight opener can now expose an overlap or direct nesting on a later
+  line. Both modes report a syntax error.
+- Insertion (`++`) and obsolete text (`--`) expire at the physical line end,
+  even inside a descendant or inline code. A later run can open a new span.
+  ``"*++`a\nb`++*"`` gives an overlap error in both modes. When expiry exposes
+  direct nesting and the reader can identify its cause, the error explains
+  the line boundary.
 - A paragraph whose deletion and subscript would open a tilde fence at a
   written line start gives a semantic error. This includes `"    ~~~q~~~"`.
 

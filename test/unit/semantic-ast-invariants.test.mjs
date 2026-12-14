@@ -98,7 +98,9 @@ test('the flanking word class is L*/Nd/_ and codepoint-safe (matches characterCl
 test('paired spans inherit the single-line context and never admit a HardBreak', () => {
   for (const type of ['em', 'strong', 'deletion', 'mark', 'insert', 'obsolete']) {
     const span = { type, children: [text('a'), { type: 'softBreak' }, text('b')] };
-    assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([span])])));
+    const tree = doc([paragraph([span])]);
+    if (type === 'insert' || type === 'obsolete') rejects(tree, /softBreak forbidden/);
+    else assert.doesNotThrow(() => validateSemanticAstSnapshot(tree));
     rejects(doc([{ type: 'heading', level: 1, children: [span] }]), /softBreak forbidden/);
     span.children[1] = { type: 'hardBreak' };
     rejects(doc([paragraph([span])]), /hardBreak forbidden/);

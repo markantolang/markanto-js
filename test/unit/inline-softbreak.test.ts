@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { Document, Inline } from '../../src/ast.ts';
 import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
-import { doc, paragraph, text } from '../helpers/ast-builders.ts';
+import { doc, heading, paragraph, text } from '../helpers/ast-builders.ts';
 
 const CASES = [
   ['em', '*foo\nbar*', 'em'],
@@ -52,8 +52,8 @@ for (const [label, children, canonicalLabel = label] of [
   ['![a\nb](v)', [{ type: 'inlineImage', src: 'v', alt: splitText }]],
   ['<m group=g>![a\nb](v)</m>', [{ type: 'inlineImage', src: 'v', alt: splitText, attrs: { group: 'g' } }]],
   ['`a\nb`', [{ type: 'inlineCode', value: 'a b' }], '`a b`'],
-  ['--a\nb--', [{ type: 'obsolete', children: splitText }]],
-  ['++a\nb++', [{ type: 'insert', children: splitText }]],
+  ['--a\nb--', [text('--a'), soft, text('b--')], '\\--a\nb--'],
+  ['++a\nb++', [text('++a'), soft, text('b++')], '\\++a\nb++'],
   ['==a\nb==', [{ type: 'mark', children: splitText }]],
 ] satisfies [string, Inline[], string?][]) {
   test(`inline download reads the line ending in ${JSON.stringify(label)}`, () => {
@@ -186,8 +186,6 @@ test('directly constructed multiline span ASTs satisfy format/strict-parse equal
     { type: 'strong', children: nested() },
     { type: 'deletion', children: nested() },
     { type: 'mark', children: nested() },
-    { type: 'insert', children: nested() },
-    { type: 'obsolete', children: nested() },
     { type: 'metadataSpan', attrs: { lang: 'de' }, children: nested() },
     { type: 'link', href: '/x', children: nested() },
     { type: 'inlineImage', src: '/x', alt: nested() },
@@ -207,17 +205,31 @@ test('directly constructed multiline span ASTs satisfy format/strict-parse equal
 });
 
 test('a hard break or block boundary resolves an unmatched delimiter to literal text', () => {
-  for (const source of ['**foo  \nbar**', '**foo\\\nbar**', '**foo\n\nbar**']) {
-    const parsed = parse(source);
-    assert.equal(parsed.status, 'ok', source);
-    if (parsed.status !== 'ok') continue;
-    const formatted = format(parsed.document);
-    assert.equal(formatted.status, 'ok', source);
-    if (formatted.status !== 'ok') continue;
-    const strict = parse(formatted.source, { strict: true });
-    assert.equal(strict.status, 'ok', formatted.source);
-    if (strict.status === 'ok') assert.deepEqual(semanticDocumentEquals(strict.document, parsed.document), { status: 'ok', equal: true });
-    assert.equal(parse(source, { strict: true }).status, 'invalid', source);
+  for (const delimiter of ['**', '==']) for (const boundary of ['  \n', '\\\n', '\n\n']) {
+    const first = text(delimiter + 'foo');
+    const last = text('bar' + delimiter);
+    const source = first.value + boundary + last.value + '\n';
+    const expected = doc(boundary === '\n\n' ? [paragraph([first]), paragraph([last])]
+      : [paragraph([first, { type: 'hardBreak' }, last])]);
+    assert.deepEqual(parse(source).document, expected);
+    assert.equal(validate(expected).status, 'ok');
+    const written = format(expected);
+    assert.equal(written.status, 'ok');
+    assert.deepEqual(parse(written.source, { strict: true }).document, expected);
+    assert.deepEqual(parse(source, { strict: true }).diagnostics.map(d => d.category), ['noncanonical']);
+  }
+});
+
+test('a client highlight rejects a hard break or a soft break in a heading', () => {
+  for (const block of [
+    heading(1, [{ type: 'mark', children: splitText }]),
+    paragraph([{ type: 'mark', children: [text('a'), { type: 'hardBreak' }, text('b')] }]),
+  ]) {
+    const tree = doc([block]);
+    for (const result of [validate(tree), format(tree)]) {
+      assert.equal(result.status, 'invalid');
+      assert.deepEqual(result.diagnostics.map(({ category, severity }) => [category, severity]), [['semantic', 'error']]);
+    }
   }
 });
 
