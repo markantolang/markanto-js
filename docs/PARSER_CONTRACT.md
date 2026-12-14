@@ -332,7 +332,11 @@ The reader checks each completed paragraph for a deletion beginning with a
 subscript at a written line start. Its semantic error starts at the owner
 given by §7.9. A physical line end inside a descendant or inside inline code
 expires an open line-local delimiter even when the code stores a space.
-Normal mode returns the literal delimiter and the descendant.
+Normal mode returns the literal delimiter and the descendant when the
+resulting inline sequence is valid. Inside an open `*`, `**` or `~~`, a
+matching run on a later line can open a new span that overlaps the outer
+closer. Expiry can also expose direct nesting of the same kind. Both modes
+report a syntax error in either case (§10.6, §10.10).
 
 Normal parsing without `readBack` can still accept other trees that lack a
 canonical spelling. For example, the carrier collision in `*^</i>^*<i>x</i>`

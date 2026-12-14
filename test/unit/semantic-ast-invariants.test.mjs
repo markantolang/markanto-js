@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import {
   ResourceLimitError,
   validateSemanticAstSnapshot,
@@ -14,6 +16,14 @@ const tableCell = (value) => ({ type: 'tableCell', children: [text(value)] });
 function rejects(ast, pattern, options) {
   assert.throws(() => validateSemanticAstSnapshot(ast, 'semanticAst', options), pattern);
 }
+
+test('the snapshot checker reads its rules independently of the implementation', () => {
+  const checker = new URL('../../scripts/validate-semantic-ast.mjs', import.meta.url);
+  const src = new URL('../src/', checker);
+  for (const { fileName } of ts.preProcessFile(readFileSync(checker, 'utf8')).importedFiles) {
+    assert.ok(!new URL(fileName, checker).href.startsWith(src.href), fileName);
+  }
+});
 
 test('accepts a minimal valid document snapshot', () => {
   assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([text('ok')])])));
@@ -153,7 +163,11 @@ test('a container TYPE in a snapshot uses the TYPE alphabet and the written docu
   const lined = { type: 'container', form: 'lined', containerType: '\uFEFFnote', title: null, children: [paragraph([text('x')])] };
   rejects(doc([lined]), /byte order mark/);
   assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([text('p')]), lined])));
-  rejects(doc([{ ...lined, containerType: '`' }]), /forbidden character/);
+  assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([{ ...lined, form: 'fenced' }])));
+  rejects(doc([{ ...lined, containerType: 'e\u0301' }]), /NFC-normalized/);
+  for (const character of ['\u2003', '\u007f', '<', '>', '[', ']', '{', '}', '|', '\\', '`']) {
+    rejects(doc([{ ...lined, containerType: 'a' + character }]), /forbidden character/);
+  }
 });
 
 test('lined container canonical header must not become a competing block', () => {

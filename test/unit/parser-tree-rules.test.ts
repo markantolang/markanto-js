@@ -134,8 +134,10 @@ test('the container TYPE alphabet applies to both the source and its NFC value',
     const source = (type: string) => 'p\n\n' + (form === 'fenced' ? '::: ' + type + '\nx\n:::\n' : type + '\n___\n\nx\n___\n');
     readerRefusal(source('a\u1FEFb'), 'syntax', message, 3, 1);
     readerRefusal(source('a|b'), 'syntax', 'invalid TYPE character', 3, 1);
-    treeRefusal({ type: 'document', footnotes: [], children: [{ type: 'container', form, containerType: 'a`b', title: null,
-      children: [{ type: 'paragraph', children: [{ type: 'text', value: 'x' }] }] }] }, message);
+    for (const [containerType, reason] of [['a`b', message], ['e\u0301', 'invalid container type']] as const) {
+      treeRefusal({ type: 'document', footnotes: [], children: [{ type: 'container', form, containerType, title: null,
+        children: [{ type: 'paragraph', children: [{ type: 'text', value: 'x' }] }] }] }, reason);
+    }
     canonical(source('e\u0301 Title `'), source('é Title `'));
   }
 });

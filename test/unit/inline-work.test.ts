@@ -9,6 +9,7 @@ import { InlineWork } from '../../src/parser/inline/work.ts';
 import { parseWithWork } from '../../src/parser/parse.ts';
 import { createSourceAnnotationBuilder } from '../../src/parser-contract.ts';
 import { parseInline } from '../../src/parser/inline/scanner.ts';
+import { parseTypeTitle } from '../../src/parser/containers.ts';
 import { rowCells } from '../../src/parser/tables.ts';
 import { LineMap, openSource } from '../../src/source/index.ts';
 
@@ -39,6 +40,33 @@ test('a wholly ordinary inline run spends one step per source unit', () => {
   const result = parseInline(value, 0, value.length, { set() {} }, {}, work);
   assert.deepEqual(result, { status: 'ok', nodes: [{ type: 'text', value }], nodeCount: 1 });
   assert.equal(work.steps, value.length);
+});
+
+test('checking a container TYPE charges the source and each normalized spelling it scans', () => {
+  for (const raw of ['T', '𝔘'.repeat(16), 'e\u0301'.repeat(16)]) {
+    const type = raw.normalize('NFC');
+    const work = new InlineWork(Infinity);
+    assert.deepEqual(parseTypeTitle(raw, 0, raw.length, work), { kind: 'typed', type, title: null });
+    assert.equal(work.steps, raw.length + (type === raw ? 0 : type.length));
+  }
+});
+
+test('expiry charges each frame from the oldest line-local opener to the top', () => {
+  function workAtBreak(openers: string): number {
+    const source = openers + 'x\nz\n';
+    const work = new InlineWork(Infinity);
+    const samples: number[] = [];
+    work.observeReader = () => cursor => {
+      if (cursor === openers.length || cursor === openers.length + 1) samples.push(work.steps);
+    };
+    assert.equal(parseWithWork(source, {}, work).status, 'ok');
+    assert.equal(samples.length, 2);
+    return samples[1]! - samples[0]!;
+  }
+  const plain = workAtBreak('*');
+  for (const [openers, visited] of [['==', 1], ['*==', 1], ['==*', 2], ['==*++**', 4]] as const) {
+    assert.equal(workAtBreak(openers) - plain, visited, openers);
+  }
 });
 
 test('inline readers bound the work spent finding token boundaries', () => {

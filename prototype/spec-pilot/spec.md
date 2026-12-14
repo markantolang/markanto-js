@@ -3269,8 +3269,9 @@ normal mode only, written:
 - UTF-8 without BOM is canonical. Normal mode accepts one initial UTF-8 BOM
   and removes it before parsing; strict mode rejects a BOM as
   `noncanonical`/`error` for otherwise valid input. If the first block after
-  definition extraction is a lined container, a U+FEFF at the start of its
-  TYPE is the document-boundary error of 2.7.1.
+  definition extraction is a lined container, its TYPE is read after that
+  initial BOM removal. A U+FEFF still at the start of the TYPE is the
+  document-boundary error of 2.7.1.
 - LF is canonical. Normal mode normalises CRLF to LF before syntax parsing;
   strict mode rejects CRLF as `noncanonical`/`error`. A lone CR is invalid in
   both modes.
@@ -5344,9 +5345,13 @@ permitted boundary.
   as literal Text in normal mode. A matched multiline descendant keeps its
   SoftBreak, and inline code keeps the space it reads for the line end (10.9).
   Consumed input is never reconsidered.
+3. Read a matching delimiter run on a later line as an ordinary run (10.3)
+  after its line-local opener has expired. It can open a new span, and the
+  overlap and direct-nesting rules of 10.6 apply in both modes.
 
-The formatter escapes any resulting literal opener, and strict mode rejects the original
-unescaped surface as noncanonical. This holds for every literal delimiter that
+For a valid inline sequence, the formatter escapes any resulting literal
+opener, and strict mode rejects the original unescaped surface as
+noncanonical. This holds for every literal delimiter that
 could open its construct, also where another token comes next and no closer
 follows: Text `*` before the code span `` `c` `` is written ``\*`c` ``. A
 delimiter that cannot open stays plain: `2 * 3`, `a*b`, `snake_case_name`.
@@ -5368,6 +5373,14 @@ b`==
 .
 normal mode only, written:
 \==`a b`==
+```
+
+```markanto-example
+inline.line-local.later-run-overlaps
+*==`a
+b`==*
+.
+syntax error
 ```
 
 Other committed tokens — including inline code, inline math, direct-link

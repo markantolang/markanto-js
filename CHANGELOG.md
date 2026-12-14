@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Both container forms check their TYPE before and after NFC. U+1FEF in a
+  TYPE normalizes to a backtick and gives a syntax error at the container start.
+- A first lined container whose TYPE starts with U+FEFF after transport BOM
+  removal and footnote extraction gives a semantic error at the document start.
+- A line-local opener expires even inside a multiline descendant or code span.
+  For example, `"==*a\nb*=="` reads as literal `==`, emphasis containing a
+  soft break, and literal `==`.
+- A matching run on a later line can open another span. For example,
+  ``"*==`a\nb`==*"`` gives an overlap error in both modes. When expiry
+  exposes direct nesting and the reader can identify its cause, the error
+  explains the line boundary.
+- A paragraph whose deletion and subscript would open a tilde fence at a
+  written line start gives a semantic error. This includes `"    ~~~q~~~"`.
+
 `CodeBlock` gains an optional `meta` string for literal fence information following `lang`.
 Multi-field code fence info strings now parse, and a fence opener with meta
 ends a table. Both parser modes report a `syntax` error for a backtick in

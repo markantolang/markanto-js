@@ -5,6 +5,11 @@ import { join } from 'node:path';
 import { format, parse, validate } from '../../src/index.ts';
 import type { Document, Inline, Text } from '../../src/ast.ts';
 import { LineFacts } from '../../src/parser/line-facts.ts';
+import { lineStart } from '../../src/parser/line-start.ts';
+import { paragraphLineProblem } from '../../src/parser/paragraph.ts';
+import { InlineWork } from '../../src/parser/inline/work.ts';
+import { wholeLine } from '../../src/source/lines.ts';
+import { inlinePlanner, planParagraph } from '../../src/formatter/inline.ts';
 import { resourceLine } from '../../src/parser/resources.ts';
 import { hostileText } from '../helpers/generate-ast.ts';
 import { workFor } from '../helpers/measure-work.ts';
@@ -12,6 +17,41 @@ import { assertFragmentClosure, closureFault } from '../helpers/block-closure.ts
 import { edgeFragments, readerFragments, startFragments, tableFragments } from '../helpers/line-fragments.ts';
 
 const modes = [false, true].flatMap(strict => [false, true].map(errorRecovery => ({ strict, errorRecovery })));
+
+test('structural tilde placement agrees with the writer at every paragraph line start', () => {
+  const text = (value: string): Text => ({ type: 'text', value });
+  const soft = { type: 'softBreak' } as const;
+  const hard = { type: 'hardBreak' } as const;
+  for (const value of ['a', 'b2']) {
+    const sub: Inline = { type: 'sub', value };
+    const leaves: Inline[] = [sub, { type: 'sup', value }, { type: 'inlineCode', value: value + '``x' }, text('~ ' + value)];
+    const nodes: Inline[] = [...leaves, text('~~~' + value),
+      ...leaves.map((child): Inline => ({ type: 'deletion', children: [child] })),
+      { type: 'deletion', children: [text('~ ' + value), sub] }, { type: 'deletion', children: [sub, text(' ' + value)] }];
+    for (const node of nodes) {
+      const continuation = [text('x'), soft, node] as const;
+      const samples: Inline[][] = [[node], [...continuation], [text('x'), hard, node],
+        [{ type: 'em', children: [...continuation] }], [{ type: 'link', href: 'u', children: [...continuation] }],
+        [{ type: 'em', children: [node] }]];
+      if (node.type !== 'text') samples.push([text('x '), node]);
+      for (const children of samples) {
+        const work = new InlineWork(Infinity);
+        const inline = inlinePlanner(work)(children, { breaks: true });
+        assert.ok(inline, JSON.stringify(children)); // each sample has an inline spelling
+        const refused = paragraphLineProblem(children, work) !== null;
+        for (const placement of ['document', 'quote', 'list-item', 'lined-body', 'fenced-body', 'grid-cell'] as const) {
+          const planned = planParagraph(children, work, { placement });
+          // A successful guard can escape a Text-owned tilde. On refusal inspect the unguarded inline spelling.
+          const lines: string[] = planned?.map(line => line.value) ?? inline.split('\n');
+          const fence = lines.some((line, i) => lineStart(line, wholeLine(line), null, { context: placement },
+            i === 0 ? 'first' : 'continuation').kind === 'fence');
+          assert.equal(planned === null, fence, inline);
+          assert.equal(refused, fence, inline);
+        }
+      }
+    }
+  }
+});
 
 /** The canonical source of an accepted source, which must read back as the same tree in strict mode. */
 function written(source: string): string {

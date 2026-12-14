@@ -255,7 +255,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     parent.recovered = true;
     nodeCount += 1;
   };
-  const takeChildren = (frame: Frame): Inline[] | Fault => {
+  const takeChildren = (frame: Frame, recoveredOnlyAtLineEnds: boolean): Inline[] | Fault => {
     const { nodes } = current;
     work.step(nodes.length - frame.childrenAt);
     const children = frame.childrenAt === 0 ? nodes : nodes.splice(frame.childrenAt);
@@ -270,7 +270,10 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
         if (kind === parent) {
           const start = span!.start;
           const opener = text.charCodeAt(start) === 0x3c ? text.slice(start, start + 3) : delimiterAt(text, start, current.end)!;
-          return error(nestedOpener(parent, opener));
+          const reason = nestedOpener(parent, opener);
+          return error(recoveredOnlyAtLineEnds
+            ? reason + '. The enclosing line-local span cannot cross a line end — put the span on one line'
+            : reason);
         }
         const last = children[count - 1];
         if (last?.type === 'text' && child.type === 'text') {
@@ -305,12 +308,13 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
     }
     if (cursor >= end) {
       visit?.(cursor);
-      work.step(frames.length - 1);
+      const unmatched = frames.length - 1;
+      work.step(unmatched);
       while (frames.length > 1) {
         const frame = popFrame();
         recoverFrame(frame, frames[frames.length - 1]!);
       }
-      const children = takeChildren(frames[0]!);
+      const children = takeChildren(frames[0]!, unmatched === 0);
       if ('status' in children) return children;
       if (!current.owner) return { status: 'ok', nodes: children, nodeCount };
       const node = finishBody(current.owner, children, text, work);
@@ -399,7 +403,8 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
         const top = frames[frames.length - 1]!;
         if (nodes.length === top.childrenAt) return error('empty inline token');
         popFrame();
-        const children = takeChildren(top);
+        // A matched frame has seen only line-end recovery. Scope-end recovery comes later.
+        const children = takeChildren(top, true);
         if ('status' in children) return children;
         nodes.pop(); // opener
         const closeEnd = cursor + top.delimiter.length;
