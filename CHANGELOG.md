@@ -9,9 +9,6 @@
 - Highlights (`==`) can cross a paragraph soft break, including inside
   emphasis and link labels. Validation and canonical formatting accept
   multiline highlights, and strict parsing preserves their tree.
-- A highlight around multiline inline code or emphasis stays open, so a
-  later closer can finish the highlight inside its original parent.
-  ``"*==`a\nb`==*"`` now reads as emphasis around highlighted code.
 - A highlight opener can now expose an overlap or direct nesting on a later
   line. Both modes report a syntax error.
 - Insertion (`++`) and obsolete text (`--`) expire at the physical line end,

@@ -2,7 +2,7 @@ import { ParagraphLines, type PlannedLine, type LineContext } from './lines.ts';
 import { equalsOnly } from '../parser/paragraph.ts';
 import type { InlineWork } from '../parser/inline/work.ts';
 import type { Inline } from '../ast.ts';
-import { lineLocalFrame } from '../parser/inline/scanner.ts';
+import { allowsSoftBreak } from '../parser/inline/scanner.ts';
 import { openingFlanks, closingFlanks } from '../parser/inline/tokens.ts';
 import { codePointBefore, isAsciiBlankCode, isUnicodeWhitespace } from '../parser/inline/unicode.ts';
 import { hasUnpairedBracket } from '../parser/inline/lexemes.ts';
@@ -55,6 +55,7 @@ function* build(pieces: Piece[], children: readonly Inline[], context: Context, 
   for (let i = 0; i < children.length; i += 1) {
     const node = children[i]!;
     if ('value' in node) work.step(node.value.length);
+    const breaks = context.breaks && allowsSoftBreak(node.type);
     const before = children[i - 1];
     const after = children[i + 1];
     switch (node.type) {
@@ -106,8 +107,7 @@ function* build(pieces: Piece[], children: readonly Inline[], context: Context, 
         }
         const isolated = delimiter[0] === '<';
         put(delimiter, isolated ? 'enter' : 'open', node);
-        yield { children: node.children, context: { ...nested, parent: node.type, underline, open: !isolated && context.open === true,
-          breaks: context.breaks && !lineLocalFrame(node.type) } };
+        yield { children: node.children, context: { ...nested, parent: node.type, underline, breaks, open: !isolated && context.open === true } };
         put(close, isolated ? 'leave' : 'close', node);
         break;
       }
@@ -131,7 +131,7 @@ function* build(pieces: Piece[], children: readonly Inline[], context: Context, 
           pieces.push({ kind: 'enter', value: opener, primary: true });
         }
         put(image ? '![' : '[', 'enter');
-        if (label.length) yield { children: label, context: { breaks: context.breaks, label: true, table: context.table, depth: nested.depth, open: true } };
+        if (label.length) yield { children: label, context: { breaks, label: true, table: context.table, depth: nested.depth, open: true } };
         put('](' + dest + formatTitle(node.title, context.table, work) + ')', 'leave');
         if (wrapped) put('</m>', 'leave');
         break;
@@ -149,7 +149,7 @@ function* build(pieces: Piece[], children: readonly Inline[], context: Context, 
         const opener = formatMOpen(null, node.attrs, 'generic', work, context.table);
         if (opener === null) return false;
         put(opener, 'enter');
-        yield { children: node.children, context: { ...nested, parent: node.type, open: false } };
+        yield { children: node.children, context: { ...nested, parent: node.type, breaks, open: false } };
         put('</m>', 'leave');
         break;
       }

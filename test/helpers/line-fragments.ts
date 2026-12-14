@@ -65,6 +65,7 @@ const edgeFrames: readonly ((line: string, pick: <T>(items: readonly T[]) => T) 
   (line, pick) => '- i\n\n  ' + line + pick(breaks) + '  ' + pick(afterBreak) + '\n',
   line => '[a\n' + line + '\nb](u)\n',
   line => '*a\n' + line + '\nb*\n',
+  line => '==a\n' + line + '\nb==\n',
   line => '<m lang=en>x\n' + line + '\ny</m>\n',
   (line, pick) => ':::\nx\n--\n' + line + pick(breaks) + pick(afterBreak) + '\n:::\n',
   (line, pick) => '____\n\n' + line + pick(breaks) + pick(afterBreak) + '\n____\n',

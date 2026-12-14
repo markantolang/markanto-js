@@ -4,7 +4,7 @@ import type { Inline, Paragraph } from '../ast.ts';
 import type { SourceAnnotationBuilder } from '../parser-contract.ts';
 import type { PhysicalLine } from '../source/index.ts';
 import type { Advisory } from './blocks.ts';
-import { readRun, type InlineContext, type ParagraphBreak } from './inline/scanner.ts';
+import { allowsSoftBreak, readRun, type InlineContext, type ParagraphBreak } from './inline/scanner.ts';
 import { stripTextEdges, trimTrailingWhitespace } from './inline/text-edges.ts';
 import { InlineTables } from './inline/boundaries.ts';
 import type { InlineText } from './inline/text.ts';
@@ -138,8 +138,8 @@ export function paragraphLineProblem(children: readonly Inline[], work: InlineWo
     work.step(nodes.length);
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i]!;
-      const lines = multilineContent(node);
-      if (lines !== null) pending.push({ nodes: lines, nested: true });
+      const content = node.type === 'inlineImage' ? node.alt : 'children' in node ? node.children : undefined;
+      if (content && allowsSoftBreak(node.type)) pending.push({ nodes: content, nested: true });
       const before = nodes[i - 1];
       if (before === undefined ? nested : before.type !== 'softBreak' && before.type !== 'hardBreak') continue;
       if (node.type === 'deletion' && node.children[0]?.type === 'sub') {
@@ -151,13 +151,4 @@ export function paragraphLineProblem(children: readonly Inline[], work: InlineWo
     }
   }
   return null;
-}
-
-/** The inline content of a node that may cross a soft break (§10.7). */
-function multilineContent(node: Inline): readonly Inline[] | null {
-  switch (node.type) {
-    case 'em': case 'strong': case 'deletion': case 'metadataSpan': case 'link': return node.children;
-    case 'inlineImage': return node.alt;
-    default: return null;
-  }
 }

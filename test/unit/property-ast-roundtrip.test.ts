@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import type { Document, DocumentBlock } from '../../src/ast.ts';
-import { format, parse, validate } from '../../src/index.ts';
+import type { Document, DocumentBlock, Inline } from '../../src/ast.ts';
+import { format, parse, validate, walkBlockScopes } from '../../src/index.ts';
 import { writeDocument } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { domainDiagnostics, spell } from '../../src/validator/validate.ts';
@@ -50,17 +50,26 @@ for (const generate of [generateAst, hostileTree]) {
       const random = mulberry32(seed);
       const draws = generate === hostileTree ? 8000 : 800;
       const writtenKinds = new Map<BlockKind, number>();
+      const multilineSpans = new Set<Inline['type']>();
       for (let i = 0; i < draws; i++) {
         const tree = generate(random);
         const result = format(tree);
         if (result.status === 'ok') {
           for (const block of tree.children) writtenKinds.set(block.type, (writtenKinds.get(block.type) ?? 0) + 1);
+          walkBlockScopes(tree, block => {
+            if (block.type !== 'paragraph') return;
+            for (const node of block.children) {
+              const content = node.type === 'inlineImage' ? node.alt : 'children' in node ? node.children : undefined;
+              if (content?.some(child => child.type === 'softBreak')) multilineSpans.add(node.type);
+            }
+          });
         }
         const problem = closureProblem(tree, generate === generateAst, result);
         if (problem === null) continue;
         const smallest = shrink(tree, candidate => closureProblem(candidate, generate === generateAst) === problem);
         assert.fail(`${problem} at draw ${i}: ${JSON.stringify(smallest)}`);
       }
+      assert.deepEqual([...multilineSpans].sort(), ['deletion', 'em', 'inlineImage', 'link', 'mark', 'metadataSpan', 'strong']);
       if (generate === hostileTree) {
         for (const kind of ['paragraph', 'heading', 'horizontalRule', 'list', 'quoteRegion', 'table', 'container',
           'codeBlock', 'mathBlock', 'commentBlock', 'imageBlock', 'downloadBlock', 'videoBlock', 'audioBlock', 'embedBlock'] as const) {

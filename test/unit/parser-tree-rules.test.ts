@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Document, Inline, Paragraph } from '../../src/ast.ts';
+import { paragraphLineProblem } from '../../src/parser/paragraph.ts';
 import { domainDiagnostics } from '../../src/validator/validate.ts';
 import { writeDocument } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
@@ -169,6 +170,7 @@ test('a paragraph whose inline tildes would start a fence is refused at its owne
   for (const [source, line, column] of [
     ['    ~~~q~~~', 1, 5], ['&#32;~~~q~~~', 1, 1], ['x\n    ~~~q~~~', 1, 1], ['x\\\n    ~~~q~~~', 1, 1],
     ['*a\n    ~~~q~~~ b*', 1, 1], ['[a\n    ~~~q~~~ b](u)', 1, 1],
+    ['==a\n    ~~~q~~~ b==', 1, 1], ['> ==a\n>     ~~~q~~~ b==', 1, 1], ['- ==a\n      ~~~q~~~ b==', 1, 1],
     ['> &#32;~~~q~~~', 1, 1], ['> x\n>     ~~~q~~~', 1, 1],
     ['- &#32;~~~q~~~', 1, 1], ['- x\n      ~~~q~~~', 1, 1], ['- x\n\n  &#32;~~~q~~~', 1, 1],
     ['___\n\n&#32;~~~q~~~\n___', 3, 1], [':::\n&#32;~~~q~~~\n:::', 2, 1],
@@ -177,10 +179,27 @@ test('a paragraph whose inline tildes would start a fence is refused at its owne
 
   const deletion: Inline = { type: 'deletion', children: [{ type: 'sub', value: 'q' }] };
   const continuation: Paragraph['children'] = [{ type: 'text', value: 'x' }, { type: 'softBreak' }, deletion];
-  for (const children of [[deletion], continuation, [{ type: 'em', children: continuation }]] satisfies Paragraph['children'][]) {
+  for (const children of [
+    [deletion], continuation, [{ type: 'em', children: continuation }], [{ type: 'mark', children: continuation }],
+  ] satisfies Paragraph['children'][]) {
     treeRefusal({ type: 'document', footnotes: [], children: [{ type: 'paragraph', children }] }, message);
   }
   for (const source of ['p ~~~q~~~ r', '*~~~q~~~*', '~~\\~x~~', '\\~~~~q~~~', '\\~~~q\\~~~', '# ~~~q~~~']) canonical(source + '\n', source + '\n');
   canonical('    ```a```\n', '`a`\n');
   canonical('`a``b`\n', '```a``b```\n');
+});
+
+test('a resource at the start of a line inside a highlight obeys the paragraph rules', () => {
+  const children: Paragraph['children'] = [
+    { type: 'text', value: 'a' }, { type: 'softBreak' }, { type: 'inlineImage', src: 'u', alt: [] },
+    { type: 'softBreak' }, { type: 'text', value: 'b' },
+  ];
+  for (const type of ['em', 'mark', 'insert'] as const) {
+    const spans: Paragraph['children'] = [{ type, children }];
+    const imageProblem = type === 'insert' ? null : 'a paragraph line consists of a block image';
+    assert.equal(paragraphLineProblem(spans, new InlineWork(Infinity)), imageProblem, type);
+    treeRefusal({ type: 'document', footnotes: [], children: [{ type: 'paragraph', children: spans }] },
+      imageProblem ?? 'invalid inline sequence');
+  }
+  readerRefusal('==a\n<m download>[x](u)</m> b==\n', 'semantic', 'a paragraph line starts with a block download', 1, 1);
 });

@@ -10,6 +10,7 @@ import { paragraphLineProblem } from '../../src/parser/paragraph.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { wholeLine } from '../../src/source/lines.ts';
 import { inlinePlanner, planParagraph } from '../../src/formatter/inline.ts';
+import { ParagraphLines } from '../../src/formatter/lines.ts';
 import { resourceLine } from '../../src/parser/resources.ts';
 import { hostileText } from '../helpers/generate-ast.ts';
 import { workFor } from '../helpers/measure-work.ts';
@@ -31,7 +32,8 @@ test('structural tilde placement agrees with the writer at every paragraph line 
     for (const node of nodes) {
       const continuation = [text('x'), soft, node] as const;
       const samples: Inline[][] = [[node], [...continuation], [text('x'), hard, node],
-        [{ type: 'em', children: [...continuation] }], [{ type: 'link', href: 'u', children: [...continuation] }],
+        [{ type: 'em', children: [...continuation] }], [{ type: 'mark', children: [...continuation] }],
+        [{ type: 'link', href: 'u', children: [...continuation] }],
         [{ type: 'em', children: [node] }]];
       if (node.type !== 'text') samples.push([text('x '), node]);
       for (const children of samples) {
@@ -67,6 +69,30 @@ function written(source: string): string {
   }
   return formatted.source;
 }
+
+test('a Setext-looking highlight line escapes the first equals sign owned by Text', () => {
+  const canonical = 'x\n==\\=\nb==\n';
+  const indented = 'x\n    ===\nb==\n';
+  const parsed = parse(indented);
+  assert.deepEqual(parsed.document?.children, [{ type: 'paragraph', children: [
+    { type: 'text', value: 'x' }, { type: 'softBreak' }, { type: 'mark', children: [
+      { type: 'text', value: '=' }, { type: 'softBreak' }, { type: 'text', value: 'b' },
+    ] },
+  ] }]);
+  for (const [source, expected] of [
+    [indented, canonical], ['- x\n      ===\n  b==\n', '- x\n  ==\\=\n  b==\n'],
+    ['> x\n>     ===\n> b==\n', '> x\n> ==\\=\n> b==\n'],
+    [':::\n' + indented + ':::\n', ':::\n' + canonical + ':::\n'],
+    ['x\\\n    ===\nb==\n', 'x\\\n==\\=\nb==\n'], ['*x\n    ===\nb==*\n', '*x\n==\\=\nb==*\n'],
+  ] as const) {
+    assert.equal(written(source), expected);
+    assert.equal(closureFault(expected, true), null, expected);
+  }
+  const lines = new ParagraphLines({ placement: 'document' }, workFor('===='));
+  assert.ok(lines.prepend({ value: '====', text: Uint8Array.of(0, 0, 1, 1) }, false));
+  assert.equal(lines.lines[0]?.value, '==\\==');
+  assert.equal(lines.prepend({ value: '====', text: new Uint8Array(4) }, false), false);
+});
 
 test('a line after an image and a hard break keeps the escape that makes it no caption', () => {
   // The caption question reads the next line. The writer asks it of that line as written, not as planned.

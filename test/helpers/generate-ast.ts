@@ -6,7 +6,8 @@
  *
  * `mulberry32` is re-exported so callers pin one seed.
  */
-import type { Document, DocumentBlock, FootnoteDefinition, List, ListItem, Paragraph } from '../../src/ast.ts';
+import type { Document, DocumentBlock, FootnoteDefinition, Inline, List, ListItem, NonEmptyArray, Paragraph, Text } from '../../src/ast.ts';
+import { allowsSoftBreak } from '../../src/parser/inline/scanner.ts';
 
 export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -28,24 +29,26 @@ export function generateAst(random: () => number): Document {
   const pick = <T>(values: readonly T[]): T => values[Math.floor(random() * values.length)]!;
   const word = () => ({ type: 'text' as const, value: pick(hostileText) });
   type Content = FootnoteDefinition['children'];
-  const inlines = (): Content => {
+  const inlines = (multiline = false): Content => {
     const payload = word();
     const span = pick(['em', 'strong', 'mark', 'insert', 'obsolete', 'deletion'] as const);
+    const body = (kind: Inline['type'], first: Text): NonEmptyArray<Inline> =>
+      multiline && allowsSoftBreak(kind) && random() < 0.5 ? [first, { type: 'softBreak' }, word()] : [first];
     const atom = pick<Content[number]>([
       { type: 'inlineCode', value: payload.value }, { type: 'inlineMath', value: payload.value },
       { type: 'sup', value: 'up' }, { type: 'sub', value: 'down' },
       { type: 'autolink', kind: 'url', value: 'https://example.org' },
-      { type: 'link', href: pick(['', 'a b', 'x(y)', 'a)b']), children: [word()] },
-      { type: 'inlineImage', src: 'image', alt: [word()] },
-      { type: 'metadataSpan', attrs: { lang: 'en' }, children: [word()] },
+      { type: 'link', href: pick(['', 'a b', 'x(y)', 'a)b']), children: body('link', word()) },
+      { type: 'inlineImage', src: 'image', alt: body('inlineImage', word()) },
+      { type: 'metadataSpan', attrs: { lang: 'en' }, children: body('metadataSpan', word()) },
       { type: 'em', children: [{ type: 'strong', children: [word()] }] },
     ]);
-    return pick<Content>([[payload], [{ type: span, children: [payload] }],
+    return pick<Content>([[payload], [{ type: span, children: body(span, payload) }],
       [{ type: span, children: [{ type: 'text', value: 'x' }] }, payload],
       [{ type: 'em', children: [word()] }, { type: 'text', value: ' ' }, atom],
-      [atom, { type: 'text', value: ' ' }, { type: span, children: [payload] }]]);
+      [atom, { type: 'text', value: ' ' }, { type: span, children: body(span, payload) }]]);
   };
-  const para = (): Paragraph => ({ type: 'paragraph', children: inlines() });
+  const para = (): Paragraph => ({ type: 'paragraph', children: inlines(true) });
   const simple = (): List => ({ type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [para()] }] });
   const p = para();
   const block: DocumentBlock = pick<DocumentBlock>([

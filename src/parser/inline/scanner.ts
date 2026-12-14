@@ -27,8 +27,10 @@ interface Frame {
   recovered: boolean;
 }
 
-export function lineLocalFrame(kind: Kind | 'root'): boolean {
-  return kind === 'obsolete' || kind === 'insert';
+/** The run's root and the inline containers that may carry its soft breaks (§10.7). */
+export function allowsSoftBreak(kind: Inline['type'] | 'root'): boolean {
+  return kind === 'root' || kind === 'em' || kind === 'strong' || kind === 'deletion' || kind === 'mark' ||
+    kind === 'metadataSpan' || kind === 'link' || kind === 'inlineImage';
 }
 
 /** What stays for a whole run: its tables, the closers its scopes ask, and how far its underscore runs are measured. */
@@ -298,7 +300,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
       work.step(frames.length - kept);
       for (let i = kept; i < frames.length; i++) {
         const frame = frames[i]!;
-        if (lineLocalFrame(frame.kind)) {
+        if (!allowsSoftBreak(frame.kind)) {
           openCounts.set(frame.delimiter, openCounts.get(frame.delimiter)! - 1);
           recoverFrame(frame, frames[kept - 1]!);
         } else frames[kept++] = frame;
@@ -415,7 +417,7 @@ function readFrames(tables: InlineTables, start: number, end: number, annotation
         continue;
       }
       case 'open':
-        if (softBreak && !current.expiry && lineLocalFrame(found.frame)) {
+        if (softBreak && !current.expiry && !allowsSoftBreak(found.frame)) {
           current.expiry = { from: frames.length, at: softBreak.position };
         }
         nodes.push({ type: 'text', value: found.delimiter });

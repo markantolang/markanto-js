@@ -23,11 +23,11 @@ function plannedLine(surface: Surface, work: InlineWork): PlannedLine {
   return { ...surface, facts: new LineFacts(surface.value, 0, surface.value.length, work) };
 }
 
-/** Editing any Text-owned separator punctuation breaks its separator grammar. */
-function escapeSeparator(surface: Surface, work: InlineWork): Surface | null {
+/** Escape the leftmost Text-owned character that defeats the classified line. */
+function escapeFirstText(surface: Surface, punctuation: string, work: InlineWork): Surface | null {
   for (let i = 0; i < surface.value.length; i += 1) {
     work.step();
-    if (surface.text[i] && '|:-'.includes(surface.value[i]!)) return insertBackslashes(surface, [i], work);
+    if (surface.text[i] && punctuation.includes(surface.value[i]!)) return insertBackslashes(surface, [i], work);
   }
   return null;
 }
@@ -57,26 +57,15 @@ export function attributionNeedsReference(value: string, context: LineContext): 
   return writtenStart('-- ' + value, null, true, context).kind === 'boundary';
 }
 
-/** A thematic break ends when any one of its characters is escaped: the leftmost that is Text. */
-function escapeRule(surface: Surface, work: InlineWork): Surface | null {
-  const { value } = surface;
-  for (let i = 0; i < value.length; i += 1) {
-    work.step();
-    if (surface.text[i] && (value[i] === '*' || value[i] === '-')) return insertBackslashes(surface, [i], work);
-  }
-  return null;
-}
-
 /** One escape defeats the start the classifier names. The canonical one is the leftmost character that is Text and effective. */
 function defuse(surface: Surface, start: LineStart, work: InlineWork): Surface | null {
-  const { value } = surface;
   switch (start.kind) {
     case 'text': return surface;
     // A paragraph line holds content: the tree has no such line.
     case 'blank': case 'attribution': return null;
     case 'footnote': return insertBackslashes(surface, [start.contentStart - 2], work);
-    case 'thematicBreak': return escapeRule(surface, work);
-    case 'setext': return value.startsWith('=') ? insertBackslashes(surface, [0], work) : escapeRule(surface, work);
+    case 'thematicBreak': return escapeFirstText(surface, '*-', work);
+    case 'setext': return escapeFirstText(surface, '=-', work);
     // Two delimiters can belong to an inline token. Escape the third when Text owns it.
     case 'fence': return insertBackslashes(surface, [surface.text[0] !== 1 && surface.text[2] ? 2 : 0], work);
     case 'list': return insertBackslashes(surface, [start.marker.punctuation], work);
@@ -101,7 +90,7 @@ function guardLine(surface: PlannedLine, first: boolean, last: boolean, plannedN
   if (context.soleCellBlock && first && last && gridContinuation(value, wholeLine(value), work)) {
     return insertBackslashes(surface, [0], work);
   }
-  if (first && context.bullet && writtenStart('- ' + value, null, true, context).kind === 'thematicBreak') return escapeRule(surface, work);
+  if (first && context.bullet && writtenStart('- ' + value, null, true, context).kind === 'thematicBreak') return escapeFirstText(surface, '*-', work);
   if (first && context.untasked && taskState(value, 0, value.length)) return insertBackslashes(surface, [0], work);
   if (value.startsWith('|') && plannedNext.length) {
     const next = { text: plannedNext, start: 0, end: plannedNext.length };
@@ -133,7 +122,7 @@ export function settleLine(line: PlannedLine, next: PlannedLine | undefined, pla
           continue;
         }
       }
-      const escaped = next && escapeSeparator(next, work);
+      const escaped = next && escapeFirstText(next, '|:-', work);
       if (!escaped) return null;
       next = plannedLine(escaped, work);
       continue;
