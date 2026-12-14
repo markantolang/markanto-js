@@ -137,7 +137,7 @@ table.
 | inline links/images | retained; label/alt may preserve a `SoftBreak` in multiline-capable block content, while destination/title remain line-local; the other Markanto context restrictions continue to apply |
 | reference-style links/images and link-reference definitions | excluded from recognition; `[text][label]`, `[text][]`, `[text]`, and a `[label]: target` line are ordinary text, never an error and never silently promoted to a link; a paragraph that begins with `[label]:` gets a warning in normal mode that names the direct form (10.5); only direct parenthesised forms are canonical; the CommonMark import path (16) resolves them |
 | emphasis/strong | retained but Markanto delimiter and canonical fallback rules apply |
-| multiline inline constructs | partly retained: `Em` / `Strong` (including `<i>`/`<b>`), generic `<m>`, direct-link label/image alt, and `Deletion` preserve `SoftBreak`; inline-code line endings collapse to spaces. `HardBreak`, single-line owning contexts, `Obsolete` / `Insert` / `Mark`, and `Sup` / `Sub` remain excluded |
+| multiline inline constructs | `Em` / `Strong` (including `<i>`/`<b>`), generic `<m>`, direct-link labels/image alts, `Deletion`, `Mark`, `Insert` and `Obsolete` preserve a paragraph `SoftBreak`. A highlight survives wrapping and reflow, as in comrak, markdown-it and Pandoc. Inline code folds line endings to spaces. A hard break or a single-line owner bounds the run. `Sup` and `Sub` stay on one line (10.7). |
 | hard/soft breaks | retained with Markanto's single semantic line-break model and canonical trailing `\` hard break |
 | autolinks | replaced/extended by chapter 13 |
 
@@ -5085,12 +5085,70 @@ other MIB wrappers around or beside that primary resource.
 
 ### 10.7 Line breaks
 
-In multiline-capable block content, `Em`, `Strong`, `Deletion`, kindless
-`MetadataSpan`, and direct-link label / image-alt content may cross a normal
-paragraph line ending and preserve it as `SoftBreak`. Inline-code line endings
-instead collapse to one ASCII space (§10.9). `Obsolete`, `Insert`, `Mark`,
-`Sup`, and `Sub` remain line-local at every nesting depth (10.10). A trailing backslash produces `HardBreak`
-and is canonical; no inline construct in the multiline subset may cross it.
+In multiline-capable block content, `Em`, `Strong`, `Deletion`, `Mark`,
+`Insert`, `Obsolete`, kindless `MetadataSpan`, and direct-link label / image-alt
+content may cross a paragraph line ending and preserve it as `SoftBreak`.
+A blank line or block boundary ends the paragraph. Headings, table cells,
+attributions, footnote definitions and block-resource labels, alts and
+captions each own a single line, including their nested inline content.
+Inline code folds each soft line ending to one ASCII space (10.9).
+The atomic values of `Sup` and `Sub` stay on one line (10.3).
+
+```markanto-example
+inline.multiline.paired-delimiters
+==a
+b==
+
+++a
+b++
+
+--a
+b--
+.
+canonical
+```
+
+With a soft break between the carets, the superscript scan leaves both as
+text.
+
+```markanto-example
+inline.multiline.atomic-script
+^a
+b^
+.
+canonical
+```
+
+A soft line ending counts as whitespace for flanking (10.3). The runs in
+`x == y` and `a -- b` can neither open nor close. In the next paragraph the
+option prefix opens an obsolete span and the decrement closes it, just as on
+one line.
+
+```markanto-example
+inline.multiline.option-and-decrement
+Use --flag here
+and decrement i-- later
+
+x == y and a -- b
+.
+canonical
+```
+
+Write the option as inline code or escape its first hyphen for literal text.
+
+```markanto-example
+inline.multiline.literal-option
+Use `--flag` here
+and decrement i-- later
+
+Use \--flag here
+and decrement i-- later
+.
+canonical
+```
+
+A trailing backslash produces the canonical `HardBreak` under the conditions
+below. No inline construct may cross it.
 Two or more trailing ASCII spaces before LF are accepted as a hard break in
 normal mode and normalised to `\`.
 
@@ -5332,22 +5390,17 @@ Canonical:   ``` `` ```
 
 ### 10.10 Unclosed tokens
 
-For `*`, `_`, `~~`, `--`, `++`, and `==`, resolve an unmatched opener by its
-permitted boundary.
+For `*`, `_`, `**`, `__`, `~~`, `--`, `++`, and `==`, resolve an unmatched
+opener by its permitted boundary.
 
-1. Determine the boundary from the owning context and the token (10.7). In a
-  multiline run, a line-local pair ends at the physical line end even when
-  that line ends inside a descendant span, link label, image alt or inline code.
-  A multiline opener can remain open until the block boundary. A hard break
-  ends the run. In a single-line owning context the physical line end is the
-  boundary for both.
-2. At the boundary, resolve the unmatched openers that end there left to right
-  as literal Text in normal mode. A matched multiline descendant keeps its
-  SoftBreak, and inline code keeps the space it reads for the line end (10.9).
-  Consumed input is never reconsidered.
-3. Read a matching delimiter run on a later line as an ordinary run (10.3)
-  after its line-local opener has expired. It can open a new span, and the
-  overlap and direct-nesting rules of 10.6 apply in both modes.
+1. Determine the boundary from the owning context (10.7). Inside the same
+  block, keep open delimiters across a soft break, including one inside a
+  descendant. A hard break or the end of the block ends the run. A label,
+  image alt or MIB wrapper supplies a boundary at the end of its content.
+  In a single-line owner the physical line end is the boundary.
+2. At the boundary, resolve unmatched openers left to right as literal Text
+  in normal mode. Preserve any matched descendants and the breaks between
+  them. Consumed input is never reconsidered.
 
 For a valid inline sequence, the formatter escapes any resulting literal
 opener, and strict mode rejects the original unescaped surface as
@@ -5357,28 +5410,52 @@ follows: Text `*` before the code span `` `c` `` is written ``\*`c` ``. A
 delimiter that cannot open stays plain: `2 * 3`, `a*b`, `snake_case_name`.
 
 ```markanto-example
-inline.line-local.break-in-emphasis
+inline.multiline.break-in-emphasis
 ==*a
 b*==
 .
-normal mode only, written:
-\==*a
-b*==
+canonical
 ```
 
 ```markanto-example
-inline.line-local.break-in-code
-==`a
-b`==
-.
-normal mode only, written:
-\==`a b`==
-```
-
-```markanto-example
-inline.line-local.later-run-overlaps
+inline.multiline.break-in-code
 *==`a
 b`==*
+.
+normal mode only, written:
+*==`a b`==*
+```
+
+```markanto-example
+inline.multiline.hard-break
+==a\
+b==
+.
+normal mode only, written:
+\==a\
+b==
+```
+
+A heading ends before the following paragraph.
+
+```markanto-example
+inline.multiline.heading-boundary
+# ==a
+b==
+.
+normal mode only, written:
+# \==a
+
+b==
+```
+
+Opening a span of the same kind directly inside another, or closing spans
+out of order, is a syntax error across lines as on one line (10.6).
+
+```markanto-example
+inline.multiline.crossing
+==*a
+b==*
 .
 syntax error
 ```

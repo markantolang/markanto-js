@@ -217,13 +217,13 @@ Use deterministic longest/specific recognition. Priority classes:
 6. single-character emphasis/sup/sub delimiters
 7. text
 
-Inline delimiter state (an open `*`/`_`/`**`/`__`/`~~` run, an open `<m>`/`<i>`/
+Inline delimiter state (an open `*`/`_`/`**`/`__`/`~~`/`==`/`++`/`--` run, an open `<m>`/`<i>`/
 `<b>`, an open backtick run) may carry forward across a `SoftBreak` of the same
 open block — the scanner keeps its stack, it does not backtrack (spec §10.7).
 It never crosses a `HardBreak`, a blank line, a block boundary, or into a
 single-line owning context (heading, table cell, caption, attribution).
-`Obsolete`/`Insert`/`Mark` (`--`/`++`/`==`) and `Sup`/`Sub` stay strictly
-line-local. Inline code collapses each crossed line ending to one space.
+The atomic `Sup` and `Sub` values stay on one line. Inline code collapses each
+crossed line ending to one space.
 
 One reader advances through an inline run. Each open label or wrapper owns a
 scope with a known end, its delimiter frames and its children. Closing the

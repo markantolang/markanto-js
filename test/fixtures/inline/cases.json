@@ -6495,50 +6495,149 @@
       "notes": "The emphasis opener reaches the end of the heading. The next paragraph cannot close it."
     },
     {
-      "id": "inline.line-local.break-in-emphasis",
+      "id": "inline.multiline.paired-delimiters",
+      "section": "10.3, 10.7",
+      "expect": { "normal": {}, "strict": {} },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [
+            { "type": "mark", "children": [{ "type": "text", "value": "a" }, { "type": "softBreak" }, { "type": "text", "value": "b" }] }
+          ] },
+          { "type": "paragraph", "children": [
+            { "type": "insert", "children": [{ "type": "text", "value": "a" }, { "type": "softBreak" }, { "type": "text", "value": "b" }] }
+          ] },
+          { "type": "paragraph", "children": [
+            { "type": "obsolete", "children": [{ "type": "text", "value": "a" }, { "type": "softBreak" }, { "type": "text", "value": "b" }] }
+          ] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.option-and-decrement",
+      "section": "10.3, 10.7",
+      "expect": { "normal": {}, "strict": {} },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [
+            { "type": "text", "value": "Use " },
+            { "type": "obsolete", "children": [{ "type": "text", "value": "flag here" }, { "type": "softBreak" }, { "type": "text", "value": "and decrement i" }] },
+            { "type": "text", "value": " later" }
+          ] },
+          { "type": "paragraph", "children": [
+            { "type": "text", "value": "x == y and a -- b" }
+          ] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.literal-option",
+      "section": "10.7, 10.8, 10.9",
+      "expect": { "normal": {}, "strict": {} },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [
+            { "type": "text", "value": "Use " },
+            { "type": "inlineCode", "value": "--flag" },
+            { "type": "text", "value": " here" },
+            { "type": "softBreak" },
+            { "type": "text", "value": "and decrement i-- later" }
+          ] },
+          { "type": "paragraph", "children": [
+            { "type": "text", "value": "Use --flag here" },
+            { "type": "softBreak" },
+            { "type": "text", "value": "and decrement i-- later" }
+          ] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.break-in-emphasis",
+      "section": "10.7, 10.10",
+      "rules": ["10.10/step-1/determine-the-boundary-from"],
+      "expect": { "normal": {}, "strict": {} },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [
+            { "type": "mark", "children": [{ "type": "em", "children": [{ "type": "text", "value": "a" }, { "type": "softBreak" }, { "type": "text", "value": "b" }] }] }
+          ] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.break-in-code",
+      "section": "10.7, 10.9, 10.10",
+      "rules": ["10.10/step-1/determine-the-boundary-from"],
+      "expect": { "normal": {}, "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] } },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [
+            { "type": "em", "children": [{ "type": "mark", "children": [{ "type": "inlineCode", "value": "a b" }] }] }
+          ] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.hard-break",
       "section": "10.7, 10.10",
       "rules": ["10.10/step-1/determine-the-boundary-from", "10.10/step-2/at-the-boundary-resolve"],
-      "expect": {
-        "normal": {},
-        "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
-      },
+      "expect": { "normal": {}, "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] } },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "paragraph", "children": [
+            { "type": "text", "value": "==a" },
+            { "type": "hardBreak" },
+            { "type": "text", "value": "b==" }
+          ] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.atomic-script",
+      "section": "10.3, 10.7, 10.10",
+      "expect": { "normal": {}, "strict": {} },
       "semanticAst": {
         "type": "document",
         "children": [{ "type": "paragraph", "children": [
-          { "type": "text", "value": "==" },
-          { "type": "em", "children": [{ "type": "text", "value": "a" }, { "type": "softBreak" }, { "type": "text", "value": "b" }] },
-          { "type": "text", "value": "==" }
+          { "type": "text", "value": "^a" }, { "type": "softBreak" }, { "type": "text", "value": "b^" }
         ] }],
         "footnotes": []
       }
     },
     {
-      "id": "inline.line-local.later-run-overlaps",
-      "section": "7.9, 10.3, 10.6, 10.10, 10.12",
-      "rules": ["10.10/step-3/read-a-matching-delimiter", "10.12/no.-2/overlapping-tokens"],
+      "id": "inline.multiline.heading-boundary",
+      "section": "2.1, 10.7, 10.10",
+      "rules": ["10.10/step-1/determine-the-boundary-from", "10.10/step-2/at-the-boundary-resolve"],
+      "expect": { "normal": {}, "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] } },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          { "type": "heading", "level": 1, "children": [{ "type": "text", "value": "==a" }] },
+          { "type": "paragraph", "children": [{ "type": "text", "value": "b==" }] }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "inline.multiline.crossing",
+      "section": "7.9, 10.6, 10.7, 10.10, 10.12",
+      "rules": ["10.10/step-1/determine-the-boundary-from", "10.12/no.-2/overlapping-tokens"],
       "expect": {
         "normal": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] },
         "strict": { "diagnostics": [{ "category": "syntax", "severity": "error", "start": { "line": 1, "column": 1 } }] }
       },
-      "repair": { "line": 2, "from": "==", "to": "\\==" }
-    },
-    {
-      "id": "inline.line-local.break-in-code",
-      "section": "10.7, 10.9, 10.10",
-      "rules": ["10.10/step-1/determine-the-boundary-from", "10.10/step-2/at-the-boundary-resolve"],
-      "expect": {
-        "normal": {},
-        "strict": { "diagnostics": [{ "category": "noncanonical", "severity": "error" }] }
-      },
-      "semanticAst": {
-        "type": "document",
-        "children": [{ "type": "paragraph", "children": [
-          { "type": "text", "value": "==" },
-          { "type": "inlineCode", "value": "a b" },
-          { "type": "text", "value": "==" }
-        ] }],
-        "footnotes": []
-      }
+      "repair": { "line": 2, "from": "==*", "to": "*==" }
     }
   ]
 }

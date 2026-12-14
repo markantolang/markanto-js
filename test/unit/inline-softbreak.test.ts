@@ -52,10 +52,9 @@ for (const [label, children, canonicalLabel = label] of [
   ['![a\nb](v)', [{ type: 'inlineImage', src: 'v', alt: splitText }]],
   ['<m group=g>![a\nb](v)</m>', [{ type: 'inlineImage', src: 'v', alt: splitText, attrs: { group: 'g' } }]],
   ['`a\nb`', [{ type: 'inlineCode', value: 'a b' }], '`a b`'],
-  ...['--', '++', '=='].map((delimiter): [string, Inline[], string] => {
-    const label = delimiter + 'a\nb' + delimiter;
-    return [label, [text(delimiter + 'a'), soft, text('b' + delimiter)], '\\' + label];
-  }),
+  ['--a\nb--', [{ type: 'obsolete', children: splitText }]],
+  ['++a\nb++', [{ type: 'insert', children: splitText }]],
+  ['==a\nb==', [{ type: 'mark', children: splitText }]],
 ] satisfies [string, Inline[], string?][]) {
   test(`inline download reads the line ending in ${JSON.stringify(label)}`, () => {
     const source = `x <m download>[${label}](u)</m>\n`;
@@ -186,6 +185,9 @@ test('directly constructed multiline span ASTs satisfy format/strict-parse equal
     { type: 'em', children: nested() },
     { type: 'strong', children: nested() },
     { type: 'deletion', children: nested() },
+    { type: 'mark', children: nested() },
+    { type: 'insert', children: nested() },
+    { type: 'obsolete', children: nested() },
     { type: 'metadataSpan', attrs: { lang: 'de' }, children: nested() },
     { type: 'link', href: '/x', children: nested() },
     { type: 'inlineImage', src: '/x', alt: nested() },
@@ -227,18 +229,6 @@ test('list and quote paragraph ownership keeps the inline stack across SoftBreak
     const formatted = format(parsed.document);
     assert.equal(formatted.status, 'ok', source);
     if (formatted.status === 'ok') assert.equal(parse(formatted.source, { strict: true }).status, 'ok');
-  }
-});
-
-test('only GFM deletion among the additional paired delimiters may span a SoftBreak', () => {
-  for (const source of ['--foo\nbar--', '++foo\nbar++', '==foo\nbar==']) {
-    const parsed = parse(source);
-    assert.equal(parsed.status, 'ok', source);
-    if (parsed.status !== 'ok') continue;
-    const paragraph = parsed.document.children[0];
-    assert.equal(paragraph?.type, 'paragraph');
-    if (paragraph?.type === 'paragraph') assert.ok(paragraph.children.every((node) => node.type === 'text' || node.type === 'softBreak'));
-    assert.equal(parse(source, { strict: true }).status, 'invalid', source);
   }
 });
 

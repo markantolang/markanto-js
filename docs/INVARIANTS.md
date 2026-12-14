@@ -108,11 +108,6 @@ depth** inside nested inline wrappers:
 - block-resource alt/label content (`ImageBlock.alt` and typed-resource
   labels); inline direct-link labels and image alts inherit their owning context
 
-In multiline-capable paragraph content, `Em`, `Strong`, `Deletion`,
-`MetadataSpan`, `Link.children`, and `InlineImage.alt` may contain `SoftBreak`
-at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
-`Sub` stay single-line (spec §10.3, §10.5.1, §10.7, §10.11).
-
 ## Inline edge whitespace (spec §7.7)
 
 - the inline sequence of a `Paragraph`, `Heading`, or `TableCell` does not begin
@@ -185,11 +180,11 @@ at nested depth but never `HardBreak`. `Obsolete`, `Insert`, `Mark`, `Sup`, and
 
 - `Em`, `Strong`, `Deletion`, `Obsolete`, insert, and mark children are non-empty
 - in multiline-capable block content, `Em`, `Strong` (incl. `<i>`/`<b>`),
-  `Deletion`, `MetadataSpan`, a link label, and an image alt may contain a
-  `SoftBreak` at any depth but never a `HardBreak`; `Obsolete`, `Insert`,
-  `Mark`, `Sup`, and `Sub` contain neither and stay line-local (spec §10.7)
-- a soft break in a link label, image alt, emphasis, strong emphasis, deletion,
-  or metadata span must have inline content on both sides within that sequence
+  `Deletion`, `Mark`, `Insert`, `Obsolete`, `MetadataSpan`, a link label, and an
+  image alt may contain a `SoftBreak` at any depth but never a `HardBreak`.
+  The atomic values of `Sup` and `Sub` stay on one line (spec §10.7)
+- a soft break inside any of those multiline sequences must have inline
+  content on both sides within that sequence
 - a `SoftBreak` inside any of those spans still has no Unicode whitespace on
   either side of it (spec §7.7) — the constraint recurses into nested spans,
   though a nested sequence's own outer edge may carry whitespace (`[ x](y)`)

@@ -45,6 +45,9 @@ const cases: readonly ImportCase[] = [
   { name: 'inline footnote', source: 'note[^n]\n\n[^n]: inline\n' },
   { name: 'numeric footnote identifier', source: 'note[^1]\n\n[^1]: numeric\n', expected: 'note[^1]\n\n[^1]: numeric\n' },
   { name: 'flattened footnote blocks', source: 'note[^n]\n\n[^n]: first\n\n    second\n', categories: ['source-structure-loss'] },
+  ...['==', '++', '--'].map(d => ({
+    name: `literal CommonMark ${d} across a soft break`, source: `${d}a\nb${d}\n`, expected: `\\${d}a\nb${d}\n`, categories: [],
+  })),
   { name: 'literal empty brackets between soft breaks', source: 'a\n[]\nb\n', expected: 'a\n[]\nb\n', categories: [] },
   { name: 'raw inline HTML removed', source: '<span>x</span>\n', expected: 'x\n', categories: ['semantic-degradation', 'semantic-degradation'] },
   { name: 'raw HTML escaped', source: '<div>\nx\n</div>\n', options: { rawHtml: 'escape' }, categories: ['semantic-degradation'] },

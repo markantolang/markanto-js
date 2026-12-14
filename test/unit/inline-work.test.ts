@@ -51,24 +51,6 @@ test('checking a container TYPE charges the source and each normalized spelling 
   }
 });
 
-test('expiry charges each frame from the oldest line-local opener to the top', () => {
-  function workAtBreak(openers: string): number {
-    const source = openers + 'x\nz\n';
-    const work = new InlineWork(Infinity);
-    const samples: number[] = [];
-    work.observeReader = () => cursor => {
-      if (cursor === openers.length || cursor === openers.length + 1) samples.push(work.steps);
-    };
-    assert.equal(parseWithWork(source, {}, work).status, 'ok');
-    assert.equal(samples.length, 2);
-    return samples[1]! - samples[0]!;
-  }
-  const plain = workAtBreak('*');
-  for (const [openers, visited] of [['==', 1], ['*==', 1], ['==*', 2], ['==*++**', 4]] as const) {
-    assert.equal(workAtBreak(openers) - plain, visited, openers);
-  }
-});
-
 test('inline readers bound the work spent finding token boundaries', () => {
   const nested = 128;
   const cases = [

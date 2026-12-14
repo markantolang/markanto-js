@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { format, parse, semanticDocumentEquals } from '../../src/index.ts';
+import { format, parse, semanticDocumentEquals, validate } from '../../src/index.ts';
 import { blockTree, blocks, errorStartFault, insideInput, lineColumns, lineLengths, rangeLawFault, type Range } from '../helpers/block-ranges.ts';
 import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
 import { parseInput, rangesAt } from '../helpers/run-examples.ts';
@@ -55,6 +55,7 @@ function checkFixture(fixture: Fixture, group: string, recover: typeof parse = p
       null, `${mode} range law`);
     assert.deepEqual(rangesAt(first, Object.keys(fixture.ranges ?? {})), fixture.ranges ?? {}, `${mode} stated ranges`);
 
+    assert.equal(validate(first.document).status, 'ok', `${mode} validate`);
     const formatted = format(first.document);
     assert.equal(formatted.status, 'ok', `${mode} format: ${describe(formatted)}`);
     assert.equal(formatted.source, expected.canonical, `${mode} canonical output`);

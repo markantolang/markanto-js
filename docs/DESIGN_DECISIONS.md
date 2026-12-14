@@ -94,13 +94,14 @@ runtime-neutral.
 20. **Footnote arrays are canonically ordered.** Referenced definitions follow
     first-reference order; unused definitions follow in ASCII order. Semantic
     equality neither ignores nor reorders this array.
-21. **Multiline inline content is bounded.** A `MetadataSpan` (and `Em` /
-    `Strong` / `Deletion` / link label / image alt) may contain a `SoftBreak`
-    in multiline-capable block content, never a `HardBreak`; its opening tag
-    and attributes stay on one physical line; a blank line, a block boundary,
-    or a single-line owner is a hard stop. (0.1.0 narrowed an earlier
-    strictly line-local rule after the CommonMark / GFM compatibility audit —
-    spec §10.7, `INVARIANTS.md`.)
+21. **Multiline inline content is bounded.** The 0.1.0 CommonMark/GFM audit
+    allowed paragraph soft breaks in emphasis, strong emphasis, deletion,
+    metadata spans, link labels and image alts. Highlight, insertion and
+    obsolete text follow the same rule so reflow preserves their meaning.
+    Comrak and markdown-it pair highlight and insertion across lines, and
+    Pandoc does so for highlight. A hard break, a blank line, a block
+    boundary or a single-line owner ends the run. A metadata opening tag
+    and its attributes stay on one line (spec §10.7).
 22. **A resource `group` is non-empty.** Attribute syntax may express empty
     strings in general, but an empty `group` value is semantically invalid.
 23. **Autolinks have one value domain.** URL values exclude whitespace, `<` and

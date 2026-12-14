@@ -95,10 +95,14 @@ test('the flanking word class is L*/Nd/_ and codepoint-safe (matches characterCl
     /opener after a word character has no canonical surface/);
 });
 
-test('multiline spans allow SoftBreak but reject HardBreak and line-local extension spans stay single-line', () => {
-  assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([
-    { type: 'deletion', children: [text('a'), { type: 'softBreak' }, text('b')] },
-  ])])));
+test('paired spans inherit the single-line context and never admit a HardBreak', () => {
+  for (const type of ['em', 'strong', 'deletion', 'mark', 'insert', 'obsolete']) {
+    const span = { type, children: [text('a'), { type: 'softBreak' }, text('b')] };
+    assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([span])])));
+    rejects(doc([{ type: 'heading', level: 1, children: [span] }]), /softBreak forbidden/);
+    span.children[1] = { type: 'hardBreak' };
+    rejects(doc([paragraph([span])]), /hardBreak forbidden/);
+  }
   assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([{
     type: 'metadataSpan', attrs: { lang: 'de' }, children: [text('a'), { type: 'softBreak' }, text('b')],
   }])])));
@@ -106,8 +110,6 @@ test('multiline spans allow SoftBreak but reject HardBreak and line-local extens
     type: 'metadataSpan', attrs: { lang: 'de' },
     children: [{ type: 'em', children: [text('a'), { type: 'hardBreak' }, text('b')] }],
   }])]), /hardBreak forbidden/);
-  rejects(doc([paragraph([{ type: 'obsolete', children: [text('a'), { type: 'softBreak' }, text('b')] }])]),
-    /softBreak forbidden/);
 });
 
 test('rejects direct same-kind wrapper nesting', () => {

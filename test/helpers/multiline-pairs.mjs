@@ -1,21 +1,15 @@
 // Reference for §10.10 on the ASCII delimiter, label, tag and code families used by the tests.
-// Record pairs at their source tokens. At each LF discard every open line-local delimiter,
-// including those in suspended scopes. A separate walk builds the tree from the surviving pairs.
+// Record pairs within each inline owner, treating LF as whitespace for flanking. Then build the
+// tree from the pairs: an unmatched delimiter stays text at its original position.
 const kinds = { '*': 'em', '**': 'strong', '~~': 'deletion', '==': 'mark', '++': 'insert', '--': 'obsolete',
   '[': 'link', '![': 'inlineImage', '<i>': 'em', '<b>': 'strong', '<m lang=en>': 'metadataSpan' };
 const scopes = new Map([['[', '](u)'], ['![', '](u)'], ['<i>', '</i>'], ['<b>', '</b>'], ['<m lang=en>', '</m>']]);
-const lineLocal = new Set(['==', '++', '--']);
 
-export function lineLocalReading(source) {
+export function multilineReading(source) {
   const tokens = source.match(/`[^`]*`|<m lang=en>|<\/?[ib]>|<\/m>|!?\[|\]\(u\)|\*\*|~~|==|\+\+|--|\n|./gu);
   const owners = [{ open: -1, delimiters: [] }];
   const pairs = new Map();
   for (const [i, token] of tokens.entries()) {
-    // Code consumes the LF as part of one token, but the boundary applies on each physical line.
-    for (const c of token) if (c === '\n') {
-      for (const owner of owners) owner.delimiters = owner.delimiters.filter(p => !lineLocal.has(tokens[p]));
-    }
-
     const owner = owners.at(-1);
     if (scopes.has(token)) {
       owners.push({ open: i, delimiters: [] });
@@ -46,7 +40,7 @@ export function lineLocalReading(source) {
       if (pairs.has(i)) {
         const close = pairs.get(i);
         const type = kinds[token];
-        if (type === parent) return null; // expiry exposed direct nesting
+        if (type === parent) return null; // an unmatched opener exposed direct nesting
         const body = children(i + 1, close, type);
         if (!body) return null;
         if (type === 'link') nodes.push({ type, href: 'u', children: body });
