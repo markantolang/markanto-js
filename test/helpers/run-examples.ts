@@ -59,7 +59,7 @@ export function repairInput(input: Fixture['input'], { line, from, to }: Repair)
  * accepted surface, and the stated start of the error and the repair of an example that rejects.
  */
 export function runExample(example: SpecExample,
-  { semanticAst: tree, ranges = {}, repair, expect }: Partial<Pick<Fixture, 'semanticAst' | 'ranges' | 'repair' | 'expect'>>,
+  { semanticAst: tree, ranges = {}, repair, expect, pending }: Partial<Pick<Fixture, 'semanticAst' | 'ranges' | 'repair' | 'expect' | 'pending'>>,
   section: string, read = parse): string[] {
   const failures: string[] = [];
   const compare = (mode: string, check: string, expected: unknown, actual: unknown): void => {
@@ -83,6 +83,10 @@ export function runExample(example: SpecExample,
     const result = parseInput(example.input, mode === 'strict', read);
     compare(mode, 'parse status', expected.valid ? 'ok' : 'invalid', result.status);
     const diagnostics = result.diagnostics.map(({ category, severity }) => ({ category, severity }));
+    if (pending) {
+      const pairs = expect?.[mode].diagnostics?.map(({ category, severity }) => ({ category, severity })) ?? [];
+      compare(mode, 'supplement diagnostics', pairs, diagnostics);
+    }
     for (const pair of required) {
       const matches = (d: DiagnosticKind) => d.category === pair.category && d.severity === pair.severity;
       if (!diagnostics.some(matches)) compare(mode, 'required parse diagnostic', pair, diagnostics);
@@ -96,7 +100,7 @@ export function runExample(example: SpecExample,
     if (!expected.valid || result.status !== 'ok') continue;
 
     checkAccepted(mode, 'errors on accepted input', diagnostics);
-    checkTree(mode, 'source AST', tree!, result.document);
+    if (tree) checkTree(mode, 'source AST', tree, result.document);
     compare(mode, 'block ranges', ranges, rangesAt(result, Object.keys(ranges)));
     const formatted = format(result.document);
     compare(mode, 'formatter status', 'ok', formatted.status);
@@ -116,5 +120,7 @@ export function runExample(example: SpecExample,
     compare('normal', 'repaired parse status', 'ok', repaired.status);
     checkAccepted('normal', 'errors on repaired input', repaired.diagnostics);
   }
-  return failures;
+  if (!pending) return failures;
+  if (failures.length > 0) return [];
+  return [`${example.id} (section ${section}, lines ${example.firstLine}-${example.lastLine}): pending ${pending} example passes; remove the marker`];
 }

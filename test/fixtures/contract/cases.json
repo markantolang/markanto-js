@@ -1,0 +1,1120 @@
+{
+  "schemaVersion": 1,
+  "group": "contract",
+  "cases": [
+    {
+      "id": "contract.html",
+      "section": "1.2",
+      "rules": ["1.2/exception-3/html"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "advisory", "severity": "warning"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "A <br> line."}]}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.html-block",
+      "section": "1.2",
+      "rules": ["1.2/exception-3/html"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "advisory", "severity": "warning"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "<section>"}]}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.metadata",
+      "section": "1.2",
+      "rules": ["1.2/exception-4/metadata"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "A "},
+              {
+                "type": "metadataSpan",
+                "children": [{"type": "text", "value": "word"}],
+                "attrs": {"lang": "en"}
+              },
+              {"type": "text", "value": "."}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.fallback",
+      "section": "1.2",
+      "rules": ["1.2/exception-5/emphasis-wrappers"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "em", "children": [{"type": "text", "value": "ice"}]},
+              {"type": "text", "value": " and "},
+              {"type": "strong", "children": [{"type": "text", "value": "snow"}]}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.block-comment",
+      "section": "1.1",
+      "rules": ["1.1/step-2/for-shared-syntax-use"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {"type": "document", "children": [{"type": "commentBlock", "value": "draft"}], "footnotes": []}
+    },
+    {
+      "id": "contract.inline-comment",
+      "section": "1.1",
+      "rules": ["1.1/step-2/for-shared-syntax-use"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "The comment is invisible and its unmatched backtick is literal comment content. The current AST has no inline comment."
+    },
+    {
+      "id": "contract.strike",
+      "section": "1.1, 1.2",
+      "rules": ["1.1/step-1/apply-the-named-exception", "1.2/exception-6/single-tilde"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "The single tildes remain visible.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "~a~ and "},
+              {"type": "deletion", "children": [{"type": "text", "value": "b"}]}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.sup",
+      "section": "1.2",
+      "rules": ["1.2/exception-7/superscript"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "Two carets carry the exponent.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "x"}, {"type": "sup", "value": "2"}, {"type": "text", "value": " and x^2^"}]}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.sub",
+      "section": "1.2",
+      "rules": ["1.2/exception-8/subscript"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "Two commas carry the index.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [{"type": "text", "value": "H"}, {"type": "sub", "value": "2"}, {"type": "text", "value": "O"}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.mark",
+      "section": "1.2",
+      "rules": ["1.2/exception-9/highlight"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "mark",
+                "children": [{"type": "text", "value": "soft"}, {"type": "softBreak"}, {"type": "text", "value": "edge"}]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.insert",
+      "section": "1.2",
+      "rules": ["1.2/exception-10/insertion"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [{"type": "insert", "children": [{"type": "text", "value": "new"}]}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.obsolete",
+      "section": "1.2",
+      "rules": ["1.2/exception-11/obsolete"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [{"type": "obsolete", "children": [{"type": "text", "value": "old"}]}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.line-local",
+      "section": "1.2",
+      "rules": ["1.2/exception-10/insertion", "1.2/exception-11/obsolete"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "a ++one"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "two++ and --three"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "four--"}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.lined",
+      "section": "1.2",
+      "rules": ["1.2/exception-12/lined"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Dark."}]}],
+            "form": "lined",
+            "containerType": "Note",
+            "title": "Small hours"
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.nonletter",
+      "section": "1.2",
+      "rules": ["1.2/exception-12/lined"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "The prospective TYPE begins with a digit.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "9note"}]}, {"type": "horizontalRule"}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.one-line",
+      "section": "1.2",
+      "rules": ["1.2/exception-12/lined"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "There is no typed header above the underline.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "___ Title"}]}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.long-rule",
+      "section": "1.2",
+      "rules": ["1.2/exception-12/lined"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "A run of four underscores cannot confirm a lined opener.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Note"}]}, {"type": "horizontalRule"}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.fenced",
+      "section": "1.2",
+      "rules": ["1.2/exception-13/fenced"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Stars."}]}],
+            "form": "fenced",
+            "containerType": "Note",
+            "title": "Night sky"
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.anonymous",
+      "section": "1.2",
+      "rules": ["1.2/exception-13/fenced"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Dawn."}]}],
+            "form": "fenced",
+            "containerType": null,
+            "title": null
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.nested",
+      "section": "1.2",
+      "rules": ["1.2/exception-13/fenced"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "A quote contains two nested fenced containers. The current tree forbids both parent-child relationships."
+    },
+    {
+      "id": "contract.grid",
+      "section": "1.2",
+      "rules": ["1.2/exception-14/grid"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The opener selects Grid and its layout field is outside the title.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [
+              {
+                "type": "grid",
+                "children": [],
+                "columns": 2,
+                "rows": [
+                  {
+                    "type": "gridRow",
+                    "cells": [
+                      {
+                        "type": "gridCell",
+                        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "left"}]}],
+                        "column": 1
+                      },
+                      {
+                        "type": "gridCell",
+                        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "right"}]}],
+                        "column": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "form": "fenced",
+            "containerType": "Sheet",
+            "title": null
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.ordinary-fence",
+      "section": "1.2",
+      "rules": ["1.2/exception-14/grid"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "Without a layout field the underline makes a Setext heading in the body.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [
+              {"type": "heading", "children": [{"type": "text", "value": "left"}], "level": 2},
+              {"type": "paragraph", "children": [{"type": "text", "value": "right"}]}
+            ],
+            "form": "fenced",
+            "containerType": "Sheet",
+            "title": null
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.container-id",
+      "section": "1.2",
+      "rules": ["1.2/exception-15/container-attributes"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The brace field supplies the container ID outside its title.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [{"type": "paragraph", "children": [{"type": "text", "value": "x"}]}],
+            "form": "fenced",
+            "containerType": "Note",
+            "title": "A title",
+            "id": "d"
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.class",
+      "section": "1.2",
+      "rules": ["1.2/exception-15/container-attributes"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "syntax", "severity": "error", "start": {"line": 1, "column": 1}}]},
+        "strict": {"diagnostics": [{"category": "syntax", "severity": "error", "start": {"line": 1, "column": 1}}]}
+      },
+      "pending": "blocks",
+      "notes": "A class shorthand is outside the brace grammar.",
+      "repair": {"line": 1, "from": "{.wide}", "to": "{#wide}"}
+    },
+    {
+      "id": "contract.heading-id",
+      "section": "1.2",
+      "rules": ["1.2/exception-16/heading-id"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "heading", "children": [{"type": "text", "value": "T"}], "level": 2, "id": "h"}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.table-id",
+      "section": "1.2",
+      "rules": ["1.2/exception-17/block-id"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The locator immediately precedes its table.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": ["default"],
+            "head": {
+              "type": "tableRow",
+              "cells": [{"type": "tableCell", "children": [{"type": "text", "value": "A"}]}]
+            },
+            "body": [],
+            "id": "t"
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.block-ids",
+      "section": "1.2",
+      "rules": ["1.2/exception-17/block-id"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "Each preceding locator belongs to the next eligible block.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {"type": "horizontalRule", "id": "b"},
+          {
+            "type": "quoteRegion",
+            "children": [{"level": 1, "block": {"type": "paragraph", "children": [{"type": "text", "value": "Q"}]}}],
+            "id": "q"
+          },
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "L"}]}]
+              }
+            ],
+            "id": "l"
+          },
+          {"type": "codeBlock", "id": "c", "value": "C"},
+          {"type": "imageBlock", "src": "i", "alt": [{"type": "text", "value": "I"}], "id": "i"}
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.detached-id",
+      "section": "1.2",
+      "rules": ["1.2/exception-17/block-id"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "A separated locator is paragraph text.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {"type": "paragraph", "children": [{"type": "text", "value": "{#t}"}]},
+          {"type": "paragraph", "children": [{"type": "text", "value": "A paragraph."}]}
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.paragraph-id",
+      "section": "1.2",
+      "rules": ["1.2/exception-17/block-id"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The paragraph has no ID attachment point.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "A paragraph."},
+              {"type": "softBreak"},
+              {"type": "text", "value": "{#t}"}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.attribution",
+      "section": "1.1, 1.2",
+      "rules": ["1.1/step-1/apply-the-named-exception", "1.2/exception-18/attribution"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "quoteRegion",
+            "children": [{"level": 1, "block": {"type": "paragraph", "children": [{"type": "text", "value": "q"}]}}],
+            "attribution": [{"type": "text", "value": "source"}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.caption",
+      "section": "1.2",
+      "rules": ["1.2/exception-19/caption"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "imageBlock",
+            "src": "sun.svg",
+            "alt": [{"type": "text", "value": "Sun"}],
+            "caption": [{"type": "text", "value": "Sunrise"}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.definition",
+      "section": "1.2",
+      "rules": ["1.2/exception-20/definition-list"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "definition",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [
+                  {"type": "paragraph", "children": [{"type": "text", "value": "Dew"}]},
+                  {"type": "paragraph", "children": [{"type": "text", "value": "Drops."}]}
+                ]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.inline-math",
+      "section": "1.2",
+      "rules": ["1.2/exception-21/inline-math"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Use "},
+              {"type": "inlineMath", "value": "2x"},
+              {"type": "text", "value": " here."}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.block-math",
+      "section": "1.2",
+      "rules": ["1.2/exception-22/block-math"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {"type": "document", "children": [{"type": "mathBlock", "value": "2x"}], "footnotes": []}
+    },
+    {
+      "id": "contract.cjk",
+      "section": "1.2",
+      "rules": ["1.2/exception-23/cjk-emphasis"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "The punctuation inside the span may touch Han text outside it.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "甲"},
+              {"type": "strong", "children": [{"type": "text", "value": "「光」"}]},
+              {"type": "text", "value": "乙"}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.wide-break",
+      "section": "1.2",
+      "rules": ["1.2/exception-24/wide-break"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "春"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "風"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "한"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "글"}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.setext",
+      "section": "1.3",
+      "rules": ["1.3/rule-1/headings"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "The underline belongs to a level-one heading.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "heading", "children": [{"type": "text", "value": "North"}], "level": 1}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.empty-heading",
+      "section": "1.3",
+      "rules": ["1.3/rule-1/headings"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "An empty level-two heading has no inline children."
+    },
+    {
+      "id": "contract.indented",
+      "section": "1.3",
+      "rules": ["1.3/rule-2/indented-code"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "Indentation introduces literal code.",
+      "semanticAst": {"type": "document", "children": [{"type": "codeBlock", "value": "let n = 2"}], "footnotes": []}
+    },
+    {
+      "id": "contract.empty-nested",
+      "section": "1.3",
+      "rules": ["1.3/rule-3/quotes"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The outer quote contains an empty quote. A flat depth record requires a leaf block."
+    },
+    {
+      "id": "contract.lazy",
+      "section": "1.2, 1.3",
+      "rules": ["1.2/exception-18/attribution", "1.3/rule-3/quotes"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "The second line continues the quoted paragraph.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "quoteRegion",
+            "children": [
+              {
+                "level": 1,
+                "block": {
+                  "type": "paragraph",
+                  "children": [{"type": "text", "value": "q"}, {"type": "softBreak"}, {"type": "text", "value": "more"}]
+                }
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.loose",
+      "section": "1.3",
+      "rules": ["1.3/rule-4/lists"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "A blank line between these items makes a loose list. Tightness must survive writing."
+    },
+    {
+      "id": "contract.tight",
+      "section": "1.3",
+      "rules": ["1.3/rule-4/lists"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "One"}]}]
+              },
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Two"}]}]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.image-paragraph",
+      "section": "1.3",
+      "rules": ["1.3/rule-5/images"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The image on the middle line stays inside the paragraph.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "First"},
+              {"type": "softBreak"},
+              {"type": "inlineImage", "alt": [{"type": "text", "value": "dot"}], "src": "dot.svg"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "last."}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.singleton",
+      "section": "1.3",
+      "rules": ["1.3/rule-5/images"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "imageBlock", "alt": [{"type": "text", "value": "Ice"}], "src": "ice.svg"}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.references",
+      "section": "1.3",
+      "rules": ["1.3/rule-6/reference-forms"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "inline",
+      "notes": "All three uses bind to the first definition without a warning.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "link", "children": [{"type": "text", "value": "Visit"}], "href": "/first"},
+              {"type": "text", "value": ", "},
+              {"type": "link", "children": [{"type": "text", "value": "Port"}], "href": "/first"},
+              {"type": "text", "value": " and "},
+              {"type": "link", "children": [{"type": "text", "value": "Port"}], "href": "/first"},
+              {"type": "text", "value": "."}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.destination",
+      "section": "1.3",
+      "rules": ["1.3/rule-7/link-destinations"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "The destination contains U+00A0.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [{"type": "link", "children": [{"type": "text", "value": "room"}], "href": "east wing"}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.breaks",
+      "section": "1.3",
+      "rules": ["1.3/rule-8/thematic-breaks"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "The middle break has no TYPE line. The first line is a break even at the start of a file.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "horizontalRule"}, {"type": "horizontalRule"}, {"type": "horizontalRule"}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.canonical-break",
+      "section": "1.3",
+      "rules": ["1.3/rule-8/thematic-breaks"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "writer",
+      "notes": "The writer currently emits three hyphens.",
+      "semanticAst": {"type": "document", "children": [{"type": "horizontalRule"}], "footnotes": []}
+    },
+    {
+      "id": "contract.table-separator",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-9/tables"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "The list interrupts before a table can form.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {"type": "paragraph", "children": [{"type": "text", "value": "a|b"}]},
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "| -"}]}]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.table-indented",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-9/tables"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "An indented code block ends the table.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "table",
+            "alignments": ["default", "default"],
+            "head": {
+              "type": "tableRow",
+              "cells": [
+                {"type": "tableCell", "children": [{"type": "text", "value": "A"}]},
+                {"type": "tableCell", "children": [{"type": "text", "value": "B"}]}
+              ]
+            },
+            "body": []
+          },
+          {"type": "codeBlock", "value": "| C | D |"}
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.table-four-spaces",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-9/tables"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "blocks",
+      "notes": "Both physical lines belong to the indented code block.",
+      "semanticAst": {"type": "document", "children": [{"type": "codeBlock", "value": "| A |\n| - |"}], "footnotes": []}
+    },
+    {
+      "id": "contract.tasks",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-10/task-list-items"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "unordered",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Done"}]}],
+                "task": "done"
+              },
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Next"}]}],
+                "task": "open"
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.autolink",
+      "section": "1.1, 1.2",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.2/exception-1/bare-autolinks"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "inline",
+      "notes": "The GFM autolink extension recognizes a bare email address.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Mail "},
+              {"type": "autolink", "kind": "email", "value": "team@example.org"},
+              {"type": "text", "value": " today."}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.footnote-body",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-11/footnotes"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "blocks",
+      "notes": "The footnote definition contains a paragraph and a quote. The current model stores inline children."
+    },
+    {
+      "id": "contract.footnote-order",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-11/footnotes"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "See"},
+              {"type": "footnoteReference", "identifier": "b"},
+              {"type": "text", "value": " then"},
+              {"type": "footnoteReference", "identifier": "a"},
+              {"type": "text", "value": "."}
+            ]
+          }
+        ],
+        "footnotes": [
+          {"type": "footnoteDefinition", "children": [{"type": "text", "value": "Two."}], "identifier": "b"},
+          {"type": "footnoteDefinition", "children": [{"type": "text", "value": "One."}], "identifier": "a"}
+        ]
+      }
+    },
+    {
+      "id": "contract.unresolved",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-11/footnotes"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "No definition binds the use.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "See[^absent]."}]}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.label-witness",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-4/record-each-known-disagreement", "1.3/rule-11/footnotes"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": "inline",
+      "notes": "Pinned cmark-gfm leaves the use literal when the label contains this backslash escape. The definition is invisible.",
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Use[^n+]."}]}],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.punctuation",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Orb🪐"},
+              {"type": "em", "children": [{"type": "text", "value": "red"}]}
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.unicode",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [{"type": "text", "value": "x⃂"}, {"type": "em", "children": [{"type": "text", "value": "red"}]}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.whitespace",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {}},
+      "pending": "inline",
+      "notes": "U+0085 is outside the CommonMark whitespace class.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [{"type": "text", "value": "a"}, {"type": "em", "children": [{"type": "text", "value": "\u0085b"}]}]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.nfc",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "container",
+            "children": [{"type": "paragraph", "children": [{"type": "text", "value": "x"}]}],
+            "form": "fenced",
+            "containerType": "Café",
+            "title": null
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
+      "id": "contract.position",
+      "section": "1.3",
+      "rules": ["1.3/rule-13/source-positions"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "A🪐B"}]}],
+        "footnotes": []
+      },
+      "ranges": {
+        "": {"start": {"line": 1, "column": 1}, "end": {"line": 2, "column": 1}},
+        "/children/0": {"start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 4}}
+      }
+    }
+  ]
+}

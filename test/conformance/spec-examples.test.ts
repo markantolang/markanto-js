@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
+import baselineExceptions from '../fixtures/baseline-exceptions.json' with { type: 'json' };
 import { blockTree, blocks as blocksOf, type Place } from '../helpers/block-ranges.ts';
 import { readCaseSchema } from '../helpers/case-schema.ts';
 import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
@@ -41,7 +42,7 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 72, productions: 29, rows: 83 });
+  assert.deepEqual(counts, { steps: 76, productions: 29, rows: 120 });
 });
 
 test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {
@@ -62,6 +63,30 @@ test('the rule reader locates every ordered item, table row and EBNF fence in th
     }
   });
   assert.deepEqual(readSpecRules(draft).forms, expected.sort((a, b) => a.line - b.line));
+});
+
+test('each exception has one baseline inventory and a published example of its own rule', () => {
+  const section = headings.find(heading => heading.section === '1.2');
+  assert.ok(section);
+  const table = blocks.slice(section.index + 1).find(block => block.type === 'table');
+  assert.ok(table);
+  const ids = table.body.map((row, index) => {
+    const name = row.cells[0]?.children[0];
+    const example = row.cells.at(-1)?.children[0];
+    assert.ok(name?.type === 'text' && example?.type === 'inlineCode');
+    const rule = `1.2/exception-${index + 1}/${name.value}`;
+    assert.ok(examples.some(item => item.id === example.value), `${rule}: missing published example`);
+    assert.ok(fixtures.get(example.value)?.rules?.includes(rule), `${example.value}: missing citation of ${rule}`);
+    return name.value;
+  });
+  assert.deepEqual(Object.keys(baselineExceptions).sort(), ids.sort());
+  for (const [id, suites] of Object.entries(baselineExceptions)) {
+    assert.deepEqual(Object.keys(suites).sort(), ['commonmark', 'extensions', 'gfm'], id);
+    for (const numbers of Object.values(suites)) {
+      assert.ok(numbers.every(n => Number.isSafeInteger(n) && n > 0), id);
+      assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b), id);
+    }
+  }
 });
 
 function checkBracketLabel(id: string, reading: string): void {
@@ -128,7 +153,7 @@ for (const example of examples) {
 
 const indexHeading = headings.find(heading => heading.section === '7.3.1');
 assert.ok(indexHeading);
-const collisionTable = blocks[indexHeading.index + 2];
+const collisionTable = blocks.slice(indexHeading.index + 1).find(block => block.type === 'table');
 assert.ok(collisionTable?.type === 'table');
 
 function checkCollisionIndex(table: Table, published: readonly SpecExample[]): void {
@@ -321,6 +346,12 @@ const id = 'inline.label.code-close';
 const sourceLine = '[a `]` b](u)';
 const wrong = fence(id, sourceLine, '.', 'syntax error');
 const right = fence(id, sourceLine, '.', 'canonical');
+
+test('a pending example that now passes must lose its marker even when its snapshot was omitted', () => {
+  const [example] = extractExamples(heading + right + '\n');
+  const failures = compareExample(example!, { pending: 'inline' }, '1.5');
+  assert.deepEqual(failures, [`${id} (section 1.5, lines 3-8): pending inline example passes; remove the marker`]);
+});
 
 test('a wrong outcome fails at its physical source lines', () => {
   const [example] = extractExamples(heading + wrong + '\n');

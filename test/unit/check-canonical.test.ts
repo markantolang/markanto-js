@@ -52,7 +52,7 @@ test('strict parsing uses the same specific canonicality diagnostics', () => {
 test('all canonical corpus targets are classified canonical', () => {
   let checked = 0;
   for (const fixture of loadCorpus().fixtures.values()) {
-    if (!fixture.expect.normal.valid) continue;
+    if (fixture.pending || !fixture.expect.normal.valid) continue;
     assert.equal(checkCanonical(fixture.expect.normal.canonical).status, 'canonical', fixture.id);
     checked += 1;
   }

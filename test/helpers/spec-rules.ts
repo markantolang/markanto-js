@@ -13,9 +13,10 @@ function productionsAbsentFrom(section: string) {
 const activeErrors = (description: string) => !description.startsWith('*(removed — ');
 
 const classification: Readonly<Record<string, Policy>> = {
-  'Changes from 0.3.1/list': 'Release history.',
-  'Reserved wrapper tags/table Tag': 'Catalogue of wrapper meanings.',
-  '1.2/table Baseline construct': 'Comparison with Markdown.',
+  '1.1/list': includeAll,
+  '1.1.1/list': 'Rebuild acceptance uses external readers, the frozen corpus, work measurements and migration comparisons.',
+  '1.2/table Exception': includeAll,
+  '1.3/table Rule': includeAll,
   '1.4/ebnf': 'Example of EBNF notation.',
   '1.5/list': 'Fields of a published example.',
   '2.4/list': includeAll,

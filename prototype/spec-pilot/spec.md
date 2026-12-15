@@ -1,175 +1,737 @@
 # Markanto — Specification
 
-> **Pilot draft on version 0.3.2** · not a release · English
+> **0.6.0 draft** · English
 >
-> A working draft based on [Markanto 0.3.2](https://github.com/markantolang/spec/blob/v0.3.2/spec.md).
-> It adds executable examples (1.5), an index of collisions (7.3.1) and the
-> file-level error for ill-formed UTF-8 (7.4).
+> Chapter 1 defines the target for the rebuild. Chapters 2 through 16 retain
+> the 0.3.2 rules and examples until their corresponding implementation step.
 
----
+## Changes from 0.3.2
 
-Markanto is a Markdown variant that reads familiar Markdown tolerantly,
-models it in a strict semantic AST, and serialises it canonically. Meaning
-must travel with the document: external parser profiles must not change the
-semantic interpretation of otherwise identical source text.
-
-This document is normative for Markanto 0.3.2. Historical design notes and
-pre-0.1 experiments are non-normative.
-
-## Changes from 0.3.1
-
-Two examples are corrected. The language does not change: every document
-reads, validates and formats as in 0.3.1. The changes from 0.3.0 are listed in
-[0.3.1](https://github.com/markantolang/spec/blob/v0.3.1/spec.md).
-
-1. **§2.7.3 escapes the underscore.** The three lines that show how an escaped
-  underscore prevents a lined fence hold one backslash each: `\___`, `_\__`,
-  `__\_`. 0.3.1 showed `\\` before the underscore, which escapes the
-  backslash, not the underscore.
-2. **§10.12 lists no error of its own for an unclosed `++`.** Row 10.9 is
-  removed: an unclosed `++` is literal text in normal mode and an error in
-  strict mode only, as every paired delimiter (§10.10, row 10.1).
-
-## Reserved wrapper tags
-
-Markanto reserves exactly **three** wrapper tags. They are Markanto syntax,
-not a general raw-HTML passthrough.
-
-| Tag | Role | Semantic mapping |
-| --- | --- | --- |
-| `<m>` | metadata/resource wrapper | metadata span, image metadata, video, audio, embed, download |
-| `<i>` | emphasis fallback | `Em` |
-| `<b>` | strong-emphasis fallback | `Strong` |
-
-The mnemonic **MIB** names the complete reserved wrapper vocabulary:
-`<m>`, `<i>`, `<b>`.
-
-`<i>` and `<b>` are serialization escape hatches, not replacements for
-ordinary Markdown emphasis. Canonical output uses `*em*` and `**strong**`
-whenever those forms round-trip safely.
+Normal mode now reads the CommonMark and GFM baselines by default. Chapter 1
+identifies the exceptions and gives the canonical spelling of shared forms.
+The conformance corpus includes the baselines' own examples and the draft
+can publish an example before its implementation is ready.
 
 ## 1. Core principles
 
-- **Read tolerantly, model strictly, serialise canonically.** Normal mode may
-  accept explicitly documented, unambiguous Markdown variants; strict mode
-  accepts only canonical Markanto.
-- **Meaning travels with the file.** No external parser option may change the
-  semantic AST of identical Markanto source.
-- A line-oriented state machine is the parser model.
-- Blank lines carry mandatory semantics only where they separate paragraphs
-  or embedded block sequences. An unambiguously marked block start may
-  follow without a preceding blank line in normal mode; the formatter
-  restores canonical separation.
-- Explicit over implicit: no lazy continuation except where explicitly
-  defined.
-- The canonical form is part of the language: the formatter produces one
-  representation for a given semantic AST, except where the source register
-  itself is semantic (notably lined vs. fenced containers).
-- No inline HTML and no raw HTML. The three reserved MIB wrappers are
-  self-contained Markanto constructs and do not open an HTML passthrough.
-- Presentation-specific source attributes such as `style`, `class`, `width`,
-  and `height` are not Markanto Core semantics.
-- Conceptual integrity is a guiding principle.
-- **Recommended file extension: `.md`.**
+Markanto is CommonMark 0.31.2 plus the GFM and footnote profiles below and
+the exceptions in §1.2. As in MyST and Pandoc, the specification describes
+extensions over a base grammar. A construct this text does not name reads as
+in the baseline. Each revised chapter names the baseline section it extends.
 
-### 1.1 Normative Markdown baseline
+Normal mode reads every baseline form subject to the exceptions. Strict mode
+accepts only canonical Markanto. Both modes give identical source the same
+meaning. Formatting writes one canonical spelling for that meaning (§7.2).
+The recommended file extension is `.md`.
 
-Markanto 0.3.2 uses **CommonMark 0.31.2 (2024-01-28)** as its normative
-Markdown baseline for Markdown constructs that this specification retains.
-The baseline is fixed to that version; a later CommonMark release does not
-silently change Markanto 0.3.2.
+### 1.1 Baselines and oracle precedence
 
-Normative reference: <https://spec.commonmark.org/0.31.2/>.
+Every example in CommonMark 0.31.2 and in cmark-gfm 0.29.0.gfm.14's
+`test/spec.txt` and `test/extensions.txt` is part of conformance, including
+the task-list examples disabled by the upstream driver. Compare the tree
+under the applicable profile. Require the same reading unless an exception
+in §1.2 accounts for the example. Resolve differences in this order.
 
-Where Markanto defines different recognition, validation, semantics, AST
-mapping, or canonicalisation rules, **this specification takes precedence**.
-The Markanto block and inline inventories are closed: a CommonMark construct
-is not automatically part of Markanto merely because it exists in the
-baseline. CommonMark supplies the underlying grammar only where Markanto
-explicitly retains or delegates to that construct, notably direct Markdown
-links and images and their destination/title syntax.
+1. Apply the named exception when its conditions hold. Compare the baseline
+  reader's result with the fallback in §1.2.
+2. For shared syntax use the CommonMark 0.31.2 text. Check its examples with
+  cmark and commonmark.js. If readers disagree, the text decides. Classify
+  punctuation by Unicode P and S over scalar values, and whitespace by Zs,
+  tab, LF, form feed and CR (§2.1 of CommonMark). Use Unicode 18.0.0 and
+  Markanto's own normalisation data for Core operations. In
+  `contract.punctuation`, cmark recognizes emphasis after the supplementary
+  symbol and cmark-gfm leaves the underscores in the text.
+3. For a GFM extension use cmark-gfm 0.29.0.gfm.14 with table, tasklist,
+  strikethrough and autolink enabled. Select double-tilde strikethrough.
+  Footnotes use the separately named cmark-gfm footnote profile with
+  footnotes enabled.
+4. Record each known disagreement with its witness. In the footnote-label
+  example of cmark-gfm's extension suite the fixture expects a reference to
+  a note whose label contains markup. The pinned reader emits no reference.
+  Its reading decides the footnote construct.
 
-This makes Markanto a deliberate delta over a stable Markdown baseline rather
-than a copy of the complete CommonMark grammar.
+Front matter is outside the language: an initial `---` is a thematic break,
+and markanto-js may offer an opt-in split before reading as specified by
+Front matter fences 1.0.
 
-For explicitly retained GitHub Flavored Markdown extensions, Markanto 0.3.2
-uses **GFM 0.29-gfm (2019-04-06)** as a fixed extension baseline. This applies
-only where Markanto explicitly retains a GFM extension, notably pipe tables and
-task-list markers; GFM does not replace the CommonMark 0.31.2 baseline above.
-A later GFM release likewise does not silently change Markanto 0.3.2.
+#### 1.1.1 Rebuild acceptance
 
-Normative GFM reference: <https://github.github.io/gfm/>.
+1. From step 1 on, read canonical output back with the CommonMark and GFM
+  readers. Compare their trees with the shared reading or the stated fallback.
+2. Verify the baseline example lists in §1.2 and require every difference
+  in the frozen corpus to have an explanation.
+3. Show linear work on the implemented rules.
+4. Use the comparison with old Markanto for migration only.
 
-For Core operations whose result depends on Unicode character properties or
-normalisation data, Markanto 0.3.2 fixes **Unicode 15.1.0**. A conforming
-implementation must not let a newer or older runtime Unicode database silently
-change Core recognition, NFC-normalised AST values, or canonical output.
+### 1.2 Exceptions
 
-### 1.2 Principal CommonMark/GFM delta
+Each row names the baseline construct and section, the two readings, the gain
+and what the example shows in a baseline reader. CM denotes CommonMark
+0.31.2. The corpus file `test/fixtures/baseline-exceptions.json` indexes affected example
+numbers by the exception in the first column. Each suite numbers its examples
+independently, starting at one: `commonmark` indexes the CommonMark spec,
+`gfm` the cmark-gfm spec and `extensions` the cmark-gfm extension tests.
+An empty list means the suite has no example changed by that exception.
 
-The following table is normative but not exhaustive; the detailed Markanto
-chapters remain authoritative. Entries marked GFM refer specifically to the
-fixed 0.29-gfm extension baseline. `docs/COMMONMARK_DIVERGENCE.md` is the
-expanded, non-normative companion: it pairs every row below with the
-conformance-harness expectation and must be updated in the same change as this
-table.
+| Exception | Baseline section | Baseline reading | Markanto reading | Gain | Baseline fallback | Example |
+| --- | --- | --- | --- | --- | --- | --- |
+| bare-autolinks | CM §6.5 Autolinks and GFM §6.9 | CM leaves a bare address in prose. | Recognize bare links with the pinned GFM autolink extension. | An address in prose can be followed directly. | CM displays the address as text. | `contract.autolink` |
+| encoding | CM §2.1 Characters | Encoding unspecified | Require UTF-8. Reject ill-formed bytes in both modes. | Locate damaged text when reading the file. | Decoder-dependent text or error. | `contract.utf8` |
+| html | CM §§4.6, 6.6 HTML | Raw block or inline HTML | Keep tag source as visible text. | Markup can be shown to a reader without executing it. | HTML tags may be rendered or filtered. | `contract.html` |
+| metadata | CM §§4.6, 6.6 HTML | Raw tags | Read the reserved `<m>` wrapper as metadata or an explicitly typed resource (§4). | Authors can attach language or media type to content. | Text, link or image between tags when parsed inline. | `contract.metadata` |
+| emphasis-wrappers | CM §6.6 Raw HTML | Raw tags | Read `<i>` and `<b>` as emphasis and strong fallback wrappers (§10.6). | Keep emphasis where delimiter runs cannot spell the tree. | Italic or bold content in an HTML reader that retains the tags. | `contract.fallback` |
+| single-tilde | GFM §6.5 Strikethrough | Default cmark-gfm also strikes a single pair. | Only `~~` marks deletion. Single tildes are text. | Tildes in prose can be read literally. | Default GFM strikes both marked words. | `contract.strike` |
+| superscript | CM §6.9 Text | Carets around text | `^^x^^` is superscript. | Write exponents in plain text. | Visible carets and exponent. | `contract.sup` |
+| subscript | CM §6.9 Text | Commas around text | `,,x,,` is subscript. | Write indices without using a deletion marker. | Visible commas and index. | `contract.sub` |
+| highlight | CM §§6.8–6.9 Soft breaks and text | Equals signs in prose | `==` highlights text and may span a soft break. | Highlight survives a wrapped line. | Words between visible equals signs. | `contract.mark` |
+| insertion | CM §6.9 Text | Plus signs in prose | `++` marks an insertion on one physical line. | Identify newly inserted wording. | Words between visible plus signs. | `contract.insert` |
+| obsolete | CM §6.9 Text | Hyphens in prose | `--` marks obsolete wording on one physical line. | Distinguish superseded wording from a deletion. | Words between visible hyphens. | `contract.obsolete` |
+| lined | CM §§4.1, 4.8 Breaks and paragraphs | Paragraph and thematic breaks | A TYPE line starting with a Unicode letter, with a free title after the TYPE, opens a lined container directly over exactly `___`. No anonymous lined form. | Group related blocks under a readable heading. | Header paragraph and rules around the body. | `contract.lined` |
+| fenced | CM §4.8 Paragraphs | Colon lines in ordinary text | `::: TYPE TITLE` and anonymous `:::` open a container wherever a block may stand. Fenced containers nest. | Group blocks inside lists, quotes and other containers. | Fence text around the Markdown body. | `contract.fenced` |
+| grid | CM §§4.3, 4.8 Headings and paragraphs | Ordinary blocks between colon lines | Only `::: TYPE {layout=grid}` selects Grid geometry. | Declare rows and cells without taking Setext headings from other bodies. | Fence text and ordinary blocks, including underlined headings. | `contract.grid` |
+| container-attributes | CM §4.8 Paragraphs | Braces in text | Opener braces take `#id` and `key=value` as in the Pandoc/Djot subset. TYPE supplies the class. A `.class` field is invalid. | Address and configure a container without encoding metadata in its title. | Visible braces and fields. | `contract.container-id` |
+| heading-id | CM §4.2 ATX headings | Braces in heading text | Use the suffix in `## T {#id}` for a heading ID. | Keep a stable target when a heading changes. | Heading with visible locator. | `contract.heading-id` |
+| block-id | CM §§4–5 Blocks and GFM §4.10 Tables | Ordinary brace text before a block | A `{#id}` line directly before a table, break, quote, list, code block or image block names it. Paragraphs have no ID. | Name a block without changing its marker or appending a table row. | Visible locator followed by the block. | `contract.table-id` |
+| attribution | CM §5.1 Block quotes | Lazy continuation of quoted prose | Read `-- source` directly below a quote as its attribution. | Keep the credit attached to the quotation. | Hyphens and credit in the quoted paragraph. | `contract.attribution` |
+| caption | CM §§6.4, 6.7 Images and breaks | Image, hard break and emphasized text | Attach the caption of §4.5 to its block resource. | Keep the description with the resource it explains. | Image followed by an emphasized caption on the next line. | `contract.caption` |
+| definition-list | CM §4.8 Paragraphs | Colon text followed by a paragraph | Read the term and its indented definition as a definition list (§9.18). | Associate a term with its definition. | Visible term and definition paragraphs. | `contract.definition` |
+| inline-math | CM §6.1 Code spans | Dollar signs around code | Read dollar-wrapped inline code as math (§14.2). | Typeset an inline formula. | Formula in code between dollar signs. | `contract.inline-math` |
+| block-math | CM §4.5 Fenced code | Code with info string `math` | Read the math fence as display math (§14.3). | Typeset a displayed formula. | Code block containing the formula. | `contract.block-math` |
+| cjk-emphasis | CM §6.2 Emphasis | Punctuation can prevent a delimiter from flanking. | Apply comrak 1.2.0’s `cjk_friendly_emphasis` rules by character in every document. | Emphasize text beside CJK punctuation without adding spaces. | Visible delimiter runs at this boundary. | `contract.cjk` |
+| wide-break | CM §6.8 Soft line breaks | A soft break can render as a space. | Between two East Asian wide characters, neither Hangul, a soft break contributes no space. Decide from its neighbours in every document. | Wrap a source line without inserting a word space. | A newline or space between the characters. | `contract.wide-break` |
 
-| Baseline construct | Markanto 0.3.2 |
+A resolved reference stores a direct link or image. A paragraph containing
+only an image can be represented as an image block. HTML comments retain
+their invisible content as `CommentBlock` at block level and as an inline
+comment node inside a paragraph. These mappings preserve the baseline reading.
+
+```markanto-example
+contract.utf8
+⟨FF⟩
+.
+syntax error
+```
+
+```markanto-example
+contract.html
+A <br> line.
+.
+canonical with advisory warning
+```
+
+```markanto-example
+contract.html-block
+<section>
+.
+canonical with advisory warning
+```
+
+```markanto-example
+contract.metadata
+A <m lang=en>word</m>.
+.
+canonical
+```
+
+```markanto-example
+contract.fallback
+<i>ice</i> and <b>snow</b>
+.
+normal mode only, written:
+*ice* and **snow**
+```
+
+```markanto-example
+contract.block-comment
+<!--draft-->
+.
+canonical
+```
+
+```markanto-example
+contract.inline-comment
+A<!-- ` -->B
+.
+canonical
+```
+
+```markanto-example
+contract.strike
+~a~ and ~~b~~
+.
+canonical
+```
+
+```markanto-example
+contract.sup
+x^^2^^ and x^2^
+.
+canonical
+```
+
+```markanto-example
+contract.sub
+H,,2,,O
+.
+canonical
+```
+
+```markanto-example
+contract.mark
+==soft
+edge==
+.
+canonical
+```
+
+```markanto-example
+contract.insert
+++new++
+.
+canonical
+```
+
+```markanto-example
+contract.obsolete
+--old--
+.
+canonical
+```
+
+```markanto-example
+contract.line-local
+a ++one
+two++ and --three
+four--
+.
+normal mode only, written:
+a \++one
+two++ and \--three
+four--
+```
+
+```markanto-example
+contract.lined
+Note Small hours
+___
+
+Dark.
+___
+.
+canonical
+```
+
+```markanto-example
+contract.nonletter
+9note
+___
+.
+normal mode only, written:
+9note
+
+***
+```
+
+```markanto-example
+contract.one-line
+___ Title
+.
+canonical
+```
+
+```markanto-example
+contract.long-rule
+Note
+____
+.
+normal mode only, written:
+Note
+
+***
+```
+
+```markanto-example
+contract.fenced
+::: Note Night sky
+Stars.
+:::
+.
+canonical
+```
+
+```markanto-example
+contract.anonymous
+:::
+Dawn.
+:::
+.
+canonical
+```
+
+```markanto-example
+contract.nested
+> :::: Outer
+> ::: Inner
+> x
+> :::
+> ::::
+.
+canonical
+```
+
+```markanto-example
+contract.grid
+::: Sheet {layout=grid}
+left
+--
+right
+:::
+.
+canonical
+```
+
+```markanto-example
+contract.ordinary-fence
+::: Sheet
+left
+--
+right
+:::
+.
+normal mode only, written:
+::: Sheet
+## left
+
+right
+:::
+```
+
+```markanto-example
+contract.container-id
+::: Note A title {#d}
+x
+:::
+.
+canonical
+```
+
+```markanto-example
+contract.class
+::: Note {.wide}
+x
+:::
+.
+syntax error
+```
+
+```markanto-example
+contract.heading-id
+## T {#h}
+.
+canonical
+```
+
+```markanto-example
+contract.table-id
+{#t}
+| A |
+| --- |
+.
+canonical
+```
+
+````markanto-example
+contract.block-ids
+{#b}
+***
+
+{#q}
+> Q
+
+{#l}
+- L
+
+{#c}
+```
+C
+```
+
+{#i}
+![I](i)
+.
+canonical
+````
+
+```markanto-example
+contract.detached-id
+{#t}
+
+A paragraph.
+.
+canonical
+```
+
+```markanto-example
+contract.paragraph-id
+A paragraph.
+{#t}
+.
+canonical
+```
+
+```markanto-example
+contract.attribution
+> q
+-- source
+.
+canonical
+```
+
+```markanto-example
+contract.caption
+![Sun](sun.svg)\
+*Sunrise*
+.
+canonical
+```
+
+```markanto-example
+contract.definition
+: Dew
+
+  Drops.
+.
+canonical
+```
+
+```markanto-example
+contract.inline-math
+Use $`2x`$ here.
+.
+canonical
+```
+
+````markanto-example
+contract.block-math
+```math
+2x
+```
+.
+canonical
+````
+
+```markanto-example
+contract.cjk
+甲**「光」**乙
+.
+canonical
+```
+
+The first break below joins two Han characters. The last touches Hangul.
+The writer preserves the soft breaks as line endings.
+
+```markanto-example
+contract.wide-break
+春
+風
+한
+글
+.
+canonical
+```
+
+### 1.3 Reading and canonical writing
+
+The semantic AST must hold every CommonMark tree and the named extensions.
+The rules below specify both the structure to preserve and, where several
+surfaces have that structure, the spelling to write. The current semantic
+model cannot represent arbitrary nested quotes, empty headings and quote
+bodies, list tightness or block-valued footnote bodies. Step 1 extends it
+for those cases. An inline image already fits in a paragraph. Step 1 also
+preserves that membership when the image occupies its own source line.
+
+| Rule | Reading and writing | Example |
+| --- | --- | --- |
+| Headings | Read both Setext and ATX headings, including empty headings. Write ATX. | `contract.setext` |
+| Indented code | Read indented code blocks. Write a fence. | `contract.indented` |
+| Quotes | Read nested and empty quotes and CommonMark lazy paragraph continuation (§5.1, Laziness). Write every belonging line with its quote prefix. | `contract.empty-nested` |
+| Lists | Preserve list tightness. A blank line between items can make a loose list. | `contract.loose` |
+| Images | Preserve an image inside its surrounding paragraph, including across physical line breaks. | `contract.image-paragraph` |
+| Reference forms | Resolve full, collapsed and shortcut references against the first matching definition. Definitions are invisible and duplicates are legal. Normal mode gives no warning. Strict mode reports the reference surface as noncanonical. Write a direct link. | `contract.references` |
+| Link destinations | In a bare destination an ASCII space or ASCII control character ends the run. Unicode whitespace outside that set can belong to the destination (CM §6.3). | `contract.destination` |
+| Thematic breaks | Read all CommonMark forms, including `***`, `---` and `___`. Write `***` for every break. | `contract.breaks` |
+| Tables | Follow the pinned GFM reader for the whole table, including a list-like separator and four spaces or a tab before a leading pipe. | `contract.table-separator` |
+| Task list items | Keep the checked state of each GFM task item. | `contract.tasks` |
+| Footnotes | Use the cmark-gfm footnote extension. Preserve block bodies, number in first-reference order and leave unresolved uses literal. | `contract.footnote-body` |
+| Character properties | Determine flanking from the scalar classes of §1.1. Use Markanto-owned Unicode 18.0.0 data for normalisation. | `contract.punctuation` |
+| Source positions | Report the range of every block and the start of every syntax and semantic error in the coordinates of §7.9. | `contract.position` |
+
+```markanto-example
+contract.setext
+North
+=====
+.
+normal mode only, written:
+# North
+```
+
+```markanto-example
+contract.empty-heading
+##
+.
+canonical
+```
+
+````markanto-example
+contract.indented
+    let n = 2
+.
+normal mode only, written:
+```
+let n = 2
+```
+````
+
+```markanto-example
+contract.empty-nested
+> >
+.
+canonical
+```
+
+```markanto-example
+contract.lazy
+> q
+more
+.
+normal mode only, written:
+> q
+> more
+```
+
+```markanto-example
+contract.loose
+- One
+
+- Two
+.
+canonical
+```
+
+```markanto-example
+contract.tight
+- One
+- Two
+.
+canonical
+```
+
+```markanto-example
+contract.image-paragraph
+First
+![dot](dot.svg)
+last.
+.
+canonical
+```
+
+```markanto-example
+contract.singleton
+![Ice](ice.svg)
+.
+canonical
+```
+
+```markanto-example
+contract.references
+[Visit][Port], [Port][] and [Port].
+
+[port]: /first
+[PORT]: /second
+.
+normal mode only, written:
+[Visit](/first), [Port](/first) and [Port](/first).
+```
+
+The space inside the destination is U+00A0.
+
+```markanto-example
+contract.destination
+[room](east wing)
+.
+canonical
+```
+
+```markanto-example
+contract.breaks
+---
+
+___
+
+***
+.
+normal mode only, written:
+***
+
+***
+
+***
+```
+
+```markanto-example
+contract.canonical-break
+***
+.
+canonical
+```
+
+```markanto-example
+contract.table-separator
+a|b
+- | -
+.
+normal mode only, written:
+a|b
+
+- | -
+```
+
+````markanto-example
+contract.table-indented
+| A | B |
 | --- | --- |
-| character encoding | CommonMark specifies no encoding. Markanto requires UTF-8 and rejects ill-formed input in both modes (7.4), so authors learn of encoding errors when a file is read. |
-| tabs | retained as literal / inline content; the CommonMark contextual tab expansion is narrowed — tabs are not permitted in list / container structural indentation |
-| backslash escapes | Ordinary inline content and direct-link destinations and titles recognise backslash escapes. Literal contexts keep the backslash (10.4, 10.5.1). |
-| ATX headings | retained; Markanto canonical rules apply; an empty heading is a syntax error |
-| Setext headings | not recognised — a paragraph line directly followed by a line of only `=`, or of three or more `-`, is a syntax error (2.1), never a heading and never silently a paragraph with a thematic break; the import path (16) converts one to ATX |
-| thematic breaks | retained, but `_` form excluded; `---` canonical; malformed delimiter-looking paragraph text follows the normal-mode literal-delimiter fallback rule |
-| indented code blocks | excluded; fenced code blocks only; a 4-space-indented line is not an indented-code construct. When an ordinary paragraph's first line carries four or more leading spaces, or a tab in its leading whitespace — the surface CommonMark reads as indented code — normal mode keeps the prose and drops the indentation, but emits an **advisory** diagnostic so the discarded surface is not silent (7.4); a list marker behind such indentation is a list error (9.13); strict mode rejects the surface as noncanonical. The import path (16) rewrites real indented code to a fenced block |
-| fenced code blocks | CommonMark permits a backtick in tilde-fence info and Unicode whitespace in a language token. Markanto rejects both so every accepted fence can be written with canonical backticks and one ASCII space between language and meta (2.4). A `MathBlock` cannot store meta. Rejecting meta on `math` prevents silent loss and allows a future version to add math meta without breaking a file. |
-| fence info strings | CommonMark decodes backslash escapes and character references. Markanto keeps the language and meta literal (2.4), so a highlighter reading `title="a.js"` receives the bytes the author wrote. |
-| HTML blocks / raw inline HTML | excluded; tag-like text such as `<br>`, `<div class="x">` or `</div>` stays text and, in ordinary inline text, gets a warning in normal mode within the bounds of 10.4 |
-| HTML comments | retained only as the dedicated `CommentBlock` syntax in 2.4.1; visible text after `-->` on the closing line is a syntax error |
-| block quotes | retained with explicit prefix on every belonging line; lazy continuation excluded — a line without `>` ends the quote, and normal mode reports a non-blank one with a warning within the bounds of 3.7 |
-| CommonMark lists | retained with Markanto list, indentation, and recursion rules; normal mode also reads a nested list marker on the parent's content column or four spaces in (9.4) and more than one space after a marker (9.3), and a block after a blank line belongs to the item from its base (9.8); canonical is two spaces per level and one space after the marker |
-| GFM task-list markers | retained with Markanto canonicalisation |
-| GFM pipe tables | A well-formed block start other than another table ends a table. Up to three ASCII spaces may precede a leading outer pipe. A lone pipe supplies zero cells. Both opening lines require an exposed pipe. A line with no exposed pipe can begin prose immediately after the table. Exact widths expose missing and excess cells (12.3). |
-| GFM list-like table separator | For `a\|b` over `- \| -`, cmark-gfm reads a list and pulldown-cmark reads a table. Markanto keeps the table reading of 0.3.2 (12.3.1). |
-| GFM table indentation | When four or more spaces or a tab indent a leading pipe, Markanto keeps the empty first field of 0.3.2. It supplies an empty header or body cell and prevents separator confirmation. At a block start micromark reads indented code. On body rows pulldown-cmark skips indentation (12.3.2). |
-| GFM strikethrough | retained as `Deletion`; `~~…~~` may preserve a `SoftBreak` in multiline-capable block content, but not a `HardBreak` |
-| inline links/images | retained; label/alt may preserve a `SoftBreak` in multiline-capable block content, while destination/title remain line-local; the other Markanto context restrictions continue to apply |
-| reference-style links/images and link-reference definitions | excluded from recognition; `[text][label]`, `[text][]`, `[text]`, and a `[label]: target` line are ordinary text, never an error and never silently promoted to a link; a paragraph that begins with `[label]:` gets a warning in normal mode that names the direct form (10.5); only direct parenthesised forms are canonical; the CommonMark import path (16) resolves them |
-| emphasis/strong | retained but Markanto delimiter and canonical fallback rules apply |
-| multiline inline constructs | `Em` / `Strong` (including `<i>`/`<b>`), generic `<m>`, direct-link labels/image alts, `Deletion` and `Mark` preserve a paragraph `SoftBreak`. A highlight survives wrapping and reflow, as in comrak, markdown-it and Pandoc. Inline code folds line endings to spaces. A hard break or a single-line owner bounds the run. `Insert`, `Obsolete`, `Sup` and `Sub` stay on one line (10.7). |
-| hard/soft breaks | retained with Markanto's single semantic line-break model and canonical trailing `\` hard break |
-| autolinks | replaced/extended by chapter 13 |
+→| C | D |
+.
+normal mode only, written:
+| A | B |
+| --- | --- |
 
-A CommonMark import operation (chapter 16) is a distinct pipeline stage, not a
-Markanto parser mode. It may accept baseline constructs that ordinary Markanto
-parsing does not recognise — lazy continuation, reference-style links and their
-definitions, Setext headings, indented code, `_` thematic breaks — and rewrite
-them into representable canonical Markanto or report a conversion diagnostic. The
-Markanto parser itself never performs this resolution: a construct that Markanto
-does not recognise is either ordinary text (where that is harmless, such as an
-unresolved `[text][label]`) or a diagnostic, never a silent reinterpretation.
+```
+| C | D |
+```
+````
 
-### 1.3 Evolution and extension invariants
+````markanto-example
+contract.table-four-spaces
+    | A |
+    | - |
+.
+normal mode only, written:
+```
+| A |
+| - |
+```
+````
 
-The following rules protect the long-term meaning of stored Markanto source:
+```markanto-example
+contract.tasks
+- [x] Done
+- [ ] Next
+.
+canonical
+```
 
-- Container `TYPE` is **opaque author vocabulary**. Core assigns no semantics
-  to a spelling merely because it is commonly used, and a future Markanto
-  version must not retroactively reserve an existing valid TYPE spelling to
-  change the meaning of old documents.
-- `data-*` attributes are application/private annotations. They **must not be
-  required to recover Markanto Core meaning**. A document remains Core-
-  interpretable when an implementation does not understand a particular
-  `data-*` annotation.
-- Core validity must not depend on mutable external registries. In particular,
-  `lang` is validated for well-formed BCP 47 syntax; registry knowledge may
-  produce tooling warnings but not Core syntax errors. Language tags are
-  ASCII-lowercased before semantic AST storage and comparison, yielding one
-  registry-independent canonical spelling.
-- Source ranges, diagnostics, parser-recovery records, renderer hints, and
-  similar implementation metadata are non-semantic annotations. They are
-  ignored when comparing semantic ASTs.
+```markanto-example
+contract.autolink
+Mail team@example.org today.
+.
+normal mode only, written:
+Mail <team@example.org> today.
+```
+
+```markanto-example
+contract.footnote-body
+See[^m].
+
+[^m]: First.
+
+    > Next.
+.
+canonical
+```
+
+```markanto-example
+contract.footnote-order
+See[^b] then[^a].
+
+[^a]: One.
+[^b]: Two.
+.
+normal mode only, written:
+See[^b] then[^a].
+
+[^b]: Two.
+[^a]: One.
+```
+
+```markanto-example
+contract.unresolved
+See[^absent].
+.
+canonical
+```
+
+```markanto-example
+contract.label-witness
+Use[^n\+].
+
+[^n\+]: body
+.
+normal mode only, written:
+Use[^n+].
+```
+
+```markanto-example
+contract.punctuation
+Orb🪐_red_
+.
+normal mode only, written:
+Orb🪐*red*
+```
+
+```markanto-example
+contract.unicode
+x⃂_red_
+.
+normal mode only, written:
+x⃂*red*
+```
+
+U+20C2 in the preceding example is a currency symbol in Unicode 18.0.0.
+The next example places U+0085 after the opening star. CommonMark does
+not include that scalar in its whitespace class.
+
+```markanto-example
+contract.whitespace
+⟨61 2A C2 85 62 2A 0A⟩
+.
+canonical
+```
+
+```markanto-example
+contract.nfc
+::: Café
+x
+:::
+.
+normal mode only, written:
+::: Café
+x
+:::
+```
+
+```markanto-example
+contract.position
+A🪐B
+.
+canonical
+```
+
+Container TYPE remains opaque author vocabulary. Applications may use
+`data-*` annotations. Core meaning is independent of those annotations
+and of mutable registries. Language tags use well-formed BCP 47 syntax
+and ASCII lowercase in the tree. Source ranges, diagnostics and recovery
+records are outside semantic equality.
 
 ### 1.4 EBNF metasyntax
 
@@ -271,6 +833,14 @@ the exact diagnostics in each mode and the semantic AST for an accepted input.
 It can state ranges of the blocks of that AST, and it states where the error
 of a rejected input starts (7.9).
 
+A draft supplement may mark its example `pending` for `blocks`, `inline` or
+`writer`, omitting an AST the current model cannot express or a repair its
+reader cannot yet accept. An unexpected pass against the current implementation
+fails the gate, and all markers must be removed before 0.6.0.
+
+These two examples of the outcome notation retain their 0.3.2 readings
+during the rebuild. For the target reading of an indented line, see §1.3.
+
 ```markanto-example
 inline.tag-like.warns
 A <br> break.
@@ -289,6 +859,8 @@ Prose.
 ## 2. Block elements
 
 ### 2.1 Headings
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 ATX syntax only. Setext headings are not permitted. A heading occupies one
 physical source line and contains non-empty inline content without line breaks.
@@ -327,6 +899,8 @@ a thematic break (2.2). The import path (16) converts a Setext heading to an
 ATX heading.
 
 ### 2.2 Thematic break (HR)
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 The canonical form is `---` on its own line. Optionally followed by exactly
 one space and an ID suffix `{#id}`.
@@ -375,6 +949,8 @@ completely.
 
 ### 2.3 Lists
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Unordered lists canonically use `-`. `*` and `+` are accepted in normal
 parser mode and normalised to `-`; in strict mode they are not permitted. After
 any list marker, normal mode accepts more than one space and normalises it to
@@ -396,6 +972,8 @@ small fixed nesting-depth limit.
 Full specification: see section 9.
 
 ### 2.4 Code fence
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Canonically, backtick fences with at least three backticks are used. The
 formatter chooses a fence length longer than any contiguous backtick
@@ -531,6 +1109,8 @@ syntax error
 
 #### 2.4.1 HTML comment
 
+For the 0.6.0 target, see the comment mappings in §1.2. Step 1 revises this section.
+
 `<!-- … -->` is recognised as a standalone fenced literal — content literal,
 no inline parsing, never visible output:
 
@@ -578,6 +1158,8 @@ universally known, cross-platform convention for it — not a neologism
 authors would have to learn.
 
 ### 2.5 Blank lines, semantic separation, and local syntax boundaries
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Blank lines are mandatory in Markanto only where they carry meaning. In
 particular they separate two paragraphs, including paragraphs in a list item.
@@ -667,6 +1249,8 @@ semantic error
 
 ### 2.6 Structural taxonomy
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Markanto distinguishes six categories of block construct:
 
 | Category | Examples | Closer |
@@ -690,6 +1274,8 @@ Markanto provides two normative container forms, **lined** and **fenced**. Their
 they are not grammar terms and confer no independent semantics.
 
 #### 2.7.1 Lined container
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 A typed lined container consists of a header line immediately followed by an
 underscore fence. The first whitespace-free token is `TYPE`; the remainder
@@ -765,6 +1351,8 @@ semantic error
 
 #### 2.7.2 Fenced container
 
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+
 A fenced container places its optional header on the opener:
 
 ```text
@@ -788,6 +1376,8 @@ Content
 ```
 
 #### 2.7.3 Fence grammar and baseline
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 Both container fence characters use runs of **three or more** characters in
 normal input:
@@ -826,6 +1416,8 @@ This follows from the ordinary character escape rule; no special block-wide
 escape is introduced.
 
 #### 2.7.4 TYPE
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 `TYPE` is the first non-empty whitespace-free token of a non-empty container
 header. It is Unicode and case-sensitive. Normalisation applies only to TYPE
@@ -879,6 +1471,8 @@ Résumé
 
 #### 2.7.5 TITLE
 
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+
 `TITLE` is the non-empty literal remainder of a non-empty header after `TYPE`
 and one ASCII space. A title therefore exists only together with a `TYPE`;
 `TITLE` without `TYPE` is not a representable semantic state. There is no title
@@ -890,6 +1484,8 @@ and `TYPE`, and exactly one ASCII space between `TYPE` and `TITLE` when a
 title exists. A lined header has no fence prefix.
 
 #### 2.7.6 Containment
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 Containment depends on `form`, never on `TYPE`:
 
@@ -921,6 +1517,8 @@ resolved. The child must close with its own matching fenced closer before
 the surrounding lined container closes.
 
 #### 2.7.7 Grid composition inside fenced containers
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 A fenced container may use a compact two-dimensional **Grid** composition.
 Grid syntax exists only inside fenced containers; it is not recognised in lined
@@ -1852,6 +2450,8 @@ marker lines themselves.
 
 #### 2.7.8 Semantic model
 
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+
 ```text
 Container {
   form: "lined" | "fenced"
@@ -1894,6 +2494,8 @@ source syntax.
 
 ### 3.1 Purpose
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 This specification defines a Markdown-compatible, fully line-local,
 deterministically parsable syntax for block quotes.
 
@@ -1910,6 +2512,8 @@ The syntax specifically avoids:
 - backtracking to determine quote membership.
 
 ### 3.2 Base form
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 ```text
 > Text of the first quote level.
@@ -1961,6 +2565,8 @@ only the canonical form is valid.
 
 ### 3.4 Start and end of a quote
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 A block quote begins at a line with a valid quote prefix of depth 1.
 
 ```text
@@ -1992,6 +2598,8 @@ empty line **within** the quote does carry the prefix:
 ```
 
 ### 3.5 Empty quote lines
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 A line that has no content after removal of the canonical quote prefix is an
 empty quote line. So is a line whose remainder after the quote prefix holds
@@ -2028,6 +2636,8 @@ The formatter serialises empty prefixes without a trailing space:
 
 ### 3.6 Quote levels
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 The quote level of each line is fully determined by its prefix.
 
 ```text
@@ -2063,6 +2673,8 @@ Invalid:
 When going back, multiple levels may be closed at once.
 
 ### 3.7 No lazy continuation
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Every non-empty source line belonging to a block quote carries its full
 quote prefix.
@@ -2130,6 +2742,8 @@ at the given depth.
 
 ### 3.9 Processing order
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Quote prefixes are processed from the outside in:
 
 ```text
@@ -2143,6 +2757,8 @@ Lists, tables, code fences, and other block elements therefore need no
 special rules for unmarked follow-on lines.
 
 ### 3.10 Other block elements
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 A block quote may contain the ordinary block elements of the language,
 provided every belonging source line carries the full quote prefix.
@@ -2249,6 +2865,8 @@ The quote layer then processes the full quote prefix of each line.
 
 ### 3.13 No standalone nested quote regions
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Multiple quote levels are not modelled by separately opened or closed quote
 containers, but exclusively by the prefix depth of each line.
 
@@ -2262,6 +2880,8 @@ Semantically the levels correspond to nested `<blockquote>` elements.
 Syntactically the membership of each line remains fully local.
 
 ### 3.14 Semantic model
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Parser internals may represent quote structure in any convenient form, including
 a flat sequence of source lines with absolute depth. After line-by-line prefix
@@ -2289,6 +2909,8 @@ syntactic closer.
 The syntax is parsable with a linear line-by-line state machine.
 
 #### 3.15.1 Recognition
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 At document level a quote begins at a valid prefix of depth 1.
 
@@ -2325,6 +2947,8 @@ permitted.
 
 #### 3.15.3 Line handover
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 After removal of the quote prefix, each cleaned line together with its
 absolute depth is handed to an ordinary block parser.
 
@@ -2333,6 +2957,8 @@ parser. Instead every physical source line must first pass through the quote
 layer.
 
 #### 3.15.4 Level validation
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 For each new non-empty quote line:
 
@@ -2346,6 +2972,8 @@ Empty quote lines may state a depth at most equal to the currently open
 depth. They may not open a new deeper level.
 
 ### 3.16 Error cases
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 | No. | Description | Example |
 | --- | --- | --- |
@@ -2365,6 +2993,8 @@ arises only if an already-begun multi-line block element becomes incomplete
 as a result, e.g. a code fence without a prefixed closer.
 
 ### 3.17 Attribution line
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 A `QuoteRegion` may be followed immediately by exactly one attribution line
 — a structured source credit:
@@ -2431,6 +3061,8 @@ becomes ordinary text outside the list (rule 7).
 
 ### 3.18 Canonical formatting
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 - Every belonging source line carries the full quote prefix.
 - Each level is serialised as `> `.
 - There is therefore exactly one ASCII space between levels.
@@ -2489,6 +3121,8 @@ prefixed, the export is deterministic.
 
 ### 3.21 Import from CommonMark/GFM
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 On import, CommonMark/GFM is first converted into an AST with a
 standards-conforming parser.
 
@@ -2506,6 +3140,8 @@ continuation. That normalisation is the job of the explicit CommonMark
 import path.
 
 ### 3.22 Open extension points
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 Not part of this version — no parsed syntax of its own, no AST field, no
 validation:
@@ -2589,6 +3225,8 @@ content between that opener and the exact `</m>` closer may contain
 
 ### 4.3 Images
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 The Markdown image marker remains the resource discriminator:
 
 ```text
@@ -2609,6 +3247,8 @@ Explicit `mKind` plus an image is a type conflict and is invalid:
 ```
 
 ### 4.4 Typed resources
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Video, audio, embed, and download use one Markdown link as their primary
 content:
@@ -2784,6 +3424,8 @@ emits semantic `<em>`/`<strong>`.
 
 ### 5.1 Block suffix `{#identifier}`
 
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+
 Block IDs are assigned as a suffix immediately after the block — with no
 blank line in between. There are no block prefixes.
 
@@ -2856,6 +3498,8 @@ block in a non-addressable contained position is invalid.
 
 ### 5.1.1 Canonical block-ID syntax
 
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+
 The canonical block-ID syntax is:
 
 ```text
@@ -2894,6 +3538,8 @@ separate.
 - Manual IDs: meaningful identifiers (`introduction`, `conclusion`)
 
 ### 5.3 Block ID and shortlink — shortlink removed
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 The shortlink `[/identifier]` is **not supported**.
 Instead of
@@ -2937,6 +3583,8 @@ additional content.
 
 ### 5.4 Shared attribute grammar
 
+For the 0.6.0 target, see §1.2. Step 1 revises this section.
+
 The normative `<m>` attribute grammar, namespace policy, value quoting,
 duplicate handling, and canonical ordering are defined in 4.6–4.7. Block-ID
 syntax does not reuse `<m>` attributes; `{#identifier}` remains its own
@@ -2945,6 +3593,8 @@ compact suffix grammar.
 ## 6. Block IDs — format
 
 ### 6.1 Core semantics
+
+For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
 
 Explicit block IDs are durable document semantics. Their syntax, uniqueness,
 preservation, and attachment to supported block nodes are part of Markanto
@@ -2995,6 +3645,8 @@ must parse to identical line-break semantics.
 
 ### 7.2 Accepted syntax vs. canonical serialisation
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 Normal mode accepts only explicitly documented tolerant forms. Strict mode
 accepts exactly canonical Markanto. Formatting an accepted document produces
 canonical source.
@@ -3010,6 +3662,8 @@ The following laws apply:
 4. **Recognisability:** canonical output is valid strict input.
 
 ### 7.3 Parser phases and logical lines
+
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
 
 Normative order:
 
@@ -3029,6 +3683,8 @@ classification is part of fenced-container recognition and is not permission for
 general parser rewind/backtracking.
 
 #### 7.3.1 Precedence
+
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
 
 Each row of this index names the competing readings in a collision, the
 sections that decide it and examples, without adding a rule of its own.
@@ -3263,6 +3919,8 @@ normal mode only, written:
 
 ### 7.4 File format and whitespace
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 - A Markanto document is encoded in UTF-8. Ill-formed UTF-8, including a
   byte sequence encoding a surrogate, is invalid in both modes
   (`syntax`/`error`).
@@ -3329,6 +3987,8 @@ construct.
 
 ### 7.7 Normative semantic AST contract
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 Markanto's canonicalisation laws refer to a **semantic AST**, not to a
 particular parser's internal representation. The companion TypeScript schema `src/ast.ts` is the machine-readable reference
 shape for that semantic model. The TypeScript structure is intentionally not
@@ -3384,6 +4044,8 @@ visible content for it. This is required so parsing and formatting do not lose
 source comments.
 
 ### 7.8 Diagnostic taxonomy
+
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
 
 Conforming tooling should describe each diagnostic with two independent axes:
 a stable **category** and a **severity**. Exact human-readable wording is
@@ -3466,6 +4128,8 @@ of the grammar. In particular:
   pipe (12.3). Otherwise say that `` \` `` writes a literal backtick.
 
 ### 7.9 Source positions
+
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
 
 A conforming parser reports the range of every block and the start of every
 `syntax` and every `semantic` error, as this section defines them. How its
@@ -3854,6 +4518,8 @@ resource-budget defaults belong to reference tooling or renderer documents.
 
 ### 8.2 Deliberate non-features
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Markanto 0.3.2 deliberately does not provide:
 
 - raw HTML passthrough;
@@ -3893,6 +4559,8 @@ ordinary structured-list and quote grammars. Markanto defines no special
 `List → Quote → List` termination rule and no small fixed nesting-depth limit.
 
 ### 9.2 Base forms
+
+For the 0.6.0 target, see the fenced container rule in §1.2. Step 1 revises this section.
 
 Simple list:
 
@@ -3936,6 +4604,8 @@ list items and quote regions by the independent container-containment rules.
 
 ### 9.3 List markers
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Canonically only `-` followed by exactly one ASCII space.
 
 In normal parser mode, `*` and `+` are additionally accepted and normalised
@@ -3967,6 +4637,8 @@ Still invalid:
 ```
 
 ### 9.3.1 Ordered lists
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Canonically the marker consists of a decimal number, a dot, and exactly one
 ASCII space:
@@ -4008,6 +4680,8 @@ such a deviation, following implicit numbering continues from that actual value.
 `start` and `value` never occur on unordered or definition lists.
 
 ### 9.3.2 Task markers
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Immediately after a valid list marker there may be a task marker:
 
@@ -4056,6 +4730,8 @@ syntax error
 
 ### 9.4 List levels and indentation
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 The canonical indentation is exactly **2 ASCII spaces per level**.
 
 | Indentation | Level |
@@ -4089,6 +4765,8 @@ indentation. Tabs are not permitted as indentation.
 
 ### 9.5 Level changes
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 The list level may rise by at most one level relative to the immediately
 preceding item. When going back, levels may be skipped.
 
@@ -4102,6 +4780,8 @@ preceding item. When going back, levels may be skipped.
 A jump from level 1 directly to level 3 is a syntax error.
 
 ### 9.6 Inline content and continuation lines
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Every list item begins with at least one inline content. An item consisting
 only of a marker is impermissible.
@@ -4135,6 +4815,8 @@ It contains no blank line and no other block elements. This is the preferred
 and fastest parsing form.
 
 ### 9.8 Structured list items
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 A list item becomes structured as soon as at least one indented block
 element follows its introductory inline paragraph. Permitted are:
@@ -4190,6 +4872,8 @@ with the advisory.
 
 ### 9.9 List end and siblings
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Without a blank line, a list marker at the same level begins a new sibling
 item.
 
@@ -4222,6 +4906,8 @@ the definition before or after the list.
 Several blank lines are semantically equivalent to one.
 
 ### 9.10 Lists and quote regions
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Quote regions may occur as block elements in structured list items. Every
 quote line carries its full quote prefix after the child base indentation.
@@ -4262,6 +4948,8 @@ Exhausting an implementation limit is not a syntax error.
 
 ### 9.12 Parser model
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Lists are processed with a linear stack parser.
 
 For each non-empty line, at most the following characteristics are
@@ -4277,6 +4965,8 @@ applicable, a subordinate block parser. Indentation less than the current
 base closes stack entries until the line can be assigned again.
 
 #### 9.12.0 Linearity contract
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 For all list and inline subparsers:
 
@@ -4298,11 +4988,15 @@ processed via the AST-based import path.
 
 #### 9.12.1 Fast path
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 As long as no blank line and no indented block start token occurs, the list
 is parsed as a simple list. This path needs no lookahead and no general
 block recognition.
 
 #### 9.12.2 Structured path
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 After a blank line or a recognised child-block start token, only the current
 list item switches to structured mode. The parser delegates the block to the
@@ -4318,6 +5012,8 @@ a syntax error.
 
 ### 9.13 Error cases
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 | No. | Description |
 | --- | --- |
 | 9.1 | No space after the marker (a digit after an ordered marker's delimiter makes it text, 9.3.1) |
@@ -4329,6 +5025,8 @@ a syntax error.
 | 9.7 | Lined or fenced container within a list item |
 
 ### 9.14 Canonical formatting
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 - unordered lists use `-` exclusively,
 - ordered lists use the actual decimal number followed by `.`,
@@ -4343,6 +5041,8 @@ a syntax error.
 - no upward level jump by more than one level; decreases may skip levels.
 
 ### 9.15 HTML model
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Unordered simple and structured lists are rendered as `<ul>` with `<li>`;
 ordered lists as `<ol>` with `<li>`. A structured `<li>` may contain the
@@ -4363,6 +5063,8 @@ number deviates from the expected sequential number, the renderer sets
 ```
 
 ### 9.16 Import from CommonMark/GFM
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Import is AST-based.
 
@@ -4468,6 +5170,8 @@ emphasis line (4.5). No special collision rule is required.
 
 #### 9.18.5 Error cases
 
+For the 0.6.0 target, see the containment and list rules in §§1.2 and 1.3. Step 1 revises this section.
+
 | No. | Description |
 | --- | --- |
 | 9.18.1 | No space after `:` |
@@ -4541,6 +5245,8 @@ handling.
 
 ### 10.2 Token overview
 
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
+
 | Syntax | Status | Semantic node |
 | --- | --- | --- |
 | `*…*` | canonical when round-trip-safe | `Em` |
@@ -4567,6 +5273,8 @@ in the document but no longer accurate or relevant and renders semantically as
 HTML `<s>`. Parsing and canonical formatting never convert one node into the other.
 
 ### 10.3 Base rule: delimiter recognition
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 A token delimiter (opener or closer) is generally valid per the following
 rules. The decisive distinction is not whitespace vs. non-whitespace, but
@@ -4649,6 +5357,8 @@ mc^2^           → Sup     (no word-character flanking for `^`)
 
 ### 10.4 Lexical scanner
 
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
+
 At each inline position the scanner applies deterministic longest/specific
 recognition for **opening** candidates. Structural constructs are recognised before
 ordinary text. While delimiter nodes are open, closing is stack-aware: if the
@@ -4690,6 +5400,8 @@ entity. `a<b` without a later `>`, and `<irc://…>` or `<MAILTO:…>` with a fo
 chapter 13 does not link, are not reported.
 
 ### 10.5 Structured tokens — delimitation
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 Markdown links and images are recognised atomically before delimiter parsing
 inside their labels. Their label/alt content is then parsed according to the
@@ -4750,6 +5462,8 @@ kind/attribute syntax. Normal autolinks such as `<https://example.org>` and
 of chapter 4. Unknown tag-like text does not enable raw HTML.
 
 #### 10.5.1 Direct link and image domain
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 A direct Markdown link or image is an atomic token whose label / alt may cross
 a `SoftBreak` in multiline-capable block content. The committing `](` and the
@@ -5046,6 +5760,8 @@ Canonical serialisation:
 
 ### 10.6 Nesting and emphasis fallback
 
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
+
 Inline nodes nest only where their individual grammars permit it; crossing
 or overlapping delimiters are invalid. An opener of the same kind directly
 inside an open node of that kind (`*a *b* c*`, `*(*foo)`, `<i>a <i>b</i> c</i>`)
@@ -5084,6 +5800,8 @@ and, for block resources, the optional caption from 4.5; it may not contain
 other MIB wrappers around or beside that primary resource.
 
 ### 10.7 Line breaks
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 In multiline-capable block content, `Em`, `Strong`, `Deletion`, `Mark`,
 kindless `MetadataSpan`, and direct-link label / image-alt content may
@@ -5167,6 +5885,8 @@ inline child of a `Paragraph`, and two break nodes are never adjacent.
 There is no alternate project-wide hard-line-break semantic mode.
 
 ### 10.8 Escaping
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 A backslash followed by escapable ASCII punctuation neutralises the immediate
 following character and produces that literal character:
@@ -5269,6 +5989,8 @@ surface.
 
 ### 10.8.1 HTML entities
 
+For the 0.6.0 target, see §1.1. Step 2 revises this section.
+
 Named, decimal, and hexadecimal HTML entities are recognised in normal text.
 For named references, Markanto 0.3.2's exact normative mapping is committed as
 `data/html-named-character-references-v0.1.0.json`; keys are entity names
@@ -5312,6 +6034,8 @@ structure-before-decoding, a decoded entity never becomes a physical
 `SoftBreak` or `HardBreak`.
 
 ### 10.9 Inline code with variable backtick delimiters
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 Inline code is begun by an opener of one or more immediately consecutive
 backticks and closed by a backtick run of **the same length** before the
@@ -5390,6 +6114,8 @@ Canonical:   ``` `` ```
 ````
 
 ### 10.10 Unclosed tokens
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 For `*`, `_`, `**`, `__`, `~~`, `--`, `++`, and `==`, resolve an unmatched
 opener by its permitted boundary.
@@ -5506,6 +6232,8 @@ delimiter fallback above.
 
 ### 10.11 Underscore, hyphen, caret, and tilde
 
+For the 0.6.0 target, see the exception table in §1.2. Step 2 revises this section.
+
 The em/strong wrappers from 10.6 change no meaning of these delimiter runs.
 They are an additional, attribute-free surface only for the existing
 `Em`/`Strong` nodes and become canonical in particular where a star delimiter
@@ -5573,6 +6301,8 @@ validator-invalid sub node.
 
 ### 10.12 Error cases
 
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
+
 | No. | Description | Example |
 | --- | --- | --- |
 | 10.1 | Unclosed committed non-delimiter token, or an unescaped unmatched paired delimiter in strict mode (10.10) | `` `no end `` / `*no end` (strict) |
@@ -5585,6 +6315,8 @@ validator-invalid sub node.
 | 10.9 | *(removed — an unclosed `++` is literal text in normal mode and an error in strict mode only, see 10.1)* |  |
 
 ### 10.13 Canonical formatting
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 - Prefer `*...*` for `Em` and `**...**` for `Strong` whenever they round-trip
   safely.
@@ -5615,11 +6347,15 @@ escape hatch.
 
 ### 11.1 Purpose
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Footnotes allow notes and source credits that do not interrupt the reading
 flow. The content of a footnote is exclusively inline — no blocks, no lists,
 no containers.
 
 ### 11.2 Syntax
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 **Reference in the text:**
 
@@ -5644,6 +6380,8 @@ Definition: ^\[\^([a-zA-Z0-9_-]+)\]: (.+)$
 
 ### 11.3 Rules
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 - Identifiers consist of letters, digits, `-`, and `_`. No spaces.
 - Identifiers are case-sensitive: `[^Source]` ≠ `[^source]`.
 - Several references to the same identifier are permitted — the definition
@@ -5662,6 +6400,8 @@ Definition: ^\[\^([a-zA-Z0-9_-]+)\]: (.+)$
   containers. The definition always stands at document level.
 
 ### 11.4 Collision freedom
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 Collision freedom relies on scanner priority (10.4): the structured footnote
 reference `[^…]` is recognised before generic `^` delimiter handling. Only
@@ -5686,6 +6426,8 @@ It was created by Michael Kortstiege[^mko].
 ```
 
 ### 11.7 Canonical formatting
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 - Reference directly on the word, no space before it: `sentence.[^1]` not
   `sentence. [^1]`. In normal mode, ASCII whitespace immediately before a
@@ -5723,6 +6465,8 @@ has no footnotes; export as a superscript number with an anchor link.
 
 ### 11.9 Import from CommonMark/GFM
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 GitHub footnotes can be imported directly. Multi-line footnote definitions
 with block elements are normalised to inline — not lossless if block
 elements are present.
@@ -5739,6 +6483,8 @@ have **no rowspan or colspan syntax**. Markanto's `^` / `<` span metaphor
 belongs exclusively to the explicit fenced Grid subgrammar (§2.7.7).
 
 ### 12.2 Syntax
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 GFM 0.29 pipe-table syntax is the lexical baseline, with the stricter Markanto
 row-shape and tokenisation rules below:
@@ -5761,6 +6507,8 @@ row-shape and tokenisation rules below:
 ### 12.3 Rules
 
 #### 12.3.1 Recognition and extent
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Apply these steps on logical lines (7.3). GFM 0.29-gfm §4.10, examples
 201–202 illustrate block interruption and a pipe-free continuation. Markanto
@@ -6411,6 +7159,8 @@ canonical
 
 #### 12.3.2 Row cut and cell reading
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Use the raw logical line, before inline or entity decoding.
 
 1. Discard trailing ASCII spaces and tabs. A leading pipe at the baseline
@@ -6602,6 +7352,8 @@ TableCell {
 
 ### 12.4 Canonical formatting
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Canonical tables use compact GFM-style cells without display-width padding:
 
 ```text
@@ -6645,6 +7397,8 @@ normal mode only, written:
 
 ### 12.5 Collision freedom
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 GFM 0.29-gfm §4.10, example 200 uses a pipe escape within inline content.
 Markanto decides the cut by backslash parity (12.3). cmark-gfm can protect
 a pipe after an even nonzero run. In canonical rows a structural pipe is
@@ -6657,12 +7411,16 @@ and prevents a familiar GFM surface from silently acquiring layout semantics.
 
 ### 12.6 Conversion to CommonMark/GFM
 
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
+
 Structurally lossless for the table shape itself. Markanto is stricter than GFM
 about body-row cell counts, so not every GFM
 table source is directly valid Markanto. Markanto-specific inline semantics in
 cells are converted by their ordinary inline export rules.
 
 ### 12.7 Import from CommonMark/GFM
+
+For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 Import uses the GFM header width (GFM 0.29-gfm §4.10, examples 203–204).
 Supply explicit empty cells at the end of a short body row. For each cell
@@ -6676,6 +7434,8 @@ applies the width invariant of 12.3.
 
 ### 13.1 Purpose
 
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
+
 Autolinks make bare URLs and email addresses in running text clickable — a
 short form for a direct Markdown link without its own link text. AST node:
 `Autolink { kind: 'url' }` or `Autolink { kind: 'email' }`. The
@@ -6684,6 +7444,8 @@ bare (13.2a) — both producing the same `Autolink { kind: 'url' }` node;
 email autolinks remain valid only in the bracketed form.
 
 ### 13.2 Syntax (bracketed)
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 ```text
 <https://example.org>
@@ -6699,6 +7461,8 @@ Formally:
 ```
 
 ### 13.2a Syntax (bare)
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 ```text
 More on this at https://example.org/path.
@@ -6746,6 +7510,8 @@ valid only in the form 13.2 (higher false-positive risk with mere
 handles).
 
 ### 13.3 Rules
+
+For the 0.6.0 target, see §1.3. Step 2 revises this section.
 
 - Autolinks are inline elements — they stand in running text.
 - The URL or email address is treated literally — no inline markup within.
@@ -6881,6 +7647,8 @@ preceding chapters. It does not introduce additional semantics.
 
 ### 15.1 Block recognition priority
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 On each logical content baseline, a parser recognises structurally specific
 blocks before falling back to paragraph text. The relevant order is:
 
@@ -6906,6 +7674,8 @@ test of 12.3.1, step 5. In a fenced body, an exposed Grid separator ends
 the current slot at step 1, together with the closer (2.7.7, step 2).
 
 ### 15.2 Container summary
+
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
 
 ```ebnf
 linedFence = "_", "_", "_", { "_" } ;
@@ -6953,6 +7723,8 @@ contain at least one block; empty containers are invalid.
 
 ### 15.3 Resource summary
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 ```ebnf
 mKind = "video" | "audio" | "embed" | "download" ;
 mOpen = "<m", [ " ", mKind ], { " ", attribute }, ">" ;
@@ -6993,6 +7765,8 @@ of the full key.
 
 ### 15.5 Canonicalisation summary
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 - containers: fences canonicalise to exactly three characters;
 - lined/fenced `form` is preserved as semantic authorial register;
 - `*...*` / `**...**` are preferred over `<i>` / `<b>` whenever safe;
@@ -7031,6 +7805,8 @@ strict mode must succeed and must be byte-stable under the formatter.
 
 ### 16.3 Construct transforms
 
+For the 0.6.0 target, see chapter 1. Step 1 revises this section.
+
 When a Markanto parent cannot hold a converted block at its position, the
 importer keeps the block's source text as a literal paragraph there. It reports
 `unrepresentable` at the block's input position and names the block type and
@@ -7057,6 +7833,8 @@ Any construct with no representable canonical Markanto form produces a
 diagnostic rather than a guessed rewrite.
 
 ### 16.4 Diagnostics
+
+For the 0.6.0 target, see the semantic model in §1.3. Step 1 revises this section.
 
 Import diagnostics are a separate taxonomy from parser/validator diagnostics
 (7.8). Each carries a source location in the *input*, a category and a

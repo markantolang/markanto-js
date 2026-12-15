@@ -12,6 +12,11 @@
       "cases": 149
     },
     {
+      "path": "test/fixtures/contract/cases.json",
+      "group": "contract",
+      "cases": 63
+    },
+    {
       "path": "test/fixtures/footnotes/cases.json",
       "group": "footnotes",
       "cases": 52
@@ -55,7 +60,7 @@
     {
       "path": "test/fixtures/transport/cases.json",
       "group": "transport",
-      "cases": 20
+      "cases": 21
     },
     {
       "path": "test/fixtures/tolerance/cases.json",
@@ -63,5 +68,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 1058
+  "caseCount": 1122
 }

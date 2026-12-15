@@ -91,14 +91,9 @@ For formatter-supported constructs test:
 
 ## Do not invent
 
-- no raw HTML
-- no Setext headings
-- no indented code blocks
-- no reference-style links or link-reference definitions in the parser
-  (`[text][label]` / `[label]: url` stay literal text; resolution belongs to
-  the spec chapter 16 import tooling in `src/commonmark/` — never Core)
+- no raw HTML passthrough
+- no separate import requirement for baseline Markdown forms (draft §1)
 - no semantic parser mode changing the AST of identical source
-- no recursive Markanto-container trees
 - no inferred media kind from extension
 - no automatic block IDs during parsing
 - no resolution of `$id` inside Core

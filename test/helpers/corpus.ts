@@ -103,10 +103,10 @@ function join(record: Fixture | Supplement, example: SpecExample | undefined): F
   }
   assert.ok(example, `${record.id}: supplement without a specification example`);
   if (example.expect.normal.valid || example.expect.strict.valid) {
-    assert.ok(record.semanticAst, `${record.id}: accepting example requires a semanticAst`);
+    assert.ok(record.semanticAst || record.pending, `${record.id}: accepting example requires a semanticAst`);
   } else {
-    assert.ok(record.repair, `${record.id}: rejecting example requires a repair`);
-    checkFragments(record.id, record.repair, example.input);
+    assert.ok(record.repair || record.pending, `${record.id}: rejecting example requires a repair`);
+    if (record.repair) checkFragments(record.id, record.repair, example.input);
     checkErrorStarts(record, example);
   }
   return {
@@ -140,7 +140,10 @@ export function loadCorpus(root = repository, expectedForms?: readonly string[])
       assert.ok(!fixtures.has(record.id), `duplicate case id ${record.id}`);
       const fixture = join(record, unmatched.get(record.id));
       // A supplement's outcomes are known only after the join.
-      if (!('input' in record)) validateRecord(fixture, record.id);
+      if (!('input' in record)) {
+        const { pending: _step, ...complete } = fixture;
+        validateRecord(complete, record.id);
+      }
       checkPositions(fixture);
       fixtures.set(record.id, fixture);
       unmatched.delete(record.id);

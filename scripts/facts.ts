@@ -46,7 +46,6 @@ const commonmarkCases = measured(report, /\*\*total\*\* \| \*\*(\d+)\*\*/, 'coun
 const stated: { path: string; text: string }[] = [
   { path: 'README.md', text: `The reference implementation of **Markanto ${language}**` },
   { path: 'README.md', text: `classify the ${commonmarkCases} vendored CommonMark` },
-  { path: 'docs/COMMONMARK_DIVERGENCE.md', text: `| Construct | Markanto ${language} |` },
   { path: 'docs/DESIGN_PROCESS.md', text: `spec suites (${commonmarkCases} cases)` },
 ];
 

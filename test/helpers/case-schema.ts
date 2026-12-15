@@ -25,6 +25,7 @@ interface CaseFields {
   ranges?: Record<string, Range>;
   repair?: Repair;
   notes?: string;
+  pending?: 'blocks' | 'inline' | 'writer';
 }
 
 export interface Fixture extends CaseFields {

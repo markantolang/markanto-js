@@ -80,7 +80,8 @@ function checkFixture(fixture: Fixture, group: string, recover: typeof parse = p
 }
 
 for (const [group, cases] of families) {
-  for (const fixture of cases) test(`corpus law sweep: ${fixture.id}`, () => checkFixture(fixture, group));
+  // Published pending examples run with strict expected-failure semantics in spec-examples.test.ts.
+  for (const fixture of cases.filter(fixture => !fixture.pending)) test(`corpus law sweep: ${fixture.id}`, () => checkFixture(fixture, group));
 }
 
 test('the sweep catches a record missing a diagnostic required by a specification example', () => {

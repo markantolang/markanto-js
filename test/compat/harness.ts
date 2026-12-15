@@ -5,7 +5,7 @@ import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
 
 import { parse } from '../../src/parser/parse.ts';
-import { catalogueRowsFor, constructsFor, loadCatalogue, loadDeferredCatalogue, type CatalogueRow, type HarnessCode } from './catalogue.ts';
+import { catalogue, catalogueRowsFor, type CatalogueRow, type HarnessCode } from './catalogue.ts';
 
 export type CompatStatus = HarnessCode | 'fail' | 'gap-uncovered' | 'deferred-uncovered';
 
@@ -36,12 +36,10 @@ export function referenceTree(markdown: string): unknown {
   return fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
 }
 
-export function classifyCase(item: ReferenceCase, catalogue = loadCatalogue()): CompatResult {
+export function classifyCase(item: ReferenceCase): CompatResult {
   const referenceRoot = referenceTree(item.markdown) as MdNode;
   const referenceKinds = collectKinds(referenceRoot);
   const rows = catalogueRowsFor(catalogue, item.section, item.markdown, referenceKinds);
-  const routedConstructs = constructsFor(item.section, item.markdown, referenceKinds);
-  const deferred = loadDeferredCatalogue();
   const expected = [...new Set(rows.flatMap((row) => [...row.codes]))];
   const reference = referenceSkeleton(referenceRoot);
   const normal = parse(item.markdown, {});
@@ -72,10 +70,6 @@ export function classifyCase(item: ReferenceCase, catalogue = loadCatalogue()): 
     observed = 'structural';
   }
 
-  if (deferred.sections.has(item.section) || routedConstructs.some((construct) => deferred.constructs.has(construct))) {
-    return result('deferred-uncovered', `deferred construct; observed ${observed}: ${describe(normal.status, markanto, reference)}`);
-  }
-
   if (expected.includes(observed)) {
     return result(observed, describe(normal.status, markanto, reference));
   }
@@ -92,8 +86,7 @@ export function classifyCase(item: ReferenceCase, catalogue = loadCatalogue()): 
 export function runCompatibility(): readonly CompatResult[] {
   const commonmark = loadCases(resolve('test/compat/data/commonmark-0.31.2.json'));
   const gfmCases = loadCases(resolve('test/compat/data/gfm-0.29-extra.json'));
-  const catalogue = loadCatalogue();
-  return [...commonmark, ...gfmCases].map((item) => classifyCase(item, catalogue));
+  return [...commonmark, ...gfmCases].map(classifyCase);
 }
 
 function loadCases(path: string): ReferenceCase[] {

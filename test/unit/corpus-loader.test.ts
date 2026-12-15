@@ -40,6 +40,24 @@ test('the join preserves family order, exact lists, snapshots and notes', t => {
   assert.deepEqual([...corpus.fixtures.values()], [unpublished, expected]);
 });
 
+test('a pending supplement may omit its snapshot or repair and still needs both outcomes and its identity', t => {
+  const { semanticAst: _tree, ...accepting } = supplement;
+  const { repair: _repair, ...invalid } = rejecting;
+  assert.equal(readSample(t, [{ ...accepting, pending: 'inline' }], draft).fixtures.get(id)?.pending, 'inline');
+  assert.equal(readSample(t, [{ ...invalid, pending: 'blocks' }], rejectingDraft).fixtures.get(id)?.pending, 'blocks');
+  const pending = { ...accepting, pending: 'writer' };
+  for (const key of ['id', 'section', 'expect']) {
+    const record = Object.fromEntries(Object.entries(pending).filter(([name]) => name !== key));
+    assert.throws(() => validateRecord(record, 'sample'), { message: new RegExp(key + ' missing', 'u') });
+  }
+  for (const mode of ['normal', 'strict']) {
+    const expect = Object.fromEntries(Object.entries(pending.expect).filter(([name]) => name !== mode));
+    assert.throws(() => validateRecord({ ...pending, expect }, 'sample'), { message: new RegExp(mode + ' missing', 'u') });
+  }
+  assert.throws(() => readSample(t, [{ ...invalid, expect: { normal: {}, strict: {} }, pending: 'blocks' }], rejectingDraft),
+    /requires the start/u);
+});
+
 test('a complete record cannot also have a published example', t => {
   assert.throws(() => readSample(t, [complete], draft), /text.sample: complete record also has a specification example/u);
 });
@@ -202,6 +220,8 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/type': null,
     '#/additionalProperties': { ...complete, unexpected: 1 },
     '#/required': { section, expect: complete.expect },
+    '#/properties/pending/enum': { ...supplement, pending: 'later' },
+    '#/then/properties/pending': { ...complete, pending: 'blocks' },
     '#/properties/id/type': { ...complete, id: 1 },
     '#/properties/id/pattern': { ...complete, id: '.sample' },
     '#/properties/section/type': { ...complete, section: 1 },

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { loadDeferredCatalogue } from './catalogue.ts';
 import { runCompatibility } from './harness.ts';
 
 const results = runCompatibility();
@@ -25,9 +24,6 @@ test('the active gate has no catalogue gaps', () => {
 });
 
 test('nothing is deferred — every vendored case classifies against a catalogue row', () => {
-  const catalogue = loadDeferredCatalogue();
-  assert.equal(catalogue.sections.size, 0);
-  assert.equal(catalogue.constructs.size, 0);
   const deferred = results.filter((result) => result.status === 'deferred-uncovered');
   assert.deepEqual(deferred.map((result) => result.case.example ?? result.case.id), []);
 });

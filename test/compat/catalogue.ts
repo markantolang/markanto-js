@@ -1,54 +1,49 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 export type HarnessCode = 'same' | 'reject' | 'structural' | 'import-only' | 'n/a';
 
 export interface CatalogueRow {
   readonly construct: string;
-  readonly markanto: string;
-  readonly spec: string;
-  readonly harness: string;
-  readonly codes: ReadonlySet<HarnessCode>;
+  readonly codes: readonly HarnessCode[];
 }
 
-export interface DeferredCatalogue {
-  readonly sections: ReadonlySet<string>;
-  readonly constructs: ReadonlySet<string>;
-}
-
-const LEGAL_CODES = new Set<HarnessCode>(['same', 'reject', 'structural', 'import-only', 'n/a']);
-
-export function loadCatalogue(path = resolve('docs/COMMONMARK_DIVERGENCE.md')): readonly CatalogueRow[] {
-  const source = readFileSync(path, 'utf8');
-  const rows: CatalogueRow[] = [];
-  for (const line of source.split('\n')) {
-    if (!line.startsWith('|') || /^\|[-|]+\|$/u.test(line.replaceAll(' ', ''))) continue;
-    const cells = splitTableRow(line);
-    if (cells.length !== 4 || cells[0] === 'Construct') continue;
-    const matches = cells[3]!.match(/import-only|structural|reject|same|n\/a/gu) ?? [];
-    const codes = new Set(matches as HarnessCode[]);
-    if (codes.size === 0) throw new Error(`illegal or missing Harness code for catalogue row: ${cells[0]}`);
-    for (const code of codes) {
-      if (!LEGAL_CODES.has(code)) throw new Error(`illegal Harness code ${code} for catalogue row: ${cells[0]}`);
-    }
-    rows.push({ construct: cells[0]!, markanto: cells[1]!, spec: cells[2]!, harness: cells[3]!, codes });
-  }
-  if (rows.length === 0) throw new Error('no catalogue rows found');
-  return rows;
-}
-
-export function loadDeferredCatalogue(path = resolve('docs/COMMONMARK_DIVERGENCE.md')): DeferredCatalogue {
-  const source = readFileSync(path, 'utf8');
-  const paragraph = source.match(/- \*\*Deferred sections\.\*\*([\s\S]*?)(?:\n\n|$)/u)?.[1];
-  if (paragraph === undefined) throw new Error('catalogue has no Deferred sections rule');
-  // Nothing is deferred any more: every vendored case classifies against a
-  // catalogue row (spec §1.2). The bullet must say so; a future re-gate would
-  // reintroduce a machine-readable list here.
-  if (!/nothing is deferred/iu.test(paragraph)) {
-    throw new Error('Deferred sections bullet no longer states that nothing is deferred');
-  }
-  return { sections: new Set<string>(), constructs: new Set<string>() };
-}
+// Expected classifications of the current reader. Step 1 replaces this harness with the oracle comparison.
+export const catalogue: readonly CatalogueRow[] = [
+  { construct: 'Tabs', codes: ['same', 'structural', 'import-only', 'reject'] },
+  { construct: 'Backslash escapes', codes: ['same', 'structural', 'import-only', 'reject'] },
+  { construct: 'ATX headings', codes: ['same', 'reject'] },
+  { construct: 'Setext headings', codes: ['reject', 'import-only', 'structural', 'same'] },
+  { construct: 'Thematic break `-`/`*`', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Thematic break `_` form', codes: ['import-only', 'reject'] },
+  { construct: 'Thematic break context collisions', codes: ['structural', 'import-only', 'reject'] },
+  { construct: 'Indented code blocks', codes: ['same', 'import-only', 'structural', 'reject'] },
+  { construct: 'Fenced code blocks', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Fence info strings', codes: ['same', 'reject'] },
+  { construct: 'HTML blocks / raw inline HTML', codes: ['reject', 'n/a'] },
+  { construct: 'HTML comments', codes: ['same', 'reject', 'structural'] },
+  { construct: 'Block quotes', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Block quote starting at depth > 1', codes: ['reject'] },
+  { construct: 'Paragraphs and blank separation', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Block/inline precedence', codes: ['structural', 'reject'] },
+  { construct: 'Link reference definitions', codes: ['same', 'import-only', 'structural'] },
+  { construct: 'Lists', codes: ['same', 'structural', 'reject'] },
+  { construct: 'List marker leading spaces', codes: ['same', 'structural', 'reject'] },
+  { construct: 'GFM task-list markers', codes: ['same'] },
+  { construct: 'Inline links/images (direct)', codes: ['same', 'structural'] },
+  { construct: 'Direct link/image — Markanto context restrictions', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Reference-style links/images + `[label]: url` definitions', codes: ['import-only', 'same'] },
+  { construct: 'Emphasis / strong', codes: ['same'] },
+  { construct: 'Same-kind direct nesting (`**a**b**c**`)', codes: ['reject'] },
+  { construct: 'Unclosed paired delimiter', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Inline code, variable backticks', codes: ['same', 'reject'] },
+  { construct: 'Hard/soft breaks', codes: ['same'] },
+  { construct: 'Multiline CommonMark inline constructs', codes: ['same', 'structural', 'reject'] },
+  { construct: 'Autolinks', codes: ['same'] },
+  { construct: 'Entity & numeric character references', codes: ['same'] },
+  { construct: 'Plain textual content', codes: ['same'] },
+  { construct: 'Pipe tables', codes: ['same', 'structural'] },
+  { construct: 'Strikethrough `~~x~~`', codes: ['same', 'structural'] },
+  { construct: 'Autolink extension (bare URLs)', codes: ['same', 'structural'] },
+  { construct: 'Task lists', codes: ['same'] },
+];
 
 export function catalogueRowsFor(
   rows: readonly CatalogueRow[], section: string, markdown: string, referenceKinds: ReadonlySet<string>,
@@ -57,7 +52,7 @@ export function catalogueRowsFor(
   return constructs.flatMap((construct) => rows.filter((row) => row.construct === construct));
 }
 
-export function constructsFor(section: string, markdown: string, referenceKinds: ReadonlySet<string>): readonly string[] {
+function constructsFor(section: string, markdown: string, referenceKinds: ReadonlySet<string>): readonly string[] {
   const outer = outerConstructs(section, markdown, referenceKinds);
   if (outer.length > 0) return outer;
   switch (section) {
@@ -163,23 +158,4 @@ function isIndentedCarrier(markdown: string): boolean {
     if (line.startsWith('    ') || line.startsWith('\t')) return true;
   }
   return false;
-}
-
-function splitTableRow(line: string): string[] {
-  const cells: string[] = [];
-  let cell = '';
-  let escaped = false;
-  for (let index = 1; index < line.length - 1; index += 1) {
-    const character = line[index]!;
-    if (character === '|' && !escaped) {
-      cells.push(cell.trim());
-      cell = '';
-    } else {
-      cell += character;
-    }
-    escaped = character === '\\' && !escaped;
-    if (character !== '\\') escaped = false;
-  }
-  cells.push(cell.trim());
-  return cells;
 }

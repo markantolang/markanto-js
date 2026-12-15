@@ -183,8 +183,6 @@ npx markanto adopt  <file> --stdout   # attach durable identity (see docs/PARSER
   contract
 - [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md) — the load-bearing
   language and API decisions, with rationale
-- [`docs/COMMONMARK_DIVERGENCE.md`](docs/COMMONMARK_DIVERGENCE.md) — every
-  intentional CommonMark / GFM deviation
 - [`docs/MIGRATION.md`](docs/MIGRATION.md) — cutover from the 0.5.3-era builds
 - [`docs/EVOLUTION_V053_TO_010.md`](docs/EVOLUTION_V053_TO_010.md) — every
   v0.5.3 → 0.1.0 language delta and its rationale

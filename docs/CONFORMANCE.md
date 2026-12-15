@@ -50,8 +50,8 @@ accepting tolerance cases require a snapshot. A case that rejects in both
 modes must omit it. The family also owns the source positions of a case, as
 the next section describes.
 
-A published example that rejects in both modes requires a `repair`, and no
-other record takes one. It is one replacement: `from` occurs exactly once in
+Only a published example that rejects in both modes takes a `repair`.
+A repair makes one replacement. Its `from` occurs exactly once in
 line `line` of the input, counted from one, and gives way to `to`. Both are
 text without a lone surrogate, and neither holds a line break. Only where
 the draft gives the input as bytes may either be a byte array, and text
@@ -61,6 +61,13 @@ written. The replacement may rewrite a line and may not remove or empty it.
 The example runner requires normal mode to accept the repaired input and to
 report no error for it. This is evidence that one edit fixes the input, not
 a proof that the input holds one fault (§1.5), and review reads each repair.
+
+During the 0.6.0 rebuild, a supplement may carry `pending` with the value
+`blocks`, `inline` or `writer`. It may omit a snapshot the current model
+cannot express or a repair the current reader cannot accept. All other
+record and join checks still apply. The example runs against the stated
+target, including its exact diagnostic pairs. An unexpected pass fails the
+gate. Remove the marker and supply any omitted fields when the step lands.
 
 ## Source positions
 
@@ -140,14 +147,16 @@ A runner in any language can implement the procedure used by the
 3. For each supplement, take `input` from the example with the same id.
    For each mode, take `valid` and any `canonical` bytes from its outcome,
    and take the exact diagnostic list from the supplement. Keep the
-   supplement's `section`, `rules`, `semanticAst`, `ranges`, `repair` and
-   `notes`. Validate the joined case against the complete-record schema.
+   supplement's `section`, `rules`, `semanticAst`, `ranges`, `repair`, `notes`
+   and `pending`. Validate the joined case against the complete-record
+   schema with the supplement-only marker set aside.
 4. Reject a repeated family record id, a complete record with an example,
-   a supplement without an example, an example without a record, an
-   accepting example without a snapshot, an example that rejects in both
-   modes without a repair, or a complete record with one. Reject a repair
-   whose text holds a lone surrogate and a byte fragment for an input that
-   the draft gives as text. Reject an example that rejects in both modes
+   a supplement without an example, an example without a record, or a
+   complete record with a repair or pending marker. For a published example
+   require the snapshot on acceptance or the repair on rejection, subject
+   to the pending exception above. Reject a repair whose text holds a lone
+   surrogate and a byte fragment for an input that the draft gives as text.
+   Reject an example that rejects in both modes
    when its record does not state, for each mode, the start of the error
    that the outcome requires. Check manifest
    groups, versions and counts. The section audit checks each citation
