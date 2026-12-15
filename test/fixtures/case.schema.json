@@ -8,8 +8,14 @@
     "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
     "section": { "type": "string", "minLength": 1, "pattern": "^[0-9]+(?:\\.[0-9]+)*[a-z]?(?:, [0-9]+(?:\\.[0-9]+)*[a-z]?)*$" },
     "pending": {
-      "description": "Draft supplement only. The named step must change the observed outcome. An accepted example may omit a snapshot the current AST cannot express. A rejecting example may omit a repair the current reader cannot accept. All other fields follow the usual rules.",
-      "enum": ["blocks", "inline", "writer"]
+      "description": "Draft supplement. Each entry names a mode and a check expected to fail. At least one failure must concern the published outcome.",
+      "type": "object",
+      "required": ["step", "fails"],
+      "additionalProperties": false,
+      "properties": {
+        "step": { "enum": ["blocks", "inline", "writer"] },
+        "fails": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }
+      }
     },
     "rules": {
       "type": "array", "minItems": 1,
@@ -61,7 +67,11 @@
     "then": { "not": { "required": ["semanticAst"] } },
     "else": { "not": { "required": ["repair"] } }
   },
-  "else": { "properties": { "expect": { "$ref": "#/$defs/supplement" } } },
+  "else": {
+    "properties": { "expect": { "$ref": "#/$defs/supplement" } },
+    "if": { "properties": { "semanticAst": false, "repair": false } },
+    "then": { "required": ["pending"] }
+  },
   "$defs": {
     "byte": { "type": "integer", "minimum": 0, "maximum": 255 },
     "fragment": {

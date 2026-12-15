@@ -9,12 +9,11 @@
 | `structural` | 30 |
 | `import-only` | 88 |
 | `n/a` | 69 |
-| `deferred-uncovered` | 0 |
 | `gap-uncovered` | 0 |
 | `fail` | 0 |
 | **total** | **672** |
 
-## Deferred, uncovered, and failed cases
+## Uncovered and failed cases
 
 None.
 

@@ -1,122 +1,125 @@
 {
-  "bare-autolinks": {
-    "commonmark": [602, 606, 608, 611, 612],
-    "gfm": [610, 614, 616, 619, 620],
-    "extensions": []
-  },
-  "encoding": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "html": {
-    "commonmark": [21, 31, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 180, 181, 182, 184, 185, 186, 187, 188, 189, 190, 191, 201, 344, 475, 476, 477, 491, 494, 524, 536, 613, 614, 615, 616, 617, 623, 627, 628, 629, 630, 631, 642, 643],
-    "gfm": [118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 149, 150, 151, 153, 154, 155, 156, 157, 158, 159, 160, 170, 317, 327, 354, 484, 485, 486, 500, 503, 532, 544, 632, 633, 634, 635, 636, 642, 646, 647, 648, 649, 650, 652, 662, 663],
-    "extensions": [12, 22]
-  },
-  "metadata": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "emphasis-wrappers": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "single-tilde": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": [17, 18]
-  },
-  "superscript": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "subscript": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "highlight": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "insertion": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "obsolete": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "lined": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "fenced": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "grid": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "container-attributes": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "heading-id": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "block-id": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "attribution": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "caption": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "definition-list": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": [19]
-  },
-  "inline-math": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "block-math": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "cjk-emphasis": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
-  },
-  "wide-break": {
-    "commonmark": [],
-    "gfm": [],
-    "extensions": []
+  "profileChanges": { "commonmark": [602, 606, 608, 611, 612] },
+  "exceptions": {
+    "footnote-label": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": [25]
+    },
+    "encoding": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "html": {
+      "commonmark": [21, 31, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 180, 181, 182, 184, 185, 186, 187, 188, 189, 190, 191, 201, 344, 475, 476, 477, 491, 494, 524, 536, 613, 614, 615, 616, 617, 623, 627, 628, 629, 630, 631, 642, 643],
+      "gfm": [118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 149, 150, 151, 153, 154, 155, 156, 157, 158, 159, 160, 170, 317, 327, 354, 484, 485, 486, 500, 503, 532, 544, 632, 633, 634, 635, 636, 642, 646, 647, 648, 649, 650, 652, 662, 663],
+      "extensions": [12, 22]
+    },
+    "metadata": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "emphasis-wrappers": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "single-tilde": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": [17, 18]
+    },
+    "superscript": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "subscript": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "highlight": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "insertion": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "obsolete": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "lined": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "fenced": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "grid": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "container-attributes": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "heading-id": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "block-id": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "attribution": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "caption": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "definition-list": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": [19]
+    },
+    "inline-math": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "block-math": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "cjk-emphasis": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    },
+    "wide-break": {
+      "commonmark": [],
+      "gfm": [],
+      "extensions": []
+    }
   }
 }

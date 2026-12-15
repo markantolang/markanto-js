@@ -62,12 +62,20 @@ The example runner requires normal mode to accept the repaired input and to
 report no error for it. This is evidence that one edit fixes the input, not
 a proof that the input holds one fault (§1.5), and review reads each repair.
 
-During the 0.6.0 rebuild, a supplement may carry `pending` with the value
-`blocks`, `inline` or `writer`. It may omit a snapshot the current model
-cannot express or a repair the current reader cannot accept. All other
-record and join checks still apply. The example runs against the stated
-target, including its exact diagnostic pairs. An unexpected pass fails the
-gate. Remove the marker and supply any omitted fields when the step lands.
+During the rebuild a supplement may carry a `pending` object with a `step`
+of `blocks`, `inline` or `writer` and a nonempty `fails` list, for example
+`["normal: canonical bytes", "strict: parse status"]`. The list names the
+expected failing checks in each mode. Every other executed check must pass.
+At least one failed check must concern the published outcome, including
+its required diagnostics and round trip. A snapshot, range, exact diagnostic
+list, error position or repair difference alone cannot keep it pending.
+The test name shows the expectation. A change reports the expected and
+observed checks and their mismatches.
+
+A pending supplement may omit an unrepresentable snapshot or a repair
+the reader cannot yet accept. The joined record still forbids a repair
+on acceptance and a snapshot on rejection. Remove the marker and supply
+the omitted field when the published outcome passes.
 
 ## Source positions
 

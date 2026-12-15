@@ -23,19 +23,25 @@ character-reference data on which its answers depend.
 4. **Lined headings identify their container.** The two-line opener keeps
    the title readable with ordinary Markdown tools. Requiring a named TYPE
    leaves a standalone underscore rule available for a thematic break.
+   A lined container cannot contain another lined container, so its closer
+   is unambiguous and dissolving an unclosed one never reparses its children.
 5. **Grid is explicit.** The opener declares the layout before the body is
    read. Ordinary container bodies can therefore hold Setext headings.
 6. **Fences preserve nesting.** A nested fenced container needs a closer
-   distinguishable from its parent's closer. Step 1 covers this boundary.
+   matching rule that preserves ownership. Equal-length fences and anonymous
+   nesting are open for step 1 (§1.2 of the draft).
 7. **A container TITLE requires a TYPE.** TYPE and TITLE, when present, are
    non-empty; TYPE must also satisfy the normalised TYPE grammar.
 8. **Lists preserve CommonMark structure.** Item boundaries and tightness
-   affect how paragraph content is displayed.
+   affect how paragraph content is displayed. An ordered list stores the
+   first marker’s number as `start` when it differs from one.
 9. **Quotes preserve their tree.** Nested and empty quotes have meaning even
    when a level has no paragraph of its own.
 10. **An ID belongs to one block.** Each eligible block has one attachment
     point (§1.2 of the draft). In particular a locator before a table cannot
-    be absorbed as its last row.
+    be absorbed as its last row. IDs inside quotes, list items and Grid
+    cells are listed under “Open for step 1” in §1.2 of the draft. Attribution
+    and caption still use a postfix phase because they name the preceding block.
 11. **Task state is list-kind constrained.** `task` is valid only on ordered
     and unordered list items, never definition-list items. Definition lists
     remain in 0.1.0.
@@ -45,7 +51,7 @@ character-reference data on which its answers depend.
     strict-noncanonical.
 13. **Delimiter precedence follows the baseline.** The emphasis tree must
     survive ordinary CommonMark reading. The single tilde stays available
-    for literal text.
+    for literal text. An unmatched baseline delimiter reads as text in normal mode.
 14. **Table recognition has a deployed reference.** One pinned reader
     decides opening, interruption and cell boundaries throughout a table.
 15. **Resource exhaustion is not invalidity.** Parser, validator, formatter,
@@ -66,14 +72,17 @@ character-reference data on which its answers depend.
     accepts only normalised, canonically representable ASTs and never repairs
     nearly-valid input — scalar-only strings, coalesced non-empty `Text` nodes,
     representable lined headers, block-vs-inline resource placement.
-19. **Footnote binding is document-wide.** The cmark-gfm footnote profile
-    decides which uses bind. An unbound use remains readable in the text.
+19. **Footnote binding is document-wide.** The lossless label rule in §1.2 decides
+    whether the footnote profile or CommonMark reference binding applies. An
+    unbound use remains readable in the text.
 20. **Number notes in reading order.** The first reference determines the
     number even when the definitions occur in a different order.
 21. **Editorial delimiters have distinct line boundaries.** Insertion and
     obsolete spans expire at a physical line ending. This limits unintended
     matches in prose containing flags or increments. Highlight survives
-    reflow. Shared inline constructs take their boundaries from CommonMark.
+    reflow. The `<m>` opening tag and its attributes fit on one physical
+    line so that its content can begin at a known boundary. Shared inline
+    constructs take their boundaries from CommonMark.
 22. **A resource `group` is non-empty.** Attribute syntax may express empty
     strings in general, but an empty `group` value is semantically invalid.
 23. **Autolinks follow their source grammar.** CommonMark decides angle
@@ -102,7 +111,6 @@ the `@markantolang` GitHub org.
 Each of these was reviewed and left unchanged; the spec stays normative until a
 later version explicitly revisits them:
 
-- the unclosed-opener error policy for several inline delimiters;
 - the positional definition-list representation beyond the invariants above;
 - whether `SoftBreak` remains part of semantic identity;
 - any Core document-metadata / front-matter facility.

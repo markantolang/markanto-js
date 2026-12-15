@@ -8,12 +8,21 @@
       "rules": ["1.2/exception-3/html"],
       "expect": {
         "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
-        "strict": {"diagnostics": [{"category": "advisory", "severity": "warning"}]}
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
       },
       "semanticAst": {
         "type": "document",
         "children": [{"type": "paragraph", "children": [{"type": "text", "value": "A <br> line."}]}],
         "footnotes": []
+      },
+      "notes": "The writer must escape the opening angle and strict mode must require the escape.",
+      "pending": {
+        "step": "writer",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
       }
     },
     {
@@ -22,12 +31,57 @@
       "rules": ["1.2/exception-3/html"],
       "expect": {
         "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
-        "strict": {"diagnostics": [{"category": "advisory", "severity": "warning"}]}
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
       },
       "semanticAst": {
         "type": "document",
         "children": [{"type": "paragraph", "children": [{"type": "text", "value": "<section>"}]}],
         "footnotes": []
+      },
+      "notes": "The writer must escape the opening angle and strict mode must require the escape.",
+      "pending": {
+        "step": "writer",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.html-emphasis",
+      "section": "1.2",
+      "rules": ["1.2/exception-3/html"],
+      "expect": {
+        "normal": {
+          "diagnostics": [{"category": "advisory", "severity": "warning"}, {"category": "advisory", "severity": "warning"}]
+        },
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "<div>"},
+              {"type": "softBreak"},
+              {"type": "em", "children": [{"type": "text", "value": "a"}]},
+              {"type": "softBreak"},
+              {"type": "text", "value": "</div>"}
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "The tag lines stay in the paragraph and the middle line carries emphasis. Both opening angles need escapes.",
+      "pending": {
+        "step": "writer",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
       }
     },
     {
@@ -86,15 +140,31 @@
       "section": "1.1",
       "rules": ["1.1/step-2/for-shared-syntax-use"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The comment is invisible and its unmatched backtick is literal comment content. The current AST has no inline comment."
     },
     {
       "id": "contract.strike",
       "section": "1.1, 1.2",
       "rules": ["1.1/step-1/apply-the-named-exception", "1.2/exception-6/single-tilde"],
-      "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The single tildes remain visible.",
       "semanticAst": {
         "type": "document",
@@ -102,7 +172,9 @@
           {
             "type": "paragraph",
             "children": [
-              {"type": "text", "value": "~a~ and "},
+              {"type": "text", "value": "~a~ and ~"},
+              {"type": "em", "children": [{"type": "text", "value": "x"}]},
+              {"type": "text", "value": "~ and "},
               {"type": "deletion", "children": [{"type": "text", "value": "b"}]}
             ]
           }
@@ -114,12 +186,31 @@
       "id": "contract.sup",
       "section": "1.2",
       "rules": ["1.2/exception-7/superscript"],
-      "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "Two carets carry the exponent.",
       "semanticAst": {
         "type": "document",
-        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "x"}, {"type": "sup", "value": "2"}, {"type": "text", "value": " and x^2^"}]}],
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "x"},
+              {"type": "sup", "value": "2"},
+              {"type": "text", "value": " and x^"},
+              {"type": "em", "children": [{"type": "text", "value": "n"}]},
+              {"type": "text", "value": "^"}
+            ]
+          }
+        ],
         "footnotes": []
       }
     },
@@ -128,17 +219,57 @@
       "section": "1.2",
       "rules": ["1.2/exception-8/subscript"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "Two commas carry the index.",
       "semanticAst": {
         "type": "document",
         "children": [
           {
             "type": "paragraph",
-            "children": [{"type": "text", "value": "H"}, {"type": "sub", "value": "2"}, {"type": "text", "value": "O"}]
+            "children": [{"type": "text", "value": "H"}, {"type": "sub", "value": "_a_"}, {"type": "text", "value": "O"}]
           }
         ],
         "footnotes": []
+      }
+    },
+    {
+      "id": "contract.sup-line",
+      "section": "1.2",
+      "rules": ["1.2/exception-7/superscript"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "^^one"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "two^^"},
+              {"type": "em", "children": [{"type": "text", "value": "n"}]},
+              {"type": "text", "value": "^."}
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "The soft break prevents the double carets from forming an atom. The final single caret cannot close an atom around the emphasis.",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
       }
     },
     {
@@ -218,8 +349,8 @@
     },
     {
       "id": "contract.lined",
-      "section": "1.2",
-      "rules": ["1.2/exception-12/lined"],
+      "section": "1.2, 1.3.1",
+      "rules": ["1.2/exception-12/lined", "1.3.1/step-1/close-the-open-lined", "1.3.1/step-2/open-a-lined-container"],
       "expect": {"normal": {}, "strict": {}},
       "semanticAst": {
         "type": "document",
@@ -237,10 +368,21 @@
     },
     {
       "id": "contract.nonletter",
-      "section": "1.2",
-      "rules": ["1.2/exception-12/lined"],
-      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "section": "1.2, 1.3.1",
+      "rules": ["1.2/exception-12/lined", "1.3.1/step-3/read-any-remaining-exact"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The prospective TYPE begins with a digit.",
       "semanticAst": {
         "type": "document",
@@ -253,7 +395,14 @@
       "section": "1.2",
       "rules": ["1.2/exception-12/lined"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "writer",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "There is no typed header above the underline.",
       "semanticAst": {
         "type": "document",
@@ -263,14 +412,21 @@
     },
     {
       "id": "contract.long-rule",
-      "section": "1.2",
-      "rules": ["1.2/exception-12/lined"],
+      "section": "1.2, 1.3.1",
+      "rules": ["1.2/exception-12/lined", "1.3.1/step-5/read-longer-or-spaced"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "A run of four underscores cannot confirm a lined opener.",
       "semanticAst": {
         "type": "document",
-        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Note"}]}, {"type": "horizontalRule"}],
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Note"}]}, {"type": "horizontalRule"}, {"type": "horizontalRule"}],
         "footnotes": []
       }
     },
@@ -317,15 +473,31 @@
       "section": "1.2",
       "rules": ["1.2/exception-13/fenced"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "A quote contains two nested fenced containers. The current tree forbids both parent-child relationships."
     },
     {
       "id": "contract.grid",
       "section": "1.2",
       "rules": ["1.2/exception-14/grid"],
-      "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The opener selects Grid and its layout field is outside the title.",
       "semanticAst": {
         "type": "document",
@@ -359,6 +531,16 @@
             "form": "fenced",
             "containerType": "Sheet",
             "title": null
+          },
+          {
+            "type": "container",
+            "children": [
+              {"type": "heading", "children": [{"type": "text", "value": "left"}], "level": 2},
+              {"type": "paragraph", "children": [{"type": "text", "value": "right"}]}
+            ],
+            "form": "fenced",
+            "containerType": "Sheet",
+            "title": null
           }
         ],
         "footnotes": []
@@ -369,7 +551,15 @@
       "section": "1.2",
       "rules": ["1.2/exception-14/grid"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "Without a layout field the underline makes a Setext heading in the body.",
       "semanticAst": {
         "type": "document",
@@ -392,23 +582,25 @@
       "id": "contract.container-id",
       "section": "1.2",
       "rules": ["1.2/exception-15/container-attributes"],
-      "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
-      "notes": "The brace field supplies the container ID outside its title.",
-      "semanticAst": {
-        "type": "document",
-        "children": [
-          {
-            "type": "container",
-            "children": [{"type": "paragraph", "children": [{"type": "text", "value": "x"}]}],
-            "form": "fenced",
-            "containerType": "Note",
-            "title": "A title",
-            "id": "d"
-          }
-        ],
-        "footnotes": []
-      }
+      "expect": {
+        "normal": {"diagnostics": [{"category": "semantic", "severity": "error", "start": {"line": 5, "column": 1}}]},
+        "strict": {"diagnostics": [{"category": "semantic", "severity": "error", "start": {"line": 5, "column": 1}}]}
+      },
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "normal: start of the semantic error",
+          "strict: parse status",
+          "strict: supplement diagnostics",
+          "strict: required parse diagnostic",
+          "strict: start of the semantic error"
+        ]
+      },
+      "notes": "The opener claims the same ID as the later heading.",
+      "repair": {"line": 5, "from": "{#d}", "to": "{#h}"}
     },
     {
       "id": "contract.class",
@@ -418,7 +610,19 @@
         "normal": {"diagnostics": [{"category": "syntax", "severity": "error", "start": {"line": 1, "column": 1}}]},
         "strict": {"diagnostics": [{"category": "syntax", "severity": "error", "start": {"line": 1, "column": 1}}]}
       },
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "normal: start of the syntax error",
+          "strict: parse status",
+          "strict: supplement diagnostics",
+          "strict: required parse diagnostic",
+          "strict: start of the syntax error"
+        ]
+      },
       "notes": "A class shorthand is outside the brace grammar.",
       "repair": {"line": 1, "from": "{.wide}", "to": "{#wide}"}
     },
@@ -438,7 +642,15 @@
       "section": "1.2",
       "rules": ["1.2/exception-17/block-id"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The locator immediately precedes its table.",
       "semanticAst": {
         "type": "document",
@@ -462,7 +674,15 @@
       "section": "1.2",
       "rules": ["1.2/exception-17/block-id"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "Each preceding locator belongs to the next eligible block.",
       "semanticAst": {
         "type": "document",
@@ -495,7 +715,15 @@
       "section": "1.2",
       "rules": ["1.2/exception-17/block-id"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "A separated locator is paragraph text.",
       "semanticAst": {
         "type": "document",
@@ -511,7 +739,15 @@
       "section": "1.2",
       "rules": ["1.2/exception-17/block-id"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The paragraph has no ID attachment point.",
       "semanticAst": {
         "type": "document",
@@ -521,7 +757,9 @@
             "children": [
               {"type": "text", "value": "A paragraph."},
               {"type": "softBreak"},
-              {"type": "text", "value": "{#t}"}
+              {"type": "text", "value": "{#t}"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "last."}
             ]
           }
         ],
@@ -589,6 +827,58 @@
       }
     },
     {
+      "id": "contract.definition-boundary",
+      "section": "1.2",
+      "rules": ["1.2/exception-20/definition-list"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Term"},
+              {"type": "softBreak"},
+              {"type": "text", "value": ": Definition"}
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "A term marker cannot interrupt a paragraph.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.simple-term",
+      "section": "1.2",
+      "rules": ["1.2/exception-20/definition-list"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "list",
+            "kind": "definition",
+            "items": [
+              {
+                "type": "listItem",
+                "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Dew"}]}]
+              }
+            ]
+          }
+        ],
+        "footnotes": []
+      }
+    },
+    {
       "id": "contract.inline-math",
       "section": "1.2",
       "rules": ["1.2/exception-21/inline-math"],
@@ -616,11 +906,34 @@
       "semanticAst": {"type": "document", "children": [{"type": "mathBlock", "value": "2x"}], "footnotes": []}
     },
     {
+      "id": "contract.cjk-strike",
+      "section": "1.2",
+      "rules": ["1.2/exception-23/cjk-emphasis"],
+      "expect": {"normal": {}, "strict": {}},
+      "notes": "The middle span is deletion. The current model forbids a deletion opener after Han text.",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
       "id": "contract.cjk",
       "section": "1.2",
       "rules": ["1.2/exception-23/cjk-emphasis"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The punctuation inside the span may touch Han text outside it.",
       "semanticAst": {
         "type": "document",
@@ -666,7 +979,14 @@
       "section": "1.3",
       "rules": ["1.3/rule-1/headings"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The underline belongs to a level-one heading.",
       "semanticAst": {
         "type": "document",
@@ -679,7 +999,15 @@
       "section": "1.3",
       "rules": ["1.3/rule-1/headings"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "An empty level-two heading has no inline children."
     },
     {
@@ -687,7 +1015,14 @@
       "section": "1.3",
       "rules": ["1.3/rule-2/indented-code"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      },
       "notes": "Indentation introduces literal code.",
       "semanticAst": {"type": "document", "children": [{"type": "codeBlock", "value": "let n = 2"}], "footnotes": []}
     },
@@ -696,7 +1031,15 @@
       "section": "1.3",
       "rules": ["1.3/rule-3/quotes"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The outer quote contains an empty quote. A flat depth record requires a leaf block."
     },
     {
@@ -704,7 +1047,14 @@
       "section": "1.2, 1.3",
       "rules": ["1.2/exception-18/attribution", "1.3/rule-3/quotes"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      },
       "notes": "The second line continues the quoted paragraph.",
       "semanticAst": {
         "type": "document",
@@ -730,7 +1080,14 @@
       "section": "1.3",
       "rules": ["1.3/rule-4/lists"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "A blank line between these items makes a loose list. Tightness must survive writing."
     },
     {
@@ -760,11 +1117,83 @@
       }
     },
     {
+      "id": "contract.item-empty-line",
+      "section": "1.3",
+      "rules": ["1.3/rule-4/lists"],
+      "expect": {"normal": {}, "strict": {}},
+      "notes": "The first child is a list.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.item-heading",
+      "section": "1.3",
+      "rules": ["1.3/rule-4/lists"],
+      "expect": {"normal": {}, "strict": {}},
+      "notes": "The first child is a heading.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.item-quote",
+      "section": "1.3",
+      "rules": ["1.3/rule-4/lists"],
+      "expect": {"normal": {}, "strict": {}},
+      "notes": "The first child is a quote.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.item-break",
+      "section": "1.3",
+      "rules": ["1.3/rule-4/lists"],
+      "expect": {"normal": {}, "strict": {}},
+      "notes": "A loose item holds a paragraph and a thematic break.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
       "id": "contract.image-paragraph",
       "section": "1.3",
       "rules": ["1.3/rule-5/images"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The image on the middle line stays inside the paragraph.",
       "semanticAst": {
         "type": "document",
@@ -799,7 +1228,14 @@
       "section": "1.3",
       "rules": ["1.3/rule-6/reference-forms"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      },
       "notes": "All three uses bind to the first definition without a warning.",
       "semanticAst": {
         "type": "document",
@@ -824,7 +1260,15 @@
       "section": "1.3",
       "rules": ["1.3/rule-7/link-destinations"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The destination contains U+00A0.",
       "semanticAst": {
         "type": "document",
@@ -839,10 +1283,21 @@
     },
     {
       "id": "contract.breaks",
-      "section": "1.3",
-      "rules": ["1.3/rule-8/thematic-breaks"],
-      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "section": "1.3, 1.3.1",
+      "rules": ["1.3/rule-8/thematic-breaks", "1.3.1/step-3/read-any-remaining-exact"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The middle break has no TYPE line. The first line is a break even at the start of a file.",
       "semanticAst": {
         "type": "document",
@@ -855,7 +1310,14 @@
       "section": "1.3",
       "rules": ["1.3/rule-8/thematic-breaks"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "writer",
+      "pending": {
+        "step": "writer",
+        "fails": [
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The writer currently emits three hyphens.",
       "semanticAst": {"type": "document", "children": [{"type": "horizontalRule"}], "footnotes": []}
     },
@@ -864,7 +1326,13 @@
       "section": "1.1, 1.3",
       "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-9/tables"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      },
       "notes": "The list interrupts before a table can form.",
       "semanticAst": {
         "type": "document",
@@ -889,7 +1357,14 @@
       "section": "1.1, 1.3",
       "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-9/tables"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "An indented code block ends the table.",
       "semanticAst": {
         "type": "document",
@@ -916,7 +1391,14 @@
       "section": "1.1, 1.3",
       "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-9/tables"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      },
       "notes": "Both physical lines belong to the indented code block.",
       "semanticAst": {"type": "document", "children": [{"type": "codeBlock", "value": "| A |\n| - |"}], "footnotes": []}
     },
@@ -950,10 +1432,18 @@
     },
     {
       "id": "contract.autolink",
-      "section": "1.1, 1.2",
-      "rules": ["1.1/step-3/for-a-gfm-extension", "1.2/exception-1/bare-autolinks"],
+      "section": "1.1",
+      "rules": ["1.1/step-3/for-a-gfm-extension"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The GFM autolink extension recognizes a bare email address.",
       "semanticAst": {
         "type": "document",
@@ -975,13 +1465,21 @@
       "section": "1.1, 1.3",
       "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-11/footnotes"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "blocks",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "The footnote definition contains a paragraph and a quote. The current model stores inline children."
     },
     {
       "id": "contract.footnote-order",
-      "section": "1.1, 1.3",
-      "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-11/footnotes"],
+      "section": "1.1, 1.2, 1.3",
+      "rules": ["1.1/step-3/for-a-gfm-extension", "1.2/exception-1/footnote-label", "1.3/rule-11/footnotes"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
       "semanticAst": {
         "type": "document",
@@ -990,7 +1488,7 @@
             "type": "paragraph",
             "children": [
               {"type": "text", "value": "See"},
-              {"type": "footnoteReference", "identifier": "b"},
+              {"type": "footnoteReference", "identifier": "newword"},
               {"type": "text", "value": " then"},
               {"type": "footnoteReference", "identifier": "a"},
               {"type": "text", "value": "."}
@@ -998,7 +1496,7 @@
           }
         ],
         "footnotes": [
-          {"type": "footnoteDefinition", "children": [{"type": "text", "value": "Two."}], "identifier": "b"},
+          {"type": "footnoteDefinition", "children": [{"type": "text", "value": "Two."}], "identifier": "newword"},
           {"type": "footnoteDefinition", "children": [{"type": "text", "value": "One."}], "identifier": "a"}
         ]
       }
@@ -1008,7 +1506,15 @@
       "section": "1.1, 1.3",
       "rules": ["1.1/step-3/for-a-gfm-extension", "1.3/rule-11/footnotes"],
       "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "No definition binds the use.",
       "semanticAst": {
         "type": "document",
@@ -1017,15 +1523,64 @@
       }
     },
     {
-      "id": "contract.label-witness",
-      "section": "1.1, 1.3",
-      "rules": ["1.1/step-4/record-each-known-disagreement", "1.3/rule-11/footnotes"],
+      "id": "contract.label-code",
+      "section": "1.2",
+      "rules": ["1.2/exception-1/footnote-label"],
       "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
-      "pending": "inline",
-      "notes": "Pinned cmark-gfm leaves the use literal when the label contains this backslash escape. The definition is invisible.",
       "semanticAst": {
         "type": "document",
-        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "Use[^n+]."}]}],
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Read"},
+              {
+                "type": "link",
+                "children": [{"type": "text", "value": "^a"}, {"type": "inlineCode", "value": "b"}],
+                "href": "/note"
+              },
+              {"type": "text", "value": "."}
+            ]
+          }
+        ],
+        "footnotes": []
+      },
+      "notes": "The code node ends the leading run of text. The fallback keeps it in the link label.",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      }
+    },
+    {
+      "id": "contract.label-witness",
+      "section": "1.1, 1.2, 1.3",
+      "rules": ["1.1/step-4/record-each-known-disagreement", "1.3/rule-11/footnotes", "1.2/exception-1/footnote-label"],
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      },
+      "notes": "The escape changes the label spelling. The CommonMark definition binds the use to a direct link.",
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Use"},
+              {"type": "link", "children": [{"type": "text", "value": "^n+"}], "href": "body"},
+              {"type": "text", "value": "."}
+            ]
+          }
+        ],
         "footnotes": []
       }
     },
@@ -1049,6 +1604,69 @@
       }
     },
     {
+      "id": "contract.combining-mark",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "ź_red_"}]}],
+        "footnotes": []
+      },
+      "notes": "The scalar before the underscore belongs to neither P nor S. The intraword underscores stay literal.",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.unassigned",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "z͸_red_"}]}],
+        "footnotes": []
+      },
+      "notes": "The scalar before the underscore belongs to neither P nor S. The intraword underscores stay literal.",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.private-use",
+      "section": "1.1, 1.3",
+      "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
+      "expect": {"normal": {}, "strict": {}},
+      "semanticAst": {
+        "type": "document",
+        "children": [{"type": "paragraph", "children": [{"type": "text", "value": "z_red_"}]}],
+        "footnotes": []
+      },
+      "notes": "The scalar before the underscore belongs to neither P nor S. The intraword underscores stay literal.",
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
       "id": "contract.unicode",
       "section": "1.1, 1.3",
       "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
@@ -1068,15 +1686,26 @@
       "id": "contract.whitespace",
       "section": "1.1, 1.3",
       "rules": ["1.1/step-2/for-shared-syntax-use", "1.3/rule-12/character-properties"],
-      "expect": {"normal": {}, "strict": {}},
-      "pending": "inline",
+      "expect": {"normal": {}, "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}},
+      "pending": {
+        "step": "inline",
+        "fails": [
+          "normal: source AST",
+          "normal: canonical bytes",
+          "strict: parse status",
+          "strict: supplement diagnostics"
+        ]
+      },
       "notes": "U+0085 is outside the CommonMark whitespace class.",
       "semanticAst": {
         "type": "document",
         "children": [
           {
             "type": "paragraph",
-            "children": [{"type": "text", "value": "a"}, {"type": "em", "children": [{"type": "text", "value": "\u0085b"}]}]
+            "children": [
+              {"type": "text", "value": "a."},
+              {"type": "em", "children": [{"type": "text", "value": "\u0085b"}]}
+            ]
           }
         ],
         "footnotes": []
@@ -1094,7 +1723,7 @@
             "type": "container",
             "children": [{"type": "paragraph", "children": [{"type": "text", "value": "x"}]}],
             "form": "fenced",
-            "containerType": "Café",
+            "containerType": "N𐗉",
             "title": null
           }
         ],
@@ -1114,6 +1743,167 @@
       "ranges": {
         "": {"start": {"line": 1, "column": 1}, "end": {"line": 2, "column": 1}},
         "/children/0": {"start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 4}}
+      }
+    },
+    {
+      "id": "contract.lined-unclosed",
+      "section": "1.3.1",
+      "rules": ["1.3.1/step-2/open-a-lined-container", "1.3.1/step-4/dissolve-an-open-lined"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {"type": "paragraph", "children": [{"type": "text", "value": "First section text"}]},
+          {"type": "horizontalRule"},
+          {"type": "paragraph", "children": [{"type": "text", "value": "Second section text"}]}
+        ],
+        "footnotes": []
+      },
+      "notes": "The owner ends before a closer. The header, break and child keep their original order and positions.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "strict: supplement diagnostics"
+        ]
+      },
+      "ranges": {
+        "/children/0": {"start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 19}},
+        "/children/1": {"start": {"line": 2, "column": 1}, "end": {"line": 2, "column": 4}},
+        "/children/2": {"start": {"line": 3, "column": 1}, "end": {"line": 3, "column": 20}}
+      }
+    },
+    {
+      "id": "contract.lined-continuation",
+      "section": "1.3.1",
+      "rules": ["1.3.1/step-3/read-any-remaining-exact"],
+      "expect": {
+        "normal": {
+          "diagnostics": [{"category": "advisory", "severity": "warning"}, {"category": "advisory", "severity": "warning"}]
+        },
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "Opening prose."},
+              {"type": "softBreak"},
+              {"type": "text", "value": "Note Title"}
+            ]
+          },
+          {"type": "horizontalRule"},
+          {"type": "paragraph", "children": [{"type": "text", "value": "Body."}]},
+          {"type": "horizontalRule"}
+        ],
+        "footnotes": []
+      },
+      "notes": "A TYPE line under prose cannot interrupt the paragraph or claim the later underscore rule as a closer.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "normal: source AST",
+          "normal: canonical bytes"
+        ]
+      }
+    },
+    {
+      "id": "contract.lined-two-lines",
+      "section": "1.3.1",
+      "rules": ["1.3.1/step-3/read-any-remaining-exact"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {"type": "text", "value": "One line"},
+              {"type": "softBreak"},
+              {"type": "text", "value": "Another line"}
+            ]
+          },
+          {"type": "horizontalRule"}
+        ],
+        "footnotes": []
+      },
+      "notes": "Keep both lines in one paragraph when the break is read.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.lined-after-blank",
+      "section": "1.3.1",
+      "rules": ["1.3.1/step-3/read-any-remaining-exact"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {"type": "paragraph", "children": [{"type": "text", "value": "Earlier."}]},
+          {"type": "horizontalRule"}
+        ],
+        "footnotes": []
+      },
+      "notes": "A blank line detaches the break from the paragraph.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "strict: supplement diagnostics"
+        ]
+      }
+    },
+    {
+      "id": "contract.lined-after-heading",
+      "section": "1.3.1",
+      "rules": ["1.3.1/step-2/open-a-lined-container", "1.3.1/step-3/read-any-remaining-exact"],
+      "expect": {
+        "normal": {"diagnostics": [{"category": "advisory", "severity": "warning"}]},
+        "strict": {"diagnostics": [{"category": "noncanonical", "severity": "error"}]}
+      },
+      "semanticAst": {
+        "type": "document",
+        "children": [
+          {"type": "heading", "children": [{"type": "text", "value": "Header"}], "level": 1},
+          {"type": "paragraph", "children": [{"type": "text", "value": "Note Title"}]},
+          {"type": "horizontalRule"},
+          {"type": "paragraph", "children": [{"type": "text", "value": "Body."}]}
+        ],
+        "footnotes": []
+      },
+      "notes": "The one-line paragraph immediately follows a heading. It began neither after a blank nor at the start of the owner.",
+      "pending": {
+        "step": "blocks",
+        "fails": [
+          "normal: parse status",
+          "normal: supplement diagnostics",
+          "normal: required parse diagnostic",
+          "strict: supplement diagnostics"
+        ]
       }
     }
   ]

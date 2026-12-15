@@ -10,9 +10,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { runCompatibility } from '../test/compat/harness.ts';
 
 const results = runCompatibility();
-const codes = ['same', 'reject', 'structural', 'import-only', 'n/a', 'deferred-uncovered', 'gap-uncovered', 'fail'];
+const codes = ['same', 'reject', 'structural', 'import-only', 'n/a', 'gap-uncovered', 'fail'];
 const counts = new Map(codes.map((code) => [code, results.filter((result) => result.status === code).length]));
-const attention = results.filter((result) => result.status === 'deferred-uncovered' || result.status === 'gap-uncovered' || result.status === 'fail');
+const attention = results.filter((result) => result.status === 'gap-uncovered' || result.status === 'fail');
 
 const lines = [
   '# CommonMark / GFM compatibility report',
@@ -24,7 +24,7 @@ const lines = [
   ...codes.map((code) => `| \`${code}\` | ${counts.get(code)} |`),
   `| **total** | **${results.length}** |`,
   '',
-  '## Deferred, uncovered, and failed cases',
+  '## Uncovered and failed cases',
   '',
 ];
 

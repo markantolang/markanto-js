@@ -15,6 +15,7 @@ const pair = { category: 'advisory', severity: 'warning' };
 const semanticAst = { type: 'document', children: [], footnotes: [] };
 const supplement = { id, section, semanticAst, notes: 'Two advisories in normal mode.',
   expect: { normal: { diagnostics: [pair, pair] }, strict: {} } };
+const marker = { step: 'inline', fails: ['normal: parse status'] };
 const accepted = { valid: true, canonical: '\n' };
 const complete = { id, section, input: '\n', expect: { normal: accepted, strict: accepted } };
 const draft = ['```markanto-example', id, '', '.', 'canonical with advisory warning', '```', ''].join('\n');
@@ -43,9 +44,10 @@ test('the join preserves family order, exact lists, snapshots and notes', t => {
 test('a pending supplement may omit its snapshot or repair and still needs both outcomes and its identity', t => {
   const { semanticAst: _tree, ...accepting } = supplement;
   const { repair: _repair, ...invalid } = rejecting;
-  assert.equal(readSample(t, [{ ...accepting, pending: 'inline' }], draft).fixtures.get(id)?.pending, 'inline');
-  assert.equal(readSample(t, [{ ...invalid, pending: 'blocks' }], rejectingDraft).fixtures.get(id)?.pending, 'blocks');
-  const pending = { ...accepting, pending: 'writer' };
+  assert.deepEqual(readSample(t, [{ ...accepting, pending: marker }], draft).fixtures.get(id)?.pending, marker);
+  assert.deepEqual(readSample(t, [{ ...invalid, pending: marker }], rejectingDraft).fixtures.get(id)?.pending, marker);
+  assert.throws(() => validateRecord({ ...accepting, pending: { fails: marker.fails } }, 'sample'), /step missing/u);
+  const pending = { ...accepting, pending: marker };
   for (const key of ['id', 'section', 'expect']) {
     const record = Object.fromEntries(Object.entries(pending).filter(([name]) => name !== key));
     assert.throws(() => validateRecord(record, 'sample'), { message: new RegExp(key + ' missing', 'u') });
@@ -54,8 +56,13 @@ test('a pending supplement may omit its snapshot or repair and still needs both 
     const expect = Object.fromEntries(Object.entries(pending.expect).filter(([name]) => name !== mode));
     assert.throws(() => validateRecord({ ...pending, expect }, 'sample'), { message: new RegExp(mode + ' missing', 'u') });
   }
-  assert.throws(() => readSample(t, [{ ...invalid, expect: { normal: {}, strict: {} }, pending: 'blocks' }], rejectingDraft),
+  assert.throws(() => readSample(t, [{ ...invalid, expect: { normal: {}, strict: {} }, pending: marker }], rejectingDraft),
     /requires the start/u);
+});
+
+test('the joined outcome forbids a repair on a pending acceptance and a snapshot on a pending rejection', t => {
+  assert.throws(() => readSample(t, [{ ...supplement, pending: marker, repair }], draft), /forbidden schema .*repair/u);
+  assert.throws(() => readSample(t, [{ ...rejecting, pending: marker, semanticAst }], rejectingDraft), /forbidden schema .*semanticAst/u);
 });
 
 test('a complete record cannot also have a published example', t => {
@@ -72,12 +79,12 @@ test('every published example requires a record', t => {
 
 test('an accepting published example requires a semantic snapshot', t => {
   const { semanticAst: _, ...withoutTree } = supplement;
-  assert.throws(() => readSample(t, [withoutTree], draft), /text.sample: accepting example requires a semanticAst/u);
+  assert.throws(() => readSample(t, [withoutTree], draft), /pending missing/u);
 });
 
 test('a rejecting published example requires a repair, and no other record takes one', t => {
   const { repair: _, ...withoutRepair } = rejecting;
-  assert.throws(() => readSample(t, [withoutRepair], rejectingDraft), /text.sample: rejecting example requires a repair/u);
+  assert.throws(() => readSample(t, [withoutRepair], rejectingDraft), /pending missing/u);
   assert.deepEqual(readSample(t, [rejecting], rejectingDraft).fixtures.get(id)?.repair, repair);
   assert.throws(() => readSample(t, [{ ...supplement, repair }], draft), /forbidden schema .*repair/u);
   assert.throws(() => readSample(t, [repaired(repair)], ''), /text.sample: only a specification example takes a repair/u);
@@ -220,8 +227,16 @@ test('every rejecting keyword in the case schema has a record failing at that ke
     '#/type': null,
     '#/additionalProperties': { ...complete, unexpected: 1 },
     '#/required': { section, expect: complete.expect },
-    '#/properties/pending/enum': { ...supplement, pending: 'later' },
-    '#/then/properties/pending': { ...complete, pending: 'blocks' },
+    '#/properties/pending/type': { ...supplement, pending: 'later' },
+    '#/properties/pending/required': { ...supplement, pending: { step: 'blocks' } },
+    '#/properties/pending/additionalProperties': { ...supplement, pending: { ...marker, other: 1 } },
+    '#/properties/pending/properties/step/enum': { ...supplement, pending: { ...marker, step: 'later' } },
+    '#/properties/pending/properties/fails/type': { ...supplement, pending: { ...marker, fails: 'all' } },
+    '#/properties/pending/properties/fails/minItems': { ...supplement, pending: { ...marker, fails: [] } },
+    '#/properties/pending/properties/fails/uniqueItems': { ...supplement, pending: { ...marker, fails: ['a', 'a'] } },
+    '#/properties/pending/properties/fails/items/type': { ...supplement, pending: { ...marker, fails: [1] } },
+    '#/else/then/required': { id, section, expect: supplement.expect },
+    '#/then/properties/pending': { ...complete, pending: marker },
     '#/properties/id/type': { ...complete, id: 1 },
     '#/properties/id/pattern': { ...complete, id: '.sample' },
     '#/properties/section/type': { ...complete, section: 1 },

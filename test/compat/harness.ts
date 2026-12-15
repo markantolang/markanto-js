@@ -7,7 +7,7 @@ import { gfm } from 'micromark-extension-gfm';
 import { parse } from '../../src/parser/parse.ts';
 import { catalogue, catalogueRowsFor, type CatalogueRow, type HarnessCode } from './catalogue.ts';
 
-export type CompatStatus = HarnessCode | 'fail' | 'gap-uncovered' | 'deferred-uncovered';
+export type CompatStatus = HarnessCode | 'fail' | 'gap-uncovered';
 
 export interface ReferenceCase {
   readonly markdown: string;

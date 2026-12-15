@@ -28,8 +28,10 @@ The recommended file extension is `.md`.
 
 Every example in CommonMark 0.31.2 and in cmark-gfm 0.29.0.gfm.14's
 `test/spec.txt` and `test/extensions.txt` is part of conformance, including
-the task-list examples disabled by the upstream driver. Compare the tree
-under the applicable profile. Require the same reading unless an exception
+task-list examples 279 and 280, disabled by the upstream driver. For all
+three suites, compare the pinned reader's trees (`-t xml`) with both the
+GFM and footnote profiles enabled, regardless of the driver flags or
+stored HTML. Require the same reading unless an exception
 in §1.2 accounts for the example. Resolve differences in this order.
 
 1. Apply the named exception when its conditions hold. Compare the baseline
@@ -42,17 +44,18 @@ in §1.2 accounts for the example. Resolve differences in this order.
   `contract.punctuation`, cmark recognizes emphasis after the supplementary
   symbol and cmark-gfm leaves the underscores in the text.
 3. For a GFM extension use cmark-gfm 0.29.0.gfm.14 with table, tasklist,
-  strikethrough and autolink enabled. Select double-tilde strikethrough.
-  Footnotes use the separately named cmark-gfm footnote profile with
-  footnotes enabled.
+  strikethrough and autolink enabled, with the double-tilde option off.
+  This profile recognizes bare links. The writer uses the angle form for
+  e-mail and scheme addresses. The footnote profile adds footnotes to
+  those four extensions.
 4. Record each known disagreement with its witness. In the footnote-label
   example of cmark-gfm's extension suite the fixture expects a reference to
   a note whose label contains markup. The pinned reader emits no reference.
-  Its reading decides the footnote construct.
+  Apply the lossless label rule in §1.2 to both the use and the definition.
 
 Front matter is outside the language: an initial `---` is a thematic break,
 and markanto-js may offer an opt-in split before reading as specified by
-Front matter fences 1.0.
+the Lima specification’s [Front matter fences](https://limaformat.dev/docs/front-matter-fences/).
 
 #### 1.1.1 Rebuild acceptance
 
@@ -67,26 +70,28 @@ Front matter fences 1.0.
 
 Each row names the baseline construct and section, the two readings, the gain
 and what the example shows in a baseline reader. CM denotes CommonMark
-0.31.2. The corpus file `test/fixtures/baseline-exceptions.json` indexes affected example
-numbers by the exception in the first column. Each suite numbers its examples
+0.31.2. The corpus file `test/fixtures/baseline-exceptions.json` lists the
+affected example numbers by exception ID under `exceptions`. Its separate
+`profileChanges.commonmark` list names the CommonMark examples that acquire
+bare autolinks under the GFM profile. Each suite numbers its examples
 independently, starting at one: `commonmark` indexes the CommonMark spec,
 `gfm` the cmark-gfm spec and `extensions` the cmark-gfm extension tests.
-An empty list means the suite has no example changed by that exception.
+An empty list means the suite has no tree changed by that exception.
 
 | Exception | Baseline section | Baseline reading | Markanto reading | Gain | Baseline fallback | Example |
 | --- | --- | --- | --- | --- | --- | --- |
-| bare-autolinks | CM §6.5 Autolinks and GFM §6.9 | CM leaves a bare address in prose. | Recognize bare links with the pinned GFM autolink extension. | An address in prose can be followed directly. | CM displays the address as text. | `contract.autolink` |
+| footnote-label | GFM footnote profile, reference labels | The reader copies an initial run of text nodes and can discard markup or a definition. | Admit a footnote only when the label test below preserves the entire spelling. Otherwise apply CommonMark link and definition rules. | No label text is lost and valid reference definitions still bind. | The pinned reader drops the definition or part of the label. | `contract.label-witness` |
 | encoding | CM §2.1 Characters | Encoding unspecified | Require UTF-8. Reject ill-formed bytes in both modes. | Locate damaged text when reading the file. | Decoder-dependent text or error. | `contract.utf8` |
-| html | CM §§4.6, 6.6 HTML | Raw block or inline HTML | Keep tag source as visible text. | Markup can be shown to a reader without executing it. | HTML tags may be rendered or filtered. | `contract.html` |
+| html | CM §§4.6, 6.6 HTML | Raw block or inline HTML | There are no HTML blocks. Read ordinary Markdown across tag lines and keep each tag as visible text, except for comments and the reserved wrappers. Normal mode warns on an unescaped tag, strict mode rejects it, and the writer escapes its opening `<`. | Authors can show tags and use Markdown between them. | A baseline reader treats the original tags as raw HTML and shows the written escaped tags as text. | `contract.html` |
 | metadata | CM §§4.6, 6.6 HTML | Raw tags | Read the reserved `<m>` wrapper as metadata or an explicitly typed resource (§4). | Authors can attach language or media type to content. | Text, link or image between tags when parsed inline. | `contract.metadata` |
-| emphasis-wrappers | CM §6.6 Raw HTML | Raw tags | Read `<i>` and `<b>` as emphasis and strong fallback wrappers (§10.6). | Keep emphasis where delimiter runs cannot spell the tree. | Italic or bold content in an HTML reader that retains the tags. | `contract.fallback` |
+| emphasis-wrappers | CM §6.6 Raw HTML | Raw tags | Read `<i>` and `<b>` as emphasis and strong fallback wrappers (§10.6). | This writer fallback preserves the author’s emphasis when delimiter runs cannot spell it. | Italic or bold content in an HTML reader that retains the tags. | `contract.fallback` |
 | single-tilde | GFM §6.5 Strikethrough | Default cmark-gfm also strikes a single pair. | Only `~~` marks deletion. Single tildes are text. | Tildes in prose can be read literally. | Default GFM strikes both marked words. | `contract.strike` |
-| superscript | CM §6.9 Text | Carets around text | `^^x^^` is superscript. | Write exponents in plain text. | Visible carets and exponent. | `contract.sup` |
-| subscript | CM §6.9 Text | Commas around text | `,,x,,` is subscript. | Write indices without using a deletion marker. | Visible commas and index. | `contract.sub` |
+| superscript | CM §6.9 Text | Carets around text | `^^x^^` is superscript on one physical line. | Write exponents in plain text. | Visible carets and exponent. | `contract.sup` |
+| subscript | CM §6.9 Text | Commas around text | `,,x,,` is subscript on one physical line. | Write indices without using a deletion marker. | Visible commas and index. | `contract.sub` |
 | highlight | CM §§6.8–6.9 Soft breaks and text | Equals signs in prose | `==` highlights text and may span a soft break. | Highlight survives a wrapped line. | Words between visible equals signs. | `contract.mark` |
 | insertion | CM §6.9 Text | Plus signs in prose | `++` marks an insertion on one physical line. | Identify newly inserted wording. | Words between visible plus signs. | `contract.insert` |
 | obsolete | CM §6.9 Text | Hyphens in prose | `--` marks obsolete wording on one physical line. | Distinguish superseded wording from a deletion. | Words between visible hyphens. | `contract.obsolete` |
-| lined | CM §§4.1, 4.8 Breaks and paragraphs | Paragraph and thematic breaks | A TYPE line starting with a Unicode letter, with a free title after the TYPE, opens a lined container directly over exactly `___`. No anonymous lined form. | Group related blocks under a readable heading. | Header paragraph and rules around the body. | `contract.lined` |
+| lined | CM §§4.1, 4.8 Breaks and paragraphs | Paragraph and thematic breaks | Exactly `___` opens or closes a typed lined container by §1.3.1. The TYPE begins with a Unicode letter and may have a free title. An unclosed opener becomes a break. | Group related blocks under a readable heading. | Header paragraph and rules around the body. | `contract.lined` |
 | fenced | CM §4.8 Paragraphs | Colon lines in ordinary text | `::: TYPE TITLE` and anonymous `:::` open a container wherever a block may stand. Fenced containers nest. | Group blocks inside lists, quotes and other containers. | Fence text around the Markdown body. | `contract.fenced` |
 | grid | CM §§4.3, 4.8 Headings and paragraphs | Ordinary blocks between colon lines | Only `::: TYPE {layout=grid}` selects Grid geometry. | Declare rows and cells without taking Setext headings from other bodies. | Fence text and ordinary blocks, including underlined headings. | `contract.grid` |
 | container-attributes | CM §4.8 Paragraphs | Braces in text | Opener braces take `#id` and `key=value` as in the Pandoc/Djot subset. TYPE supplies the class. A `.class` field is invalid. | Address and configure a container without encoding metadata in its title. | Visible braces and fields. | `contract.container-id` |
@@ -94,11 +99,31 @@ An empty list means the suite has no example changed by that exception.
 | block-id | CM §§4–5 Blocks and GFM §4.10 Tables | Ordinary brace text before a block | A `{#id}` line directly before a table, break, quote, list, code block or image block names it. Paragraphs have no ID. | Name a block without changing its marker or appending a table row. | Visible locator followed by the block. | `contract.table-id` |
 | attribution | CM §5.1 Block quotes | Lazy continuation of quoted prose | Read `-- source` directly below a quote as its attribution. | Keep the credit attached to the quotation. | Hyphens and credit in the quoted paragraph. | `contract.attribution` |
 | caption | CM §§6.4, 6.7 Images and breaks | Image, hard break and emphasized text | Attach the caption of §4.5 to its block resource. | Keep the description with the resource it explains. | Image followed by an emphasized caption on the next line. | `contract.caption` |
-| definition-list | CM §4.8 Paragraphs | Colon text followed by a paragraph | Read the term and its indented definition as a definition list (§9.18). | Associate a term with its definition. | Visible term and definition paragraphs. | `contract.definition` |
+| definition-list | CM §4.8 Paragraphs | Colon text followed by a paragraph | At a paragraph boundary, `: TERM` alone makes a simple definition-list item. An item can also hold an indented definition (§9.18). A term marker cannot interrupt a paragraph. | Associate a term with its definition. | Visible term and definition paragraphs. | `contract.definition` |
 | inline-math | CM §6.1 Code spans | Dollar signs around code | Read dollar-wrapped inline code as math (§14.2). | Typeset an inline formula. | Formula in code between dollar signs. | `contract.inline-math` |
 | block-math | CM §4.5 Fenced code | Code with info string `math` | Read the math fence as display math (§14.3). | Typeset a displayed formula. | Code block containing the formula. | `contract.block-math` |
-| cjk-emphasis | CM §6.2 Emphasis | Punctuation can prevent a delimiter from flanking. | Apply comrak 1.2.0’s `cjk_friendly_emphasis` rules by character in every document. | Emphasize text beside CJK punctuation without adding spaces. | Visible delimiter runs at this boundary. | `contract.cjk` |
-| wide-break | CM §6.8 Soft line breaks | A soft break can render as a space. | Between two East Asian wide characters, neither Hangul, a soft break contributes no space. Decide from its neighbours in every document. | Wrap a source line without inserting a word space. | A newline or space between the characters. | `contract.wide-break` |
+| cjk-emphasis | CM §6.2 Emphasis and GFM §6.5 Strikethrough | Punctuation can prevent a delimiter from flanking. | Apply comrak 1.2.0’s `cjk_friendly_emphasis` flanking rules by character for emphasis, strong emphasis and double-tilde deletion. | Emphasize text beside CJK punctuation without adding spaces. | Visible delimiter runs at this boundary. | `contract.cjk` |
+| wide-break | CM §6.8 Soft line breaks | A soft break can render as a space. | Keep the soft break in the tree. When rendering between two East Asian wide characters, neither Hangul, it contributes no space. Decide from its neighbours in every document. | Wrap a source line without inserting a word space. | A newline or space between the characters. | `contract.wide-break` |
+
+**Open for step 1.** The block-ID line against a Setext underline, list
+marker or indented code, IDs inside quotes, list items and Grid cells, the
+places a lined container can stand, closer matching for nested fences of
+equal length or anonymous inside anonymous, `{wide}` in an opener, an
+unclosed `:::` and a lone `<b>` (CommonMark 494) remain open. The writer
+in step 3 settles the canonical spelling of a bare `www.` link.
+
+When ordinary link matching has declined a candidate footnote use,
+examine the pinned profile’s inline tokens between the brackets at the
+closing bracket, before resolving pending emphasis delimiters. The first
+token must be text beginning with a caret. All tokens must be text, and
+concatenating their values after removing that first caret must give the
+**exact, nonempty source label** between the
+caret and the closing bracket, before case folding or whitespace
+normalisation. Splitting ordinary text into several tokens is harmless.
+An escape or character reference that changes the spelling fails this
+test, as does a code, HTML or other non-text token. Apply the same test to
+the bracketed label of a candidate definition. For either failed candidate
+use the CommonMark reading with footnotes disabled.
 
 A resolved reference stores a direct link or image. A paragraph containing
 only an image can be represented as an image block. HTML comments retain
@@ -116,14 +141,28 @@ syntax error
 contract.html
 A <br> line.
 .
-canonical with advisory warning
+normal mode only with advisory warning, written:
+A \<br> line.
 ```
 
 ```markanto-example
 contract.html-block
 <section>
 .
-canonical with advisory warning
+normal mode only with advisory warning, written:
+\<section>
+```
+
+```markanto-example
+contract.html-emphasis
+<div>
+*a*
+</div>
+.
+normal mode only with advisory warning, written:
+\<div>
+*a*
+\</div>
 ```
 
 ```markanto-example
@@ -157,23 +196,35 @@ canonical
 
 ```markanto-example
 contract.strike
-~a~ and ~~b~~
+~a~ and ~_x_~ and ~~b~~
 .
-canonical
+normal mode only, written:
+~a~ and ~*x*~ and ~~b~~
 ```
 
 ```markanto-example
 contract.sup
-x^^2^^ and x^2^
+x^^2^^ and x^_n_^
+.
+normal mode only, written:
+x^^2^^ and x^*n*^
+```
+
+```markanto-example
+contract.sub
+H,,_a_,,O
 .
 canonical
 ```
 
 ```markanto-example
-contract.sub
-H,,2,,O
+contract.sup-line
+^^one
+two^^_n_^.
 .
-canonical
+normal mode only, written:
+^^one
+two^^*n*^.
 ```
 
 ```markanto-example
@@ -226,7 +277,7 @@ contract.nonletter
 9note
 ___
 .
-normal mode only, written:
+normal mode only with advisory warning, written:
 9note
 
 ***
@@ -243,9 +294,13 @@ canonical
 contract.long-rule
 Note
 ____
+
+_ _ _
 .
 normal mode only, written:
 Note
+
+***
 
 ***
 ```
@@ -286,8 +341,25 @@ left
 --
 right
 :::
+
+::: Sheet
+left
+--
+right
+:::
 .
-canonical
+normal mode only, written:
+::: Sheet {layout=grid}
+left
+--
+right
+:::
+
+::: Sheet
+## left
+
+right
+:::
 ```
 
 ```markanto-example
@@ -311,8 +383,10 @@ contract.container-id
 ::: Note A title {#d}
 x
 :::
+
+# T {#d}
 .
-canonical
+semantic error
 ```
 
 ```markanto-example
@@ -375,6 +449,7 @@ canonical
 contract.paragraph-id
 A paragraph.
 {#t}
+last.
 .
 canonical
 ```
@@ -405,6 +480,21 @@ canonical
 ```
 
 ```markanto-example
+contract.definition-boundary
+Term
+: Definition
+.
+canonical
+```
+
+```markanto-example
+contract.simple-term
+: Dew
+.
+canonical
+```
+
+```markanto-example
 contract.inline-math
 Use $`2x`$ here.
 .
@@ -421,14 +511,23 @@ canonical
 ````
 
 ```markanto-example
+contract.cjk-strike
+甲~~「光」~~乙
+.
+canonical
+```
+
+```markanto-example
 contract.cjk
 甲**「光」**乙
 .
 canonical
 ```
 
-The first break below joins two Han characters. The last touches Hangul.
-The writer preserves the soft breaks as line endings.
+When soft breaks render as spaces, the first two lines below must render
+as 春風. The next two breaks touch Hangul and take the ordinary soft-break
+treatment. This example checks the nodes and written line endings; step 3
+needs a rendered-text check to observe the spacing.
 
 ```markanto-example
 contract.wide-break
@@ -446,7 +545,9 @@ The semantic AST must hold every CommonMark tree and the named extensions.
 The rules below specify both the structure to preserve and, where several
 surfaces have that structure, the spelling to write. The current semantic
 model cannot represent arbitrary nested quotes, empty headings and quote
-bodies, list tightness or block-valued footnote bodies. Step 1 extends it
+bodies, list tightness or block-valued footnote bodies. It requires a first
+paragraph in each list item and excludes headings and thematic breaks as
+item children. Step 1 extends it
 for those cases. An inline image already fits in a paragraph. Step 1 also
 preserves that membership when the image occupies its own source line.
 
@@ -455,14 +556,14 @@ preserves that membership when the image occupies its own source line.
 | Headings | Read both Setext and ATX headings, including empty headings. Write ATX. | `contract.setext` |
 | Indented code | Read indented code blocks. Write a fence. | `contract.indented` |
 | Quotes | Read nested and empty quotes and CommonMark lazy paragraph continuation (§5.1, Laziness). Write every belonging line with its quote prefix. | `contract.empty-nested` |
-| Lists | Preserve list tightness. A blank line between items can make a loose list. | `contract.loose` |
+| Lists | Preserve tightness and block ownership, including items starting with a list, heading or quote and items containing a thematic break. | `contract.loose` |
 | Images | Preserve an image inside its surrounding paragraph, including across physical line breaks. | `contract.image-paragraph` |
 | Reference forms | Resolve full, collapsed and shortcut references against the first matching definition. Definitions are invisible and duplicates are legal. Normal mode gives no warning. Strict mode reports the reference surface as noncanonical. Write a direct link. | `contract.references` |
 | Link destinations | In a bare destination an ASCII space or ASCII control character ends the run. Unicode whitespace outside that set can belong to the destination (CM §6.3). | `contract.destination` |
-| Thematic breaks | Read all CommonMark forms, including `***`, `---` and `___`. Write `***` for every break. | `contract.breaks` |
+| Thematic breaks | Read CommonMark breaks, subject to §1.3.1 for exactly `___`. Normal mode warns on a break spelled `___`. Write `***` for every break. Strict mode accepts only that spelling. | `contract.breaks` |
 | Tables | Follow the pinned GFM reader for the whole table, including a list-like separator and four spaces or a tab before a leading pipe. | `contract.table-separator` |
 | Task list items | Keep the checked state of each GFM task item. | `contract.tasks` |
-| Footnotes | Use the cmark-gfm footnote extension. Preserve block bodies, number in first-reference order and leave unresolved uses literal. | `contract.footnote-body` |
+| Footnotes | Use the cmark-gfm footnote extension subject to the label test in §1.2. Preserve block bodies, number in first-reference order and leave unresolved uses literal. | `contract.footnote-body` |
 | Character properties | Determine flanking from the scalar classes of §1.1. Use Markanto-owned Unicode 18.0.0 data for normalisation. | `contract.punctuation` |
 | Source positions | Report the range of every block and the start of every syntax and semantic error in the coordinates of §7.9. | `contract.position` |
 
@@ -527,6 +628,37 @@ canonical
 ```
 
 ```markanto-example
+contract.item-empty-line
+-
+  - a
+.
+canonical
+```
+
+```markanto-example
+contract.item-heading
+- # Noon
+.
+canonical
+```
+
+```markanto-example
+contract.item-quote
+- > Salt
+.
+canonical
+```
+
+```markanto-example
+contract.item-break
+- Alpha
+
+  ***
+.
+canonical
+```
+
+```markanto-example
 contract.image-paragraph
 First
 ![dot](dot.svg)
@@ -570,7 +702,7 @@ ___
 
 ***
 .
-normal mode only, written:
+normal mode only with advisory warning, written:
 ***
 
 ***
@@ -652,15 +784,15 @@ canonical
 
 ```markanto-example
 contract.footnote-order
-See[^b] then[^a].
+See[^newword] then[^a].
 
 [^a]: One.
-[^b]: Two.
+[^newword]: Two.
 .
 normal mode only, written:
-See[^b] then[^a].
+See[^newword] then[^a].
 
-[^b]: Two.
+[^newword]: Two.
 [^a]: One.
 ```
 
@@ -672,13 +804,23 @@ canonical
 ```
 
 ```markanto-example
+contract.label-code
+Read[^a`b`].
+
+[^a`b`]: /note
+.
+normal mode only, written:
+Read[^a`b`](/note).
+```
+
+```markanto-example
 contract.label-witness
 Use[^n\+].
 
 [^n\+]: body
 .
 normal mode only, written:
-Use[^n+].
+Use[^n+](body).
 ```
 
 ```markanto-example
@@ -687,6 +829,30 @@ Orb🪐_red_
 .
 normal mode only, written:
 Orb🪐*red*
+```
+
+The next three examples put a combining mark (U+0301), an unassigned
+scalar (U+0378) and a private-use scalar (U+E000) before the underscore.
+
+```markanto-example
+contract.combining-mark
+ź_red_
+.
+canonical
+```
+
+```markanto-example
+contract.unassigned
+z͸_red_
+.
+canonical
+```
+
+```markanto-example
+contract.private-use
+z_red_
+.
+canonical
 ```
 
 ```markanto-example
@@ -698,24 +864,29 @@ x⃂*red*
 ```
 
 U+20C2 in the preceding example is a currency symbol in Unicode 18.0.0.
-The next example places U+0085 after the opening star. CommonMark does
+The next example places U+0085 after the opening underscore. CommonMark does
 not include that scalar in its whitespace class.
 
 ```markanto-example
 contract.whitespace
-⟨61 2A C2 85 62 2A 0A⟩
+⟨61 2E 5F C2 85 62 5F 0A⟩
 .
-canonical
+normal mode only, written:
+⟨61 2E 2A C2 85 62 2A 0A⟩
 ```
+
+U+105D2 and U+0307 compose to U+105C9 in NFC, a composition absent from
+Unicode 15.1. A spelling can distinguish data versions that differ here,
+but cannot identify who supplied equivalent normalisation data.
 
 ```markanto-example
 contract.nfc
-::: Café
+::: N𐗉
 x
 :::
 .
 normal mode only, written:
-::: Café
+::: N𐗉
 x
 :::
 ```
@@ -729,9 +900,111 @@ canonical
 
 Container TYPE remains opaque author vocabulary. Applications may use
 `data-*` annotations. Core meaning is independent of those annotations
-and of mutable registries. Language tags use well-formed BCP 47 syntax
-and ASCII lowercase in the tree. Source ranges, diagnostics and recovery
+and of mutable registries. The `lang` attribute in §4.6 uses well-formed
+BCP 47 syntax and ASCII lowercase in the tree. A code fence’s info string
+follows CommonMark §4.5. Source ranges, diagnostics and recovery
 records are outside semantic equality.
+
+#### 1.3.1 Lined containers and underscore breaks
+
+Visit logical lines of each owner in order. A TYPE line is ordinary
+paragraph content until its underline is read. It never interrupts prose.
+
+1. Close the open lined container of this owner on an exact `___` line.
+  This closer takes precedence over a header in the container’s last paragraph.
+2. Open a lined container on an exact `___` line directly below an open
+  paragraph of exactly one line that began after a blank line or at the
+  start of its owner. Its first word must be a valid lined TYPE. Take that
+  paragraph as the header and the rest of the line after TYPE as its title.
+3. Read any remaining exact `___` line as a thematic break, with an
+  advisory warning in normal mode. Preserve a multiline paragraph whole.
+4. Dissolve an open lined container once at the end of its owner. Restore
+  the header paragraph and turn the opener into a thematic break with an
+  advisory warning in normal mode. Move its children into the owner in
+  order, preserving their reading and source positions.
+5. Read longer or spaced CommonMark underscore rules, including `____`
+  and `_ _ _`, as ordinary thematic breaks without an advisory warning.
+
+Recognition takes one pass with no lookahead. Dissolving an unclosed
+container costs one splice in which each child moves once. A lined
+container holds no lined container, so its children need no second parse.
+
+```markanto-example
+contract.lined-unclosed
+First section text
+___
+Second section text
+.
+normal mode only with advisory warning, written:
+First section text
+
+***
+
+Second section text
+```
+
+```markanto-example
+contract.lined-continuation
+Opening prose.
+Note Title
+___
+
+Body.
+
+___
+.
+normal mode only with advisory warning, written:
+Opening prose.
+Note Title
+
+***
+
+Body.
+
+***
+```
+
+```markanto-example
+contract.lined-two-lines
+One line
+Another line
+___
+.
+normal mode only with advisory warning, written:
+One line
+Another line
+
+***
+```
+
+```markanto-example
+contract.lined-after-blank
+Earlier.
+
+___
+.
+normal mode only with advisory warning, written:
+Earlier.
+
+***
+```
+
+```markanto-example
+contract.lined-after-heading
+# Header
+Note Title
+___
+Body.
+.
+normal mode only with advisory warning, written:
+# Header
+
+Note Title
+
+***
+
+Body.
+```
 
 ### 1.4 EBNF metasyntax
 
@@ -833,13 +1106,13 @@ the exact diagnostics in each mode and the semantic AST for an accepted input.
 It can state ranges of the blocks of that AST, and it states where the error
 of a rejected input starts (7.9).
 
-A draft supplement may mark its example `pending` for `blocks`, `inline` or
-`writer`, omitting an AST the current model cannot express or a repair its
-reader cannot yet accept. An unexpected pass against the current implementation
-fails the gate, and all markers must be removed before 0.6.0.
+A draft `pending` record names the step and the exact mode/check pairs
+expected to fail, and may omit an AST the current model cannot express or
+a repair the reader cannot yet accept. A changed set of failures or a
+passing published outcome fails the gate; remove all markers before 0.6.0.
 
 These two examples of the outcome notation retain their 0.3.2 readings
-during the rebuild. For the target reading of an indented line, see §1.3.
+during the rebuild. For visible tags see §1.2; for indented lines see §1.3.
 
 ```markanto-example
 inline.tag-like.warns
@@ -900,7 +1173,7 @@ ATX heading.
 
 ### 2.2 Thematic break (HR)
 
-For the 0.6.0 target, see §1.3. Step 1 revises this section.
+For the 0.6.0 target, see §1.3.1. Step 1 revises this section.
 
 The canonical form is `---` on its own line. Optionally followed by exactly
 one space and an ID suffix `{#id}`.
@@ -1275,7 +1548,7 @@ they are not grammar terms and confer no independent semantics.
 
 #### 2.7.1 Lined container
 
-For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+For the 0.6.0 target, see §1.3.1. Step 1 revises this section.
 
 A typed lined container consists of a header line immediately followed by an
 underscore fence. The first whitespace-free token is `TYPE`; the remainder
@@ -1377,7 +1650,7 @@ Content
 
 #### 2.7.3 Fence grammar and baseline
 
-For the 0.6.0 target, see the exception table in §1.2. Step 1 revises this section.
+For the 0.6.0 target, see §1.3.1. Step 1 revises this section.
 
 Both container fence characters use runs of **three or more** characters in
 normal input:
@@ -5086,6 +5359,8 @@ required for maximum CommonMark compatibility.
 
 ### 9.18 Definition lists
 
+For the 0.6.0 target, see the definition-list rule in §1.2. Step 1 revises this section.
+
 Definition lists are a third variant of the list mechanism defined in this
 chapter — not a node type of its own, but a `List` with `kind: 'definition'`.
 All rules defined in 9.4–9.12 (indentation, level changes, continuation
@@ -6401,7 +6676,7 @@ For the 0.6.0 target, see §1.3. Step 1 revises this section.
 
 ### 11.4 Collision freedom
 
-For the 0.6.0 target, see §1.3. Step 2 revises this section.
+For the 0.6.0 target, see the footnote label rule in §1.2. Step 2 revises this section.
 
 Collision freedom relies on scanner priority (10.4): the structured footnote
 reference `[^…]` is recognised before generic `^` delimiter handling. Only
@@ -7462,7 +7737,7 @@ Formally:
 
 ### 13.2a Syntax (bare)
 
-For the 0.6.0 target, see §1.3. Step 2 revises this section.
+For the 0.6.0 target, see the GFM profile in §1.1. Step 2 revises this section.
 
 ```text
 More on this at https://example.org/path.
@@ -7544,6 +7819,8 @@ Markdown link.
 
 ### 13.5 Canonical formatting
 
+For the 0.6.0 target, see §1.1 and the open writer question in §1.2. Step 3 revises this section.
+
 - Autolinks always with `<` and `>` — no bare URLs without delimiters. This
   also applies: the bare form (13.2a) is pure **parser
   tolerance** on reading, never canonical output.
@@ -7558,6 +7835,8 @@ Markdown link.
 Direct export — CommonMark and GFM support the same `<URL>` syntax.
 
 ### 13.7 Import from CommonMark/GFM
+
+For the 0.6.0 target, see §1.1 and the open writer question in §1.2. Step 3 revises the canonical spelling.
 
 Direct import. Bare URLs (the GFM autolink extension) are already recognised
 natively by the regular parser (13.2a) — no import-specific

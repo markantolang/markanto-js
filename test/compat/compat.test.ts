@@ -22,8 +22,3 @@ test('the active gate has no catalogue gaps', () => {
   const gaps = results.filter((result) => result.status === 'gap-uncovered');
   assert.deepEqual(gaps.map((result) => ({ id: result.case.example ?? result.case.id, observation: result.observation })), []);
 });
-
-test('nothing is deferred — every vendored case classifies against a catalogue row', () => {
-  const deferred = results.filter((result) => result.status === 'deferred-uncovered');
-  assert.deepEqual(deferred.map((result) => result.case.example ?? result.case.id), []);
-});

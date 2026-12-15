@@ -102,10 +102,7 @@ function join(record: Fixture | Supplement, example: SpecExample | undefined): F
     return record;
   }
   assert.ok(example, `${record.id}: supplement without a specification example`);
-  if (example.expect.normal.valid || example.expect.strict.valid) {
-    assert.ok(record.semanticAst || record.pending, `${record.id}: accepting example requires a semanticAst`);
-  } else {
-    assert.ok(record.repair || record.pending, `${record.id}: rejecting example requires a repair`);
+  if (!example.expect.normal.valid && !example.expect.strict.valid) {
     if (record.repair) checkFragments(record.id, record.repair, example.input);
     checkErrorStarts(record, example);
   }

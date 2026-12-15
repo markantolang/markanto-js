@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { format, parse, walkBlockScopes, type Table } from '../../src/index.ts';
-import baselineExceptions from '../fixtures/baseline-exceptions.json' with { type: 'json' };
+import baseline from '../fixtures/baseline-exceptions.json' with { type: 'json' };
 import { blockTree, blocks as blocksOf, type Place } from '../helpers/block-ranges.ts';
 import { readCaseSchema } from '../helpers/case-schema.ts';
 import { loadCorpus, type Fixture } from '../helpers/corpus.ts';
@@ -42,7 +42,7 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 76, productions: 29, rows: 120 });
+  assert.deepEqual(counts, { steps: 81, productions: 29, rows: 120 });
 });
 
 test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {
@@ -79,9 +79,10 @@ test('each exception has one baseline inventory and a published example of its o
     assert.ok(fixtures.get(example.value)?.rules?.includes(rule), `${example.value}: missing citation of ${rule}`);
     return name.value;
   });
-  assert.deepEqual(Object.keys(baselineExceptions).sort(), ids.sort());
-  for (const [id, suites] of Object.entries(baselineExceptions)) {
-    assert.deepEqual(Object.keys(suites).sort(), ['commonmark', 'extensions', 'gfm'], id);
+  assert.deepEqual(Object.keys(baseline.exceptions).sort(), ids.sort());
+  for (const [id, suites] of Object.entries({ ...baseline.exceptions, profileChanges: baseline.profileChanges })) {
+    const suiteNames = id === 'profileChanges' ? ['commonmark'] : ['commonmark', 'extensions', 'gfm'];
+    assert.deepEqual(Object.keys(suites).sort(), suiteNames, id);
     for (const numbers of Object.values(suites)) {
       assert.ok(numbers.every(n => Number.isSafeInteger(n) && n > 0), id);
       assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b), id);
@@ -146,7 +147,9 @@ test('the line scanner finds exactly the top-level example blocks, at their phys
 
 for (const example of examples) {
   const section = sectionOf(example);
-  test(`specification §${section}: ${example.id}`, () => {
+  const pending = fixtures.get(example.id)?.pending;
+  const expected = pending ? ` (pending ${pending.step}: ${pending.fails.join(', ')})` : '';
+  test(`specification §${section}: ${example.id}${expected}`, () => {
     assert.deepEqual(runExample(example, section), []);
   });
 }
@@ -349,8 +352,47 @@ const right = fence(id, sourceLine, '.', 'canonical');
 
 test('a pending example that now passes must lose its marker even when its snapshot was omitted', () => {
   const [example] = extractExamples(heading + right + '\n');
-  const failures = compareExample(example!, { pending: 'inline' }, '1.5');
-  assert.deepEqual(failures, [`${id} (section 1.5, lines 3-8): pending inline example passes; remove the marker`]);
+  const failures = compareExample(example!, { pending: { step: 'inline', fails: ['normal: parse status'] } }, '1.5');
+  assert.deepEqual(failures, [`${id} (section 1.5, lines 3-8): published outcome passes; remove the pending inline marker`]);
+});
+
+test('diagnostics, a snapshot or ranges cannot keep a passing published outcome pending', () => {
+  const example = extractExamples(heading + right + '\n')[0]!;
+  const record = fixtures.get(id)!;
+  const expect: Fixture['expect'] = { ...record.expect, normal: { ...record.expect.normal,
+    diagnostics: [{ category: 'advisory', severity: 'warning' }] } };
+  const start = { line: 1, column: 1 };
+  const fails = ['normal: supplement diagnostics', 'normal: source AST', 'normal: block ranges', 'strict: source AST', 'strict: block ranges'];
+  const failures = compareExample(example, { expect, semanticAst: { type: 'document', children: [], footnotes: [] },
+    ranges: { '': { start, end: start } }, pending: { step: 'inline', fails } }, '1.5');
+  assert.match(failures[0]!, /published outcome passes/u);
+  for (const check of fails) assert.ok(failures.some(message => message.includes(check)), check);
+});
+
+test('an error position or a repair difference cannot keep a published rejection pending', () => {
+  const example = examples.find(item => item.id === 'grid.marker.indented-divider')!;
+  const fixture = fixtures.get(example.id)!;
+  const diagnostic = { category: 'syntax', severity: 'error', start: { line: 1, column: 2 } } as const;
+  const fails = ['normal: start of the syntax error', 'normal: repaired parse status', 'normal: errors on repaired input'];
+  const failures = compareExample(example, { ...fixture,
+    expect: { ...fixture.expect, normal: { valid: false, diagnostics: [diagnostic] } },
+    repair: { line: 2, from: 'item', to: 'another item' }, pending: { step: 'blocks', fails } }, '1.5');
+  assert.match(failures[0]!, /published outcome passes/u);
+  for (const check of fails) assert.ok(failures.some(message => message.includes(check)), check);
+});
+
+test('pending expectations require the exact set of failed checks in both modes', () => {
+  const example = extractExamples(heading + wrong + '\n')[0]!;
+  const fails = ['normal: parse status', 'normal: required parse diagnostic', 'strict: parse status', 'strict: required parse diagnostic'];
+  const check = (expected: string[]) => compareExample(example, { pending: { step: 'inline', fails: expected } }, '1.5');
+  assert.deepEqual(check([...fails].reverse()), []);
+  for (const changed of [fails.slice(1), [...fails, 'strict: canonical bytes'], ['normal: source AST']]) {
+    const failures = check(changed);
+    assert.match(failures[0]!, /pending inline checks changed/u);
+    assert.ok(failures[0]!.includes(JSON.stringify(changed)));
+    assert.ok(failures[0]!.includes(JSON.stringify(fails)));
+    assert.match(failures[1]!, /normal: parse status/u);
+  }
 });
 
 test('a wrong outcome fails at its physical source lines', () => {
