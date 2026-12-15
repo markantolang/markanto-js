@@ -65,8 +65,14 @@ test('accepts Deletion and Obsolete as distinct inline semantics', () => {
   ])])));
 });
 
-test('rejects a Deletion/Obsolete/Insert/Mark flanked by a word-character Text', () => {
-  for (const type of ['deletion', 'obsolete', 'insert', 'mark']) {
+test('accepts a Deletion surrounded by word characters', () => {
+  assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([
+    text('甲'), { type: 'deletion', children: [text('「光」')] }, text('乙'),
+  ])])));
+});
+
+test('rejects an Obsolete/Insert/Mark flanked by a word-character Text', () => {
+  for (const type of ['obsolete', 'insert', 'mark']) {
     rejects(doc([paragraph([text('x'), { type, children: [text('a')] }])]),
       /opener after a word character has no canonical surface/);
     rejects(doc([paragraph([{ type, children: [text('a')] }, text('x')])]),
@@ -86,12 +92,12 @@ test('the flanking word class is L*/Nd/_ and codepoint-safe (matches characterCl
   // No (½) and Nl (Ⅷ) are not word characters — representable, must be accepted.
   for (const lead of ['½', 'Ⅷ']) {
     assert.doesNotThrow(() => validateSemanticAstSnapshot(doc([paragraph([
-      text(lead), { type: 'deletion', children: [text('a')] },
+      text(lead), { type: 'insert', children: [text('a')] },
     ])])));
   }
   // A non-BMP letter (U+10400) is a word character; a UTF-16 slice(-1) would
   // miss it.
-  rejects(doc([paragraph([text('\u{10400}'), { type: 'deletion', children: [text('a')] }])]),
+  rejects(doc([paragraph([text('\u{10400}'), { type: 'insert', children: [text('a')] }])]),
     /opener after a word character has no canonical surface/);
 });
 

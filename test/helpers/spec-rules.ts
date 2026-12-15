@@ -16,6 +16,7 @@ const classification: Readonly<Record<string, Policy>> = {
   '1.1/list': includeAll,
   '1.1.1/list': 'Rebuild acceptance uses external readers, the frozen corpus, work measurements and migration comparisons.',
   '1.2/table Exception': includeAll,
+  '1.2/list': includeAll,
   '1.3/table Rule': includeAll,
   '1.3.1/list': includeAll,
   '1.4/ebnf': 'Example of EBNF notation.',

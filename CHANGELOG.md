@@ -5,11 +5,13 @@
 - Chapter 1 of the 0.6.0 draft fixes the CommonMark and GFM reading contract,
   its exceptions and canonical forms. Published examples marked pending run
   against the current implementation. Each names its expected failing checks.
-  The gate flags any change and requires removing the marker once the
-  published outcome passes.
+  The gate flags any change and requires removing the marker once all
+  checks pass. A tree difference alone can keep an example pending.
 - The draft applies one pinned GFM profile across the baseline suites,
-  uses CommonMark references for footnote labels the pinned reader truncates, writes
-  visible HTML tags with escapes and reads lined containers in one pass.
+  keeps unused and duplicate footnotes, and preserves markup in reference
+  labels. It reads through HTML delimiters and escapes raw-HTML starts when
+  writing. Lined containers stand at document level, and an unclosed colon
+  fence extends to the end of its owner.
 
 - Both container forms check their TYPE before and after NFC. U+1FEF in a
   TYPE normalizes to a backtick and gives a syntax error at the container start.

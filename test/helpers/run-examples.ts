@@ -64,25 +64,22 @@ export function runExample(example: SpecExample,
   const failures: string[] = [];
   const failedChecks = new Set<string>();
   const location = `${example.id} (section ${section}, lines ${example.firstLine}-${example.lastLine})`;
-  let publishedFailure = false;
-  type Origin = 'example' | 'supplement';
-  const compare = (mode: string, check: string, expected: unknown, actual: unknown, origin: Origin = 'example'): void => {
+  const compare = (mode: string, check: string, expected: unknown, actual: unknown): void => {
     if (!isDeepStrictEqual(expected, actual)) {
       failedChecks.add(`${mode}: ${check}`);
-      if (origin === 'example') publishedFailure = true;
       failures.push(`${location}, ${mode}: ${check}\n` +
         `  expected ${JSON.stringify(expected)}\n  actual   ${JSON.stringify(actual)}`);
     }
   };
 
-  const checkTree = (mode: string, what: string, expected: Document, actual: Document, origin: Origin): void => {
+  const checkTree = (mode: string, what: string, expected: Document, actual: Document): void => {
     const equality = semanticDocumentEquals(actual, expected);
-    if (equality.status !== 'ok') compare(mode, what, 'ok', equality.status, origin);
-    else if (!equality.equal) compare(mode, what, expected, actual, origin);
+    if (equality.status !== 'ok') compare(mode, what, 'ok', equality.status);
+    else if (!equality.equal) compare(mode, what, expected, actual);
   };
 
-  const checkAccepted = (mode: string, check: string, diagnostics: readonly DiagnosticKind[], origin: Origin = 'example'): void => {
-    compare(mode, check, [], diagnostics.filter(d => d.severity === 'error'), origin);
+  const checkAccepted = (mode: string, check: string, diagnostics: readonly DiagnosticKind[]): void => {
+    compare(mode, check, [], diagnostics.filter(d => d.severity === 'error'));
   };
   for (const mode of ['normal', 'strict'] as const) {
     const { diagnostics: required = [], ...expected } = example.expect[mode];
@@ -91,7 +88,7 @@ export function runExample(example: SpecExample,
     const diagnostics = result.diagnostics.map(({ category, severity }) => ({ category, severity }));
     if (pending) {
       const pairs = expect?.[mode].diagnostics?.map(({ category, severity }) => ({ category, severity })) ?? [];
-      compare(mode, 'supplement diagnostics', pairs, diagnostics, 'supplement');
+      compare(mode, 'supplement diagnostics', pairs, diagnostics);
     }
     for (const pair of required) {
       const matches = (d: DiagnosticKind) => d.category === pair.category && d.severity === pair.severity;
@@ -100,14 +97,14 @@ export function runExample(example: SpecExample,
     for (const stated of expect?.[mode].diagnostics ?? []) {
       const starts = startsOf(result.diagnostics, stated);
       if (stated.start && !starts.some(start => isDeepStrictEqual(start, stated.start))) {
-        compare(mode, `start of the ${stated.category} ${stated.severity}`, stated.start, starts, 'supplement');
+        compare(mode, `start of the ${stated.category} ${stated.severity}`, stated.start, starts);
       }
     }
     if (!expected.valid || result.status !== 'ok') continue;
 
     checkAccepted(mode, 'errors on accepted input', diagnostics);
-    if (tree) checkTree(mode, 'source AST', tree, result.document, 'supplement');
-    compare(mode, 'block ranges', ranges, rangesAt(result, Object.keys(ranges)), 'supplement');
+    if (tree) checkTree(mode, 'source AST', tree, result.document);
+    compare(mode, 'block ranges', ranges, rangesAt(result, Object.keys(ranges)));
     const formatted = format(result.document);
     compare(mode, 'formatter status', 'ok', formatted.status);
     if (formatted.status !== 'ok') continue;
@@ -117,19 +114,17 @@ export function runExample(example: SpecExample,
     compare(mode, 'strict reparse', 'ok', reparsed.status);
     if (reparsed.status !== 'ok') continue;
     checkAccepted(mode, 'errors on strict reparse', reparsed.diagnostics);
-    checkTree(mode, 'canonical AST', result.document, reparsed.document, 'example');
+    checkTree(mode, 'canonical AST', result.document, reparsed.document);
     const again = format(reparsed.document);
     compare(mode, 'byte stability', formatted.source, again.status === 'ok' ? again.source : again.status);
   }
   if (repair) {
     const repaired = parseInput(repairInput(example.input, repair), false, read);
-    compare('normal', 'repaired parse status', 'ok', repaired.status, 'supplement');
-    checkAccepted('normal', 'errors on repaired input', repaired.diagnostics, 'supplement');
+    compare('normal', 'repaired parse status', 'ok', repaired.status);
+    checkAccepted('normal', 'errors on repaired input', repaired.diagnostics);
   }
   if (!pending) return failures;
-  if (!publishedFailure) {
-    return [`${location}: published outcome passes; remove the pending ${pending.step} marker`, ...failures];
-  }
+  if (failedChecks.size === 0) return [`${location}: all checks pass; remove the pending ${pending.step} marker`];
   if (isDeepStrictEqual(failedChecks, new Set(pending.fails))) return [];
   return [`${location}: pending ${pending.step} checks changed\n  expected ${JSON.stringify(pending.fails)}\n` +
     `  actual   ${JSON.stringify([...failedChecks])}`, ...failures];

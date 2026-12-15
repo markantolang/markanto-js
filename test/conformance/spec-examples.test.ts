@@ -42,7 +42,7 @@ test('the draft supplies the reviewed count of each rule form', () => {
     else if (id.split('/').length === 2) counts.productions += 1;
     else counts.rows += 1;
   }
-  assert.deepEqual(counts, { steps: 81, productions: 29, rows: 120 });
+  assert.deepEqual(counts, { steps: 85, productions: 29, rows: 121 });
 });
 
 test('the rule reader locates every ordered item, table row and EBNF fence in the parsed draft', () => {
@@ -80,8 +80,10 @@ test('each exception has one baseline inventory and a published example of its o
     return name.value;
   });
   assert.deepEqual(Object.keys(baseline.exceptions).sort(), ids.sort());
-  for (const [id, suites] of Object.entries({ ...baseline.exceptions, profileChanges: baseline.profileChanges })) {
-    const suiteNames = id === 'profileChanges' ? ['commonmark'] : ['commonmark', 'extensions', 'gfm'];
+  const { exceptions, ...profiles } = baseline;
+  assert.deepEqual(Object.keys(profiles).sort(), ['profileBase', 'profileChanges']);
+  for (const [id, suites] of Object.entries({ ...profiles, ...exceptions })) {
+    const suiteNames = id in profiles ? ['commonmark'] : ['commonmark', 'extensions', 'gfm'];
     assert.deepEqual(Object.keys(suites).sort(), suiteNames, id);
     for (const numbers of Object.values(suites)) {
       assert.ok(numbers.every(n => Number.isSafeInteger(n) && n > 0), id);
@@ -353,10 +355,17 @@ const right = fence(id, sourceLine, '.', 'canonical');
 test('a pending example that now passes must lose its marker even when its snapshot was omitted', () => {
   const [example] = extractExamples(heading + right + '\n');
   const failures = compareExample(example!, { pending: { step: 'inline', fails: ['normal: parse status'] } }, '1.5');
-  assert.deepEqual(failures, [`${id} (section 1.5, lines 3-8): published outcome passes; remove the pending inline marker`]);
+  assert.deepEqual(failures, [`${id} (section 1.5, lines 3-8): all checks pass; remove the pending inline marker`]);
 });
 
-test('diagnostics, a snapshot or ranges cannot keep a passing published outcome pending', () => {
+test('a tree difference alone can be pending when the source has its published outcome', () => {
+  const example = extractExamples(heading + right + '\n')[0]!;
+  const semanticAst: Fixture['semanticAst'] = { type: 'document', children: [], footnotes: [] };
+  const fails = ['normal: source AST', 'strict: source AST'];
+  assert.deepEqual(compareExample(example, { semanticAst, pending: { step: 'inline', fails } }, '1.5'), []);
+});
+
+test('an exact set of supplement diagnostic, snapshot and range failures keeps an example pending', () => {
   const example = extractExamples(heading + right + '\n')[0]!;
   const record = fixtures.get(id)!;
   const expect: Fixture['expect'] = { ...record.expect, normal: { ...record.expect.normal,
@@ -365,11 +374,10 @@ test('diagnostics, a snapshot or ranges cannot keep a passing published outcome 
   const fails = ['normal: supplement diagnostics', 'normal: source AST', 'normal: block ranges', 'strict: source AST', 'strict: block ranges'];
   const failures = compareExample(example, { expect, semanticAst: { type: 'document', children: [], footnotes: [] },
     ranges: { '': { start, end: start } }, pending: { step: 'inline', fails } }, '1.5');
-  assert.match(failures[0]!, /published outcome passes/u);
-  for (const check of fails) assert.ok(failures.some(message => message.includes(check)), check);
+  assert.deepEqual(failures, []);
 });
 
-test('an error position or a repair difference cannot keep a published rejection pending', () => {
+test('error positions and repair checks can be the only pending failures on a rejection', () => {
   const example = examples.find(item => item.id === 'grid.marker.indented-divider')!;
   const fixture = fixtures.get(example.id)!;
   const diagnostic = { category: 'syntax', severity: 'error', start: { line: 1, column: 2 } } as const;
@@ -377,8 +385,7 @@ test('an error position or a repair difference cannot keep a published rejection
   const failures = compareExample(example, { ...fixture,
     expect: { ...fixture.expect, normal: { valid: false, diagnostics: [diagnostic] } },
     repair: { line: 2, from: 'item', to: 'another item' }, pending: { step: 'blocks', fails } }, '1.5');
-  assert.match(failures[0]!, /published outcome passes/u);
-  for (const check of fails) assert.ok(failures.some(message => message.includes(check)), check);
+  assert.deepEqual(failures, []);
 });
 
 test('pending expectations require the exact set of failed checks in both modes', () => {

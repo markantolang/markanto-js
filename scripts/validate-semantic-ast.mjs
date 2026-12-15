@@ -204,7 +204,8 @@ function pushInlineArray(state, nodes, label, ctx = {}) {
       assert.equal(/[ \t\f\v]$/u.test(nodes[i - 1].value), false,
         `${label}: whitespace before FootnoteReference is source trivia and absent from semantic AST`);
     }
-    const flankNodes = ['deletion', 'obsolete', 'insert', 'mark'];
+    // Deletion can follow or precede a word: the writer can escape the adjacent scalar.
+    const flankNodes = ['obsolete', 'insert', 'mark'];
     if (flankNodes.includes(nodes[i]?.type) && nodes[i - 1]?.type === 'text') {
       const value = nodes[i - 1].value;
       assert.equal(isWordCodePoint(lastCodePoint(value)), false,

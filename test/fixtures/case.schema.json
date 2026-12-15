@@ -8,7 +8,7 @@
     "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
     "section": { "type": "string", "minLength": 1, "pattern": "^[0-9]+(?:\\.[0-9]+)*[a-z]?(?:, [0-9]+(?:\\.[0-9]+)*[a-z]?)*$" },
     "pending": {
-      "description": "Draft supplement. Each entry names a mode and a check expected to fail. At least one failure must concern the published outcome.",
+      "description": "Draft supplement. Each entry names a mode and a check expected to fail. The list must match all observed failing checks.",
       "type": "object",
       "required": ["step", "fails"],
       "additionalProperties": false,

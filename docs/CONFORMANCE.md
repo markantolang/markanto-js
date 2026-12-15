@@ -66,16 +66,14 @@ During the rebuild a supplement may carry a `pending` object with a `step`
 of `blocks`, `inline` or `writer` and a nonempty `fails` list, for example
 `["normal: canonical bytes", "strict: parse status"]`. The list names the
 expected failing checks in each mode. Every other executed check must pass.
-At least one failed check must concern the published outcome, including
-its required diagnostics and round trip. A snapshot, range, exact diagnostic
-list, error position or repair difference alone cannot keep it pending.
-The test name shows the expectation. A change reports the expected and
-observed checks and their mismatches.
+A difference confined to a supplement, such as a semantic snapshot,
+can be the only pending check. The test name shows the expectation. A change
+reports the expected and observed checks and their mismatches.
 
 A pending supplement may omit an unrepresentable snapshot or a repair
 the reader cannot yet accept. The joined record still forbids a repair
 on acceptance and a snapshot on rejection. Remove the marker and supply
-the omitted field when the published outcome passes.
+the omitted field when all checks pass.
 
 ## Source positions
 

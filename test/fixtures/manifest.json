@@ -14,7 +14,7 @@
     {
       "path": "test/fixtures/contract/cases.json",
       "group": "contract",
-      "cases": 81
+      "cases": 101
     },
     {
       "path": "test/fixtures/footnotes/cases.json",
@@ -68,5 +68,5 @@
       "cases": 115
     }
   ],
-  "caseCount": 1140
+  "caseCount": 1160
 }
