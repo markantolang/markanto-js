@@ -1,6 +1,5 @@
 import type { Document, DocumentBlock, FootnoteDefinition, Inline, InlineWithoutBreak, List, NonEmptyArray, Paragraph, QuoteRegion } from '../../src/ast.ts';
 import { doc, listItem, paragraph, quoteBlock, quoteRegion, text, unorderedList } from './ast-builders.ts';
-import { allowsSoftBreak } from '../../src/parser/inline/scanner.ts';
 import { hostileText } from './generate-ast.ts';
 
 const payloads = [...hostileText, '', ' x', 'x ', '</m>', '<m lang=en>', '<b>', '</i>', '___', ':::', '-->',
@@ -26,7 +25,7 @@ export function hostileTree(random: () => number): Document {
       'inlineImage', 'autolink', 'inlineCode', 'inlineMath', 'sub', 'sup', 'metadataSpan', 'footnoteReference'] as const);
     const children = (): NonEmptyArray<Inline> => {
       const first = inline(depth - 1);
-      return allowsSoftBreak(kind) && optional() ? [first, { type: 'softBreak' }, inline(depth - 1)] : [first];
+      return optional() ? [first, { type: 'softBreak' }, inline(depth - 1)] : [first];
     };
     switch (kind) {
       case 'em': case 'strong': case 'mark': case 'insert': case 'deletion': case 'obsolete':

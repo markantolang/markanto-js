@@ -45,7 +45,7 @@ test('paired delimiters agree with their physical-line reference across descenda
     'x\n==*a\nb*==', '*==a\nb==*', '==a *x\nb ++c\nz++ d*==', '[==a](u)\nb==',
     'x ==\nb==', 'x ==a\n== y', '==a\n==b', '*a ==*b\nc*== d*',
   ]) check(source);
-  const wrappers = [['*', '*'], ['**', '**'], ['~~', '~~'], ['[', '](u)'], ['![', '](u)'],
+  const wrappers = [['*', '*'], ['**', '**'], ['~~', '~~'], ['==', '=='], ['[', '](u)'], ['![', '](u)'],
     ['<i>', '</i>'], ['<b>', '</b>'], ['<m lang=en>', '</m>']];
   for (const prefix of ['', 'x\n', 'x\ny\n']) {
     for (const delimiter of ['==', ...Object.keys(locals)]) {
@@ -54,6 +54,7 @@ test('paired delimiters agree with their physical-line reference across descenda
         check(prefix + paired(delimiter, value));
         check(prefix + paired(delimiter, code));
         for (const [open, close] of wrappers) {
+          if (open === delimiter) continue;
           const inner = delimiter === '++' ? '--' : '++';
           const nested = '(' + paired(inner, code) + ' ) ' + paired(inner, 'z');
           for (const body of [value, code, nested]) check(prefix + paired(delimiter, open + body + close));

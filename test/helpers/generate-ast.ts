@@ -1,13 +1,13 @@
 /**
- * Seeded generator for hand-built semantic ASTs in the wider `validate()`
- * domain — `Text` payloads, emphasis nestings, destinations and sibling
- * arrangements the parser never emits. Shared by
+ * Seeded generator of hand-built semantic ASTs for `validate()`, including
+ * line-local spans with breaks, `Text` payloads, emphasis nestings,
+ * destinations and sibling arrangements the parser never emits. Shared by
  * `test/unit/property-ast-roundtrip.test.ts` and the `bun run soak` gate.
  *
  * `mulberry32` is re-exported so callers pin one seed.
  */
 import type { Document, DocumentBlock, FootnoteDefinition, Inline, List, ListItem, NonEmptyArray, Paragraph, Text } from '../../src/ast.ts';
-import { allowsSoftBreak } from '../../src/parser/inline/scanner.ts';
+import { walkBlockScopes } from '../../src/index.ts';
 
 export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -32,21 +32,21 @@ export function generateAst(random: () => number): Document {
   const inlines = (multiline = false): Content => {
     const payload = word();
     const span = pick(['em', 'strong', 'mark', 'insert', 'obsolete', 'deletion'] as const);
-    const body = (kind: Inline['type'], first: Text): NonEmptyArray<Inline> =>
-      multiline && allowsSoftBreak(kind) && random() < 0.5 ? [first, { type: 'softBreak' }, word()] : [first];
+    const body = (first: Text): NonEmptyArray<Inline> =>
+      multiline && random() < 0.5 ? [first, { type: 'softBreak' }, word()] : [first];
     const atom = pick<Content[number]>([
       { type: 'inlineCode', value: payload.value }, { type: 'inlineMath', value: payload.value },
       { type: 'sup', value: 'up' }, { type: 'sub', value: 'down' },
       { type: 'autolink', kind: 'url', value: 'https://example.org' },
-      { type: 'link', href: pick(['', 'a b', 'x(y)', 'a)b']), children: body('link', word()) },
-      { type: 'inlineImage', src: 'image', alt: body('inlineImage', word()) },
-      { type: 'metadataSpan', attrs: { lang: 'en' }, children: body('metadataSpan', word()) },
+      { type: 'link', href: pick(['', 'a b', 'x(y)', 'a)b']), children: body(word()) },
+      { type: 'inlineImage', src: 'image', alt: body(word()) },
+      { type: 'metadataSpan', attrs: { lang: 'en' }, children: body(word()) },
       { type: 'em', children: [{ type: 'strong', children: [word()] }] },
     ]);
-    return pick<Content>([[payload], [{ type: span, children: body(span, payload) }],
+    return pick<Content>([[payload], [{ type: span, children: body(payload) }],
       [{ type: span, children: [{ type: 'text', value: 'x' }] }, payload],
       [{ type: 'em', children: [word()] }, { type: 'text', value: ' ' }, atom],
-      [atom, { type: 'text', value: ' ' }, { type: span, children: body(span, payload) }]]);
+      [atom, { type: 'text', value: ' ' }, { type: span, children: body(payload) }]]);
   };
   const para = (): Paragraph => ({ type: 'paragraph', children: inlines(true) });
   const simple = (): List => ({ type: 'list', kind: 'unordered', items: [{ type: 'listItem', children: [para()] }] });
@@ -77,4 +77,27 @@ export function generateAst(random: () => number): Document {
   return { type: 'document', children: [block, { type: 'paragraph', children: [
     { type: 'text', value: 'note' }, { type: 'footnoteReference', identifier: 'n' },
   ] }], footnotes: [{ type: 'footnoteDefinition', identifier: 'n', children: inlines() }] };
+}
+
+/** Inline containers with a soft break among their immediate children, at any paragraph depth. */
+export function paragraphSpanBreaks(tree: Document): Set<Inline['type']> {
+  const kinds = new Set<Inline['type']>();
+  function visit(nodes: readonly Inline[]): void {
+    for (const node of nodes) {
+      const content = node.type === 'inlineImage' ? node.alt : 'children' in node ? node.children : undefined;
+      if (content) {
+        if (content.some(child => child.type === 'softBreak')) kinds.add(node.type);
+        visit(content);
+      }
+    }
+  }
+  walkBlockScopes(tree, block => {
+    if (block.type === 'paragraph') visit(block.children);
+  });
+  return kinds;
+}
+
+/** A multiline insert or obsolete is the only deliberate refusal in generateAst. */
+export function generatedAstStatus(kinds: ReadonlySet<Inline['type']>): 'invalid' | 'ok' {
+  return kinds.has('insert') || kinds.has('obsolete') ? 'invalid' : 'ok';
 }

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { Document, DocumentBlock, Inline } from '../../src/ast.ts';
-import { format, parse, validate, walkBlockScopes } from '../../src/index.ts';
+import { format, parse, validate } from '../../src/index.ts';
 import { writeDocument } from '../../src/formatter/write.ts';
 import { InlineWork } from '../../src/parser/inline/work.ts';
 import { domainDiagnostics, spell } from '../../src/validator/validate.ts';
-import { generateAst, mulberry32 } from '../helpers/generate-ast.ts';
+import { generateAst, generatedAstStatus, mulberry32, paragraphSpanBreaks } from '../helpers/generate-ast.ts';
 import { hostileTree } from '../helpers/hostile-tree.ts';
 import { writtenClosureFault } from '../helpers/block-closure.ts';
 import { shrink } from '../helpers/shrink-tree.ts';
@@ -14,15 +14,15 @@ import { withWritingFaults } from '../helpers/writer-seam.ts';
 
 type BlockKind = Document['children'][number]['type'];
 
-function closureProblem(tree: Document, expectValid: boolean, formatted = format(tree)): string | null {
+function closureProblem(tree: Document, formatted = format(tree)): string | null {
   try {
-    return checkClosure(tree, expectValid, formatted);
+    return checkClosure(tree, formatted);
   } catch (error) {
     return String(error);
   }
 }
 
-function checkClosure(tree: Document, expectValid: boolean, formatted: ReturnType<typeof format>): string | null {
+function checkClosure(tree: Document, formatted: ReturnType<typeof format>): string | null {
   if (validate(tree).status !== formatted.status) return 'validate and format disagree';
   const work = new InlineWork(Infinity);
   const candidate = writeDocument(tree, work);
@@ -40,7 +40,7 @@ function checkClosure(tree: Document, expectValid: boolean, formatted: ReturnTyp
   if (spelled.status === 'invalid' && spelled.diagnostics.some(own => formatted.diagnostics.some(told => isDeepStrictEqual(told, own)))) {
     return `no rule gives an error for a spelling that fails at the ${spelled.step} step`;
   }
-  if (formatted.status !== 'ok') return expectValid ? 'rejected a constructively valid tree' : null;
+  if (formatted.status !== 'ok') return null;
   return writtenClosureFault(tree, formatted);
 }
 
@@ -50,26 +50,27 @@ for (const generate of [generateAst, hostileTree]) {
       const random = mulberry32(seed);
       const draws = generate === hostileTree ? 8000 : 800;
       const writtenKinds = new Map<BlockKind, number>();
+      const generatedSpans = new Set<Inline['type']>();
       const multilineSpans = new Set<Inline['type']>();
       for (let i = 0; i < draws; i++) {
         const tree = generate(random);
         const result = format(tree);
+        const spans = paragraphSpanBreaks(tree);
+        if (generate === generateAst) assert.equal(result.status, generatedAstStatus(spans), `draw ${i}: ${JSON.stringify(tree)}`);
+        for (const kind of spans) {
+          generatedSpans.add(kind);
+          if (result.status === 'ok') multilineSpans.add(kind);
+        }
         if (result.status === 'ok') {
           for (const block of tree.children) writtenKinds.set(block.type, (writtenKinds.get(block.type) ?? 0) + 1);
-          walkBlockScopes(tree, block => {
-            if (block.type !== 'paragraph') return;
-            for (const node of block.children) {
-              const content = node.type === 'inlineImage' ? node.alt : 'children' in node ? node.children : undefined;
-              if (content?.some(child => child.type === 'softBreak')) multilineSpans.add(node.type);
-            }
-          });
         }
-        const problem = closureProblem(tree, generate === generateAst, result);
+        const problem = closureProblem(tree, result);
         if (problem === null) continue;
-        const smallest = shrink(tree, candidate => closureProblem(candidate, generate === generateAst) === problem);
+        const smallest = shrink(tree, candidate => closureProblem(candidate) === problem);
         assert.fail(`${problem} at draw ${i}: ${JSON.stringify(smallest)}`);
       }
       assert.deepEqual([...multilineSpans].sort(), ['deletion', 'em', 'inlineImage', 'link', 'mark', 'metadataSpan', 'strong']);
+      for (const kind of ['insert', 'obsolete'] as const) assert.ok(generatedSpans.has(kind), kind);
       if (generate === hostileTree) {
         for (const kind of ['paragraph', 'heading', 'horizontalRule', 'list', 'quoteRegion', 'table', 'container',
           'codeBlock', 'mathBlock', 'commentBlock', 'imageBlock', 'downloadBlock', 'videoBlock', 'audioBlock', 'embedBlock'] as const) {

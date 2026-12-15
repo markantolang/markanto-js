@@ -34,6 +34,7 @@ test('structural tilde placement agrees with the writer at every paragraph line 
       const samples: Inline[][] = [[node], [...continuation], [text('x'), hard, node],
         [{ type: 'em', children: [...continuation] }], [{ type: 'mark', children: [...continuation] }],
         [{ type: 'link', href: 'u', children: [...continuation] }],
+        [text('p '), { type: 'inlineImage', src: 'u', alt: [...continuation] }],
         [{ type: 'em', children: [node] }]];
       if (node.type !== 'text') samples.push([text('x '), node]);
       for (const children of samples) {
