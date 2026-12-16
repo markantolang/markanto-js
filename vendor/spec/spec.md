@@ -14,6 +14,8 @@ The **baseline** is that combination without the exceptions:
 2. Tables, task list items, strikethrough, extended autolinks and footnotes read as the reference reader reads them,
    except where the table below names a difference.
 3. Every character property comes from Unicode 18.0.0 (§2.4).
+4. A link destination that is not in angle brackets nests at most 32 parentheses; with more, it is no destination.
+   CommonMark §6.3 lets a reader limit the nesting, and the reference reader has this limit.
 
 A construct this specification does not name reads as in the baseline. "CommonMark §4.2" names a section of
 [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/); "GFM §6.5" names a section of the
@@ -29,6 +31,7 @@ the reader's implementation limits, such as the longest backtick run it matches.
 | a character whose properties differ between Unicode 18.0.0 and the reader's data | Unicode 18.0.0 | the reader's data | `source-text.unicode-version` |
 | a link whose text holds an angle autolink | no link holds a link (CommonMark §6.3) | the autolink nested in the link | `link.autolink-inside` |
 | an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
+| a list item that ends with a table without body rows, and a next item with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item` |
 
 ```markanto-example
 baseline.task-later-x
@@ -41,6 +44,45 @@ document
         text "a [x]"
 .
 canonical
+```
+
+```markanto-example
+baseline.table-ends-item
+- a|b
+  -|-
+- c
+.
+document
+  list ordered=false tight=true
+    listItem
+      table align=["none","none"]
+        head:
+          tableRow
+            tableCell
+              text "a"
+            tableCell
+              text "b"
+        body:
+    listItem
+      paragraph
+        text "c"
+.
+written:
+- | a | b |
+  | --- | --- |
+- c
+```
+
+```markanto-example
+baseline.destination-parentheses
+[a](b((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))
+.
+document
+  paragraph
+    text "[a](b((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))"
+.
+written:
+\[a](b((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))
 ```
 
 ### 1.2 Reading, writing and warnings
@@ -1414,7 +1456,7 @@ reads it (`inlines.c:1238`): a bracket text that forms no link, whose first inli
 after decoding. Its `label` is the rest of that `text` and of the `text` nodes that directly follow it; the nodes
 after them are dropped (`inlines.c:1266`). It is a footnote reference when its label matches the key of a footnote
 definition, and it uses the binding footnote definition of that key. Otherwise it is a `text` of `[^`, its label and
-`]` (`blocks.c:512`).
+`]` (`blocks.c:512`). A reference that the tree does not hold, such as one among the dropped nodes, uses nothing.
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -4114,7 +4156,9 @@ A reading gives the tree and, beside it, a range for every node and a list of wa
 and two trees are equal without them.
 
 A **range** is a start position and an end position (§2.2). The start is the node's first character in the source;
-the end is the position after its last. A node with merged texts (§7.1) spans all of them.
+the end is the position after its last. A node with merged texts (§7.1) spans all of them. The `text` that a footnote
+reference without a definition becomes (§3.4), and each node that postprocessing makes of that text, spans the whole
+reference, from its `[` or `![` to its `]`.
 
 A node without a character of its own has an **empty range**, whose start and end are the same position:
 
