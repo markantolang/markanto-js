@@ -22,9 +22,10 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  // Files kept for later builds, left out of the type check, the build and the coverage gate (scripts/check-coverage.mjs
-  // reads this list) until the build named beside each takes them back. The scripts kept for later builds are left
-  // out of check.sh, where the same builds are named.
+  // Files kept for later builds, left out of the type check, the build and the coverage gate until the build named
+  // beside each takes them back; scripts/check-coverage.mjs names the same files of src/ with their builds and fails
+  // when the two lists differ. The scripts kept for later builds are left out of check.sh, where the same builds are
+  // named.
   "exclude": [
     // The writer build: the CLI formats and adopts, and the entities serve the writer's escapes.
     "src/cli.ts",
