@@ -199,7 +199,10 @@ export interface ResourceBudget {
    * that later pair into emphasis or strikethrough. No limit by default.
    */
   maxNodes?: number;
-  /** The most blocks open at once, the nesting of open blocks. Default {@link DEFAULT_MAX_FRAMES}. */
+  /**
+   * The most blocks open at once, the document among them: the nesting of open blocks. Default
+   * {@link DEFAULT_MAX_FRAMES}.
+   */
   maxFrames?: number;
   /** The largest source in UTF-8 bytes. No limit by default. */
   maxSourceBytes?: number;

@@ -716,6 +716,7 @@ export class BlockParser {
     this.syntax = syntax;
     this.reading = reading;
     this.blockTypes = syntax.blockTypes;
+    this.checkDepth(1);
     this.doc = newBlock('document', 0, 1, 1);
     this.tip = this.doc;
     this.oldtip = this.doc;
@@ -749,13 +750,18 @@ export class BlockParser {
   addChild(type: BlockType, offset: number): BlockNode {
     while (!this.blockTypes[this.tip.type].canContain(type)) this.finalize(this.tip, this.lineNumber - 1);
     const depth = this.tip.depth + 1;
-    if (depth > this.reading.limits.maxFrames) {
-      throw new ResourceExceeded(`the open blocks nest deeper than maxFrames (${this.reading.limits.maxFrames})`);
-    }
+    this.checkDepth(depth);
     const newBlock_ = newBlock(type, this.lineStart + offset, this.lineNumber, depth);
     this.appendBlock(this.tip, newBlock_);
     this.tip = newBlock_;
     return newBlock_;
+  }
+
+  /** A block may open at `depth`: the open blocks, the document among them, nest at most `maxFrames` deep. */
+  private checkDepth(depth: number): void {
+    if (depth > this.reading.limits.maxFrames) {
+      throw new ResourceExceeded(`the open blocks nest deeper than maxFrames (${this.reading.limits.maxFrames})`);
+    }
   }
 
   /** Append a block to `parent` without opening it as the tip, as a table appends its rows. */

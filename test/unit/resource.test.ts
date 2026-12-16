@@ -23,6 +23,9 @@ test('maxFrames bounds the nesting of open blocks', () => {
   // document, two block quotes and a paragraph
   assert.equal(statusOf('> > a', { maxFrames: 4 }), 'ok');
   assert.equal(statusOf('> > a', { maxFrames: 3 }), 'resource: the open blocks nest deeper than maxFrames (3)');
+  // The document is a frame of its own.
+  assert.equal(statusOf('', { maxFrames: 1 }), 'ok');
+  assert.equal(statusOf('', { maxFrames: 0 }), 'resource: the open blocks nest deeper than maxFrames (0)');
   assert.equal(statusOf('> '.repeat(DEFAULT_MAX_FRAMES - 1), {}), 'ok');
   assert.equal(statusOf('> '.repeat(DEFAULT_MAX_FRAMES), {}),
     `resource: the open blocks nest deeper than maxFrames (${DEFAULT_MAX_FRAMES})`);
