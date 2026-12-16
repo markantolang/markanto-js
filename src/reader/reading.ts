@@ -34,7 +34,6 @@ export interface DefinitionRecord {
   readonly start: number;
   /** The label from `[` to `]`, the range of the definition's warnings (§7.3). */
   readonly label: Span;
-  used: boolean;
 }
 
 export interface LinkTarget {

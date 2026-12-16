@@ -5,6 +5,7 @@
  */
 
 import type { Document, Inline } from '../ast.ts';
+import { normalizeLabel } from './common.ts';
 import type { Postprocess } from './extensions.ts';
 import type { DefinitionRecord, Reading } from './reading.ts';
 
@@ -70,9 +71,21 @@ function describe(record: DefinitionRecord): string {
 
 /**
  * Spec §1.5 step 9 and §3.4 rules 2 and 3: a definition that does not bind is a duplicate; a binding one that no
- * reference uses is unused. The range is the definition's label, from `[` to `]`.
+ * reference uses is unused. A reference uses a definition when it stays in the tree: a footnote reference drops the
+ * nodes after its label, and a reference among them uses nothing. The range is the definition's label, from `[` to
+ * `]`.
  */
-export const definitionWarnings: Postprocess = (_document: Document, reading: Reading) => {
+export const definitionWarnings: Postprocess = (document: Document, reading: Reading) => {
+  const used = new Set<DefinitionRecord>();
+  for (const inlines of inlineLists(document)) {
+    for (const node of inlines) {
+      if ((node.type === 'link' || node.type === 'image') && node.reference !== undefined) {
+        used.add(reading.links.get(normalizeLabel(node.reference.label))!.record);
+      } else if (node.type === 'footnoteReference') {
+        used.add(reading.footnotes.get(normalizeLabel(node.label))!);
+      }
+    }
+  }
   const records = [...reading.definitions].sort((a, b) => a.start - b.start);
   for (const record of records) {
     const binding = record.kind === 'link' ? reading.links.get(record.key)!.record : reading.footnotes.get(record.key)!;
@@ -83,7 +96,7 @@ export const definitionWarnings: Postprocess = (_document: Document, reading: Re
         message: `This ${describe(record)} repeats the key of an earlier one, which binds instead.`,
         span: record.label,
       });
-    } else if (!record.used) {
+    } else if (!used.has(record)) {
       reading.warnings.push({
         code: `${prefix}/unused`,
         message: `No reference uses this ${describe(record)}.`,

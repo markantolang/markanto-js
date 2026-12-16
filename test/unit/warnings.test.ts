@@ -52,6 +52,12 @@ test('footnote/duplicate and footnote/unused cover the label from `[` to `]`', (
   assert.deepEqual(warningsOf('[^😀é]: x\n'), ['footnote/unused 1:1-1:6']);
 });
 
+test('a definition is used only by a reference that stays in the tree (§3.4)', () => {
+  // The outer footnote reference drops the inner one and the image after its label.
+  assert.deepEqual(warningsOf('[^outer[^inner]]\n\n[^inner]: x\n'), ['footnote/unused 3:1-3:9']);
+  assert.deepEqual(warningsOf('[^x![y][z]]\n\n[z]: /u\n'), ['definition/unused 3:1-3:4']);
+});
+
 test('the warnings are in source order', () => {
   assert.deepEqual(warningsOf(new Uint8Array([...new TextEncoder().encode('[^n]: x\n\n[a]: /u\n'), 0xff])), [
     'footnote/unused 1:1-1:5',

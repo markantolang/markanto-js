@@ -134,6 +134,17 @@ test('reference links and footnote references cover their brackets', () => {
   `);
 });
 
+test('the text of a footnote reference without a definition keeps the places of its characters', () => {
+  assertOutline('[^a@b.co]\n', `
+    document 1:1-1:10
+      paragraph 1:1-1:10
+        text "[^" 1:1-1:3
+        link mailto:a@b.co 1:3-1:9
+          text "a@b.co" 1:3-1:9
+        text "]" 1:9-1:10
+  `);
+});
+
 test('extended autolinks cover their text only', () => {
   assertOutline('www.a.com, http://b.c/d) e@f.gh.\n', `
     document 1:1-1:33

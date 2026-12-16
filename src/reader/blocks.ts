@@ -965,7 +965,6 @@ export class BlockParser {
           key: normalizeLabel(reference.label),
           start,
           label: { start, end: map.sourceAfter(reference.labelEnd) },
-          used: false,
         },
         { destination: reference.destination, title: reference.title },
       );

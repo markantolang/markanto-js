@@ -136,6 +136,11 @@ export interface Piece extends PieceList {
   end: number;
   /** A `text` whose value is the subject between `start` and `end`. */
   verbatim: boolean;
+  /**
+   * While the parser reads, the piece is an inline that is no text; when the pieces become nodes, its children take
+   * its place. A footnote reference that no definition resolves is one (`gfm/footnotes.ts`).
+   */
+  givesWayToChildren: boolean;
   parent: PieceList;
   previous: Piece | null;
   next: Piece | null;
@@ -186,8 +191,11 @@ export interface ReferenceMatch {
   readonly lineEnd: number;
 }
 
-function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
-  return { node, start, end, verbatim, parent: ROOTLESS, previous: null, next: null, first: null, last: null };
+export function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
+  return {
+    node, start, end, verbatim, givesWayToChildren: false, parent: ROOTLESS, previous: null, next: null, first: null,
+    last: null,
+  };
 }
 
 const ROOTLESS: PieceList = { first: null, last: null };
@@ -776,7 +784,6 @@ export class InlineParser {
         // lookup rawlabel in the definitions
         const link = this.reading.links.get(normalizeLabel(reflabel));
         if (link !== undefined) {
-          link.record.used = true;
           destination = link.target.destination;
           title = link.target.title;
           matched = true;
@@ -1021,6 +1028,10 @@ export class InlineParser {
         continue;
       }
       frame.piece = piece.next;
+      if (piece.givesWayToChildren) {
+        stack.push({ piece: piece.first, into: frame.into });
+        continue;
+      }
       const node = piece.node;
       frame.into.push(node);
       const start = map.sourceAt(base + piece.start);

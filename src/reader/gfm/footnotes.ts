@@ -7,13 +7,16 @@
 // (`scanners.re:362`); it continues on a line indented 4 columns or on an empty line (`blocks.c:929`), and, by spec
 // §3.4 rule 1, on a line of only spaces or tabs. It stays in its place (§3.4). A footnote reference is a bracket text
 // that forms no link and whose first inline is a `text` starting with `^` (`inlines.c:1238`). It is a reference when
-// a footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`). cmark-gfm's
-// limit on the nesting of footnote definitions is an implementation limit and is left out.
+// a footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`). cmark-gfm makes
+// that text in a pass after the inlines are read: until then the reference is no text, so that in `[^a[^b]]` the
+// label of the outer one ends before the inner one, which it drops. The reader does the same: an unresolved reference
+// holds the texts it gives way to when the pieces become nodes. cmark-gfm's limit on the nesting of footnote
+// definitions is an implementation limit and is left out.
 
 import type { FootnoteReference } from '../../ast.ts';
 import type { BlockBehaviour, BlockStart, BracketHooks } from '../extensions.ts';
 import { normalizeLabel } from '../common.ts';
-import { type Bracket, type InlineParser, type Piece, unlinkPiece } from '../inlines.ts';
+import { appendPiece, type Bracket, type InlineParser, newPiece, type Piece, unlinkPiece } from '../inlines.ts';
 
 const C_CARET = 94;
 const C_CLOSE_BRACKET = 93;
@@ -51,7 +54,6 @@ export const footnoteDefinitionStart: BlockStart = (parser) => {
     key: normalizeLabel(block.label),
     start: block.start,
     label: { start: block.start, end: parser.lineStart + match.close + 1 },
-    used: false,
   });
   parser.advanceNextNonspace();
   parser.advanceOffset(match.length, false);
@@ -91,27 +93,32 @@ function readFootnoteReference(parser: InlineParser, opener: Bracket, close: num
   if (!(literal.charCodeAt(0) === C_CARET && (literal.length > 1 || first.next !== null))) return false;
 
   parser.pos = close + 1;
-  // The label is the rest of the text and the texts that directly follow it; the nodes after them are dropped.
-  let label = literal.slice(1);
-  let piece: Piece | null = first.next;
-  while (piece !== null && piece.node.type === 'text') {
+  // The label is the rest of the text and the texts that directly follow it; the nodes after them are dropped. The
+  // texts `[`, those of the label and `]` are kept as they stand before emphasis is processed.
+  const texts = [copyText(opener.piece)];
+  let label = '';
+  for (let piece: Piece | null = first; piece !== null && piece.node.type === 'text'; piece = piece.next) {
     label += piece.node.value;
-    piece = piece.next;
+    texts.push(copyText(piece));
   }
+  label = label.slice(1);
+  texts.push(newPiece({ type: 'text', value: ']' }, close, close + 1, true));
   parser.processEmphasis(opener.previousDelimiter);
   const start = opener.piece.start;
   while (opener.piece.next !== null) unlinkPiece(opener.piece.next);
   unlinkPiece(opener.piece);
 
-  const binding = parser.reading.footnotes.get(normalizeLabel(label));
-  if (binding === undefined) {
+  const reference = parser.appendNode({ type: 'footnoteReference', label } satisfies FootnoteReference, start, close + 1);
+  if (!parser.reading.footnotes.has(normalizeLabel(label))) {
     // No definition has its key: the text `[^`, label and `]`, as cmark-gfm's footnote pass leaves it.
-    parser.appendText('[^' + label + ']', start, close + 1, false);
-  } else {
-    binding.used = true;
-    parser.appendNode({ type: 'footnoteReference', label } satisfies FootnoteReference, start, close + 1);
+    reference.givesWayToChildren = true;
+    for (const text of texts) appendPiece(reference, text);
   }
   return true;
+}
+
+function copyText(piece: Piece): Piece {
+  return newPiece({ type: 'text', value: (piece.node as { value: string }).value }, piece.start, piece.end, piece.verbatim);
 }
 
 export const footnoteBrackets: BracketHooks = {

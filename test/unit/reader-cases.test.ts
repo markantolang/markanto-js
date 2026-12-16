@@ -100,3 +100,11 @@ test('a link label holds at most 999 characters, counted as code points (CommonM
 test('an ASCII control character, U+007F among them, stands in no link destination or autolink (CommonMark §2.1)', () => {
   assert.deepEqual(blocksOf('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'), [paragraph(text('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'))]);
 });
+
+test('a footnote reference inside another is no text, and the outer one drops it, as in cmark-gfm', () => {
+  // cmark-gfm turns a footnote reference without a definition into text after the inlines are read.
+  assert.deepEqual(blocksOf('[^a[^b]]'), [paragraph(text('[^a]'))]);
+  assert.deepEqual(blocksOf('[^a[^b]]\n\n[^a]: A').slice(0, 1), [paragraph({ type: 'footnoteReference', label: 'a' })]);
+  // The label is the texts as they stand before emphasis forms.
+  assert.deepEqual(blocksOf('[^a*b*] c'), [paragraph(text('[^a*b*] c'))]);
+});
