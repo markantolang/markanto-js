@@ -108,3 +108,10 @@ test('a footnote reference inside another is no text, and the outer one drops it
   // The label is the texts as they stand before emphasis forms.
   assert.deepEqual(blocksOf('[^a*b*] c'), [paragraph(text('[^a*b*] c'))]);
 });
+
+test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {
+  const tightness = (source: string) => (blocksOf(source)[0] as { tight: boolean }).tight;
+  assert.equal(tightness('- x\n  a|b\n  -|-'), true);
+  assert.equal(tightness('- x\n  y\n  a|b\n  -|-\n  c|d\n- e'), true);
+  assert.equal(tightness('- x\n\n  a|b\n  -|-'), false);
+});

@@ -148,7 +148,7 @@ export interface BlockNode {
   /** Source offset after the last character, once the block is closed. */
   end: number;
   /** The lines of commonmark.js's `sourcepos`, which decide whether a list is tight. */
-  readonly startLine: number;
+  startLine: number;
   endLine: number;
   /** The open blocks around it, the document included. */
   readonly depth: number;
