@@ -6,16 +6,26 @@
  *
  * The block counts are the runtime's precise coverage (the Profiler domain of `node:inspector/promises`, in Node and
  * in Bun). A runtime counts the blocks of code it compiled after counting started, so a test starts counting before
- * it loads the code it measures, in a process or global of its own (`node --test`, `bun test --isolate`); a run of
- * code compiled earlier shows no block counts, and its measurement fails.
+ * it loads the code it measures, in a process or global of its own (`node --test`, `bun test --isolate`); a run that
+ * shows no block counts at all fails its measurement.
  *
  * The built-in operations count as follows:
  * - A character access counts 1; a slice, a search or a comparison counts the characters it visits.
  * - A regular expression counts what it covers: a sticky match its length, or 1 when it fails at its position; a
  *   search from `lastIndex` (global) or from the start the distance to the end of its match, or to the end of the
- *   string when it finds none. A sticky regular expression that fails after looking far ahead counts too little;
- *   the reader's regular expressions are RE2-compatible and look ahead a bounded distance (AGENTS.md).
+ *   string when it finds none.
  * - An array operation that visits the elements counts them, and so does iteration.
+ *
+ * What the count cannot see, so that work there escapes it:
+ * - Code compiled before counting started: its blocks show no counts, and when other code shows counts, the
+ *   measurement does not fail.
+ * - A sticky regular expression that fails after looking far ahead counts 1. The reader's regular expressions are
+ *   RE2-compatible and look ahead a bounded distance (AGENTS.md), which no test checks.
+ * - The built-in operations it does not wrap, such as string concatenation, `Map` and `Set` access, `push` with many
+ *   arguments, and the engine's own work, such as garbage collection.
+ *
+ * Linear work is promised for the named pathological cases that use it (`test/unit/pathological.test.ts`); a case
+ * found later becomes one more of them.
  *
  * The hooks on the built-in operations last for one synchronous run and are restored even if it throws.
  */

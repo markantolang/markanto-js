@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 
-import type { Block, Inline, ListItem } from '../../src/ast.ts';
+import type { Block, Inline, ListItem, TableRow } from '../../src/ast.ts';
 import type { ResourceBudget } from '../../src/index.ts';
 import { startWorkCounting } from '../helpers/measure-work.ts';
 
@@ -20,7 +20,7 @@ const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<
 
 /** The HTML that commonmark.js and cmark-gfm write for the nodes these cases give, without recursion. */
 function render(blocks: readonly Block[]): string {
-  type Item = Block | ListItem | Inline | string;
+  type Item = Block | ListItem | TableRow | Inline | string;
   let html = '';
   const stack: Item[] = [];
   // Write `items` next, in their order.
@@ -41,6 +41,9 @@ function render(blocks: readonly Block[]): string {
       stack.push(close);
       then(children);
     };
+    // The cells of a row, as `th` or `td`; the tables of these cases have no alignment.
+    const row = (tableRow: TableRow, tag: string): Item[] =>
+      ['<tr>\n', ...tableRow.children.flatMap((cell) => [`<${tag}>`, ...cell.children, `</${tag}>\n`]), '</tr>\n'];
     switch (item.type) {
       case 'paragraph': push('<p>', item.children, '</p>\n'); break;
       case 'blockQuote': push('<blockquote>\n', item.children, '</blockquote>\n'); break;
@@ -51,6 +54,13 @@ function render(blocks: readonly Block[]): string {
         push('<li>', children, '</li>\n');
         break;
       }
+      case 'table': {
+        const body = item.body.length === 0 ? [] : ['<tbody>\n', ...item.body.flatMap((bodyRow) => row(bodyRow, 'td')), '</tbody>\n'];
+        push('<table>\n', ['<thead>\n', ...row(item.head, 'th'), '</thead>\n', ...body], '</table>\n');
+        break;
+      }
+      // A definition writes nothing.
+      case 'definition': break;
       case 'emphasis': push('<em>', item.children, '</em>'); break;
       case 'strong': push('<strong>', item.children, '</strong>'); break;
       case 'link': push(`<a href="${escapeHtml(item.url)}">`, item.children, '</a>'); break;
@@ -105,6 +115,24 @@ const cases: readonly Case[] = [
   { name: 'nested list items', input: (x) => Array.from({ length: x }, (_, depth) => repeat('  ', depth) + '* a\n').join(''),
     budget: { maxFrames: 3000 }, sizes: [100, 1000],
     expected: (x) => `${repeat('<ul>\n<li>a\n', x - 1)}<ul>\n<li>a</li>\n</ul>\n${repeat('</li>\n</ul>\n', x - 1)}` },
+  { name: 'backtick runs of each length', input: (x) => Array.from({ length: x }, (_, run) => 'e' + repeat('`', run + 1)).join(''),
+    sizes: [100, 1000], expected: (x) => `<p>${Array.from({ length: x }, (_, run) => 'e' + repeat('`', run + 1)).join('')}</p>\n` },
+  { name: 'unclosed links A', input: (x) => repeat('[a](<b', x), expected: (x) => `<p>${repeat('[a](&lt;b', x)}</p>\n` },
+  { name: 'unclosed links B', input: (x) => repeat('[a](b', x), expected: (x) => `<p>${repeat('[a](b', x)}</p>\n` },
+  { name: 'unclosed <!--', input: (x) => '</' + repeat('<!--', x), expected: (x) => `<p>&lt;/${repeat('&lt;!--', x)}</p>\n` },
+  { name: 'tables', input: (x) => repeat('aaa\rbbb\n-\v\n', x),
+    expected: (x) => '<p>aaa</p>\n<table>\n<thead>\n<tr>\n<th>bbb</th>\n</tr>\n</thead>\n<tbody>\n' +
+      repeat('<tr>\n<td>aaa</td>\n</tr>\n<tr>\n<td>bbb</td>\n</tr>\n<tr>\n<td>-\v</td>\n</tr>\n', x - 1) + '</tbody>\n</table>\n' },
+  // `[0]` names no definition.
+  { name: 'many references', sizes: [100, 1000],
+    input: (x) => Array.from({ length: 16 * x }, (_, index) => `[${index + 1}]: u\n`).join('') + repeat('[0] ', x),
+    expected: (x) => `<p>${repeat('[0] ', x - 1)}[0]</p>\n` },
+  // cmark-gfm's reference collisions: keys whose hashes collide in its table. A Map has no fixed hash, so many
+  // distinct keys stand for them.
+  { name: 'many distinct reference keys', sizes: [1000, 10_000],
+    input: (x) => Array.from({ length: x }, (_, index) => `[k${index}]: u\n`).join('') +
+      Array.from({ length: x }, (_, index) => `[k${index}]`).join(' '),
+    expected: (x) => `<p>${Array.from({ length: x }, (_, index) => `<a href="u">k${index}</a>`).join(' ')}</p>\n` },
   // The families the reviews found: a link makes the link openers before it inactive down to the first that already
   // is, past the image openers; a link destination nests at most 32 parentheses; the e-mail links of a text walk its
   // segments once, and an inline list is built once.
