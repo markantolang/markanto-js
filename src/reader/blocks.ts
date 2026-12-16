@@ -43,6 +43,9 @@
 // - The block starts and block behaviours come from `extensions.ts`, where the GFM extensions attach. The
 //   optimisation `reMaybeSpecial` is left out, because extension blocks start with other characters.
 // - The open blocks may nest only as deep as the resource limit `maxFrames` allows.
+// - The first non-space character of the line is looked for again only once the offset has reached the last one
+//   found, as cmark does (`S_find_first_nonspace`), so that a line under deeply nested list items costs work linear
+//   in its length.
 
 import type {
   Alignment,
@@ -820,25 +823,28 @@ export class BlockParser {
   }
 
   findNextNonspace(): void {
-    const currentLine = this.currentLine;
-    let i = this.offset;
-    let cols = this.column;
-    let c = -1;
-    while (i < currentLine.length) {
-      c = currentLine.charCodeAt(i);
-      if (c === C_SPACE) {
-        i += 1;
-        cols += 1;
-      } else if (c === C_TAB) {
-        i += 1;
-        cols += 4 - (cols % 4);
-      } else {
-        break;
+    // As cmark's `S_find_first_nonspace`, look again only once the offset has reached the last one found, so that the
+    // open containers of a line do not each scan its indentation.
+    if (this.nextNonspace <= this.offset) {
+      const currentLine = this.currentLine;
+      let i = this.offset;
+      let cols = this.column;
+      while (i < currentLine.length) {
+        const c = currentLine.charCodeAt(i);
+        if (c === C_SPACE) {
+          i += 1;
+          cols += 1;
+        } else if (c === C_TAB) {
+          i += 1;
+          cols += 4 - (cols % 4);
+        } else {
+          break;
+        }
       }
+      this.nextNonspace = i;
+      this.nextNonspaceColumn = cols;
     }
-    this.blank = i >= currentLine.length;
-    this.nextNonspace = i;
-    this.nextNonspaceColumn = cols;
+    this.blank = this.nextNonspace >= this.currentLine.length;
     this.indent = this.nextNonspaceColumn - this.column;
     this.indented = this.indent >= CODE_INDENT;
   }
@@ -851,6 +857,8 @@ export class BlockParser {
     this.oldtip = this.tip;
     this.offset = 0;
     this.column = 0;
+    this.nextNonspace = 0;
+    this.nextNonspaceColumn = 0;
     this.blank = false;
     this.partiallyConsumedTab = false;
     this.lineNumber += 1;

@@ -1,6 +1,8 @@
-// commonmark.js's pathological cases (test/test.js of commonmark.js 0.31.2, from line 175), and cases of the GFM
-// extensions and of the limits the reader takes from cmark: each reads as commonmark.js or cmark-gfm renders it, and a
-// source ten times as long costs at most a bounded multiple of ten times the counted work.
+// The pathological cases that linear work is promised for: commonmark.js's (test/test.js of commonmark.js 0.31.2, from
+// line 175), cmark-gfm's (test/pathological_tests.py of cmark-gfm 0.29.0.gfm.14) where commonmark.js has no case of
+// the same family, and each family a review found. Each reads as commonmark.js or cmark-gfm reads it, in the HTML of
+// the nodes it gives, and a source that grows a number of times costs at most a bounded multiple of that number of
+// times the counted work (`test/helpers/measure-work.ts`).
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 
@@ -16,14 +18,20 @@ const { parse } = await import('../../src/index.ts');
 const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
 
-/** The HTML that commonmark.js writes for the nodes these cases give, without recursion. */
+/** The HTML that commonmark.js and cmark-gfm write for the nodes these cases give, without recursion. */
 function render(blocks: readonly Block[]): string {
+  type Item = Block | ListItem | Inline | string;
   let html = '';
-  const stack: (Block | ListItem | Inline | string)[] = [...blocks].reverse();
+  const stack: Item[] = [];
+  // Write `items` next, in their order.
+  const then = (items: readonly Item[]) => {
+    for (let index = items.length - 1; index >= 0; index -= 1) stack.push(items[index]!);
+  };
+  then(blocks);
   while (stack.length > 0) {
     const item = stack.pop()!;
     if (typeof item === 'string') { html += item; continue; }
-    const push = (open: string, children: readonly (Block | ListItem | Inline)[], close: string) => {
+    const push = (open: string, children: readonly Item[], close: string) => {
       // A block starts on a line of its own.
       const inline = item.type === 'emphasis' || item.type === 'strong' || item.type === 'link';
       if (open !== '<li>' && !inline && html !== '' && !html.endsWith('\n')) {
@@ -31,7 +39,7 @@ function render(blocks: readonly Block[]): string {
       }
       html += open;
       stack.push(close);
-      for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]!);
+      then(children);
     };
     switch (item.type) {
       case 'paragraph': push('<p>', item.children, '</p>\n'); break;
@@ -92,13 +100,18 @@ const cases: readonly Case[] = [
   { name: 'deeply nested lists', input: (x) => repeat('- ', x) + 'a\n', budget: { maxFrames: 30_000 },
     expected: (x) => `${repeat('<ul>\n<li>\n', x - 1)}<ul>\n<li>a</li>\n</ul>\n${repeat('</li>\n</ul>\n', x - 1)}` },
   { name: '[\\\\...', input: (x) => '[' + repeat('\\', x) + '\n', expected: (x) => `<p>[${repeat('\\', x / 2)}</p>\n` },
-  // cmark-gfm's cases: a link makes the link openers before it inactive down to the first that already is; a link
-  // destination nests at most 32 parentheses; the e-mail links of a text walk its segments once.
+  // cmark-gfm's cases of families that commonmark.js does not test.
+  { name: 'pattern ![[]()', input: (x) => repeat('![[]()', x), expected: (x) => `<p>${repeat('![<a href=""></a>', x)}</p>\n` },
+  { name: 'nested list items', input: (x) => Array.from({ length: x }, (_, depth) => repeat('  ', depth) + '* a\n').join(''),
+    budget: { maxFrames: 3000 }, sizes: [100, 1000],
+    expected: (x) => `${repeat('<ul>\n<li>a\n', x - 1)}<ul>\n<li>a</li>\n</ul>\n${repeat('</li>\n</ul>\n', x - 1)}` },
+  // The families the reviews found: a link makes the link openers before it inactive down to the first that already
+  // is, past the image openers; a link destination nests at most 32 parentheses; the e-mail links of a text walk its
+  // segments once, and an inline list is built once.
   { name: 'link openers before links', input: (x) => repeat('[', x) + repeat('[x](u)', x),
     expected: (x) => `<p>${repeat('[', x)}${repeat('<a href="u">x</a>', x)}</p>\n` },
   { name: 'image openers before links', input: (x) => repeat('![', x) + repeat('[x](u)', x),
     expected: (x) => `<p>${repeat('![', x)}${repeat('<a href="u">x</a>', x)}</p>\n` },
-  { name: 'pattern ![[]()', input: (x) => repeat('![[]()', x), expected: (x) => `<p>${repeat('![<a href=""></a>', x)}</p>\n` },
   { name: 'unclosed link destinations', input: (x) => repeat('[x](', x), expected: (x) => `<p>${repeat('[x](', x)}</p>\n` },
   { name: 'e-mail links after character references', input: (x) => repeat('&#97;@b.cd ', x),
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.cd">a@b.cd</a> ', x - 1)}<a href="mailto:a@b.cd">a@b.cd</a></p>\n` },
@@ -119,22 +132,26 @@ test('alternate line endings', () => {
     '<ul>\n<li>a</li>\n<li>b</li>\n<li>c</li>\n<li>d</li>\n</ul>\n');
 });
 
-// A source ten times as long may cost at most this multiple of ten times the work.
+// A source n times as long may cost at most this multiple of n times the work.
 const LINEAR_SLACK = 1.5;
 
 for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
   test(`${name}: the expected reading, with linear work`, async () => {
     const work: number[] = [];
+    const lengths: number[] = [];
     for (const size of sizes) {
       const source = input(size);
       const { units, result } = await workCounter.measure(() => parse(source, budget));
       assert.equal(result.status, 'ok');
       assert.equal(result.status === 'ok' && render(result.document.children), expected(size), `size ${size}`);
       work.push(units);
+      lengths.push(source.length);
     }
     for (let index = 1; index < work.length; index += 1) {
       const ratio = work[index]! / work[index - 1]!;
-      assert.ok(ratio <= 10 * LINEAR_SLACK, `work grew ${ratio.toFixed(1)} times for a source 10 times as long`);
+      const growth = lengths[index]! / lengths[index - 1]!;
+      assert.ok(ratio <= growth * LINEAR_SLACK,
+        `work grew ${ratio.toFixed(1)} times for a source ${growth.toFixed(1)} times as long`);
     }
   });
 }
