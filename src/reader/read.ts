@@ -54,7 +54,7 @@ export function read(source: string | Uint8Array, budget: ResourceBudget = {}): 
       message: `Decoding replaced ${run.end - run.start} ill-formed part(s) of the source with U+FFFD.`,
       span: run,
     }));
-    found.push(...reading.warnings);
+    for (const warning of reading.warnings) found.push(warning);
     found.sort((a, b) => a.span.start - b.span.start);
     const warnings: Warning[] = found.map((warning) => ({
       code: warning.code,

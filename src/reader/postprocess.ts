@@ -36,7 +36,8 @@ export function joinAdjacentTexts(nodes: Inline[], reading: Reading): void {
     if (node.type === 'text' && previous?.type === 'text') {
       previous.value += node.value;
       reading.spans.get(previous)!.end = reading.spans.get(node)!.end;
-      reading.textSegments.get(previous)!.push(...reading.textSegments.get(node)!);
+      const segments = reading.textSegments.get(previous)!;
+      for (const segment of reading.textSegments.get(node)!) segments.push(segment);
       reading.spans.delete(node);
       reading.textSegments.delete(node);
     } else {

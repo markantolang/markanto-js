@@ -276,8 +276,10 @@ function tryTableHeader(parser: BlockParser, paragraph: BlockNode): 0 | 2 {
     before.parent = paragraph.parent;
     unescapedContent(parser, before, content, 0, headerRow.paragraphOffset, sourceOf);
     parser.reading.countNode();
+    // It goes before the table, the last of its siblings.
     const siblings = paragraph.parent!.children;
-    siblings.splice(siblings.length - 1, 0, before);
+    siblings.pop();
+    siblings.push(before, paragraph);
   }
   const table = paragraph;
   table.type = 'table';

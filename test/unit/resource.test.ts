@@ -59,3 +59,15 @@ test('a refused allocation is a resource failure, and every other error is throw
   assert.throws(() => resourceFailure(new TypeError('bug')), TypeError);
   assert.throws(() => resourceFailure('text'), (error) => error === 'text');
 });
+
+test('long lists of nodes, text segments and warnings take no call of unbounded arity, which overflows the stack', () => {
+  // Node takes about 120,000 arguments in one call; each source makes a list longer than that.
+  // a text of 140,000 segments, the `x` and escaped `|` stretches, joined to the `&` before it
+  assert.equal(statusOf('|a|\n|-|\n|&amp;' + 'x\\|'.repeat(70_000) + '|\n', {}), 'ok');
+  // 140,000 nodes of the e-mail links of one text
+  assert.equal(statusOf('a@b.co '.repeat(70_000), {}), 'ok');
+  // 150,000 definitions taken from one paragraph, and the warnings of the duplicates
+  assert.equal(statusOf('[a]: u\n'.repeat(150_000) + 'x\n', {}), 'ok');
+  // 150,000 definitions before a setext heading
+  assert.equal(statusOf('[a]: u\n'.repeat(150_000) + 'x\n===\n', {}), 'ok');
+});

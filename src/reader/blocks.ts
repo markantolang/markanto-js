@@ -612,8 +612,11 @@ export const setextHeadingStart: BlockStart = (parser, container) => {
   parser.closeUnmatchedBlocks();
   // resolve reference link definitions
   const definitions = parser.takeDefinitions(container);
+  // The definitions go before the paragraph, the last of its siblings.
   const siblings = container.parent!.children;
-  siblings.splice(siblings.length - 1, 0, ...definitions);
+  siblings.pop();
+  for (const definition of definitions) siblings.push(definition);
+  siblings.push(container);
   if (container.contentStart >= container.content.length) return 0;
   container.type = 'heading';
   container.level = match[0].charCodeAt(0) === 61 ? 1 : 2;
@@ -997,7 +1000,9 @@ export class BlockParser {
       const kept: BlockNode[] = [];
       for (const child of children) {
         if (child.type === 'paragraph') {
-          for (const finalisation of finalisations) kept.push(...finalisation(this, child));
+          for (const finalisation of finalisations) {
+            for (const block of finalisation(this, child)) kept.push(block);
+          }
           // A paragraph that definitions were taken from goes when nothing else remains of it.
           if (child.contentStart === 0 || !isBlankFrom(child.content, child.contentStart)) kept.push(child);
         } else {
@@ -1006,7 +1011,7 @@ export class BlockParser {
         }
       }
       children.length = 0;
-      children.push(...kept);
+      for (const block of kept) children.push(block);
     }
   }
 
