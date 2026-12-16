@@ -1,6 +1,6 @@
 // The oracle comparison of decisions 1, 2 and 5: every recorded input reads as cmark-gfm reads it, in the comparable
 // form, with cmark-gfm's block ranges, except for the closed lists of test/oracle/deviations.ts and
-// test/oracle/range-defects.ts.
+// test/oracle/range-defects.ts. Where commonmark.js decides the tree, the block ranges are commonmark.js's.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parse, type ParseOk } from '../../src/index.ts';
 import type { Position } from '../../src/source/position.ts';
 import {
+  codeUnitSourceposPositions,
   type ComparableForm,
   oracleForm,
   readerForm,
@@ -61,6 +62,24 @@ function samePosition(a: Position | undefined, b: Position): boolean {
   return a !== undefined && a.line === b.line && a.column === b.column;
 }
 
+const show = (position: Position | undefined) => (position ? `${position.line}:${position.column}` : 'none');
+const blockTypes = (form: ComparableForm<unknown>) => form.blocks.map((block) => block.node.type);
+
+/** Where commonmark.js decides the tree: the block ranges that differ from its sourcepos. */
+function checkCommonmarkJsRanges(bytes: Uint8Array, recording: Recording,
+  mine: ComparableForm<import('../../src/source/position.ts').Range>): string[] {
+  const theirs = oracleForm(parseOracleXml(recording.commonmarkJs));
+  if (!isDeepStrictEqual(blockTypes(mine), blockTypes(theirs))) return ['the blocks do not pair with commonmark.js\'s'];
+  const textLines = new TextDecoder().decode(bytes).split(/\r\n|\r|\n/u);
+  return mine.blocks.flatMap(({ node, place: range }, index) => {
+    const written = theirs.blocks[index]!.place;
+    const oracle = written === undefined ? { start: undefined, end: undefined } :
+      codeUnitSourceposPositions(readSourcepos(written), textLines);
+    return (['start', 'end'] as const).filter((part) => !samePosition(oracle[part], range[part])).map((part) =>
+      `${node.type} #${index}: ${part} ${show(range[part])}, commonmark.js ${show(oracle[part])} (sourcepos ${written ?? 'none'})`);
+  });
+}
+
 /** The block range differences that no entry of range-defects.ts explains. */
 function checkRanges(bytes: Uint8Array, mine: ComparableForm<import('../../src/source/position.ts').Range>,
   theirs: ComparableForm<string | undefined>): string[] {
@@ -68,20 +87,32 @@ function checkRanges(bytes: Uint8Array, mine: ComparableForm<import('../../src/s
   const lines = sourceLines(bytes);
   const textLines = new TextDecoder().decode(bytes).split(/\r\n|\r|\n/u);
   let table: RangeCase['table'];
-  mine.blocks.forEach(({ node, place: range }, index) => {
+  const sourceposAt = (index: number) => {
+    const written = theirs.blocks[index]?.place;
+    return written === undefined ? undefined : readSourcepos(written);
+  };
+  const oracleAt = (index: number) => {
+    const sourcepos = sourceposAt(index);
+    return sourcepos === undefined ? { start: undefined, end: undefined } : sourceposPositions(sourcepos, lines);
+  };
+  mine.blocks.forEach(({ node, place: range, definitionsBefore = [] }, index) => {
     const written = theirs.blocks[index]!.place;
-    const sourcepos = written === undefined ? undefined : readSourcepos(written);
+    const sourcepos = sourceposAt(index);
     if (node.type === 'table') table = { range, sourcepos };
     else if (node.type !== 'tableRow' && node.type !== 'tableCell') table = undefined;
-    const oracle = sourcepos === undefined ? { start: undefined, end: undefined } : sourceposPositions(sourcepos, lines);
-    const next = mine.blocks[index + 1]?.node.type;
-    const block: RangeCase = { type: node.type, range, sourcepos, oracle, lines: textLines, next, table };
+    const oracle = oracleAt(index);
+    const before = mine.blocks[index - 1];
+    const after = mine.blocks[index + 1];
+    const block: RangeCase = {
+      type: node.type, range, sourcepos, oracle, lines: textLines, definitionsBefore, table,
+      previous: before && { type: before.node.type, range: before.place },
+      next: after && { type: after.node.type, range: after.place, oracle: oracleAt(index + 1) },
+    };
     for (const part of ['start', 'end'] as const) {
       if (samePosition(oracle[part], range[part])) continue;
       const explaining = rangeDefects.filter((defect) => (defect.part === part || defect.part === 'range') && defect.applies(block));
       if (explaining.length === 1) usedDefects.add(explaining[0]!.name);
       else {
-        const show = (position: Position | undefined) => (position ? `${position.line}:${position.column}` : 'none');
         failures.push(`${node.type} #${index}: ${part} ${show(range[part])}, cmark-gfm ${show(oracle[part])} ` +
           `(sourcepos ${written ?? 'none'}); explained by ${explaining.length} entries of range-defects.ts`);
       }
@@ -115,9 +146,10 @@ for (const set of recordingSets) {
           `  cmark-gfm ${JSON.stringify(theirs.tree)}`);
         continue;
       }
-      // Block ranges, wherever the blocks pair one by one.
-      const types = (form: ComparableForm<unknown>) => form.blocks.map((block) => block.node.type);
-      if (isDeepStrictEqual(types(mine), types(theirs))) {
+      // Block ranges: commonmark.js's where it decides the tree, else cmark-gfm's wherever the blocks pair one by one.
+      if (deviationOf.get(recording.id)?.expected.by === 'commonmark.js') {
+        failures.push(...checkCommonmarkJsRanges(bytes, recording, mine).map((failure) => `${recording.id}: ${failure}`));
+      } else if (isDeepStrictEqual(blockTypes(mine), blockTypes(theirs))) {
         failures.push(...checkRanges(bytes, mine, theirs).map((failure) => `${recording.id}: ${failure}`));
       } else if (!deviationOf.has(recording.id)) {
         failures.push(`${recording.id}: the blocks do not pair with cmark-gfm's`);

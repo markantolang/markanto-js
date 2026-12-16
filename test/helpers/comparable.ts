@@ -30,6 +30,8 @@ export interface Comparable {
 export interface PlacedBlock<Place> {
   readonly node: Comparable;
   readonly place: Place;
+  /** In the reader's form, the ranges of the definitions that stand directly before the block, which it leaves out. */
+  readonly definitionsBefore?: readonly Range[];
 }
 
 export interface ComparableForm<Place> {
@@ -126,10 +128,16 @@ export function readerForm(document: Document, annotations: Annotations, options
   /** The comparable children of a block list, each with the placed blocks of its subtree. */
   function blockList(nodes: readonly (Block | Node)[], placed: PlacedBlock<Range>[]): Comparable[] {
     const children: Comparable[] = [];
+    let definitions: Range[] = [];
     for (const child of nodes) {
-      if (child.type === 'definition') continue;
+      if (child.type === 'definition') {
+        definitions.push(rangeOf(child));
+        continue;
+      }
       const own: PlacedBlock<Range>[] = [];
       const form = block(child, own);
+      if (definitions.length > 0) own[0] = { ...own[0]!, definitionsBefore: definitions };
+      definitions = [];
       if (child.type === 'footnoteDefinition' && binding.has(child) && used.has(child)) {
         trailing.push({ node: { ...form, trailing: true }, blocks: own });
       } else {
@@ -371,6 +379,20 @@ export function sourceposPositions({ startLine, startColumn, endLine, endColumn 
     const source = lines[line - 1];
     if (source === undefined || bytes < 0 || bytes > source.length) return undefined;
     return { line, column: scalarColumn(source, bytes, line === 1) };
+  };
+  return { start: position(startLine, startColumn - 1), end: position(endLine, endColumn) };
+}
+
+/**
+ * commonmark.js's sourcepos as positions (§2.2), each undefined where it names no place of the source: its columns
+ * count UTF-16 code units of the text's `lines`, and its end is inclusive.
+ */
+export function codeUnitSourceposPositions({ startLine, startColumn, endLine, endColumn }: Sourcepos,
+  lines: readonly string[]): { start: Position | undefined; end: Position | undefined } {
+  const position = (line: number, units: number): Position | undefined => {
+    const text = lines[line - 1];
+    if (text === undefined || units < 0 || units > text.length) return undefined;
+    return { line, column: [...text.slice(0, units)].length + 1 };
   };
   return { start: position(startLine, startColumn - 1), end: position(endLine, endColumn) };
 }
