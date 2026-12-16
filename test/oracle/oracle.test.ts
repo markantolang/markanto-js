@@ -1,6 +1,6 @@
 // The oracle comparison of decisions 1 and 5: every recorded input reads as cmark-gfm reads it, in the comparable
-// form, except for the closed list of test/oracle/deviations.ts. Ranges are checked by
-// test/spec/range-properties.test.ts, not against the oracles' sourcepos.
+// form, except for the closed list of test/oracle/deviations.ts, whose entries each say how their expected tree is
+// checked. Ranges are checked by test/spec/range-properties.test.ts, not against the oracles' sourcepos.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,14 +10,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parse, type ParseOk } from '../../src/index.ts';
 import { oracleForm, readerForm } from '../helpers/comparable.ts';
 import { parseOracleXml } from '../helpers/oracle-xml.ts';
-import {
-  bytesOf,
-  holdsGfmConstruct,
-  type Recording,
-  readRecordings,
-  recordedInputs,
-  recordingSets,
-} from '../helpers/recordings.ts';
+import { bytesOf, type Recording, readRecordings, recordedInputs, recordingSets } from '../helpers/recordings.ts';
 import { extractExamples, readTree } from '../helpers/spec-examples.ts';
 import { deviations, rows } from './deviations.ts';
 
@@ -35,7 +28,6 @@ function checkDeviation(id: string, bytes: Uint8Array, recording: Recording, res
   const deviation = deviationOf.get(id)!;
   const { expected } = deviation;
   if (expected.by === 'commonmark.js') {
-    if (holdsGfmConstruct(recording)) return 'holds a GFM construct, so commonmark.js cannot check it';
     const mine = readerForm(result.document, result.annotations, { encodeUrls: true });
     const theirs = oracleForm(parseOracleXml(recording.commonmarkJs));
     return isDeepStrictEqual(mine, theirs) ? undefined :
@@ -94,13 +86,4 @@ test('each recorded set holds the inputs of the files it comes from, in their or
     const recorded = readRecordings(set).map((recording) => asText({ id: recording.id, bytes: bytesOf(recording) }));
     assert.deepEqual(recorded, recordedInputs(set).map(asText), `the recordings of ${set}`);
   }
-});
-
-test('an extended autolink is a GFM construct that commonmark.js cannot check', () => {
-  const paragraph = (inline: string) => `<document><paragraph>${inline}</paragraph></document>`;
-  const link = '<link destination="http://www.x.com" title=""><text>www.x.com</text></link>';
-  const recording = (cmarkGfm: string, commonmarkJs: string) => ({ id: 'case', source: '', cmarkGfm, commonmarkJs });
-  assert.equal(holdsGfmConstruct(recording(paragraph(link), paragraph('<text>www.x.com</text>'))), true);
-  assert.equal(holdsGfmConstruct(recording(paragraph(link), paragraph(link))), false);
-  assert.equal(holdsGfmConstruct(recording('<document><table>', '<document>')), true);
 });

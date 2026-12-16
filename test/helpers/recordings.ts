@@ -28,17 +28,6 @@ export function readRecordings(set: RecordingSet): Recording[] {
   return JSON.parse(readFileSync(path, 'utf8')) as Recording[];
 }
 
-const gfmElements = /<(?:table|strikethrough|tasklist|<unknown>)[ >]/u;
-const linkCount = (xml: string) => xml.match(/<link[ >]/gu)?.length ?? 0;
-
-/**
- * Whether cmark-gfm's reading holds a construct of a GFM extension, which commonmark.js does not read: an element of
- * its own, or an extended autolink, a `link` element that commonmark.js's reading lacks.
- */
-export function holdsGfmConstruct(recording: Recording): boolean {
-  return gfmElements.test(recording.cmarkGfm) || linkCount(recording.cmarkGfm) > linkCount(recording.commonmarkJs);
-}
-
 /** The recorded input as bytes. */
 export function bytesOf(recording: Recording): Uint8Array {
   if (recording.source !== undefined) return new TextEncoder().encode(recording.source);
