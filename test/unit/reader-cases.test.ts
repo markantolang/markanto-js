@@ -85,3 +85,18 @@ test('spaces or tabs, with up to one line ending, separate the parts of a link a
   // A vertical tab is no space or tab: cmark-gfm takes it, CommonMark does not.
   assert.deepEqual(blocksOf('[a](\vb)'), [paragraph(text('[a](\vb)'))]);
 });
+
+test('a link label holds at most 999 characters, counted as code points (CommonMark §4.7)', () => {
+  const smiles = '\u{1F600}'.repeat(500);
+  assert.deepEqual(blocksOf(`[${smiles}]: /u\n\n[${smiles}]`), [
+    { type: 'definition', label: smiles, url: '/u' },
+    paragraph({ type: 'link', url: '/u', reference: { kind: 'shortcut', label: smiles }, children: [text(smiles)] }),
+  ]);
+  // The text of a shortcut or collapsed reference is a link label too: 999 spaces and `a` name no definition.
+  const long = ' '.repeat(999) + 'a';
+  assert.deepEqual(blocksOf(`[a]: /u\n\n[${long}] [${long}][]`).slice(1), [paragraph(text(`[${long}] [${long}][]`))]);
+});
+
+test('an ASCII control character, U+007F among them, stands in no link destination or autolink (CommonMark §2.1)', () => {
+  assert.deepEqual(blocksOf('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'), [paragraph(text('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'))]);
+});

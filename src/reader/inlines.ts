@@ -43,6 +43,10 @@
 // - Whitespace and punctuation for flanking come from the Unicode 18.0.0 tables (spec §2.4) and are taken by code
 //   point, not by UTF-16 code unit. The subject is trimmed of spaces, tabs and line endings only.
 // - Before a line ending, only spaces of the source are removed, not one that a character reference gives.
+// - A link label holds at most 999 characters counted as code points, where commonmark.js counts UTF-16 code units, and
+//   so does the text of a shortcut or collapsed reference (CommonMark §4.7), which commonmark.js does not limit.
+// - An ASCII control character, U+007F among them (CommonMark §2.1), ends a link destination without angle brackets
+//   and stands in no autolink; commonmark.js takes U+007F in both, and the other control characters in a destination.
 // - Spaces or tabs, with up to one line ending, separate the parts of a link and of a link reference definition, and
 //   may end a definition's line, as CommonMark 0.31.2 says (§4.7, §6.3) and cmark reads; commonmark.js takes spaces
 //   only.
@@ -52,6 +56,7 @@
 //   processing and brackets that form no link.
 
 import type { CodeSpan, Emphasis, HtmlInline, Image, Inline, Link, Reference, Strong, Text } from '../ast.ts';
+import { codePointCount } from '../source/position.ts';
 import type { ContentMap } from './content-map.ts';
 import { CLOSETAG, ENTITY, ESCAPABLE, OPENTAG, decodeEntity, normalizeLabel, unescapeString } from './common.ts';
 import type { InlineSyntax } from './extensions.ts';
@@ -83,7 +88,7 @@ const reEntityHere = new RegExp(ENTITY, 'iy');
 const reEmailAutolink =
   /<([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>/y;
 
-const reAutolink = /<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*>/iy;
+const reAutolink = /<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20\x7f]*>/iy;
 
 const reOpenOrCloseTag = new RegExp('(?:' + OPENTAG + '|' + CLOSETAG + ')', 'y');
 
@@ -95,7 +100,22 @@ const reSpaceAtEndOfLine = /[ \t]*(?:\n|$)/y;
 
 /** cmark's limit on the parentheses a link destination nests (`manual_scan_link_url_2`). */
 const MAX_DESTINATION_PARENTHESES = 32;
-const reLinkLabel = /\[(?:[^\\[\]]|\\[\s\S]){0,1000}\]/y;
+const reLinkLabel = /\[(?:[^\\[\]]|\\[\s\S]){0,1000}\]/uy;
+
+/** CommonMark §4.7: a link label holds at most 999 characters between its brackets. */
+const MAX_LABEL_CHARACTERS = 999;
+
+/** The stretch [from, to) of `text` holds at most 999 characters, counted as code points. */
+function fitsLinkLabel(text: string, from: number, to: number): boolean {
+  // A character takes one or two code units.
+  if (to - from <= MAX_LABEL_CHARACTERS) return true;
+  return to - from <= 2 * MAX_LABEL_CHARACTERS && codePointCount(text, from, to) <= MAX_LABEL_CHARACTERS;
+}
+
+/** CommonMark §2.1: an ASCII control character is one of U+0000 to U+001F, or U+007F. */
+function isAsciiControl(code: number): boolean {
+  return code <= 0x1f || code === 0x7f;
+}
 
 /** CommonMark §2.1, ASCII whitespace as commonmark.js's `reWhitespaceChar` lists it. */
 function isWhitespaceChar(code: number): boolean {
@@ -642,7 +662,7 @@ export class InlineParser {
         if (openparens < 1) break;
         this.pos += 1;
         openparens -= 1;
-      } else if (isWhitespaceChar(c)) {
+      } else if (isWhitespaceChar(c) || isAsciiControl(c)) {
         break;
       } else {
         this.pos += 1;
@@ -655,8 +675,9 @@ export class InlineParser {
 
   // Attempt to parse a link label, returning number of characters parsed.
   parseLinkLabel(): number {
+    const start = this.pos;
     const m = this.match(reLinkLabel);
-    if (m === null || m.length > 1001) return 0;
+    if (m === null || !fitsLinkLabel(this.subject, start + 1, this.pos - 1)) return 0;
     return m.length;
   }
 
@@ -740,9 +761,10 @@ export class InlineParser {
       if (n > 2) {
         reflabel = this.subject.slice(beforelabel + 1, beforelabel + n - 1);
         reference = { kind: 'full', label: reflabel };
-      } else if (!opener.bracketAfter) {
+      } else if (!opener.bracketAfter && fitsLinkLabel(this.subject, opener.index + 1, closepos)) {
         // Empty or missing second label means to use the first label as the reference. The reference must not
-        // contain a bracket. If we know there's a bracket, we don't even bother checking it.
+        // contain a bracket. If we know there's a bracket, we don't even bother checking it. Like any link label, it
+        // holds at most 999 characters.
         reflabel = this.subject.slice(opener.index + 1, closepos);
         reference = { kind: n === 0 ? 'shortcut' : 'collapsed', label: reflabel };
       }
