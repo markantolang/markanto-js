@@ -30,7 +30,7 @@
 //   without `normalizeURI` (§7.1).
 // - Each `]` of a link makes the link openers before it inactive down to the first that already is, not the whole
 //   stack: the link that made that one inactive made the ones below it inactive too, so that each opener goes inactive
-//   once. (cmark-gfm 0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links
+//   once. Each opener points to the link opener below it, so the walk skips image openers. (cmark-gfm 0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links
 //   `[a [b](u) [c] d](v)` around the inner link, against CommonMark.)
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
@@ -166,6 +166,8 @@ export interface Bracket {
   /** The subject position of the `[`. */
   readonly index: number;
   readonly image: boolean;
+  /** The nearest link opener (`[`) below this one on the stack, so that a walk over link openers skips images. */
+  readonly previousLinkOpener: Bracket | null;
   active: boolean;
   bracketAfter: boolean;
 }
@@ -816,12 +818,11 @@ export class InlineParser {
     unlinkPiece(opener.piece);
 
     // We remove this bracket and processEmphasis will remove later delimiters. Now, for a link, we also deactivate
-    // earlier link openers. (no links in links) The walk stops at the first link opener that is already inactive:
-    // the link that made it inactive made every link opener below it inactive too.
+    // earlier link openers. (no links in links) The walk goes from link opener to link opener, past the images
+    // between them, and stops at the first that is already inactive: the link that made it inactive made every link
+    // opener below it inactive too.
     if (!isImage) {
-      for (opener = this.brackets; opener !== null; opener = opener.previous) {
-        if (opener.image) continue;
-        if (!opener.active) break;
+      for (opener = linkOpenerFrom(this.brackets); opener !== null && opener.active; opener = opener.previousLinkOpener) {
         opener.active = false; // deactivate this opener
       }
     }
@@ -836,6 +837,7 @@ export class InlineParser {
       previousDelimiter: this.delimiters,
       index,
       image,
+      previousLinkOpener: linkOpenerFrom(this.brackets),
       active: true,
       bracketAfter: false,
     };
@@ -1056,6 +1058,11 @@ export class InlineParser {
       verbatim: chunk.verbatim,
     }));
   }
+}
+
+/** The topmost link opener of the bracket stack from `bracket` down: `bracket` itself unless it is an image's. */
+function linkOpenerFrom(bracket: Bracket | null): Bracket | null {
+  return bracket === null || !bracket.image ? bracket : bracket.previousLinkOpener;
 }
 
 function isTrimmed(code: number): boolean {

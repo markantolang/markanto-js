@@ -95,6 +95,9 @@ const cases: readonly Case[] = [
   // destination nests at most 32 parentheses; the e-mail links of a text walk its segments once.
   { name: 'link openers before links', input: (x) => repeat('[', x) + repeat('[x](u)', x),
     expected: (x) => `<p>${repeat('[', x)}${repeat('<a href="u">x</a>', x)}</p>\n` },
+  { name: 'image openers before links', input: (x) => repeat('![', x) + repeat('[x](u)', x),
+    expected: (x) => `<p>${repeat('![', x)}${repeat('<a href="u">x</a>', x)}</p>\n` },
+  { name: 'pattern ![[]()', input: (x) => repeat('![[]()', x), expected: (x) => `<p>${repeat('![<a href=""></a>', x)}</p>\n` },
   { name: 'unclosed link destinations', input: (x) => repeat('[x](', x), expected: (x) => `<p>${repeat('[x](', x)}</p>\n` },
   { name: 'e-mail links after character references', input: (x) => repeat('&#97;@b.cd ', x),
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.cd">a@b.cd</a> ', x - 1)}<a href="mailto:a@b.cd">a@b.cd</a></p>\n` },
