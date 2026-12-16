@@ -19,7 +19,7 @@ import { hostileRuns, hostileUnits } from '../test/helpers/inline-pieces.ts';
 import { checkWrittenEscapes } from '../test/helpers/needed-escapes.ts';
 import { hostileTree } from '../test/helpers/hostile-tree.ts';
 import { generateSource } from '../test/helpers/generate-source.ts';
-import { generateAst, mulberry32 } from '../test/helpers/generate-ast.ts';
+import { generateAst, generatedAstStatus, mulberry32, paragraphSpanBreaks } from '../test/helpers/generate-ast.ts';
 
 interface Options { count: number; seed: number }
 
@@ -69,19 +69,24 @@ function sourceStream(count: number, seed: number): StreamResult {
   return { checked, failures };
 }
 
-/** AST stream: every constructed document must validate and satisfy the closure laws. */
+/** Check the expected domain of each draw and the closure laws for its spelling. */
 function astStream(count: number, seed: number): StreamResult {
   const r = mulberry32(seed ^ 0x1357);
   const failures: Failure[] = [];
   let checked = 0;
   for (let n = 0; n < count && failures.length <= 50; n += 1) {
     const document = generateAst(r);
-    if (validate(document).status !== 'ok') {
+    const expected = generatedAstStatus(paragraphSpanBreaks(document));
+    if (validate(document).status !== expected) {
       failures.push({ stream: 'ast', n, law: 'validate', detail: JSON.stringify(document) });
     }
     checked += 1;
     const formatted = format(document);
-    if (formatted.status !== 'ok') { failures.push({ stream: 'ast', n, law: 'format (constructed)', detail: formatted.status }); continue; }
+    if (formatted.status !== expected) {
+      failures.push({ stream: 'ast', n, law: 'format (constructed)', detail: `expected ${expected}, got ${formatted.status}` });
+      continue;
+    }
+    if (formatted.status !== 'ok') continue;
     const reparsed = parse(formatted.source);
     if (reparsed.status !== 'ok') { failures.push({ stream: 'ast', n, law: 'canonical parses', detail: JSON.stringify(formatted.source) }); continue; }
     if (!equalDocs(document, reparsed.document)) { failures.push({ stream: 'ast', n, law: '2 (parseStrict∘format)', detail: JSON.stringify(formatted.source) }); continue; }

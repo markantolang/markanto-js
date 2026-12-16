@@ -1,0 +1,22 @@
+{
+  "version": "0.29.0.gfm.14",
+  "retrievalDate": "2026-12-16",
+  "note": "Each JSON file is the output of cmark-gfm's `test/spec_tests.py --spec <file> --dump-tests` on the named file at the tag 0.29.0.gfm.14; do not edit. The specification text is CC-BY-SA 4.0.",
+  "sources": [
+    {
+      "json": "gfm-0.29.0.gfm.14-spec.json",
+      "sourceUrl": "https://github.com/github/cmark-gfm/blob/0.29.0.gfm.14/test/spec.txt",
+      "sha256": "7d8e5814befec287ac116786d81ff14e0adc9b13295b4494649e995408fd871c"
+    },
+    {
+      "json": "gfm-0.29.0.gfm.14-extensions.json",
+      "sourceUrl": "https://github.com/github/cmark-gfm/blob/0.29.0.gfm.14/test/extensions.txt",
+      "sha256": "a2a45e98be9fca95f564f927265a0f63beea6cae5369d1cf4bde44caa51b2a3a"
+    },
+    {
+      "json": "gfm-0.29.0.gfm.14-regression.json",
+      "sourceUrl": "https://github.com/github/cmark-gfm/blob/0.29.0.gfm.14/test/regression.txt",
+      "sha256": "0920d7e8134d5e4ec3693f3f52d904b42de45e23a66c29f54fe714dc54213fd9"
+    }
+  ]
+}

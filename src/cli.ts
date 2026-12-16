@@ -7,13 +7,13 @@ import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { Diagnostic } from './diagnostics.ts';
-import { compareCanonical } from './parser/canonical.ts';
+import { decodeSource } from './source/decode.ts';
+import { checkAdoptedSpelling, checkParsedSpelling, compareCanonical } from './parser/canonical.ts';
 import { parse } from './parser/parse.ts';
 import type { IdGenerator } from './ast.ts';
 import type { AnnotatedPoint, ParseResult } from './parser-contract.ts';
+import { isResourceFailure, resourceFailure } from './shared/resource.ts';
 import { adoptDocument } from './validator/adopt.ts';
-import { format } from './formatter/format.ts';
-import { checkSpelling } from './validator/validate.ts';
 
 export interface CommandResult {
   readonly output: string;
@@ -43,7 +43,31 @@ function statusError(status: 'invalid' | 'resource', operation: string): string 
   return `error[${status === 'resource' ? 'resource' : 'semantic'}]: ${operation} ${status === 'resource' ? 'exhausted its resource budget; raise the budget or use a smaller input' : 'failed'}`;
 }
 
+/**
+ * The boundary of the three commands: a refusal of the host while a command builds its result is a resource result
+ * of the command. Printing the result is outside it.
+ */
+function atHostBoundary(build: () => CommandResult): CommandResult {
+  try {
+    return build();
+  } catch (error) {
+    return { output: formatDiagnostic(resourceFailure(error).diagnostics[0]), exitCode: 1 };
+  }
+}
+
 export function runCheck(source: string, options: CheckOptions = {}): CommandResult {
+  return atHostBoundary(() => checkCommand(source, options));
+}
+
+export function runFormat(source: string, options: FormatOptions = {}): CommandResult {
+  return atHostBoundary(() => formatCommand(source, options));
+}
+
+export function runAdopt(source: string, options: AdoptOptions = {}): CommandResult {
+  return atHostBoundary(() => adoptCommand(source, options));
+}
+
+function checkCommand(source: string, options: CheckOptions): CommandResult {
   const parsed = parse(source, { strict: options.strict ?? false, errorRecovery: true });
   const diagnostics = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed));
   if (parsed.status !== 'ok') {
@@ -52,14 +76,15 @@ export function runCheck(source: string, options: CheckOptions = {}): CommandRes
   return { output: diagnostics.output, exitCode: diagnostics.hasErrors ? 1 : 0 };
 }
 
-export function runFormat(source: string, options: FormatOptions = {}): CommandResult {
+function formatCommand(source: string, options: FormatOptions): CommandResult {
   if (options.check === true && options.stdout === true) return { output: 'error[syntax]: --check and --stdout are mutually exclusive', exitCode: 1 };
   const parsed = parse(source, { strict: options.strict ?? false, errorRecovery: true });
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
-  // The tree is the reading of `source`, so writing those bytes again needs no second reading.
-  const formatted = checkSpelling(parsed.document, {}, source);
+  // The tree is the reading of `source`: writing those bytes again needs no second reading, and a tree without a
+  // spelling is reported where its fault starts.
+  const formatted = checkParsedSpelling(source, parsed.document, parsed.annotations);
   output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 
@@ -75,14 +100,14 @@ export function runFormat(source: string, options: FormatOptions = {}): CommandR
   return { output, exitCode: 0, newContent: formatted.source };
 }
 
-export function runAdopt(source: string, options: AdoptOptions = {}): CommandResult {
+function adoptCommand(source: string, options: AdoptOptions): CommandResult {
   if (options.check === true && options.stdout === true) return { output: 'error[syntax]: --check and --stdout are mutually exclusive', exitCode: 1 };
   const parsed = parse(source, { errorRecovery: true });
   let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
   if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
 
   // Check before invoking the caller’s ID generator; adoption changes the spelling.
-  const validated = checkSpelling(parsed.document, {});
+  const validated = checkParsedSpelling(source, parsed.document, parsed.annotations);
   output = appendDiagnostics(output, validated.diagnostics);
   if (validated.status !== 'ok') return { output: output.length > 0 ? output : statusError(validated.status, 'validation'), exitCode: 1 };
 
@@ -90,10 +115,14 @@ export function runAdopt(source: string, options: AdoptOptions = {}): CommandRes
   try {
     adopted = adoptDocument(parsed.document, options.createId ?? createId);
   } catch (error) {
+    // This catch is for the ID generator of the caller. A refusal of the host goes on to the boundary.
+    if (isResourceFailure(error)) throw error;
     return { output: appendOutput(output, `error[semantic]: ${error instanceof Error ? error.message : String(error)}`), exitCode: 1 };
   }
-  const formatted = adopted.addedIds ? format(adopted.document) : validated;
-  if (adopted.addedIds) output = appendDiagnostics(output, formatted.diagnostics);
+  // The copy has no annotations of its own: a failure that the added IDs bring starts where the parsed tree says.
+  const formatted = adopted.addedIds ? checkAdoptedSpelling(adopted.document, parsed.document, parsed.annotations) : validated;
+  // The first check has printed the advisories of the tree, and adoption adds none.
+  if (adopted.addedIds && formatted.status !== 'ok') output = appendDiagnostics(output, formatted.diagnostics);
   if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
 
   if (options.check === true && formatted.source !== source) {
@@ -128,24 +157,8 @@ function recoveryStart(result: ParseResult): AnnotatedPoint | undefined {
 
 function createId(): string { return randomUUID().replaceAll('-', ''); }
 
-function readSource(file: string): string {
-  const bytes = readFileSync(file);
-  try {
-    // Leave a leading BOM for the parser's normal and strict transport rules.
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-  } catch (error) {
-    // The fatal decoder gives no offset. Locate the first replacement produced
-    // by decoding, skipping any U+FFFD actually encoded in the file.
-    const replacement = Buffer.from('\ufffd');
-    let offset = 0;
-    for (const char of bytes.toString('utf8')) {
-      if (char === '\ufffd' && !bytes.subarray(offset, offset + replacement.length).equals(replacement)) {
-        throw new Error(`invalid UTF-8 at byte offset ${offset}`);
-      }
-      offset += Buffer.byteLength(char);
-    }
-    throw error;
-  }
+function readSource(file: string): string | Diagnostic {
+  return decodeSource(readFileSync(file));
 }
 
 function replaceFile(file: string, content: string): void {
@@ -191,15 +204,15 @@ function main(): void {
   if (command === 'check' && (check || stdout)) fail('check accepts only --strict');
   if (command === 'adopt' && strict) fail('adopt does not accept --strict');
 
-  let source: string;
+  let source: string | Diagnostic;
   try { source = readSource(file); }
   catch (error) { fail(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`); }
 
-  const result = command === 'check'
-    ? runCheck(source, { strict })
-    : command === 'format'
-      ? runFormat(source, { check, stdout, strict })
-      : runAdopt(source, { check, stdout });
+  let result: CommandResult;
+  if (typeof source !== 'string') result = { output: formatDiagnostic(source), exitCode: 1 };
+  else if (command === 'check') result = runCheck(source, { strict });
+  else if (command === 'format') result = runFormat(source, { check, stdout, strict });
+  else result = runAdopt(source, { check, stdout });
 
   if (result.output.length > 0) {
     writeErr(`${result.output.split('\n').map((line) => `${file}: ${line}`).join('\n')}\n`);

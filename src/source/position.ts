@@ -73,12 +73,15 @@ export class LineMap {
 
   pointAt(offset: number): Point {
     const clamped = Math.max(0, Math.min(offset, this.text.length));
-    const checkpoint = this.checkpoints[Math.floor(clamped / CHECKPOINT_WIDTH)] ?? this.checkpoints[0]!;
+    // A CRLF stands whole where its CR stands (§7.9): the offset of its LF has the line and the column of the CR.
+    const insideCrlf = this.text.charCodeAt(clamped) === 0x0a && this.text.charCodeAt(clamped - 1) === 0x0d;
+    const counted = insideCrlf ? clamped - 1 : clamped;
+    const checkpoint = this.checkpoints[Math.floor(counted / CHECKPOINT_WIDTH)] ?? this.checkpoints[0]!;
     let line = checkpoint.line;
-    while (line < this.lineStarts.length && this.lineStarts[line]! <= clamped) line += 1;
+    while (line < this.lineStarts.length && this.lineStarts[line]! <= counted) line += 1;
     const sameLine = line === checkpoint.line;
     const from = sameLine ? checkpoint.offset : this.lineStarts[line - 1]!;
-    const column = (sameLine ? checkpoint.column : 1) + codePointCount(this.text, from, clamped);
+    const column = (sameLine ? checkpoint.column : 1) + codePointCount(this.text, from, counted);
     return { line, column, offset: clamped };
   }
 

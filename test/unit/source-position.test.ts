@@ -27,6 +27,12 @@ test('column counts scalar values, not UTF-16 code units', () => {
   assert.equal(map.pointAt(3).line, 1);
 });
 
+test('a tab is one column', () => {
+  const map = new LineMap('\ta\tb\n');
+  assert.equal(map.pointAt(1).column, 2); // 'a' after the leading tab
+  assert.equal(map.pointAt(3).column, 4); // 'b' after the tab inside the line
+});
+
 test('clamps out-of-range offsets', () => {
   const map = new LineMap('abc\n');
   assert.equal(map.pointAt(-5).offset, 0);
@@ -55,6 +61,7 @@ test('recognises LF, CRLF and lone CR as physical line terminators', () => {
   // CRLF is one terminator
   const crlf = new LineMap('a\r\nbb\r\n');
   assert.equal(crlf.lineCount, 3); // trailing CRLF opens a third line start
+  assert.deepEqual(crlf.pointAt(1), { line: 1, column: 2, offset: 1 }); // the CR stands in the column after 'a' (§7.9)
   assert.equal(crlf.pointAt(3).line, 2); // 'b' after the first CRLF
   assert.equal(crlf.pointAt(3).column, 1);
   assert.equal(crlf.lineStart(2), 3);
@@ -63,6 +70,19 @@ test('recognises LF, CRLF and lone CR as physical line terminators', () => {
   const mixed = new LineMap('x\ny\r\nz\r');
   assert.equal(mixed.pointAt(2).line, 2); // 'y'
   assert.equal(mixed.pointAt(5).line, 3); // 'z'
+});
+
+test('both units of a CRLF stand where its CR stands', () => {
+  // §7.9 counts a CRLF as one terminator. An offset between its two units has no place of its own.
+  const map = new LineMap('a\r\n');
+  assert.deepEqual(map.pointAt(1), { line: 1, column: 2, offset: 1 });
+  assert.deepEqual(map.pointAt(2), { line: 1, column: 2, offset: 2 });
+  assert.deepEqual(map.pointAt(3), { line: 2, column: 1, offset: 3 });
+  // The LF opens a column checkpoint here, and its CR belongs to the checkpoint before it.
+  const wide = new LineMap('x'.repeat(63) + '\r\ny');
+  assert.deepEqual(wide.pointAt(63), { line: 1, column: 64, offset: 63 });
+  assert.deepEqual(wide.pointAt(64), { line: 1, column: 64, offset: 64 });
+  assert.deepEqual(wide.pointAt(65), { line: 2, column: 1, offset: 65 });
 });
 
 test('codePointCount handles surrogate pairs and lone surrogates', () => {

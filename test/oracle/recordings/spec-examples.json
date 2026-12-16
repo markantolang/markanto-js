@@ -1,0 +1,1196 @@
+[
+  {
+    "id": "baseline.task-later-x",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:14\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-1:14\" type=\"bullet\" tight=\"true\">\n    <tasklist sourcepos=\"1:1-1:14\" completed=\"false\">\n      <paragraph sourcepos=\"1:7-1:14\">\n        <text sourcepos=\"1:7-1:14\" xml:space=\"preserve\">a[x]</text>\n      </paragraph>\n    </tasklist>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:14\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:14\">\n    <item sourcepos=\"1:1-1:14\">\n      <paragraph sourcepos=\"1:3-1:14\">\n        <text>[</text>\n        <text> </text>\n        <text>]</text>\n        <text> a</text>\n        <text>[</text>\n        <text>x</text>\n        <text>]</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [ ] a&#91;x]\n"
+  },
+  {
+    "id": "examples.form",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">A </text>\n    <emph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:4-1:7\" xml:space=\"preserve\">word</text>\n    </emph>\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>A </text>\n    <emph>\n      <text>word</text>\n    </emph>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "A *word*.\n"
+  },
+  {
+    "id": "source-text.bom",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:6\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:4-1:6\" level=\"1\">\n    <text sourcepos=\"1:6-1:6\" xml:space=\"preserve\">A</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:4\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text># A</text>\n  </paragraph>\n</document>\n",
+    "source": "﻿# A\n"
+  },
+  {
+    "id": "source-text.bom-second",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:4-1:9\">\n    <text sourcepos=\"1:4-1:9\" xml:space=\"preserve\">﻿# A</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text># A</text>\n  </paragraph>\n</document>\n",
+    "source": "﻿﻿# A\n"
+  },
+  {
+    "id": "source-text.ill-formed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:3\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">a�b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:3\">\n  <paragraph sourcepos=\"1:1-1:3\">\n    <text>a�b</text>\n  </paragraph>\n</document>\n",
+    "sourceBase64": "Yf9iCg=="
+  },
+  {
+    "id": "source-text.ill-formed-run",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">a���b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>a���b</text>\n  </paragraph>\n</document>\n",
+    "sourceBase64": "Ye2ggGIK"
+  },
+  {
+    "id": "source-text.crlf",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:1\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">a</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:1\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text>a</text>\n    <softbreak />\n    <text>b</text>\n  </paragraph>\n</document>\n",
+    "source": "a\r\nb\r\n"
+  },
+  {
+    "id": "source-text.cr",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:1\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">a</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text>a</text>\n    <softbreak />\n    <text>b</text>\n  </paragraph>\n</document>\n",
+    "source": "a\rb\r"
+  },
+  {
+    "id": "source-text.no-line-ending",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:1\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:1\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">a</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:1\">\n  <paragraph sourcepos=\"1:1-1:1\">\n    <text>a</text>\n  </paragraph>\n</document>\n",
+    "source": "a"
+  },
+  {
+    "id": "source-text.blank-lines-at-end",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:0\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:1\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">a</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:0\">\n  <paragraph sourcepos=\"1:1-1:1\">\n    <text>a</text>\n  </paragraph>\n</document>\n",
+    "source": "a\n\n\n"
+  },
+  {
+    "id": "source-text.empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-0:0\" xmlns=\"http://commonmark.org/xml/1.0\" />\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:0\">\n</document>\n",
+    "source": ""
+  },
+  {
+    "id": "source-text.only-blank-lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:0\" xmlns=\"http://commonmark.org/xml/1.0\" />\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:0\">\n</document>\n",
+    "source": "\n\n"
+  },
+  {
+    "id": "source-text.unicode-version",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">a</text>\n    <emph sourcepos=\"1:2-1:7\">\n      <text sourcepos=\"1:3-1:6\" xml:space=\"preserve\">⹠b</text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>a</text>\n    <emph>\n      <text>⹠b</text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "source": "a*⹠b*\n"
+  },
+  {
+    "id": "block-id.heading",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:17\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:17\" level=\"2\">\n    <text sourcepos=\"1:4-1:17\" xml:space=\"preserve\">Title {#intro}</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:17\">\n  <heading level=\"2\" sourcepos=\"1:1-1:17\">\n    <text>Title {#intro}</text>\n  </heading>\n</document>\n",
+    "source": "## Title {#intro}\n"
+  },
+  {
+    "id": "block-id.paragraph",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:9\" xml:space=\"preserve\">Text {#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text {#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "Text {#a}\n"
+  },
+  {
+    "id": "block-id.paragraph-lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:8\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:8\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">One</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:8\" xml:space=\"preserve\">Two {#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:8\">\n  <paragraph sourcepos=\"1:1-2:8\">\n    <text>One</text>\n    <softbreak />\n    <text>Two {#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "One\nTwo {#a}\n"
+  },
+  {
+    "id": "block-id.line-after-paragraph",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <paragraph sourcepos=\"1:1-2:4\">\n    <text>Text</text>\n    <softbreak />\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "Text\n{#a}\n"
+  },
+  {
+    "id": "block-id.setext-last-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-3:3\" level=\"1\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Title</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <heading level=\"1\" sourcepos=\"1:1-3:3\">\n    <text>Title</text>\n    <softbreak />\n    <text>{#a}</text>\n  </heading>\n</document>\n",
+    "source": "Title\n{#a}\n===\n"
+  },
+  {
+    "id": "block-id.heading-empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:2\" level=\"2\" />\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <heading level=\"2\" sourcepos=\"1:1-1:2\">\n  </heading>\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "##\n{#a}\n"
+  },
+  {
+    "id": "block-id.thematic-break",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "***\n{#a}\n"
+  },
+  {
+    "id": "block-id.table",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <table sourcepos=\"1:1-4:4\">\n    <table_header sourcepos=\"1:1-1:5\">\n      <table_cell sourcepos=\"1:2-1:4\">\n        <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">a</text>\n      </table_cell>\n    </table_header>\n    <table_row sourcepos=\"3:1-3:5\">\n      <table_cell sourcepos=\"3:2-3:4\">\n        <text sourcepos=\"3:3-3:3\" xml:space=\"preserve\">1</text>\n      </table_cell>\n    </table_row>\n    <table_row sourcepos=\"4:1-4:4\">\n      <table_cell sourcepos=\"4:1-4:4\">\n        <text sourcepos=\"4:1-4:4\" xml:space=\"preserve\">{#a}</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <paragraph sourcepos=\"1:1-4:4\">\n    <text>| a |</text>\n    <softbreak />\n    <text>| --- |</text>\n    <softbreak />\n    <text>| 1 |</text>\n    <softbreak />\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "| a |\n| --- |\n| 1 |\n{#a}\n"
+  },
+  {
+    "id": "block-id.list",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:4\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-2:4\">\n      <paragraph sourcepos=\"1:3-2:4\">\n        <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">b</text>\n        <softbreak />\n        <text sourcepos=\"2:3-2:6\" xml:space=\"preserve\">{#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-2:4\">\n    <item sourcepos=\"1:1-2:4\">\n      <paragraph sourcepos=\"1:3-2:4\">\n        <text>b</text>\n        <softbreak />\n        <text>{#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- b\n{#a}\n"
+  },
+  {
+    "id": "block-id.list-item-paragraph",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:8\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-1:8\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-1:8\">\n      <paragraph sourcepos=\"1:3-1:8\">\n        <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">b {#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:8\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:8\">\n    <item sourcepos=\"1:1-1:8\">\n      <paragraph sourcepos=\"1:3-1:8\">\n        <text>b {#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- b {#a}\n"
+  },
+  {
+    "id": "block-id.list-item-indented",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:6\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:6\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-2:6\">\n      <paragraph sourcepos=\"1:3-2:6\">\n        <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">b</text>\n        <softbreak />\n        <text sourcepos=\"2:3-2:6\" xml:space=\"preserve\">{#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:6\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-2:6\">\n    <item sourcepos=\"1:1-2:6\">\n      <paragraph sourcepos=\"1:3-2:6\">\n        <text>b</text>\n        <softbreak />\n        <text>{#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- b\n  {#a}\n"
+  },
+  {
+    "id": "block-id.block-quote",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-2:4\">\n    <paragraph sourcepos=\"1:3-2:4\">\n      <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">q</text>\n      <softbreak />\n      <text sourcepos=\"2:3-2:6\" xml:space=\"preserve\">{#a}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <block_quote sourcepos=\"1:1-2:4\">\n    <paragraph sourcepos=\"1:3-2:4\">\n      <text>q</text>\n      <softbreak />\n      <text>{#a}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> q\n{#a}\n"
+  },
+  {
+    "id": "block-id.code-block",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" xml:space=\"preserve\">x\n</code_block>\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text sourcepos=\"4:1-4:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <code_block sourcepos=\"1:1-3:3\">x\n</code_block>\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "```\nx\n```\n{#a}\n"
+  },
+  {
+    "id": "block-id.footnote-definition",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:7-4:4\">\n    <paragraph sourcepos=\"3:7-4:4\">\n      <text sourcepos=\"3:7-3:11\" xml:space=\"preserve\">Note.</text>\n      <softbreak />\n      <text sourcepos=\"4:7-4:10\" xml:space=\"preserve\">{#a}</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"Note.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]: Note.\n{#a}\n"
+  },
+  {
+    "id": "block-id.before-block",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:3\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>{#a}</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n</document>\n",
+    "source": "{#a}\n***\n"
+  },
+  {
+    "id": "block-id.after-blank-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <thematic_break sourcepos=\"1:1-2:0\" />\n  <paragraph sourcepos=\"3:1-3:4\">\n    <text sourcepos=\"3:1-3:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:4\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"3:1-3:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "***\n\n{#a}\n"
+  },
+  {
+    "id": "block-id.second-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"2:1-3:4\">\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:4\" xml:space=\"preserve\">{#b}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:4\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"2:1-3:4\">\n    <text>{#a}</text>\n    <softbreak />\n    <text>{#b}</text>\n  </paragraph>\n</document>\n",
+    "source": "***\n{#a}\n{#b}\n"
+  },
+  {
+    "id": "block-id.html-block",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <html_block sourcepos=\"1:1-0:0\" xml:space=\"preserve\">&lt;!-- c --&gt;\n</html_block>\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <html_block sourcepos=\"1:1-1:10\">&lt;!-- c --&gt;</html_block>\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "<!-- c -->\n{#a}\n"
+  },
+  {
+    "id": "block-id.after-definition",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "[a]: /u\n{#a}\n"
+  },
+  {
+    "id": "block-id.malformed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:14\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:14\" level=\"2\">\n    <text sourcepos=\"1:4-1:14\" xml:space=\"preserve\">T {#bad id}</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:14\">\n  <heading level=\"2\" sourcepos=\"1:1-1:14\">\n    <text>T {#bad id}</text>\n  </heading>\n</document>\n",
+    "source": "## T {#bad id}\n"
+  },
+  {
+    "id": "block-id.duplicate",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:4\">\n    <text sourcepos=\"1:1-1:9\" xml:space=\"preserve\">Text {#a}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#b}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <paragraph sourcepos=\"1:1-2:4\">\n    <text>Text {#a}</text>\n    <softbreak />\n    <text>{#b}</text>\n  </paragraph>\n</document>\n",
+    "source": "Text {#a}\n{#b}\n"
+  },
+  {
+    "id": "fenced.typed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:8\" xml:space=\"preserve\">::: note</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>::: note</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note\nx\n:::\n"
+  },
+  {
+    "id": "fenced.no-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:7\" xml:space=\"preserve\">:::note</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>:::note</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": ":::note\nx\n:::\n"
+  },
+  {
+    "id": "fenced.title",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:24\" xml:space=\"preserve\">::: note Read this first</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>::: note Read this first</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note Read this first\nx\n:::\n"
+  },
+  {
+    "id": "fenced.bracket-title",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:16\" xml:space=\"preserve\">:::tip[My title]</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>:::tip</text>\n    <text>[</text>\n    <text>My title</text>\n    <text>]</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": ":::tip[My title]\nx\n:::\n"
+  },
+  {
+    "id": "fenced.anonymous",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">:::</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>:::</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": ":::\nx\n:::\n"
+  },
+  {
+    "id": "fenced.empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">:::</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:3\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text>:::</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": ":::\n:::\n"
+  },
+  {
+    "id": "fenced.attributes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:39\" xml:space=\"preserve\">::: note {#a level=2 label=&quot;Two words&quot;}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>::: note {#a level=2 label=</text>\n    <text>&quot;</text>\n    <text>Two words</text>\n    <text>&quot;</text>\n    <text>}</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note {#a level=2 label=\"Two words\"}\nx\n:::\n"
+  },
+  {
+    "id": "fenced.attributes-no-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:11\" xml:space=\"preserve\">:::note{#a}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>:::note{#a}</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": ":::note{#a}\nx\n:::\n"
+  },
+  {
+    "id": "fenced.escaped-title",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:17\" xml:space=\"preserve\">::: note Set {a}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>::: note Set </text>\n    <text>{</text>\n    <text>a}</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note Set \\{a}\nx\n:::\n"
+  },
+  {
+    "id": "fenced.nested",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-5:3\">\n    <text sourcepos=\"1:1-1:8\" xml:space=\"preserve\">::: note</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:7\" xml:space=\"preserve\">::: tip</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"4:1-4:3\" xml:space=\"preserve\">:::</text>\n    <softbreak />\n    <text sourcepos=\"5:1-5:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:3\">\n  <paragraph sourcepos=\"1:1-5:3\">\n    <text>::: note</text>\n    <softbreak />\n    <text>::: tip</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note\n::: tip\nx\n:::\n:::\n"
+  },
+  {
+    "id": "fenced.nested-longer",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-5:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">::::</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">:::</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"4:1-4:3\" xml:space=\"preserve\">:::</text>\n    <softbreak />\n    <text sourcepos=\"5:1-5:4\" xml:space=\"preserve\">::::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:4\">\n  <paragraph sourcepos=\"1:1-5:4\">\n    <text>::::</text>\n    <softbreak />\n    <text>:::</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n    <softbreak />\n    <text>::::</text>\n  </paragraph>\n</document>\n",
+    "source": "::::\n:::\nx\n:::\n::::\n"
+  },
+  {
+    "id": "fenced.interrupts-paragraph",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-4:3\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:8\" xml:space=\"preserve\">::: note</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"4:1-4:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:3\">\n  <paragraph sourcepos=\"1:1-4:3\">\n    <text>Text</text>\n    <softbreak />\n    <text>::: note</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "Text\n::: note\nx\n:::\n"
+  },
+  {
+    "id": "fenced.in-list-item",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-3:5\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-3:5\">\n      <paragraph sourcepos=\"1:3-3:5\">\n        <text sourcepos=\"1:3-1:10\" xml:space=\"preserve\">::: note</text>\n        <softbreak />\n        <text sourcepos=\"2:3-2:3\" xml:space=\"preserve\">x</text>\n        <softbreak />\n        <text sourcepos=\"3:3-3:5\" xml:space=\"preserve\">:::</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:5\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-3:5\">\n    <item sourcepos=\"1:1-3:5\">\n      <paragraph sourcepos=\"1:3-3:5\">\n        <text>::: note</text>\n        <softbreak />\n        <text>x</text>\n        <softbreak />\n        <text>:::</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- ::: note\n  x\n  :::\n"
+  },
+  {
+    "id": "fenced.id-line-after",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-4:4\">\n    <text sourcepos=\"1:1-1:8\" xml:space=\"preserve\">::: note</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n    <softbreak />\n    <text sourcepos=\"4:1-4:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <paragraph sourcepos=\"1:1-4:4\">\n    <text>::: note</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n    <softbreak />\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note\nx\n:::\n{#a}\n"
+  },
+  {
+    "id": "fenced.unclosed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:1\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text sourcepos=\"1:1-1:8\" xml:space=\"preserve\">::: note</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:1\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text>::: note</text>\n    <softbreak />\n    <text>x</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note\nx\n"
+  },
+  {
+    "id": "fenced.closer-outside-item",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-3:3\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-3:3\">\n      <paragraph sourcepos=\"1:3-3:3\">\n        <text sourcepos=\"1:3-1:10\" xml:space=\"preserve\">::: note</text>\n        <softbreak />\n        <text sourcepos=\"2:3-2:3\" xml:space=\"preserve\">x</text>\n        <softbreak />\n        <text sourcepos=\"3:3-3:5\" xml:space=\"preserve\">:::</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-3:3\">\n    <item sourcepos=\"1:1-3:3\">\n      <paragraph sourcepos=\"1:3-3:3\">\n        <text>::: note</text>\n        <softbreak />\n        <text>x</text>\n        <softbreak />\n        <text>:::</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- ::: note\n  x\n:::\n"
+  },
+  {
+    "id": "fenced.attributes-malformed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:16\" xml:space=\"preserve\">::: note {.wide}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>::: note {.wide}</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note {.wide}\nx\n:::\n"
+  },
+  {
+    "id": "fenced.braces-first",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text sourcepos=\"1:1-1:9\" xml:space=\"preserve\">:::{note}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-3:3\">\n    <text>:::{note}</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": ":::{note}\nx\n:::\n"
+  },
+  {
+    "id": "fenced.title-escaped",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text sourcepos=\"1:1-1:6\" xml:space=\"preserve\">::: !</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:3\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text>::: </text>\n    <text>!</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: \\!\n:::\n"
+  },
+  {
+    "id": "lined.typed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-3:0\" />\n  <paragraph sourcepos=\"4:1-4:5\">\n    <text sourcepos=\"4:1-4:5\" xml:space=\"preserve\">Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"5:1-5:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:3\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <paragraph sourcepos=\"4:1-4:5\">\n    <text>Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"5:1-5:3\" />\n</document>\n",
+    "source": "Note\n___\n\nBody.\n___\n"
+  },
+  {
+    "id": "lined.title-and-id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:25\">\n    <text sourcepos=\"1:1-1:25\" xml:space=\"preserve\">Note Read this first {#a}</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-3:0\" />\n  <paragraph sourcepos=\"4:1-4:5\">\n    <text sourcepos=\"4:1-4:5\" xml:space=\"preserve\">Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"5:1-5:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:3\">\n  <paragraph sourcepos=\"1:1-1:25\">\n    <text>Note Read this first {#a}</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <paragraph sourcepos=\"4:1-4:5\">\n    <text>Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"5:1-5:3\" />\n</document>\n",
+    "source": "Note Read this first {#a}\n___\n\nBody.\n___\n"
+  },
+  {
+    "id": "lined.no-blank-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <paragraph sourcepos=\"3:1-3:5\">\n    <text sourcepos=\"3:1-3:5\" xml:space=\"preserve\">Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"4:1-4:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:3\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <paragraph sourcepos=\"3:1-3:5\">\n    <text>Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"4:1-4:3\" />\n</document>\n",
+    "source": "Note\n___\nBody.\n___\n"
+  },
+  {
+    "id": "lined.empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <thematic_break sourcepos=\"3:1-3:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <thematic_break sourcepos=\"3:1-3:3\" />\n</document>\n",
+    "source": "Note\n___\n___\n"
+  },
+  {
+    "id": "lined.after-heading",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-6:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Title</text>\n  </heading>\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"3:1-4:0\" />\n  <paragraph sourcepos=\"5:1-5:5\">\n    <text sourcepos=\"5:1-5:5\" xml:space=\"preserve\">Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"6:1-6:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-6:3\">\n  <heading level=\"1\" sourcepos=\"1:1-1:7\">\n    <text>Title</text>\n  </heading>\n  <paragraph sourcepos=\"2:1-2:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"3:1-3:3\" />\n  <paragraph sourcepos=\"5:1-5:5\">\n    <text>Body.</text>\n  </paragraph>\n  <thematic_break sourcepos=\"6:1-6:3\" />\n</document>\n",
+    "source": "# Title\nNote\n___\n\nBody.\n___\n"
+  },
+  {
+    "id": "lined.fenced-inside",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-7:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-3:0\" />\n  <paragraph sourcepos=\"4:1-6:3\">\n    <text sourcepos=\"4:1-4:7\" xml:space=\"preserve\">::: tip</text>\n    <softbreak />\n    <text sourcepos=\"5:1-5:1\" xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text sourcepos=\"6:1-6:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n  <thematic_break sourcepos=\"7:1-7:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-7:3\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <paragraph sourcepos=\"4:1-6:3\">\n    <text>::: tip</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n  <thematic_break sourcepos=\"7:1-7:3\" />\n</document>\n",
+    "source": "Note\n___\n\n::: tip\nx\n:::\n___\n"
+  },
+  {
+    "id": "lined.id-line-after",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <thematic_break sourcepos=\"3:1-3:3\" />\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text sourcepos=\"4:1-4:4\" xml:space=\"preserve\">{#a}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <thematic_break sourcepos=\"3:1-3:3\" />\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text>{#a}</text>\n  </paragraph>\n</document>\n",
+    "source": "Note\n___\n___\n{#a}\n"
+  },
+  {
+    "id": "lined.inside-fenced",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text sourcepos=\"1:1-1:7\" xml:space=\"preserve\">::: tip</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">x</text>\n  </paragraph>\n  <thematic_break sourcepos=\"3:1-3:3\" />\n  <paragraph sourcepos=\"4:1-4:3\">\n    <text sourcepos=\"4:1-4:3\" xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:3\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text>::: tip</text>\n    <softbreak />\n    <text>x</text>\n  </paragraph>\n  <thematic_break sourcepos=\"3:1-3:3\" />\n  <paragraph sourcepos=\"4:1-4:3\">\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: tip\nx\n___\n:::\n"
+  },
+  {
+    "id": "lined.two-lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">One</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">Two</text>\n  </paragraph>\n  <thematic_break sourcepos=\"3:1-3:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text>One</text>\n    <softbreak />\n    <text>Two</text>\n  </paragraph>\n  <thematic_break sourcepos=\"3:1-3:3\" />\n</document>\n",
+    "source": "One\nTwo\n___\n"
+  },
+  {
+    "id": "lined.not-a-letter",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:6\">\n    <text sourcepos=\"1:1-1:6\" xml:space=\"preserve\">&quot;Note&quot;</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:3\">\n  <paragraph sourcepos=\"1:1-1:6\">\n    <text>&quot;</text>\n    <text>Note</text>\n    <text>&quot;</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n</document>\n",
+    "source": "\"Note\"\n___\n"
+  },
+  {
+    "id": "lined.four-underscores",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:4\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:4\" />\n</document>\n",
+    "source": "Note\n____\n"
+  },
+  {
+    "id": "lined.unclosed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-3:0\" />\n  <paragraph sourcepos=\"4:1-4:5\">\n    <text sourcepos=\"4:1-4:5\" xml:space=\"preserve\">Body.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:5\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>Note</text>\n  </paragraph>\n  <thematic_break sourcepos=\"2:1-2:3\" />\n  <paragraph sourcepos=\"4:1-4:5\">\n    <text>Body.</text>\n  </paragraph>\n</document>\n",
+    "source": "Note\n___\n\nBody.\n"
+  },
+  {
+    "id": "definitions.footnote-paragraph",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:7-3:11\">\n    <paragraph sourcepos=\"3:7-3:11\">\n      <text sourcepos=\"3:7-3:11\" xml:space=\"preserve\">Note.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:11\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"Note.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]: Note.\n"
+  },
+  {
+    "id": "definitions.footnote-blocks",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:7-5:9\">\n    <paragraph sourcepos=\"3:7-3:10\">\n      <text sourcepos=\"3:7-3:10\" xml:space=\"preserve\">One.</text>\n    </paragraph>\n    <list sourcepos=\"5:5-5:9\" type=\"bullet\" tight=\"true\">\n      <item sourcepos=\"5:5-5:9\">\n        <paragraph sourcepos=\"5:7-5:9\">\n          <text sourcepos=\"5:7-5:9\" xml:space=\"preserve\">Two</text>\n        </paragraph>\n      </item>\n    </list>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"One.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n  <code_block sourcepos=\"5:5-5:9\">- Two\n</code_block>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]: One.\n\n    - Two\n"
+  },
+  {
+    "id": "definitions.footnote-empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:6-3:5\" />\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:5\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <text>[</text>\n    <text>^1</text>\n    <text>]</text>\n    <text>.</text>\n  </paragraph>\n  <paragraph sourcepos=\"3:1-3:5\">\n    <text>[</text>\n    <text>^1</text>\n    <text>]</text>\n    <text>:</text>\n  </paragraph>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]:\n"
+  },
+  {
+    "id": "definitions.footnote-blank-first",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:6-5:9\">\n    <paragraph sourcepos=\"5:5-5:9\">\n      <text sourcepos=\"5:5-5:9\" xml:space=\"preserve\">Note.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <text>[</text>\n    <text>^1</text>\n    <text>]</text>\n    <text>.</text>\n  </paragraph>\n  <paragraph sourcepos=\"3:1-3:5\">\n    <text>[</text>\n    <text>^1</text>\n    <text>]</text>\n    <text>:</text>\n  </paragraph>\n  <code_block sourcepos=\"5:5-5:9\">Note.\n</code_block>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]:\n\n    Note.\n"
+  },
+  {
+    "id": "definitions.footnote-in-quote",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:13\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <block_quote sourcepos=\"3:1-3:13\" />\n  <<unknown> sourcepos=\"3:9-3:13\">\n    <paragraph sourcepos=\"3:9-3:13\">\n      <text sourcepos=\"3:9-3:13\" xml:space=\"preserve\">Note.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:13\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"Note.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n  <block_quote sourcepos=\"3:1-3:13\">\n  </block_quote>\n</document>\n",
+    "source": "Text[^1].\n\n> [^1]: Note.\n"
+  },
+  {
+    "id": "definitions.footnote-space-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:8\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <code_block sourcepos=\"5:5-5:8\" xml:space=\"preserve\">Two.\n</code_block>\n  <<unknown> sourcepos=\"3:7-3:10\">\n    <paragraph sourcepos=\"3:7-3:10\">\n      <text sourcepos=\"3:7-3:10\" xml:space=\"preserve\">One.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:8\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"One.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n  <code_block sourcepos=\"5:5-5:8\">Two.\n</code_block>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]: One.\n  \n    Two.\n"
+  },
+  {
+    "id": "definitions.footnote-key",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:7-3:11\">\n    <paragraph sourcepos=\"3:7-3:11\">\n      <text sourcepos=\"3:7-3:11\" xml:space=\"preserve\">Note.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:11\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"Note.\" title=\"\">\n      <text>^A</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "Text[^A].\n\n[^a]: Note.\n"
+  },
+  {
+    "id": "definitions.footnote-unused",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Text.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:11\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>Text.</text>\n  </paragraph>\n</document>\n",
+    "source": "Text.\n\n[^1]: Note.\n"
+  },
+  {
+    "id": "definitions.footnote-duplicate",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:13\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"3:7-4:0\">\n    <paragraph sourcepos=\"3:7-3:12\">\n      <text sourcepos=\"3:7-3:12\" xml:space=\"preserve\">First.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:13\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"First.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]: First.\n\n[^1]: Second.\n"
+  },
+  {
+    "id": "definitions.footnote-nested-duplicate",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:16\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Text</text>\n    <<unknown> sourcepos=\"1:6-1:7\" />\n    <text sourcepos=\"1:9-1:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown> sourcepos=\"5:11-5:16\">\n    <paragraph sourcepos=\"5:11-5:16\">\n      <text sourcepos=\"5:11-5:16\" xml:space=\"preserve\">Inner.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:16\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>Text</text>\n    <link destination=\"Outer.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n  <code_block sourcepos=\"5:5-5:16\">[^1]: Inner.\n</code_block>\n</document>\n",
+    "source": "Text[^1].\n\n[^1]: Outer.\n\n    [^1]: Inner.\n"
+  },
+  {
+    "id": "definitions.link-unused",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\" />\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:7\">\n</document>\n",
+    "source": "[a]: /u\n"
+  },
+  {
+    "id": "definitions.link-duplicate",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:3\">\n    <link sourcepos=\"1:1-1:3\" destination=\"/1\" title=\"\">\n      <text sourcepos=\"1:2-1:2\" xml:space=\"preserve\">a</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:7\">\n  <paragraph sourcepos=\"1:1-1:3\">\n    <link destination=\"/1\" title=\"\">\n      <text>a</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[a]\n\n[a]: /1\n[a]: /2\n"
+  },
+  {
+    "id": "definition-list.tight",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:10\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit.\n"
+  },
+  {
+    "id": "definition-list.term-reference-later",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <link sourcepos=\"1:1-1:3\" destination=\"/u\" title=\"\">\n      <text sourcepos=\"1:2-1:2\" xml:space=\"preserve\">a</text>\n    </link>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">: d</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:7\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <softbreak />\n    <text>: d</text>\n  </paragraph>\n</document>\n",
+    "source": "[a]\n: d\n\n[a]: /u\n"
+  },
+  {
+    "id": "definition-list.loose",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n  </paragraph>\n  <paragraph sourcepos=\"3:1-3:10\">\n    <text sourcepos=\"3:1-3:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:10\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>Apple</text>\n  </paragraph>\n  <paragraph sourcepos=\"3:1-3:10\">\n    <text>: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n\n: A fruit.\n"
+  },
+  {
+    "id": "definition-list.several-details",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:12\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:12\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:12\" xml:space=\"preserve\">: A company.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:12\">\n  <paragraph sourcepos=\"1:1-3:12\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n    <softbreak />\n    <text>: A company.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit.\n: A company.\n"
+  },
+  {
+    "id": "definition-list.several-items",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:16\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n  <paragraph sourcepos=\"4:1-5:16\">\n    <text sourcepos=\"4:1-4:4\" xml:space=\"preserve\">Pear</text>\n    <softbreak />\n    <text sourcepos=\"5:1-5:16\" xml:space=\"preserve\">: Another fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:16\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n  <paragraph sourcepos=\"4:1-5:16\">\n    <text>Pear</text>\n    <softbreak />\n    <text>: Another fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit.\n\nPear\n: Another fruit.\n"
+  },
+  {
+    "id": "definition-list.term-lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:10\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">Red</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:5\" xml:space=\"preserve\">apple</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:10\">\n  <paragraph sourcepos=\"1:1-3:10\">\n    <text>Red</text>\n    <softbreak />\n    <text>apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "Red\napple\n: A fruit.\n"
+  },
+  {
+    "id": "definition-list.blocks",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:20\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n  <paragraph sourcepos=\"4:3-4:20\">\n    <text sourcepos=\"4:3-4:20\" xml:space=\"preserve\">It grows on trees.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:20\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n  <paragraph sourcepos=\"4:3-4:20\">\n    <text>It grows on trees.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit.\n\n  It grows on trees.\n"
+  },
+  {
+    "id": "definition-list.lazy",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:11\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:9\" xml:space=\"preserve\">: A fruit</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:11\" xml:space=\"preserve\">that grows.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:11\">\n  <paragraph sourcepos=\"1:1-3:11\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit</text>\n    <softbreak />\n    <text>that grows.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit\nthat grows.\n"
+  },
+  {
+    "id": "definition-list.empty-details",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:1\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">:</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:1\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text>Apple</text>\n    <softbreak />\n    <text>:</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n:\n"
+  },
+  {
+    "id": "definition-list.item-id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text sourcepos=\"1:1-1:14\" xml:space=\"preserve\">Apple {#apple}</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:10\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text>Apple {#apple}</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple {#apple}\n: A fruit.\n"
+  },
+  {
+    "id": "definition-list.list-id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:9\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:9\" xml:space=\"preserve\">{#fruits}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:9\">\n  <paragraph sourcepos=\"1:1-3:9\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n    <softbreak />\n    <text>{#fruits}</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit.\n{#fruits}\n"
+  },
+  {
+    "id": "definition-list.no-term",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Fruit</text>\n  </heading>\n  <paragraph sourcepos=\"2:1-2:10\">\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:10\">\n  <heading level=\"1\" sourcepos=\"1:1-1:7\">\n    <text>Fruit</text>\n  </heading>\n  <paragraph sourcepos=\"2:1-2:10\">\n    <text>: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "# Fruit\n: A fruit.\n"
+  },
+  {
+    "id": "definition-list.list-item",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:10\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-2:10\">\n      <paragraph sourcepos=\"1:3-2:10\">\n        <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Apple</text>\n        <softbreak />\n        <text sourcepos=\"2:3-2:12\" xml:space=\"preserve\">: A fruit.</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:10\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-2:10\">\n    <item sourcepos=\"1:1-2:10\">\n      <paragraph sourcepos=\"1:3-2:10\">\n        <text>Apple</text>\n        <softbreak />\n        <text>: A fruit.</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- Apple\n: A fruit.\n"
+  },
+  {
+    "id": "definition-list.reference-only",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text sourcepos=\"1:1-1:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:10\">\n  <paragraph sourcepos=\"2:1-2:10\">\n    <text>: A fruit.</text>\n  </paragraph>\n</document>\n",
+    "source": "[a]: /u\n: A fruit.\n"
+  },
+  {
+    "id": "attribution.credit",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:18\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-3:18\">\n    <paragraph sourcepos=\"1:3-1:46\">\n      <text sourcepos=\"1:3-1:46\" xml:space=\"preserve\">The beginning of all progress is discontent.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:18\">\n      <text sourcepos=\"3:3-3:18\" xml:space=\"preserve\">-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:18\">\n  <block_quote sourcepos=\"1:1-3:18\">\n    <paragraph sourcepos=\"1:3-1:46\">\n      <text>The beginning of all progress is discontent.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:18\">\n      <text>-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> The beginning of all progress is discontent.\n>\n> -- Thomas Edison\n"
+  },
+  {
+    "id": "attribution.lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:13\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-4:13\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:13\">\n      <text sourcepos=\"3:3-3:19\" xml:space=\"preserve\">-- Thomas Edison,</text>\n      <softbreak />\n      <text sourcepos=\"4:3-4:13\" xml:space=\"preserve\">in a letter</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:13\">\n  <block_quote sourcepos=\"1:1-4:13\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:13\">\n      <text>-- Thomas Edison,</text>\n      <softbreak />\n      <text>in a letter</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> -- Thomas Edison,\n> in a letter\n"
+  },
+  {
+    "id": "attribution.nested",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:6\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-5:6\">\n    <block_quote sourcepos=\"1:3-3:8\">\n      <paragraph sourcepos=\"1:5-1:10\">\n        <text sourcepos=\"1:5-1:10\" xml:space=\"preserve\">Inner.</text>\n      </paragraph>\n      <paragraph sourcepos=\"3:5-3:8\">\n        <text sourcepos=\"3:5-3:8\" xml:space=\"preserve\">-- A</text>\n      </paragraph>\n    </block_quote>\n    <paragraph sourcepos=\"5:3-5:6\">\n      <text sourcepos=\"5:3-5:6\" xml:space=\"preserve\">-- B</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:6\">\n  <block_quote sourcepos=\"1:1-5:6\">\n    <block_quote sourcepos=\"1:3-3:8\">\n      <paragraph sourcepos=\"1:5-1:10\">\n        <text>Inner.</text>\n      </paragraph>\n      <paragraph sourcepos=\"3:5-3:8\">\n        <text>-- A</text>\n      </paragraph>\n    </block_quote>\n    <paragraph sourcepos=\"5:3-5:6\">\n      <text>-- B</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> > Inner.\n> >\n> > -- A\n>\n> -- B\n"
+  },
+  {
+    "id": "attribution.id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-4:4\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:4\">\n      <text sourcepos=\"3:3-3:18\" xml:space=\"preserve\">-- Thomas Edison</text>\n      <softbreak />\n      <text sourcepos=\"4:3-4:6\" xml:space=\"preserve\">{#q}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <block_quote sourcepos=\"1:1-4:4\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:4\">\n      <text>-- Thomas Edison</text>\n      <softbreak />\n      <text>{#q}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> -- Thomas Edison\n{#q}\n"
+  },
+  {
+    "id": "attribution.appended",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:18\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-2:18\">\n    <paragraph sourcepos=\"1:3-2:18\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n      <softbreak />\n      <text sourcepos=\"2:3-2:18\" xml:space=\"preserve\">-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:18\">\n  <block_quote sourcepos=\"1:1-2:18\">\n    <paragraph sourcepos=\"1:3-2:18\">\n      <text>Quote.</text>\n      <softbreak />\n      <text>-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n> -- Thomas Edison\n"
+  },
+  {
+    "id": "attribution.unprefixed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:16\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-2:16\">\n    <paragraph sourcepos=\"1:3-2:16\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n      <softbreak />\n      <text sourcepos=\"2:3-2:18\" xml:space=\"preserve\">-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:16\">\n  <block_quote sourcepos=\"1:1-2:16\">\n    <paragraph sourcepos=\"1:3-2:16\">\n      <text>Quote.</text>\n      <softbreak />\n      <text>-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n-- Thomas Edison\n"
+  },
+  {
+    "id": "attribution.only",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:18\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-1:18\">\n    <paragraph sourcepos=\"1:3-1:18\">\n      <text sourcepos=\"1:3-1:18\" xml:space=\"preserve\">-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:18\">\n  <block_quote sourcepos=\"1:1-1:18\">\n    <paragraph sourcepos=\"1:3-1:18\">\n      <text>-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> -- Thomas Edison\n"
+  },
+  {
+    "id": "attribution.not-last",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-5:7\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:18\">\n      <text sourcepos=\"3:3-3:18\" xml:space=\"preserve\">-- Thomas Edison</text>\n    </paragraph>\n    <paragraph sourcepos=\"5:3-5:7\">\n      <text sourcepos=\"5:3-5:7\" xml:space=\"preserve\">More.</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:7\">\n  <block_quote sourcepos=\"1:1-5:7\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:18\">\n      <text>-- Thomas Edison</text>\n    </paragraph>\n    <paragraph sourcepos=\"5:3-5:7\">\n      <text>More.</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> -- Thomas Edison\n>\n> More.\n"
+  },
+  {
+    "id": "attribution.escaped",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:19\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-3:19\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:19\">\n      <text sourcepos=\"3:3-3:19\" xml:space=\"preserve\">-- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:19\">\n  <block_quote sourcepos=\"1:1-3:19\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:19\">\n      <text>-</text>\n      <text>- Thomas Edison</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> \\-- Thomas Edison\n"
+  },
+  {
+    "id": "attribution.credit-id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:23\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-3:23\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:23\">\n      <text sourcepos=\"3:3-3:23\" xml:space=\"preserve\">-- Thomas Edison {#q}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:23\">\n  <block_quote sourcepos=\"1:1-3:23\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:23\">\n      <text>-- Thomas Edison {#q}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> -- Thomas Edison {#q}\n"
+  },
+  {
+    "id": "attribution.leading-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-3:11\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:11\">\n      <text sourcepos=\"3:3-3:11\" xml:space=\"preserve\">--  A</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:11\">\n  <block_quote sourcepos=\"1:1-3:11\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-3:11\">\n      <text>-- </text>\n      <text> </text>\n      <text>A</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> -- &#32;A\n"
+  },
+  {
+    "id": "attribution.marker-break",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-4:3\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:3\">\n      <text sourcepos=\"3:3-3:6\" xml:space=\"preserve\">--</text>\n      <linebreak />\n      <text sourcepos=\"4:3-4:3\" xml:space=\"preserve\">A</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:3\">\n  <block_quote sourcepos=\"1:1-4:3\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:3\">\n      <text>--</text>\n      <linebreak />\n      <text>A</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> --  \n> A\n"
+  },
+  {
+    "id": "attribution.credit-id-duplicate",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote sourcepos=\"1:1-4:4\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text sourcepos=\"1:3-1:8\" xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:4\">\n      <text sourcepos=\"3:3-3:23\" xml:space=\"preserve\">-- Thomas Edison {#a}</text>\n      <softbreak />\n      <text sourcepos=\"4:3-4:6\" xml:space=\"preserve\">{#b}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <block_quote sourcepos=\"1:1-4:4\">\n    <paragraph sourcepos=\"1:3-1:8\">\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph sourcepos=\"3:3-4:4\">\n      <text>-- Thomas Edison {#a}</text>\n      <softbreak />\n      <text>{#b}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
+    "source": "> Quote.\n>\n> -- Thomas Edison {#a}\n{#b}\n"
+  },
+  {
+    "id": "math.block",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"math\" xml:space=\"preserve\">x^2\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <code_block info=\"math\" sourcepos=\"1:1-3:3\">x^2\n</code_block>\n</document>\n",
+    "source": "```math\nx^2\n```\n"
+  },
+  {
+    "id": "math.tilde",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"math\" xml:space=\"preserve\">x^2\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <code_block info=\"math\" sourcepos=\"1:1-3:3\">x^2\n</code_block>\n</document>\n",
+    "source": "~~~math\nx^2\n~~~\n"
+  },
+  {
+    "id": "math.info",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"math display\" xml:space=\"preserve\">x^2\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <code_block info=\"math display\" sourcepos=\"1:1-3:3\">x^2\n</code_block>\n</document>\n",
+    "source": "```math display\nx^2\n```\n"
+  },
+  {
+    "id": "math.empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-2:3\" info=\"math\" xml:space=\"preserve\"></code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:3\">\n  <code_block info=\"math\" sourcepos=\"1:1-2:3\"></code_block>\n</document>\n",
+    "source": "```math\n```\n"
+  },
+  {
+    "id": "math.id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-4:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"math\" xml:space=\"preserve\">x^2\n</code_block>\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text sourcepos=\"4:1-4:4\" xml:space=\"preserve\">{#e}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-4:4\">\n  <code_block info=\"math\" sourcepos=\"1:1-3:3\">x^2\n</code_block>\n  <paragraph sourcepos=\"4:1-4:4\">\n    <text>{#e}</text>\n  </paragraph>\n</document>\n",
+    "source": "```math\nx^2\n```\n{#e}\n"
+  },
+  {
+    "id": "math.case",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"Math\" xml:space=\"preserve\">x^2\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <code_block info=\"Math\" sourcepos=\"1:1-3:3\">x^2\n</code_block>\n</document>\n",
+    "source": "```Math\nx^2\n```\n"
+  },
+  {
+    "id": "math.dollars",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:2\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-3:2\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">$$</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">x^2</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:2\" xml:space=\"preserve\">$$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:2\">\n  <paragraph sourcepos=\"1:1-3:2\">\n    <text>$$</text>\n    <softbreak />\n    <text>x^2</text>\n    <softbreak />\n    <text>$$</text>\n  </paragraph>\n</document>\n",
+    "source": "$$\nx^2\n$$\n"
+  },
+  {
+    "id": "strikethrough.double",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <strikethrough sourcepos=\"1:1-1:5\">\n      <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">a</text>\n    </strikethrough>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>~~a~~</text>\n  </paragraph>\n</document>\n",
+    "source": "~~a~~\n"
+  },
+  {
+    "id": "strikethrough.subscript-inside",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:11\">\n    <strikethrough sourcepos=\"1:1-1:11\">\n      <text sourcepos=\"1:3-1:4\" xml:space=\"preserve\">a </text>\n      <strikethrough sourcepos=\"1:5-1:7\">\n        <text sourcepos=\"1:6-1:6\" xml:space=\"preserve\">b</text>\n      </strikethrough>\n      <text sourcepos=\"1:8-1:9\" xml:space=\"preserve\"> c</text>\n    </strikethrough>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:11\">\n  <paragraph sourcepos=\"1:1-1:11\">\n    <text>~~a ~b~ c~~</text>\n  </paragraph>\n</document>\n",
+    "source": "~~a ~b~ c~~\n"
+  },
+  {
+    "id": "strikethrough.text-tildes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:22\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Tag 4</text>\n    <strikethrough sourcepos=\"1:6-1:14\">\n      <text sourcepos=\"1:7-1:13\" xml:space=\"preserve\">5 und 7</text>\n    </strikethrough>\n    <text sourcepos=\"1:15-1:22\" xml:space=\"preserve\">8, ~/dev</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:22\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <text>Tag 4~5 und 7~8, ~/dev</text>\n  </paragraph>\n</document>\n",
+    "source": "Tag 4~5 und 7~8, ~/dev\n"
+  },
+  {
+    "id": "highlight.basic",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">==a==</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>==a==</text>\n  </paragraph>\n</document>\n",
+    "source": "==a==\n"
+  },
+  {
+    "id": "highlight.soft-break",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">==a</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:3\" xml:space=\"preserve\">b==</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:3\">\n  <paragraph sourcepos=\"1:1-2:3\">\n    <text>==a</text>\n    <softbreak />\n    <text>b==</text>\n  </paragraph>\n</document>\n",
+    "source": "==a\nb==\n"
+  },
+  {
+    "id": "highlight.run-three",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text sourcepos=\"1:1-1:7\" xml:space=\"preserve\">===a===</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:7\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text>===a===</text>\n  </paragraph>\n</document>\n",
+    "source": "===a===\n"
+  },
+  {
+    "id": "insertion.basic",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">++a++</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>++a++</text>\n  </paragraph>\n</document>\n",
+    "source": "++a++\n"
+  },
+  {
+    "id": "insertion.not-flanking",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:11\">\n    <text sourcepos=\"1:1-1:11\" xml:space=\"preserve\">C++ and C++</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:11\">\n  <paragraph sourcepos=\"1:1-1:11\">\n    <text>C++ and C++</text>\n  </paragraph>\n</document>\n",
+    "source": "C++ and C++\n"
+  },
+  {
+    "id": "superscript.basic",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">m^2^</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:4\">\n  <paragraph sourcepos=\"1:1-1:4\">\n    <text>m^2^</text>\n  </paragraph>\n</document>\n",
+    "source": "m^2^\n"
+  },
+  {
+    "id": "superscript.space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:9\" xml:space=\"preserve\">x^2 + y^2</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>x^2 + y^2</text>\n  </paragraph>\n</document>\n",
+    "source": "x^2 + y^2\n"
+  },
+  {
+    "id": "superscript.escaped-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:6\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:6\">\n    <text sourcepos=\"1:1-1:6\" xml:space=\"preserve\">^a\\ b^</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:6\">\n  <paragraph sourcepos=\"1:1-1:6\">\n    <text>^a</text>\n    <text>\\</text>\n    <text> b^</text>\n  </paragraph>\n</document>\n",
+    "source": "^a\\ b^\n"
+  },
+  {
+    "id": "superscript.literal",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">^</text>\n    <emph sourcepos=\"1:2-1:4\">\n      <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">a</text>\n    </emph>\n    <text sourcepos=\"1:5-1:5\" xml:space=\"preserve\">^</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>^</text>\n    <emph>\n      <text>a</text>\n    </emph>\n    <text>^</text>\n  </paragraph>\n</document>\n",
+    "source": "^*a*^\n"
+  },
+  {
+    "id": "superscript.double-caret",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">^^a^^</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>^^a^^</text>\n  </paragraph>\n</document>\n",
+    "source": "^^a^^\n"
+  },
+  {
+    "id": "superscript.footnotes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">a</text>\n    <<unknown> sourcepos=\"1:3-1:4\" />\n    <<unknown> sourcepos=\"1:7-1:8\" />\n  </paragraph>\n  <<unknown> sourcepos=\"3:7-4:0\">\n    <paragraph sourcepos=\"3:7-3:7\">\n      <text sourcepos=\"3:7-3:7\" xml:space=\"preserve\">b</text>\n    </paragraph>\n  </<unknown>>\n  <<unknown> sourcepos=\"5:7-5:7\">\n    <paragraph sourcepos=\"5:7-5:7\">\n      <text sourcepos=\"5:7-5:7\" xml:space=\"preserve\">c</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:7\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>a</text>\n    <link destination=\"c\" title=\"\">\n      <text>^1</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "a[^1][^2]\n\n[^1]: b\n\n[^2]: c\n"
+  },
+  {
+    "id": "subscript.basic",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">H</text>\n    <strikethrough sourcepos=\"1:2-1:4\">\n      <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">2</text>\n    </strikethrough>\n    <text sourcepos=\"1:5-1:5\" xml:space=\"preserve\">O</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>H~2~O</text>\n  </paragraph>\n</document>\n",
+    "source": "H~2~O\n"
+  },
+  {
+    "id": "subscript.space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:15\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:15\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Tag 4</text>\n    <strikethrough sourcepos=\"1:6-1:14\">\n      <text sourcepos=\"1:7-1:13\" xml:space=\"preserve\">5 und 7</text>\n    </strikethrough>\n    <text sourcepos=\"1:15-1:15\" xml:space=\"preserve\">8</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:15\">\n  <paragraph sourcepos=\"1:1-1:15\">\n    <text>Tag 4~5 und 7~8</text>\n  </paragraph>\n</document>\n",
+    "source": "Tag 4~5 und 7~8\n"
+  },
+  {
+    "id": "inline-math.dollars",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:9\" xml:space=\"preserve\">a $x^2$ b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>a $x^2$ b</text>\n  </paragraph>\n</document>\n",
+    "source": "a $x^2$ b\n"
+  },
+  {
+    "id": "inline-math.code",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text sourcepos=\"1:1-1:1\" xml:space=\"preserve\">$</text>\n    <code sourcepos=\"1:3-1:5\" xml:space=\"preserve\">x^2</code>\n    <text sourcepos=\"1:7-1:7\" xml:space=\"preserve\">$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:7\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text>$</text>\n    <code>x^2</code>\n    <text>$</text>\n  </paragraph>\n</document>\n",
+    "source": "$`x^2`$\n"
+  },
+  {
+    "id": "inline-math.prices",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:19\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:19\">\n    <text sourcepos=\"1:1-1:19\" xml:space=\"preserve\">It costs $5 or $10.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:19\">\n  <paragraph sourcepos=\"1:1-1:19\">\n    <text>It costs $5 or $10.</text>\n  </paragraph>\n</document>\n",
+    "source": "It costs $5 or $10.\n"
+  },
+  {
+    "id": "inline-math.one-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:2\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:2\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">$a +</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:2\" xml:space=\"preserve\">b$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:2\">\n  <paragraph sourcepos=\"1:1-2:2\">\n    <text>$a +</text>\n    <softbreak />\n    <text>b$</text>\n  </paragraph>\n</document>\n",
+    "source": "$a +\nb$\n"
+  },
+  {
+    "id": "inline-math.code-span",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:24\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:24\">\n    <text sourcepos=\"1:1-1:17\" xml:space=\"preserve\">echo $HOME, then </text>\n    <code sourcepos=\"1:19-1:23\" xml:space=\"preserve\">$PATH</code>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:24\">\n  <paragraph sourcepos=\"1:1-1:24\">\n    <text>echo $HOME, then </text>\n    <code>$PATH</code>\n  </paragraph>\n</document>\n",
+    "source": "echo $HOME, then `$PATH`\n"
+  },
+  {
+    "id": "inline-math.escaped-dollar",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:6\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:6\">\n    <text sourcepos=\"1:1-1:6\" xml:space=\"preserve\">$a$b$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:6\">\n  <paragraph sourcepos=\"1:1-1:6\">\n    <text>$a</text>\n    <text>$</text>\n    <text>b$</text>\n  </paragraph>\n</document>\n",
+    "source": "$a\\$b$\n"
+  },
+  {
+    "id": "inline-math.double-dollar",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">$$x$$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:5\">\n  <paragraph sourcepos=\"1:1-1:5\">\n    <text>$$x$$</text>\n  </paragraph>\n</document>\n",
+    "source": "$$x$$\n"
+  },
+  {
+    "id": "inline-math.digit-after",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:15\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:15\">\n    <text sourcepos=\"1:1-1:10\" xml:space=\"preserve\">$x$2 and $</text>\n    <code sourcepos=\"1:12-1:12\" xml:space=\"preserve\">x</code>\n    <text sourcepos=\"1:14-1:15\" xml:space=\"preserve\">$2</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:15\">\n  <paragraph sourcepos=\"1:1-1:15\">\n    <text>$x$2 and $</text>\n    <code>x</code>\n    <text>$2</text>\n  </paragraph>\n</document>\n",
+    "source": "$x$2 and $`x`$2\n"
+  },
+  {
+    "id": "cjk.korean-strong",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:29\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:29\">\n    <text sourcepos=\"1:1-1:29\" xml:space=\"preserve\">**인덱스(Index)**입니다</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:17\">\n  <paragraph sourcepos=\"1:1-1:17\">\n    <text>**</text>\n    <text>인덱스(Index)</text>\n    <text>**</text>\n    <text>입니다</text>\n  </paragraph>\n</document>\n",
+    "source": "**인덱스(Index)**입니다\n"
+  },
+  {
+    "id": "cjk.chinese-strong",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:46\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:46\">\n    <text sourcepos=\"1:1-1:46\" xml:space=\"preserve\">**左右的右，应该怎么定义？**大家</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:18\">\n  <paragraph sourcepos=\"1:1-1:18\">\n    <text>**</text>\n    <text>左右的右，应该怎么定义？</text>\n    <text>**</text>\n    <text>大家</text>\n  </paragraph>\n</document>\n",
+    "source": "**左右的右，应该怎么定义？**大家\n"
+  },
+  {
+    "id": "cjk.strikethrough",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:19\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:19\">\n    <text sourcepos=\"1:1-1:19\" xml:space=\"preserve\">~~「旧」~~です</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>~~「旧」~~です</text>\n  </paragraph>\n</document>\n",
+    "source": "~~「旧」~~です\n"
+  },
+  {
+    "id": "cjk.variation-selector",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:19\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:19\">\n    <text sourcepos=\"1:1-1:19\" xml:space=\"preserve\">正體字。︁_T._</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>正體字。︁</text>\n    <text>_</text>\n    <text>T.</text>\n    <text>_</text>\n  </paragraph>\n</document>\n",
+    "source": "正體字。︁_T._\n"
+  },
+  {
+    "id": "cjk.ambiguous-punctuation",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:11\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:11\">\n    <text sourcepos=\"1:1-1:11\" xml:space=\"preserve\">a‘︁*!b*</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:7\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text>a‘︁</text>\n    <text>*</text>\n    <text>!</text>\n    <text>b</text>\n    <text>*</text>\n  </paragraph>\n</document>\n",
+    "source": "a‘︁*!b*\n"
+  },
+  {
+    "id": "cjk.not-cjk",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text sourcepos=\"1:1-1:9\" xml:space=\"preserve\">a**(b)**c</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:9\">\n  <paragraph sourcepos=\"1:1-1:9\">\n    <text>a</text>\n    <text>**</text>\n    <text>(b)</text>\n    <text>**</text>\n    <text>c</text>\n  </paragraph>\n</document>\n",
+    "source": "a**(b)**c\n"
+  },
+  {
+    "id": "cjk.insertion-unchanged",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:22\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <text sourcepos=\"1:1-1:22\" xml:space=\"preserve\">C++，本文 C++ Fiber</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:16\">\n  <paragraph sourcepos=\"1:1-1:16\">\n    <text>C++，本文 C++ Fiber</text>\n  </paragraph>\n</document>\n",
+    "source": "C++，本文 C++ Fiber\n"
+  },
+  {
+    "id": "link.autolink-inside",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:16\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:16\">\n    <link sourcepos=\"1:1-1:16\" destination=\"u\" title=\"\">\n      <link sourcepos=\"1:2-1:12\" destination=\"https://a\" title=\"\">\n        <text sourcepos=\"1:3-1:11\" xml:space=\"preserve\">https://a</text>\n      </link>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:16\">\n  <paragraph sourcepos=\"1:1-1:16\">\n    <link destination=\"u\" title=\"\">\n      <link destination=\"https://a\" title=\"\">\n        <text>https://a</text>\n      </link>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[<https://a>](u)\n"
+  },
+  {
+    "id": "image-block.alone",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:15\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:15\">\n    <image sourcepos=\"1:1-1:15\" destination=\"cat.jpg\" title=\"\">\n      <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">Cat</text>\n    </image>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:15\">\n  <paragraph sourcepos=\"1:1-1:15\">\n    <image destination=\"cat.jpg\" title=\"\">\n      <text>Cat</text>\n    </image>\n  </paragraph>\n</document>\n",
+    "source": "![Cat](cat.jpg)\n"
+  },
+  {
+    "id": "image-block.caption",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:23\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:23\">\n    <image sourcepos=\"1:1-1:15\" destination=\"cat.jpg\" title=\"\">\n      <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">Cat</text>\n    </image>\n    <linebreak />\n    <emph sourcepos=\"1:18-1:40\">\n      <text sourcepos=\"1:19-1:39\" xml:space=\"preserve\">Our cat in the garden</text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:23\">\n  <paragraph sourcepos=\"1:1-2:23\">\n    <image destination=\"cat.jpg\" title=\"\">\n      <text>Cat</text>\n    </image>\n    <linebreak />\n    <emph>\n      <text>Our cat in the garden</text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "source": "![Cat](cat.jpg)\\\n*Our cat in the garden*\n"
+  },
+  {
+    "id": "image-block.caption-soft-break",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:23\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:23\">\n    <image sourcepos=\"1:1-1:15\" destination=\"cat.jpg\" title=\"\">\n      <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">Cat</text>\n    </image>\n    <softbreak />\n    <emph sourcepos=\"2:1-2:23\">\n      <text sourcepos=\"2:2-2:22\" xml:space=\"preserve\">Our cat in the garden</text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:23\">\n  <paragraph sourcepos=\"1:1-2:23\">\n    <image destination=\"cat.jpg\" title=\"\">\n      <text>Cat</text>\n    </image>\n    <softbreak />\n    <emph>\n      <text>Our cat in the garden</text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "source": "![Cat](cat.jpg)\n*Our cat in the garden*\n"
+  },
+  {
+    "id": "image-block.id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:22\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <image sourcepos=\"1:1-1:15\" destination=\"cat.jpg\" title=\"\">\n      <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">Cat</text>\n    </image>\n    <text sourcepos=\"1:16-1:22\" xml:space=\"preserve\"> {#cat}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:22\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <image destination=\"cat.jpg\" title=\"\">\n      <text>Cat</text>\n    </image>\n    <text> {#cat}</text>\n  </paragraph>\n</document>\n",
+    "source": "![Cat](cat.jpg) {#cat}\n"
+  },
+  {
+    "id": "image-block.not-caption",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:26\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:26\">\n    <image sourcepos=\"1:1-1:21\" destination=\"cat.jpg\" title=\"Mia\">\n      <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">Cat</text>\n    </image>\n    <linebreak />\n    <emph sourcepos=\"1:24-1:41\">\n      <text sourcepos=\"1:25-1:33\" xml:space=\"preserve\">Our cat, </text>\n      <strong sourcepos=\"1:34-1:41\">\n        <text sourcepos=\"1:36-1:38\" xml:space=\"preserve\">Mia</text>\n      </strong>\n    </emph>\n    <text sourcepos=\"1:42-1:49\" xml:space=\"preserve\">. {#mia}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:26\">\n  <paragraph sourcepos=\"1:1-2:26\">\n    <image destination=\"cat.jpg\" title=\"Mia\">\n      <text>Cat</text>\n    </image>\n    <linebreak />\n    <emph>\n      <text>Our cat, </text>\n      <strong>\n        <text>Mia</text>\n      </strong>\n    </emph>\n    <text>. {#mia}</text>\n  </paragraph>\n</document>\n",
+    "source": "![Cat](cat.jpg \"Mia\")\\\n*Our cat, **Mia***. {#mia}\n"
+  },
+  {
+    "id": "image-block.caption-id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:25\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:25\">\n    <image sourcepos=\"1:1-1:21\" destination=\"cat.jpg\" title=\"Mia\">\n      <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">Cat</text>\n    </image>\n    <linebreak />\n    <emph sourcepos=\"1:24-1:41\">\n      <text sourcepos=\"1:25-1:33\" xml:space=\"preserve\">Our cat, </text>\n      <strong sourcepos=\"1:34-1:41\">\n        <text sourcepos=\"1:36-1:38\" xml:space=\"preserve\">Mia</text>\n      </strong>\n    </emph>\n    <text sourcepos=\"1:42-1:48\" xml:space=\"preserve\"> {#mia}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:25\">\n  <paragraph sourcepos=\"1:1-2:25\">\n    <image destination=\"cat.jpg\" title=\"Mia\">\n      <text>Cat</text>\n    </image>\n    <linebreak />\n    <emph>\n      <text>Our cat, </text>\n      <strong>\n        <text>Mia</text>\n      </strong>\n    </emph>\n    <text> {#mia}</text>\n  </paragraph>\n</document>\n",
+    "source": "![Cat](cat.jpg \"Mia\")\\\n*Our cat, **Mia*** {#mia}\n"
+  },
+  {
+    "id": "image-block.linked",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:32\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:32\">\n    <link sourcepos=\"1:1-1:32\" destination=\"cat-large.jpg\" title=\"\">\n      <image sourcepos=\"1:2-1:16\" destination=\"cat.jpg\" title=\"\">\n        <text sourcepos=\"1:4-1:6\" xml:space=\"preserve\">Cat</text>\n      </image>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:32\">\n  <paragraph sourcepos=\"1:1-1:32\">\n    <link destination=\"cat-large.jpg\" title=\"\">\n      <image destination=\"cat.jpg\" title=\"\">\n        <text>Cat</text>\n      </image>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[![Cat](cat.jpg)](cat-large.jpg)\n"
+  },
+  {
+    "id": "image-block.in-sentence",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:25\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:25\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">See </text>\n    <image sourcepos=\"1:5-1:19\" destination=\"cat.jpg\" title=\"\">\n      <text sourcepos=\"1:7-1:9\" xml:space=\"preserve\">Cat</text>\n    </image>\n    <text sourcepos=\"1:20-1:25\" xml:space=\"preserve\"> here.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:25\">\n  <paragraph sourcepos=\"1:1-1:25\">\n    <text>See </text>\n    <image destination=\"cat.jpg\" title=\"\">\n      <text>Cat</text>\n    </image>\n    <text> here.</text>\n  </paragraph>\n</document>\n",
+    "source": "See ![Cat](cat.jpg) here.\n"
+  },
+  {
+    "id": "metadata.span",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:30\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:30\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">A </text>\n    <html_inline sourcepos=\"1:3-1:13\" xml:space=\"preserve\">&lt;m lang=fr&gt;</html_inline>\n    <text sourcepos=\"1:14-1:20\" xml:space=\"preserve\">Bonjour</text>\n    <html_inline sourcepos=\"1:21-1:24\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:25-1:30\" xml:space=\"preserve\"> here.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:30\">\n  <paragraph sourcepos=\"1:1-1:30\">\n    <text>A </text>\n    <html_inline>&lt;m lang=fr&gt;</html_inline>\n    <text>Bonjour</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text> here.</text>\n  </paragraph>\n</document>\n",
+    "source": "A <m lang=fr>Bonjour</m> here.\n"
+  },
+  {
+    "id": "metadata.as-written",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:38\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:38\">\n    <html_inline sourcepos=\"1:1-1:29\" xml:space=\"preserve\">&lt;m lang=de-DE data-role=term&gt;</html_inline>\n    <text sourcepos=\"1:30-1:34\" xml:space=\"preserve\">Hallo</text>\n    <html_inline sourcepos=\"1:35-1:38\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:38\">\n  <paragraph sourcepos=\"1:1-1:38\">\n    <html_inline>&lt;m lang=de-DE data-role=term&gt;</html_inline>\n    <text>Hallo</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m lang=de-DE data-role=term>Hallo</m>\n"
+  },
+  {
+    "id": "metadata.single-quotes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:34\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:34\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">A </text>\n    <html_inline sourcepos=\"1:3-1:26\" xml:space=\"preserve\">&lt;m data-label='Tom &quot;T&quot;'&gt;</html_inline>\n    <text sourcepos=\"1:27-1:29\" xml:space=\"preserve\">cat</text>\n    <html_inline sourcepos=\"1:30-1:33\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:34-1:34\" xml:space=\"preserve\">.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:34\">\n  <paragraph sourcepos=\"1:1-1:34\">\n    <text>A </text>\n    <html_inline>&lt;m data-label='Tom &quot;T&quot;'&gt;</html_inline>\n    <text>cat</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "A <m data-label='Tom \"T\"'>cat</m>.\n"
+  },
+  {
+    "id": "metadata.reference",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:43\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:43\">\n    <html_inline sourcepos=\"1:1-1:32\" xml:space=\"preserve\">&lt;m data-label=&quot;Tom &amp;amp; Jerry&quot;&gt;</html_inline>\n    <text sourcepos=\"1:33-1:39\" xml:space=\"preserve\">cartoon</text>\n    <html_inline sourcepos=\"1:40-1:43\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:43\">\n  <paragraph sourcepos=\"1:1-1:43\">\n    <html_inline>&lt;m data-label=&quot;Tom &amp;amp; Jerry&quot;&gt;</html_inline>\n    <text>cartoon</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m data-label=\"Tom &amp; Jerry\">cartoon</m>\n"
+  },
+  {
+    "id": "metadata.nested",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:44\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:44\">\n    <html_inline sourcepos=\"1:1-1:11\" xml:space=\"preserve\">&lt;m lang=de&gt;</html_inline>\n    <text sourcepos=\"1:12-1:15\" xml:space=\"preserve\">Ein </text>\n    <html_inline sourcepos=\"1:16-1:26\" xml:space=\"preserve\">&lt;m lang=fr&gt;</html_inline>\n    <text sourcepos=\"1:27-1:29\" xml:space=\"preserve\">mot</text>\n    <html_inline sourcepos=\"1:30-1:33\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:34-1:34\" xml:space=\"preserve\"> </text>\n    <emph sourcepos=\"1:35-1:40\">\n      <text sourcepos=\"1:36-1:39\" xml:space=\"preserve\">hier</text>\n    </emph>\n    <html_inline sourcepos=\"1:41-1:44\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:44\">\n  <paragraph sourcepos=\"1:1-1:44\">\n    <html_inline>&lt;m lang=de&gt;</html_inline>\n    <text>Ein </text>\n    <html_inline>&lt;m lang=fr&gt;</html_inline>\n    <text>mot</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text> </text>\n    <emph>\n      <text>hier</text>\n    </emph>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m lang=de>Ein <m lang=fr>mot</m> *hier*</m>\n"
+  },
+  {
+    "id": "metadata.lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:9\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:9\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">A </text>\n    <html_inline sourcepos=\"1:3-1:13\" xml:space=\"preserve\">&lt;m lang=fr&gt;</html_inline>\n    <text sourcepos=\"1:14-1:16\" xml:space=\"preserve\">bon</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">jour</text>\n    <html_inline sourcepos=\"2:5-2:8\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"2:9-2:9\" xml:space=\"preserve\">.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:9\">\n  <paragraph sourcepos=\"1:1-2:9\">\n    <text>A </text>\n    <html_inline>&lt;m lang=fr&gt;</html_inline>\n    <text>bon</text>\n    <softbreak />\n    <text>jour</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "A <m lang=fr>bon\njour</m>.\n"
+  },
+  {
+    "id": "metadata.unpaired",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:21\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:21\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">A </text>\n    <html_inline sourcepos=\"1:3-1:13\" xml:space=\"preserve\">&lt;m lang=fr&gt;</html_inline>\n    <text sourcepos=\"1:14-1:21\" xml:space=\"preserve\">Bonjour.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:21\">\n  <paragraph sourcepos=\"1:1-1:21\">\n    <text>A </text>\n    <html_inline>&lt;m lang=fr&gt;</html_inline>\n    <text>Bonjour.</text>\n  </paragraph>\n</document>\n",
+    "source": "A <m lang=fr>Bonjour.\n"
+  },
+  {
+    "id": "metadata.crossing",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:24\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:24\">\n    <emph sourcepos=\"1:1-1:20\">\n      <html_inline sourcepos=\"1:2-1:12\" xml:space=\"preserve\">&lt;m lang=fr&gt;</html_inline>\n      <text sourcepos=\"1:13-1:19\" xml:space=\"preserve\">Bonjour</text>\n    </emph>\n    <html_inline sourcepos=\"1:21-1:24\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:24\">\n  <paragraph sourcepos=\"1:1-1:24\">\n    <emph>\n      <html_inline>&lt;m lang=fr&gt;</html_inline>\n      <text>Bonjour</text>\n    </emph>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "*<m lang=fr>Bonjour*</m>\n"
+  },
+  {
+    "id": "metadata.malformed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:37\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:37\">\n    <html_inline sourcepos=\"1:1-1:11\" xml:space=\"preserve\">&lt;m lnag=fr&gt;</html_inline>\n    <text sourcepos=\"1:12-1:18\" xml:space=\"preserve\">Bonjour</text>\n    <html_inline sourcepos=\"1:19-1:22\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:23-1:27\" xml:space=\"preserve\"> and </text>\n    <html_inline sourcepos=\"1:28-1:30\" xml:space=\"preserve\">&lt;m&gt;</html_inline>\n    <text sourcepos=\"1:31-1:33\" xml:space=\"preserve\">cat</text>\n    <html_inline sourcepos=\"1:34-1:37\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:37\">\n  <paragraph sourcepos=\"1:1-1:37\">\n    <html_inline>&lt;m lnag=fr&gt;</html_inline>\n    <text>Bonjour</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text> and </text>\n    <html_inline>&lt;m&gt;</html_inline>\n    <text>cat</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m lnag=fr>Bonjour</m> and <m>cat</m>\n"
+  },
+  {
+    "id": "metadata.other-tags",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:22\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <html_inline sourcepos=\"1:1-1:11\" xml:space=\"preserve\">&lt;M lang=fr&gt;</html_inline>\n    <text sourcepos=\"1:12-1:18\" xml:space=\"preserve\">Bonjour</text>\n    <html_inline sourcepos=\"1:19-1:22\" xml:space=\"preserve\">&lt;/M&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:22\">\n  <paragraph sourcepos=\"1:1-1:22\">\n    <html_inline>&lt;M lang=fr&gt;</html_inline>\n    <text>Bonjour</text>\n    <html_inline>&lt;/M&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<M lang=fr>Bonjour</M>\n"
+  },
+  {
+    "id": "resource.video",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:57\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:57\">\n    <html_inline sourcepos=\"1:1-1:26\" xml:space=\"preserve\">&lt;m video preview=talk.jpg&gt;</html_inline>\n    <link sourcepos=\"1:27-1:53\" destination=\"talk.mp4\" title=\"Our talk\">\n      <text sourcepos=\"1:28-1:31\" xml:space=\"preserve\">Talk</text>\n    </link>\n    <html_inline sourcepos=\"1:54-1:57\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:57\">\n  <paragraph sourcepos=\"1:1-1:57\">\n    <html_inline>&lt;m video preview=talk.jpg&gt;</html_inline>\n    <link destination=\"talk.mp4\" title=\"Our talk\">\n      <text>Talk</text>\n    </link>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m video preview=talk.jpg>[Talk](talk.mp4 \"Our talk\")</m>\n"
+  },
+  {
+    "id": "resource.caption",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:34\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:34\">\n    <html_inline sourcepos=\"1:1-1:9\" xml:space=\"preserve\">&lt;m audio&gt;</html_inline>\n    <link sourcepos=\"1:10-1:25\" destination=\"song.mp3\" title=\"\">\n      <text sourcepos=\"1:11-1:14\" xml:space=\"preserve\">Song</text>\n    </link>\n    <linebreak />\n    <emph sourcepos=\"1:28-1:49\">\n      <text sourcepos=\"1:29-1:40\" xml:space=\"preserve\">Recorded in </text>\n      <strong sourcepos=\"1:41-1:49\">\n        <text sourcepos=\"1:43-1:46\" xml:space=\"preserve\">2026</text>\n      </strong>\n    </emph>\n    <html_inline sourcepos=\"1:50-1:53\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:54-1:61\" xml:space=\"preserve\"> {#song}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:34\">\n  <paragraph sourcepos=\"1:1-2:34\">\n    <html_inline>&lt;m audio&gt;</html_inline>\n    <link destination=\"song.mp3\" title=\"\">\n      <text>Song</text>\n    </link>\n    <linebreak />\n    <emph>\n      <text>Recorded in </text>\n      <strong>\n        <text>2026</text>\n      </strong>\n    </emph>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text> {#song}</text>\n  </paragraph>\n</document>\n",
+    "source": "<m audio>[Song](song.mp3)\\\n*Recorded in **2026***</m> {#song}\n"
+  },
+  {
+    "id": "resource.image",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:16\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:16\">\n    <html_inline sourcepos=\"1:1-1:28\" xml:space=\"preserve\">&lt;m group=trip data-size=50%&gt;</html_inline>\n    <image sourcepos=\"1:29-1:47\" destination=\"beach.jpg\" title=\"\">\n      <text sourcepos=\"1:31-1:35\" xml:space=\"preserve\">Beach</text>\n    </image>\n    <softbreak />\n    <emph sourcepos=\"2:1-2:12\">\n      <text sourcepos=\"2:2-2:11\" xml:space=\"preserve\">At the sea</text>\n    </emph>\n    <html_inline sourcepos=\"2:13-2:16\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:16\">\n  <paragraph sourcepos=\"1:1-2:16\">\n    <html_inline>&lt;m group=trip data-size=50%&gt;</html_inline>\n    <image destination=\"beach.jpg\" title=\"\">\n      <text>Beach</text>\n    </image>\n    <softbreak />\n    <emph>\n      <text>At the sea</text>\n    </emph>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m group=trip data-size=50%>![Beach](beach.jpg)\n*At the sea*</m>\n"
+  },
+  {
+    "id": "resource.download-inline",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:50\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:50\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">Get </text>\n    <html_inline sourcepos=\"1:5-1:16\" xml:space=\"preserve\">&lt;m download&gt;</html_inline>\n    <link sourcepos=\"1:17-1:40\" destination=\"report.pdf\" title=\"\">\n      <text sourcepos=\"1:18-1:27\" xml:space=\"preserve\">the report</text>\n    </link>\n    <html_inline sourcepos=\"1:41-1:44\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:45-1:50\" xml:space=\"preserve\"> here.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:50\">\n  <paragraph sourcepos=\"1:1-1:50\">\n    <text>Get </text>\n    <html_inline>&lt;m download&gt;</html_inline>\n    <link destination=\"report.pdf\" title=\"\">\n      <text>the report</text>\n    </link>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text> here.</text>\n  </paragraph>\n</document>\n",
+    "source": "Get <m download>[the report](report.pdf)</m> here.\n"
+  },
+  {
+    "id": "resource.download-block",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:49\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:49\">\n    <html_inline sourcepos=\"1:1-1:12\" xml:space=\"preserve\">&lt;m download&gt;</html_inline>\n    <link sourcepos=\"1:13-1:45\" destination=\"report.pdf\" title=\"\">\n      <image sourcepos=\"1:14-1:32\" destination=\"cover.jpg\" title=\"\">\n        <text sourcepos=\"1:16-1:20\" xml:space=\"preserve\">Cover</text>\n      </image>\n    </link>\n    <html_inline sourcepos=\"1:46-1:49\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:49\">\n  <paragraph sourcepos=\"1:1-1:49\">\n    <html_inline>&lt;m download&gt;</html_inline>\n    <link destination=\"report.pdf\" title=\"\">\n      <image destination=\"cover.jpg\" title=\"\">\n        <text>Cover</text>\n      </image>\n    </link>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m download>[![Cover](cover.jpg)](report.pdf)</m>\n"
+  },
+  {
+    "id": "resource.inline-video",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:39\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:39\">\n    <text sourcepos=\"1:1-1:4\" xml:space=\"preserve\">See </text>\n    <html_inline sourcepos=\"1:5-1:13\" xml:space=\"preserve\">&lt;m video&gt;</html_inline>\n    <link sourcepos=\"1:14-1:29\" destination=\"talk.mp4\" title=\"\">\n      <text sourcepos=\"1:15-1:18\" xml:space=\"preserve\">Talk</text>\n    </link>\n    <html_inline sourcepos=\"1:30-1:33\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n    <text sourcepos=\"1:34-1:39\" xml:space=\"preserve\"> here.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:39\">\n  <paragraph sourcepos=\"1:1-1:39\">\n    <text>See </text>\n    <html_inline>&lt;m video&gt;</html_inline>\n    <link destination=\"talk.mp4\" title=\"\">\n      <text>Talk</text>\n    </link>\n    <html_inline>&lt;/m&gt;</html_inline>\n    <text> here.</text>\n  </paragraph>\n</document>\n",
+    "source": "See <m video>[Talk](talk.mp4)</m> here.\n"
+  },
+  {
+    "id": "resource.no-link",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:17\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:17\">\n    <html_inline sourcepos=\"1:1-1:9\" xml:space=\"preserve\">&lt;m embed&gt;</html_inline>\n    <text sourcepos=\"1:10-1:13\" xml:space=\"preserve\">Demo</text>\n    <html_inline sourcepos=\"1:14-1:17\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:17\">\n  <paragraph sourcepos=\"1:1-1:17\">\n    <html_inline>&lt;m embed&gt;</html_inline>\n    <text>Demo</text>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m embed>Demo</m>\n"
+  },
+  {
+    "id": "resource.preview-on-image",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:40\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:40\">\n    <html_inline sourcepos=\"1:1-1:17\" xml:space=\"preserve\">&lt;m preview=a.jpg&gt;</html_inline>\n    <image sourcepos=\"1:18-1:36\" destination=\"beach.jpg\" title=\"\">\n      <text sourcepos=\"1:20-1:24\" xml:space=\"preserve\">Beach</text>\n    </image>\n    <html_inline sourcepos=\"1:37-1:40\" xml:space=\"preserve\">&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:40\">\n  <paragraph sourcepos=\"1:1-1:40\">\n    <html_inline>&lt;m preview=a.jpg&gt;</html_inline>\n    <image destination=\"beach.jpg\" title=\"\">\n      <text>Beach</text>\n    </image>\n    <html_inline>&lt;/m&gt;</html_inline>\n  </paragraph>\n</document>\n",
+    "source": "<m preview=a.jpg>![Beach](beach.jpg)</m>\n"
+  },
+  {
+    "id": "writing.lists",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-3:0\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-1:5\">\n      <paragraph sourcepos=\"1:3-1:5\">\n        <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">one</text>\n      </paragraph>\n    </item>\n    <item sourcepos=\"2:1-3:0\">\n      <paragraph sourcepos=\"2:3-2:5\">\n        <text sourcepos=\"2:3-2:5\" xml:space=\"preserve\">two</text>\n      </paragraph>\n    </item>\n  </list>\n  <list sourcepos=\"4:1-5:7\" type=\"ordered\" start=\"3\" delim=\"paren\" tight=\"true\">\n    <item sourcepos=\"4:1-4:8\">\n      <paragraph sourcepos=\"4:4-4:8\">\n        <text sourcepos=\"4:4-4:8\" xml:space=\"preserve\">three</text>\n      </paragraph>\n    </item>\n    <item sourcepos=\"5:1-5:7\">\n      <paragraph sourcepos=\"5:4-5:7\">\n        <text sourcepos=\"5:4-5:7\" xml:space=\"preserve\">four</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:7\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-2:5\">\n    <item sourcepos=\"1:1-1:5\">\n      <paragraph sourcepos=\"1:3-1:5\">\n        <text>one</text>\n      </paragraph>\n    </item>\n    <item sourcepos=\"2:1-2:5\">\n      <paragraph sourcepos=\"2:3-2:5\">\n        <text>two</text>\n      </paragraph>\n    </item>\n  </list>\n  <list type=\"ordered\" start=\"3\" tight=\"true\" delimiter=\"paren\" sourcepos=\"4:1-5:7\">\n    <item sourcepos=\"4:1-4:8\">\n      <paragraph sourcepos=\"4:4-4:8\">\n        <text>three</text>\n      </paragraph>\n    </item>\n    <item sourcepos=\"5:1-5:7\">\n      <paragraph sourcepos=\"5:4-5:7\">\n        <text>four</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "* one\n* two\n\n3) three\n3) four\n"
+  },
+  {
+    "id": "writing.adjacent-lists",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:0\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-2:0\">\n      <paragraph sourcepos=\"1:3-1:5\">\n        <text sourcepos=\"1:3-1:5\" xml:space=\"preserve\">one</text>\n      </paragraph>\n    </item>\n  </list>\n  <list sourcepos=\"3:1-3:5\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"3:1-3:5\">\n      <paragraph sourcepos=\"3:3-3:5\">\n        <text sourcepos=\"3:3-3:5\" xml:space=\"preserve\">two</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:5\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:5\">\n    <item sourcepos=\"1:1-1:5\">\n      <paragraph sourcepos=\"1:3-1:5\">\n        <text>one</text>\n      </paragraph>\n    </item>\n  </list>\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"3:1-3:5\">\n    <item sourcepos=\"3:1-3:5\">\n      <paragraph sourcepos=\"3:3-3:5\">\n        <text>two</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- one\n\n* two\n"
+  },
+  {
+    "id": "writing.content-column",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:8\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-3:8\" type=\"ordered\" start=\"1\" delim=\"period\" tight=\"false\">\n    <item sourcepos=\"1:1-3:8\">\n      <paragraph sourcepos=\"1:4-1:6\">\n        <text sourcepos=\"1:4-1:6\" xml:space=\"preserve\">one</text>\n      </paragraph>\n      <list sourcepos=\"3:4-3:8\" type=\"bullet\" tight=\"true\">\n        <item sourcepos=\"3:4-3:8\">\n          <paragraph sourcepos=\"3:6-3:8\">\n            <text sourcepos=\"3:6-3:8\" xml:space=\"preserve\">two</text>\n          </paragraph>\n        </item>\n      </list>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:8\">\n  <list type=\"ordered\" start=\"1\" tight=\"false\" delimiter=\"period\" sourcepos=\"1:1-3:8\">\n    <item sourcepos=\"1:1-3:8\">\n      <paragraph sourcepos=\"1:4-1:6\">\n        <text>one</text>\n      </paragraph>\n      <list type=\"bullet\" tight=\"true\" sourcepos=\"3:4-3:8\">\n        <item sourcepos=\"3:4-3:8\">\n          <paragraph sourcepos=\"3:6-3:8\">\n            <text>two</text>\n          </paragraph>\n        </item>\n      </list>\n    </item>\n  </list>\n</document>\n",
+    "source": "1. one\n\n   - two\n"
+  },
+  {
+    "id": "writing.setext",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-2:5\" level=\"1\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Title</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:5\">\n  <heading level=\"1\" sourcepos=\"1:1-2:5\">\n    <text>Title</text>\n  </heading>\n</document>\n",
+    "source": "Title\n=====\n"
+  },
+  {
+    "id": "writing.setext-kept",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-3:3\" level=\"2\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">Two</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:5\" xml:space=\"preserve\">lines</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <heading level=\"2\" sourcepos=\"1:1-3:3\">\n    <text>Two</text>\n    <softbreak />\n    <text>lines</text>\n  </heading>\n</document>\n",
+    "source": "Two\nlines\n---\n"
+  },
+  {
+    "id": "writing.code",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:12\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:5-1:12\" xml:space=\"preserve\">indented\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:12\">\n  <code_block sourcepos=\"1:5-1:12\">indented\n</code_block>\n</document>\n",
+    "source": "    indented\n"
+  },
+  {
+    "id": "writing.code-fence-length",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-5:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-5:3\" info=\"md\" xml:space=\"preserve\">```\nx\n```\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-5:3\">\n  <code_block info=\"md\" sourcepos=\"1:1-5:3\">```\nx\n```\n</code_block>\n</document>\n",
+    "source": "~~~ md\n```\nx\n```\n~~~\n"
+  },
+  {
+    "id": "writing.table",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:12\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <table sourcepos=\"1:1-3:12\">\n    <table_header sourcepos=\"1:1-1:10\">\n      <table_cell sourcepos=\"1:2-1:5\" align=\"left\">\n        <text sourcepos=\"1:2-1:5\" xml:space=\"preserve\">Name</text>\n      </table_cell>\n      <table_cell sourcepos=\"1:7-1:9\" align=\"right\">\n        <text sourcepos=\"1:7-1:9\" xml:space=\"preserve\">Ort</text>\n      </table_cell>\n    </table_header>\n    <table_row sourcepos=\"3:1-3:12\">\n      <table_cell sourcepos=\"3:2-3:5\">\n        <text sourcepos=\"3:2-3:5\" xml:space=\"preserve\">Anna</text>\n      </table_cell>\n      <table_cell sourcepos=\"3:7-3:11\">\n        <text sourcepos=\"3:7-3:11\" xml:space=\"preserve\">Köln</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:11\">\n  <paragraph sourcepos=\"1:1-3:11\">\n    <text>|Name|Ort|</text>\n    <softbreak />\n    <text>|:-|-:|</text>\n    <softbreak />\n    <text>|Anna|Köln|</text>\n  </paragraph>\n</document>\n",
+    "source": "|Name|Ort|\n|:-|-:|\n|Anna|Köln|\n"
+  },
+  {
+    "id": "writing.table-code-pipe",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <table sourcepos=\"1:1-3:10\">\n    <table_header sourcepos=\"1:1-1:5\">\n      <table_cell sourcepos=\"1:2-1:4\">\n        <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">h</text>\n      </table_cell>\n    </table_header>\n    <table_row sourcepos=\"3:1-3:10\">\n      <table_cell sourcepos=\"3:2-3:9\">\n        <code sourcepos=\"3:4-3:6\" xml:space=\"preserve\">x|y</code>\n      </table_cell>\n    </table_row>\n  </table>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:10\">\n  <paragraph sourcepos=\"1:1-3:10\">\n    <text>| h |</text>\n    <softbreak />\n    <text>| --- |</text>\n    <softbreak />\n    <text>| </text>\n    <code>x\\|y</code>\n    <text> |</text>\n  </paragraph>\n</document>\n",
+    "source": "| h |\n| --- |\n| `x\\|y` |\n"
+  },
+  {
+    "id": "writing.list-break",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:0\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-2:0\">\n      <paragraph sourcepos=\"1:3-1:3\">\n        <text sourcepos=\"1:3-1:3\" xml:space=\"preserve\">x</text>\n      </paragraph>\n    </item>\n  </list>\n  <list sourcepos=\"3:1-3:5\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"3:1-3:5\">\n      <thematic_break sourcepos=\"3:3-3:5\" />\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:5\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:3\">\n    <item sourcepos=\"1:1-1:3\">\n      <paragraph sourcepos=\"1:3-1:3\">\n        <text>x</text>\n      </paragraph>\n    </item>\n  </list>\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"3:1-3:5\">\n    <item sourcepos=\"3:1-3:5\">\n      <thematic_break sourcepos=\"3:3-3:5\" />\n    </item>\n  </list>\n</document>\n",
+    "source": "- x\n\n+ ***\n"
+  },
+  {
+    "id": "writing.task-empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:6\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-1:6\" type=\"bullet\" tight=\"true\">\n    <tasklist sourcepos=\"1:1-1:6\" completed=\"true\" />\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:6\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:6\">\n    <item sourcepos=\"1:1-1:6\">\n      <paragraph sourcepos=\"1:3-1:6\">\n        <text>[</text>\n        <text>x</text>\n        <text>]</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [x] \n"
+  },
+  {
+    "id": "writing.list-markers",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:0\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"1:1-2:0\">\n      <list sourcepos=\"1:3-2:0\" type=\"bullet\" tight=\"true\">\n        <item sourcepos=\"1:3-2:0\">\n          <list sourcepos=\"1:5-2:0\" type=\"bullet\" tight=\"true\">\n            <item sourcepos=\"1:5-1:5\" />\n          </list>\n        </item>\n      </list>\n    </item>\n  </list>\n  <list sourcepos=\"3:1-3:5\" type=\"bullet\" tight=\"true\">\n    <item sourcepos=\"3:1-3:5\">\n      <thematic_break sourcepos=\"3:3-3:5\" />\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:5\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:2\">\n    <item sourcepos=\"1:1-1:2\">\n      <list type=\"bullet\" tight=\"true\" sourcepos=\"1:3-1:2\">\n        <item sourcepos=\"1:3-1:2\">\n          <list type=\"bullet\" tight=\"true\" sourcepos=\"1:5-1:2\">\n            <item sourcepos=\"1:5-1:2\">\n            </item>\n          </list>\n        </item>\n      </list>\n    </item>\n  </list>\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"3:1-3:5\">\n    <item sourcepos=\"3:1-3:5\">\n      <thematic_break sourcepos=\"3:3-3:5\" />\n    </item>\n  </list>\n</document>\n",
+    "source": "* - -\n\n- ***\n"
+  },
+  {
+    "id": "writing.fence-info-tilde",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"~`\" xml:space=\"preserve\">x\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <code_block info=\"~`\" sourcepos=\"1:1-3:3\">x\n</code_block>\n</document>\n",
+    "source": "~~~ ~`\nx\n~~~\n"
+  },
+  {
+    "id": "writing.ordered-overflow",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:4\" type=\"ordered\" start=\"999999999\" delim=\"period\" tight=\"true\">\n    <item sourcepos=\"1:1-1:12\">\n      <paragraph sourcepos=\"1:12-1:12\">\n        <text sourcepos=\"1:12-1:12\" xml:space=\"preserve\">a</text>\n      </paragraph>\n    </item>\n    <item sourcepos=\"2:1-2:4\">\n      <paragraph sourcepos=\"2:4-2:4\">\n        <text sourcepos=\"2:4-2:4\" xml:space=\"preserve\">b</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:4\">\n  <list type=\"ordered\" start=\"999999999\" tight=\"true\" delimiter=\"period\" sourcepos=\"1:1-2:4\">\n    <item sourcepos=\"1:1-1:12\">\n      <paragraph sourcepos=\"1:12-1:12\">\n        <text>a</text>\n      </paragraph>\n    </item>\n    <item sourcepos=\"2:1-2:4\">\n      <paragraph sourcepos=\"2:4-2:4\">\n        <text>b</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "999999999. a\n1. b\n"
+  },
+  {
+    "id": "writing.task-heading",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:5\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:5\" type=\"bullet\" tight=\"true\">\n    <tasklist sourcepos=\"1:1-2:5\" completed=\"false\">\n      <heading sourcepos=\"2:3-2:5\" level=\"1\">\n        <text sourcepos=\"2:5-2:5\" xml:space=\"preserve\">H</text>\n      </heading>\n    </tasklist>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:5\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-2:5\">\n    <item sourcepos=\"1:1-2:5\">\n      <paragraph sourcepos=\"1:3-1:6\">\n        <text>[</text>\n        <text> </text>\n        <text>]</text>\n      </paragraph>\n      <heading level=\"1\" sourcepos=\"2:3-2:5\">\n        <text>H</text>\n      </heading>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [ ] \n  # H\n"
+  },
+  {
+    "id": "writing.setext-html",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-3:3\" level=\"2\">\n    <text sourcepos=\"1:1-1:2\" xml:space=\"preserve\">a </text>\n    <html_inline sourcepos=\"1:3-2:7\" xml:space=\"preserve\">&lt;i\ntitle=x&gt;</html_inline>\n    <text sourcepos=\"2:9-2:10\" xml:space=\"preserve\"> z</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <heading level=\"2\" sourcepos=\"1:1-3:3\">\n    <text>a </text>\n    <html_inline>&lt;i\ntitle=x&gt;</html_inline>\n    <text> z</text>\n  </heading>\n</document>\n",
+    "source": "a <i\ntitle=x> z\n---\n"
+  },
+  {
+    "id": "writing.emphasis",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:17\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:17\">\n    <emph sourcepos=\"1:1-1:5\">\n      <text sourcepos=\"1:2-1:4\" xml:space=\"preserve\">one</text>\n    </emph>\n    <text sourcepos=\"1:6-1:10\" xml:space=\"preserve\"> and </text>\n    <strong sourcepos=\"1:11-1:17\">\n      <text sourcepos=\"1:13-1:15\" xml:space=\"preserve\">two</text>\n    </strong>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:17\">\n  <paragraph sourcepos=\"1:1-1:17\">\n    <emph>\n      <text>one</text>\n    </emph>\n    <text> and </text>\n    <strong>\n      <text>two</text>\n    </strong>\n  </paragraph>\n</document>\n",
+    "source": "_one_ and __two__\n"
+  },
+  {
+    "id": "writing.nested-emphasis",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:8\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:8\">\n    <emph sourcepos=\"1:1-1:8\">\n      <emph sourcepos=\"1:2-1:7\">\n        <text sourcepos=\"1:3-1:6\" xml:space=\"preserve\">word</text>\n      </emph>\n    </emph>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:8\">\n  <paragraph sourcepos=\"1:1-1:8\">\n    <emph>\n      <emph>\n        <text>word</text>\n      </emph>\n    </emph>\n  </paragraph>\n</document>\n",
+    "source": "*_word_*\n"
+  },
+  {
+    "id": "writing.autolinks",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:41\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:41\">\n    <link sourcepos=\"1:1-1:21\" destination=\"https://example.com\" title=\"\">\n      <text sourcepos=\"1:2-1:20\" xml:space=\"preserve\">https://example.com</text>\n    </link>\n    <text sourcepos=\"1:22-1:26\" xml:space=\"preserve\"> and </text>\n    <link sourcepos=\"1:26-1:41\" destination=\"http://www.example.com\" title=\"\">\n      <text sourcepos=\"1:26-1:41\" xml:space=\"preserve\">www.example.com</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:41\">\n  <paragraph sourcepos=\"1:1-1:41\">\n    <link destination=\"https://example.com\" title=\"\">\n      <text>https://example.com</text>\n    </link>\n    <text> and www.example.com</text>\n  </paragraph>\n</document>\n",
+    "source": "<https://example.com> and www.example.com\n"
+  },
+  {
+    "id": "writing.autolink-angle",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:24\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:24\">\n    <link sourcepos=\"1:1-1:24\" destination=\"https://example.com/a.\" title=\"\">\n      <text sourcepos=\"1:2-1:23\" xml:space=\"preserve\">https://example.com/a.</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:24\">\n  <paragraph sourcepos=\"1:1-1:24\">\n    <link destination=\"https://example.com/a.\" title=\"\">\n      <text>https://example.com/a.</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "<https://example.com/a.>\n"
+  },
+  {
+    "id": "writing.link",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:35\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:35\">\n    <link sourcepos=\"1:1-1:35\" destination=\"my file.pdf\" title=\"The &quot;best&quot; one\">\n      <text sourcepos=\"1:2-1:2\" xml:space=\"preserve\">a</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:35\">\n  <paragraph sourcepos=\"1:1-1:35\">\n    <link destination=\"my%20file.pdf\" title=\"The &quot;best&quot; one\">\n      <text>a</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[a](<my file.pdf> 'The \"best\" one')\n"
+  },
+  {
+    "id": "writing.destination-escapes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:38\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:38\">\n    <link sourcepos=\"1:1-1:16\" destination=\"a&amp;amp;b\" title=\"\">\n      <text sourcepos=\"1:2-1:2\" xml:space=\"preserve\">x</text>\n    </link>\n    <text sourcepos=\"1:17-1:17\" xml:space=\"preserve\"> </text>\n    <link sourcepos=\"1:18-1:29\" destination=\"&lt;a&gt;\" title=\"\">\n      <text sourcepos=\"1:19-1:19\" xml:space=\"preserve\">y</text>\n    </link>\n    <text sourcepos=\"1:30-1:30\" xml:space=\"preserve\"> </text>\n    <link sourcepos=\"1:31-1:38\" destination=\"aa\" title=\"\">\n      <text sourcepos=\"1:32-1:33\" xml:space=\"preserve\">aa</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:38\">\n  <paragraph sourcepos=\"1:1-1:38\">\n    <link destination=\"a&amp;amp;b\" title=\"\">\n      <text>x</text>\n    </link>\n    <text> </text>\n    <link destination=\"%3Ca%3E\" title=\"\">\n      <text>y</text>\n    </link>\n    <text> </text>\n    <link destination=\"aa\" title=\"\">\n      <text>aa</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[x](a&amp;amp;b) [y](<\\<a\\>>) [aa](aa)\n"
+  },
+  {
+    "id": "writing.code-span",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:23\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:23\">\n    <code sourcepos=\"1:3-1:7\" xml:space=\"preserve\">a`b</code>\n    <text sourcepos=\"1:10-1:14\" xml:space=\"preserve\"> and </text>\n    <code sourcepos=\"1:17-1:21\" xml:space=\"preserve\">`c`</code>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:23\">\n  <paragraph sourcepos=\"1:1-1:23\">\n    <code>a`b</code>\n    <text> and </text>\n    <code>`c`</code>\n  </paragraph>\n</document>\n",
+    "source": "`` a`b `` and `` `c` ``\n"
+  },
+  {
+    "id": "writing.delimiter-row",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:8\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:8\">\n    <text sourcepos=\"1:1-1:3\" xml:space=\"preserve\">a|b</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:8\" xml:space=\"preserve\">---|---</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:8\">\n  <paragraph sourcepos=\"1:1-2:8\">\n    <text>a|b</text>\n    <softbreak />\n    <text>---</text>\n    <text>|</text>\n    <text>---</text>\n  </paragraph>\n</document>\n",
+    "source": "a|b\n---\\|---\n"
+  },
+  {
+    "id": "writing.no-escapes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:58\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:58\">\n    <text sourcepos=\"1:1-1:58\" xml:space=\"preserve\">2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:58\">\n  <paragraph sourcepos=\"1:1-1:58\">\n    <text>2 </text>\n    <text>*</text>\n    <text> 3 </text>\n    <text>*</text>\n    <text> 4 und snake</text>\n    <text>_</text>\n    <text>case</text>\n    <text>_</text>\n    <text>name, </text>\n    <text>[</text>\n    <text>Anmerkung</text>\n    <text>]</text>\n    <text> und C# ist gut.</text>\n  </paragraph>\n</document>\n",
+    "source": "2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut.\n"
+  },
+  {
+    "id": "writing.escapes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:71\">\n    <text sourcepos=\"1:1-1:13\" xml:space=\"preserve\"># Kein Titel</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:71\" xml:space=\"preserve\">1986. war gut, *a* und `x` und a &amp;amp; b und https://example.com</text>\n  </paragraph>\n  <heading sourcepos=\"3:1-3:10\" level=\"2\">\n    <text sourcepos=\"3:4-3:10\" xml:space=\"preserve\">Ende #</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:10\">\n  <paragraph sourcepos=\"1:1-2:71\">\n    <text>#</text>\n    <text> Kein Titel</text>\n    <softbreak />\n    <text>1986</text>\n    <text>.</text>\n    <text> war gut, </text>\n    <text>*</text>\n    <text>a</text>\n    <text>*</text>\n    <text> und </text>\n    <text>`</text>\n    <text>x</text>\n    <text>`</text>\n    <text> und a </text>\n    <text>&amp;</text>\n    <text>amp; b und https</text>\n    <text>:</text>\n    <text>//example.com</text>\n  </paragraph>\n  <heading level=\"2\" sourcepos=\"3:1-3:10\">\n    <text>Ende </text>\n    <text>#</text>\n  </heading>\n</document>\n",
+    "source": "\\# Kein Titel\n1986\\. war gut, \\*a\\* und \\`x\\` und a \\&amp; b und https\\://example.com\n## Ende \\#\n"
+  },
+  {
+    "id": "writing.info-edge-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block sourcepos=\"1:1-3:3\" info=\"math\" xml:space=\"preserve\">x\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:3\">\n  <code_block info=\" math\" sourcepos=\"1:1-3:3\">x\n</code_block>\n</document>\n",
+    "source": "```&#32;math\nx\n```\n"
+  },
+  {
+    "id": "writing.line-feed-reference",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text sourcepos=\"1:1-1:7\" xml:space=\"preserve\">r\ns</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:7\">\n  <paragraph sourcepos=\"1:1-1:7\">\n    <text>r</text>\n    <text>\n</text>\n    <text>s</text>\n  </paragraph>\n</document>\n",
+    "source": "r&#10;s\n"
+  },
+  {
+    "id": "writing.delimiter-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:13\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-1:13\">\n    <emph sourcepos=\"1:1-1:13\">\n      <text sourcepos=\"1:2-1:12\" xml:space=\"preserve\"> x </text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:13\">\n  <paragraph sourcepos=\"1:1-1:13\">\n    <emph>\n      <text> </text>\n      <text>x</text>\n      <text> </text>\n    </emph>\n  </paragraph>\n</document>\n",
+    "source": "*&#32;x&#32;*\n"
+  },
+  {
+    "id": "writing.edge-space",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:1\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text sourcepos=\"1:1-1:6\" xml:space=\"preserve\">a </text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:1\" xml:space=\"preserve\">b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:1\">\n  <paragraph sourcepos=\"1:1-2:1\">\n    <text>a</text>\n    <text></text>\n    <softbreak />\n    <text>b</text>\n  </paragraph>\n</document>\n",
+    "source": "a&#32;\nb\n"
+  }
+]

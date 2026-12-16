@@ -1,0 +1,28 @@
+{
+  "cmarkGfm": {
+    "version": "cmark-gfm 0.29.0.gfm.14 - CommonMark with GitHub Flavored Markdown converter",
+    "arguments": [
+      "--sourcepos",
+      "-t",
+      "xml",
+      "-e",
+      "table",
+      "-e",
+      "strikethrough",
+      "-e",
+      "autolink",
+      "-e",
+      "tasklist",
+      "-e",
+      "footnotes"
+    ]
+  },
+  "commonmarkJs": {
+    "version": "commonmark.js 0.31.2",
+    "arguments": [
+      "--sourcepos",
+      "-t",
+      "xml"
+    ]
+  }
+}

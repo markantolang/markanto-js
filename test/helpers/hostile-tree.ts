@@ -21,9 +21,12 @@ export function hostileTree(random: () => number): Document {
 
   function inline(depth: number): InlineWithoutBreak {
     if (depth === 0) return text(value('x'));
-    const children = (): NonEmptyArray<InlineWithoutBreak> => [inline(depth - 1)];
     const kind = pick(['text', 'text', 'em', 'strong', 'mark', 'insert', 'deletion', 'obsolete', 'link',
       'inlineImage', 'autolink', 'inlineCode', 'inlineMath', 'sub', 'sup', 'metadataSpan', 'footnoteReference'] as const);
+    const children = (): NonEmptyArray<Inline> => {
+      const first = inline(depth - 1);
+      return optional() ? [first, { type: 'softBreak' }, inline(depth - 1)] : [first];
+    };
     switch (kind) {
       case 'em': case 'strong': case 'mark': case 'insert': case 'deletion': case 'obsolete':
         return { type: kind, children: children() };
@@ -66,7 +69,8 @@ export function hostileTree(random: () => number): Document {
     case 'paragraph': block = { ...para(), ...id() }; break;
     case 'heading': block = { type: kind, level: 1, children: line(), ...id() }; break;
     case 'rule': block = { type: 'horizontalRule', ...id() }; break;
-    case 'codeBlock': block = { type: kind, value: value('code'), ...(optional() && { lang: value('js') }), ...id() }; break;
+    case 'codeBlock': block = { type: kind, value: value('code'), ...(optional() && { lang: value('js') }),
+      ...(optional() && { meta: value('title="a.js"') }), ...id() }; break;
     case 'mathBlock': block = { type: kind, value: value('x'), ...id() }; break;
     case 'commentBlock': block = { type: kind, value: value('x') }; break;
     case 'imageBlock': block = { type: kind, alt: line(), src: value('u'), ...title(), ...caption(), ...id(),

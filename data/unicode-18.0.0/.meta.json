@@ -1,0 +1,15 @@
+{
+  "unicodeVersion": "18.0.0",
+  "sources": [
+    {
+      "file": "UnicodeData.txt",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt",
+      "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950"
+    },
+    {
+      "file": "CaseFolding.txt",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/CaseFolding.txt",
+      "sha256": "a004797658a457bec4dc11683e39f69249ea3b595b752dbea6721c4c9f587b0d"
+    }
+  ]
+}

@@ -6,4 +6,3 @@
 # CRLF-sensitive cases.
 test/corpus-realistic/*.md -text
 test/corpus-realistic/README*.md text
-test/migrate/legacy-corpus/**/*.mrk -text

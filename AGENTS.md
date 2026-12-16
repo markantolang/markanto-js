@@ -4,17 +4,13 @@
 
 For most implementation tasks, read in this order:
 
-1. `docs/IMPLEMENTATION.md`
-2. `docs/INVARIANTS.md`
-3. the relevant section of the newest specification in `vendor/spec/` (copies of `markantolang/spec`, see
-   `vendor/spec/README.md`)
-4. `src/ast.ts`
+1. the specification `vendor/spec/spec.md` (a copy of `markantolang/spec`, see `vendor/spec/README.md`): chapter 1,
+   then the sections of the task, and chapter 7 for the tree;
+2. `docs/CODING_STYLE.md`;
+3. `src/ast.ts`.
 
-Do not repeatedly ingest the complete specification unless the task spans many
-language areas.
-
-For work touching the parser/formatter/validator API or source locations, also
-read `docs/PARSER_CONTRACT.md` (operational contract; `src/parser-contract.ts`).
+Markanto 0.6 is CommonMark 0.31.2 with the GFM extensions and the exceptions of the specification's §1.3. The reader
+is a port of commonmark.js 0.31.2; the GFM extensions follow the logic of cmark-gfm 0.29.0.gfm.14.
 
 ## Hard constraints
 
@@ -64,42 +60,33 @@ read `docs/PARSER_CONTRACT.md` (operational contract; `src/parser-contract.ts`).
 
 ## Architecture
 
-Target pipeline:
+`Source -> Block phase -> Inline phase -> Postprocessing -> Tree`, then `Validator` and `Writer` on a tree.
 
-`Source -> Scanner -> Block parser -> Inline parser -> Semantic AST -> Validator -> Formatter`
+- `src/source/`: bytes to text, line endings and BOM, offset to line and column in Unicode scalars.
+- `src/reader/`: the port of commonmark.js (`blocks.ts`, `inlines.ts`, `common.ts`), function by function, with its
+  BSD-2 notice. `src/reader/gfm/`: the GFM extensions. Markanto's own constructs attach at the named extension points
+  (block start, paragraph finalisation, inline special characters, delimiter processing, postprocessing).
+- `src/writer/`, `src/validator/`: canonical writing and the checks of a caller's tree.
 
-Recovery diagnostics are side data, not valid semantic AST nodes.
+Every well-formed input reads as a tree. Positions and warnings live beside the tree, never in it.
 
 ## Tests
 
 A test file is `test/**/*.test.ts` or `test/**/*.test.mjs` (no dot directory), the files both Bun and Node run;
 `./check.sh` stops on any other file named like a test.
 
-Every feature should add:
-
-- accepted normal-mode input
-- canonical/strict input
-- canonical output
-- semantic AST expectation where useful
-- invalid cases with category + severity
-- at least one boundary/ambiguity case
-
-For formatter-supported constructs test:
-
-- parse(format(ast)) == ast
-- format(parse(format(parse(source)))) is byte-stable
+- The oracle comparison reads `test/oracle/recordings/`: what cmark-gfm and commonmark.js read for the CommonMark and
+  GFM suites, the specification's examples and `test/corpus-realistic/`. `scripts/record-oracles.ts` makes them on a
+  machine with both oracles; the gate only reads them.
+- Every example of `vendor/spec/spec.md` runs. One that a later step reaches carries a `pending` marker naming that
+  step and its failing checks; the set of pending examples is closed.
+- A feature adds the reading it decides, a warning with its range where the specification names one, and a boundary
+  case. A writer feature adds its written form and a read-back of it.
 
 ## Do not invent
 
-- no raw HTML
-- no Setext headings
-- no indented code blocks
-- no reference-style links or link-reference definitions in the parser
-  (`[text][label]` / `[label]: url` stay literal text; resolution belongs to
-  the spec chapter 16 import tooling in `src/commonmark/` — never Core)
-- no semantic parser mode changing the AST of identical source
-- no recursive Markanto-container trees
-- no inferred media kind from extension
-- no automatic block IDs during parsing
-- no resolution of `$id` inside Core
-- no mutable-registry requirement for `lang`
+- no syntax or reading absent from the specification; where it is silent, the reference reader of §1.1 decides
+- no mode that changes the tree of the same source
+- no inferred media kind from a file extension
+- no automatic block IDs while reading
+- no Unicode data from the runtime (`\p{…}`, `toLowerCase` for case folding): the tables in `data/` decide
