@@ -29,9 +29,12 @@ function isSpacechar(code: number): boolean {
   return code === 32 || code === 9 || code === 11 || code === 12;
 }
 
-/** `cmark_isspace`, which trims a cell: a `spacechar`, a line feed or a carriage return. */
+/**
+ * `cmark_isspace`, which trims a cell: space, tab, line feed or carriage return (`cmark_ctype.c`), not the vertical tab
+ * and form feed of `spacechar`.
+ */
 function isSpace(code: number): boolean {
-  return isSpacechar(code) || code === C_NEWLINE || code === C_CARRIAGE_RETURN;
+  return code === 32 || code === 9 || code === C_NEWLINE || code === C_CARRIAGE_RETURN;
 }
 
 const ESCAPABLE = '!"#$%&\'()*+,./:;<=>?@[\\]^_`{|}~-';

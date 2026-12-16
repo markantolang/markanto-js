@@ -115,3 +115,17 @@ test('a table in a list item starts on its header row\'s line, so no blank line 
   assert.equal(tightness('- x\n  y\n  a|b\n  -|-\n  c|d\n- e'), true);
   assert.equal(tightness('- x\n\n  a|b\n  -|-'), false);
 });
+
+test('the extended autolinks and the table take cmark_isspace: no vertical tab or form feed', () => {
+  assert.deepEqual(blocksOf('http://a.b\fc a\vwww.x.com'), [
+    paragraph(link('http://a.b\fc', 'http://a.b\fc'), text(' a\vwww.x.com')),
+  ]);
+  const head = (blocksOf('x\f|y\n-|-')[0] as { head: { children: { children: object[] }[] } }).head;
+  assert.deepEqual(head.children.map((cell) => cell.children), [[text('x\f')], [text('y')]]);
+});
+
+test('an extended autolink\'s domain scan stops after a first character of more than one byte, as cmark-gfm\'s', () => {
+  // cmark-gfm stands on the second byte of `é` and stops before it counts the `_`.
+  assert.deepEqual(blocksOf('http://é_z'), [paragraph(link('http://é_z', 'http://é_z'))]);
+  assert.deepEqual(blocksOf('http://a_é.b_z'), [paragraph(text('http://a_é.b_z'))]);
+});

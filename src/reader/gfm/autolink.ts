@@ -30,9 +30,9 @@ const C_AT = 64;
 const C_BACKSLASH = 92;
 const C_UNDERSCORE = 95;
 
-/** cmark's `cmark_isspace`: space, tab, line feed, vertical tab, form feed, carriage return. */
+/** cmark's `cmark_isspace`: space, tab, line feed or carriage return (`cmark_ctype.c`). */
 function isSpace(code: number): boolean {
-  return code === 32 || (code >= 9 && code <= 13);
+  return code === 32 || code === 9 || code === 10 || code === 13;
 }
 
 function isAsciiAlpha(code: number): boolean {
@@ -114,7 +114,10 @@ function checkDomain(text: string, start: number, size: number, allowShort: bool
   let uscore1 = 0;
   let uscore2 = 0;
   let i = 1;
-  for (; i < size - 1; i += 1) {
+  // cmark-gfm scans bytes from the second on: after a first character of more than one byte it stands on a
+  // continuation byte, which is no host character, and stops there.
+  const firstTakesBytes = text.charCodeAt(start) >= 0x80;
+  for (; !firstTakesBytes && i < size - 1; i += 1) {
     if (text.charCodeAt(start + i) === C_BACKSLASH && i < size - 2) i += 1;
     const c = text.charCodeAt(start + i);
     if (c === C_UNDERSCORE) {
