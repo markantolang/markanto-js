@@ -145,6 +145,24 @@ test('the text of a footnote reference without a definition keeps the places of 
   `);
 });
 
+test('the `|` of an escaped pipe in a table cell covers its backslash', () => {
+  assertOutline('|a|\n|-|\n|\\||\nx\\|a@b.co|\n', `
+    document 1:1-4:11
+      table 1:1-4:11
+        tableRow 1:1-1:4
+          tableCell 1:2-1:3
+            text "a" 1:2-1:3
+        tableRow 3:1-3:5
+          tableCell 3:2-3:4
+            text "|" 3:2-3:4
+        tableRow 4:1-4:11
+          tableCell 4:1-4:10
+            text "x|" 4:1-4:4
+            link mailto:a@b.co 4:4-4:10
+              text "a@b.co" 4:4-4:10
+  `);
+});
+
 test('extended autolinks cover their text only', () => {
   assertOutline('www.a.com, http://b.c/d) e@f.gh.\n', `
     document 1:1-1:33

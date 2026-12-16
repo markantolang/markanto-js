@@ -168,15 +168,25 @@ function unescapedContent(
   let length = 0;
   let chunkStart = start;
   let expectedSource = -1;
+  // The source offset of the backslash removed before the character at `i`, or -1.
+  let removedBackslash = -1;
   for (let i = start; i <= end; i += 1) {
     const removed = i < end && s.charCodeAt(i) === C_BACKSLASH && i + 1 < to && s.charCodeAt(i + 1) === C_PIPE;
     if (i === end || removed) {
       parts.push(s.slice(chunkStart, i));
       length += i - chunkStart;
       chunkStart = i + 1;
+      if (removed) removedBackslash = sourceOf(i);
       continue;
     }
     const source = sourceOf(i);
+    if (removedBackslash >= 0) {
+      // The `|` stands for its `\|`, so that a range that starts with it covers the backslash (spec §7.3).
+      map.addReplaced(length + i - chunkStart, removedBackslash, source + 1);
+      removedBackslash = -1;
+      expectedSource = -1;
+      continue;
+    }
     if (source !== expectedSource) map.add(length + i - chunkStart, source);
     expectedSource = source + 1;
   }

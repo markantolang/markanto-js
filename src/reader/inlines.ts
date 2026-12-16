@@ -1052,8 +1052,8 @@ export class InlineParser {
     return map.chunks(base + piece.start, base + piece.end).map((chunk) => ({
       length: chunk.length,
       start: chunk.sourceStart,
-      end: chunk.sourceStart + chunk.length,
-      verbatim: true,
+      end: chunk.sourceEnd,
+      verbatim: chunk.verbatim,
     }));
   }
 }
