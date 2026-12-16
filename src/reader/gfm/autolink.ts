@@ -354,12 +354,13 @@ function stretchWalk(segments: readonly TextSegment[], span: { readonly start: n
   };
 }
 
-/** Split the e-mail links out of the text at `index` of `nodes`; returns the number of nodes added. */
-function linkEmails(nodes: Inline[], index: number, reading: Reading): number {
-  const node = nodes[index] as Text;
-  if (!node.value.includes('@')) return 0;
-  const links = findEmailLinks(node.value);
-  if (links.length === 0) return 0;
+/** Append to `kept` the text `node` with its e-mail links split out: the node itself when it holds none. */
+function linkEmails(node: Text, reading: Reading, kept: Inline[]): void {
+  const links = node.value.includes('@') ? findEmailLinks(node.value) : [];
+  if (links.length === 0) {
+    kept.push(node);
+    return;
+  }
   const value = node.value;
   const stretch = stretchWalk(reading.textSegments.get(node)!, reading.spans.get(node)!, value.length);
   const textOf = (from: number, to: number, text: Text = { type: 'text', value: '' }): Text => {
@@ -369,10 +370,9 @@ function linkEmails(nodes: Inline[], index: number, reading: Reading): number {
     reading.textSegments.set(text, segments);
     return text;
   };
-  const replacement: Inline[] = [];
   let from = 0;
   for (const link of links) {
-    replacement.push(textOf(from, link.start, from === 0 ? node : undefined));
+    kept.push(textOf(from, link.start, from === 0 ? node : undefined));
     reading.countNode();
     reading.countNode();
     reading.countNode();
@@ -380,27 +380,26 @@ function linkEmails(nodes: Inline[], index: number, reading: Reading): number {
     const linkNode: Link = { type: 'link', url: link.url, children: [text] };
     const linkSpan = reading.spans.get(text)!;
     reading.setSpan(linkNode, linkSpan.start, linkSpan.end);
-    replacement.push(linkNode);
+    kept.push(linkNode);
     from = link.end;
   }
-  replacement.push(textOf(from, value.length));
-  nodes.splice(index, 1, ...replacement);
-  return replacement.length - 1;
+  kept.push(textOf(from, value.length));
 }
 
 /**
  * Spec §1.5 step 1: form the extended e-mail autolinks in every text outside a link, after joining adjacent texts.
  * cmark-gfm's walk leaves a link at the first link end it meets, so that in a link inside a link, the texts after the
- * inner link count as outside; this walk does the same.
+ * inner link count as outside; this walk does the same. Each list of inlines is built anew once, when the walk leaves
+ * it, so that the links of many texts cost work linear in the list.
  */
 export const emailAutolinks: Postprocess = (document: Document, reading: Reading) => {
   let inLink = false;
   for (const inlines of inlineContents(document)) {
-    const stack: { nodes: Inline[]; index: number; link: boolean }[] = [];
+    const stack: { nodes: Inline[]; index: number; link: boolean; kept: Inline[] }[] = [];
     const enter = (nodes: Inline[], link: boolean) => {
       // cmark_consolidate_text_nodes
       joinAdjacentTexts(nodes, reading);
-      stack.push({ nodes, index: 0, link });
+      stack.push({ nodes, index: 0, link, kept: [] });
     };
     enter(inlines, false);
     while (stack.length > 0) {
@@ -409,12 +408,17 @@ export const emailAutolinks: Postprocess = (document: Document, reading: Reading
       if (node === undefined) {
         stack.pop();
         if (frame.link) inLink = false;
+        frame.nodes.length = 0;
+        for (const kept of frame.kept) frame.nodes.push(kept);
         continue;
       }
       frame.index += 1;
-      if (node.type === 'text') {
-        if (!inLink) frame.index += linkEmails(frame.nodes, frame.index - 1, reading);
-      } else if (node.type === 'link') {
+      if (node.type === 'text' && !inLink) {
+        linkEmails(node, reading, frame.kept);
+        continue;
+      }
+      frame.kept.push(node);
+      if (node.type === 'link') {
         inLink = true;
         enter(node.children, true);
       } else if (node.type === 'image') {

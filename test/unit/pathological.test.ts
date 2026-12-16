@@ -30,7 +30,8 @@ function render(blocks: readonly Block[]): string {
         html += '\n';
       }
       html += open;
-      stack.push(close, ...[...children].reverse());
+      stack.push(close);
+      for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]!);
     };
     switch (item.type) {
       case 'paragraph': push('<p>', item.children, '</p>\n'); break;
@@ -101,6 +102,8 @@ const cases: readonly Case[] = [
   { name: 'unclosed link destinations', input: (x) => repeat('[x](', x), expected: (x) => `<p>${repeat('[x](', x)}</p>\n` },
   { name: 'e-mail links after character references', input: (x) => repeat('&#97;@b.cd ', x),
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.cd">a@b.cd</a> ', x - 1)}<a href="mailto:a@b.cd">a@b.cd</a></p>\n` },
+  { name: 'e-mail links between emphasis', input: (x) => repeat('a@b.co *x* ', x),
+    expected: (x) => `<p>${repeat('<a href="mailto:a@b.co">a@b.co</a> <em>x</em> ', x - 1)}<a href="mailto:a@b.co">a@b.co</a> <em>x</em></p>\n` },
   { name: 'backslashes in unclosed link title', input: (x) => '[test](\\url "' + repeat('\\', x) + '\n',
     expected: (x) => `<p>[test](\\url &quot;${repeat('\\', x / 2)}</p>\n`, sizes: [10, 100, 1000] },
 ];
