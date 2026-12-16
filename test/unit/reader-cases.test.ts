@@ -72,3 +72,16 @@ test('an extended autolink leaves a final `;` out, and a final entity reference 
       text('&x; '), link('http://www.g.com/', 'www.g.com/'), text(';;')),
   ]);
 });
+
+test('spaces or tabs, with up to one line ending, separate the parts of a link and a definition (CommonMark §4.7, §6.3)', () => {
+  // commonmark.js takes spaces only; CommonMark 0.31.2 and cmark-gfm take tabs too.
+  assert.deepEqual(blocksOf('[a](\tb\t"t"\n\t)'), [
+    paragraph({ type: 'link', url: 'b', title: 't', children: [text('a')] }),
+  ]);
+  assert.deepEqual(blocksOf('[a]:\t/u\t"t"\t\n\n[a]'), [
+    { type: 'definition', label: 'a', url: '/u', title: 't' },
+    paragraph({ type: 'link', url: '/u', title: 't', reference: { kind: 'shortcut', label: 'a' }, children: [text('a')] }),
+  ]);
+  // A vertical tab is no space or tab: cmark-gfm takes it, CommonMark does not.
+  assert.deepEqual(blocksOf('[a](\vb)'), [paragraph(text('[a](\vb)'))]);
+});

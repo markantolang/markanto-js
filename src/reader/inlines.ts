@@ -43,6 +43,9 @@
 // - Whitespace and punctuation for flanking come from the Unicode 18.0.0 tables (spec §2.4) and are taken by code
 //   point, not by UTF-16 code unit. The subject is trimmed of spaces, tabs and line endings only.
 // - Before a line ending, only spaces of the source are removed, not one that a character reference gives.
+// - Spaces or tabs, with up to one line ending, separate the parts of a link and of a link reference definition, and
+//   may end a definition's line, as CommonMark 0.31.2 says (§4.7, §6.3) and cmark reads; commonmark.js takes spaces
+//   only.
 // - A link reference definition is returned to the block parser instead of entering a reference map; the reading
 //   binds definitions by their start (spec §3.4). A link records how it names its definition (`reference`).
 // - The GFM extensions attach at the points that `extensions.ts` names: inline special characters, delimiter
@@ -84,11 +87,11 @@ const reAutolink = /<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*>/iy;
 
 const reOpenOrCloseTag = new RegExp('(?:' + OPENTAG + '|' + CLOSETAG + ')', 'y');
 
-const reSpnl = / *(?:\n *)?/y;
+const reSpnl = /[ \t]*(?:\n[ \t]*)?/y;
 
 const reInitialSpace = / */y;
 
-const reSpaceAtEndOfLine = / *(?:\n|$)/y;
+const reSpaceAtEndOfLine = /[ \t]*(?:\n|$)/y;
 
 /** cmark's limit on the parentheses a link destination nests (`manual_scan_link_url_2`). */
 const MAX_DESTINATION_PARENTHESES = 32;
