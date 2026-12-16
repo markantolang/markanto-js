@@ -32,16 +32,15 @@ the reader's implementation limits, such as the longest backtick run it matches.
 
 ```markanto-example
 baseline.task-later-x
-- [ ] a&#91;x]
+- [ ] a [x]
 .
 document
   list ordered=false tight=true
     listItem checked=false
       paragraph
-        text "a[x]"
+        text "a [x]"
 .
-written:
-- [ ] a[x]
+canonical
 ```
 
 ### 1.2 Reading, writing and warnings
@@ -121,7 +120,8 @@ indented 2 spaces deeper than the node it belongs to.
 2. Each field of the node with a value follows, as ` name=value`, in the order chapter 7 lists the fields. The
    value is JSON. Fields that hold nodes and the field `value` are not written this way.
 3. The field `value` follows last, as a space and a JSON string.
-4. A field that holds nodes, other than `children`, is a line `name:` below its node. Its nodes follow below it.
+4. A field that holds nodes, other than `children`, is a line `name:` below its node. Its nodes follow below it;
+   a field that holds none is that line alone.
 5. The nodes of `children` follow below their node, after any lines of rule 4.
 
 Two values are equal when they are equal as JSON values and the entries of each `attrs` stand in the same order.
@@ -4121,7 +4121,8 @@ A node without a character of its own has an **empty range**, whose start and en
 1. The empty document has the position line 1, column 1.
 2. A table cell that the reader adds to a short row has the position at the end of that row's line, before its line
    ending if it has one.
-3. An empty table cell between two `|` has the position after the first of them.
+3. A table cell with no character between its two `|` has the position after the first of them. A cell that holds
+   only spaces or tabs spans them.
 
 A **warning** has a code and a range. The range covers the part of the source the table names.
 
