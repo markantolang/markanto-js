@@ -113,6 +113,19 @@ test('a footnote reference without a definition is the text `[^`, label, `]`, wi
   assert.deepEqual(blocksOf('![&#94;a] ![\\^a]'), [paragraph(text('[^a] [^a]'))]);
 });
 
+test('a link inside a footnote reference\'s brackets leaves it a reference once a newer link opener follows', () => {
+  // cmark-gfm's `no_link_openers`: the `[` of `[c]` makes the opener of `[^a` usable again.
+  assert.deepEqual(blocksOf('[^a[b](u)[c]]\n\n[^a]: A').slice(0, 1), [paragraph({ type: 'footnoteReference', label: 'a' })]);
+  // Without a newer link opener, the `]` is literal.
+  assert.deepEqual(blocksOf('[^a[b](u)]\n\n[^a]: A').slice(0, 1), [
+    paragraph(text('[^a'), { type: 'link', url: 'u', children: [text('b')] }, text(']')),
+  ]);
+  // Where cmark-gfm forms a link inside the link, no link forms (CommonMark §6.3).
+  assert.deepEqual(blocksOf('[^a[b](u)[c]](v)\n\n[^a]: A').slice(0, 1), [
+    paragraph(text('[^a'), { type: 'link', url: 'u', children: [text('b')] }, text('[c]](v)')),
+  ]);
+});
+
 test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {
   const tightness = (source: string) => (blocksOf(source)[0] as { tight: boolean }).tight;
   assert.equal(tightness('- x\n  a|b\n  -|-'), true);
