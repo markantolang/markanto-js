@@ -109,6 +109,10 @@ test('a footnote reference inside another is no text, and the outer one drops it
   assert.deepEqual(blocksOf('[^a*b*] c'), [paragraph(text('[^a*b*] c'))]);
 });
 
+test('a footnote reference without a definition is the text `[^`, label, `]`, without the `!` of an image opener', () => {
+  assert.deepEqual(blocksOf('![&#94;a] ![\\^a]'), [paragraph(text('[^a] [^a]'))]);
+});
+
 test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {
   const tightness = (source: string) => (blocksOf(source)[0] as { tight: boolean }).tight;
   assert.equal(tightness('- x\n  a|b\n  -|-'), true);

@@ -10,7 +10,7 @@ import type { Postprocess } from './extensions.ts';
 import type { DefinitionRecord, Reading } from './reading.ts';
 
 /** Every inline list of the document: block contents, and the children and alt texts of inlines. */
-function inlineLists(document: Document): Inline[][] {
+export function inlineLists(document: Document): Inline[][] {
   const lists: Inline[][] = [];
   const stack: object[] = [document];
   while (stack.length > 0) {

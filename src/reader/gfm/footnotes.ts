@@ -9,14 +9,16 @@
 // that forms no link and whose first inline is a `text` starting with `^` (`inlines.c:1238`). It is a reference when
 // a footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`). cmark-gfm makes
 // that text in a pass after the inlines are read: until then the reference is no text, so that in `[^a[^b]]` the
-// label of the outer one ends before the inner one, which it drops. The reader does the same: an unresolved reference
-// holds the texts it gives way to when the pieces become nodes. cmark-gfm's limit on the nesting of footnote
-// definitions is an implementation limit and is left out.
+// label of the outer one ends before the inner one, which it drops. The reader does the same, in the step before
+// postprocessing. cmark-gfm's limit on the nesting of footnote definitions is an implementation limit and is left
+// out.
 
-import type { FootnoteReference } from '../../ast.ts';
-import type { BlockBehaviour, BlockStart, BracketHooks } from '../extensions.ts';
+import type { Document, FootnoteReference, Text } from '../../ast.ts';
+import type { BlockBehaviour, BlockStart, BracketHooks, Postprocess } from '../extensions.ts';
 import { normalizeLabel } from '../common.ts';
-import { appendPiece, type Bracket, type InlineParser, newPiece, type Piece, unlinkPiece } from '../inlines.ts';
+import { type Bracket, type InlineParser, type Piece, unlinkPiece } from '../inlines.ts';
+import { inlineLists } from '../postprocess.ts';
+import type { Reading } from '../reading.ts';
 
 const C_CARET = 94;
 const C_CLOSE_BRACKET = 93;
@@ -84,7 +86,8 @@ export const footnoteDefinitionBlock: BlockBehaviour = {
 
 /**
  * A bracket text that forms no link: a footnote reference when its first inline is a `text` that starts with `^` and
- * more follows (`inlines.c:1248`).
+ * more follows (`inlines.c:1248`). It stays a `footnoteReference` until the inlines are read, so that the label of a
+ * reference around it ends before it.
  */
 function readFootnoteReference(parser: InlineParser, opener: Bracket, close: number): boolean {
   const first = opener.piece.next;
@@ -93,33 +96,42 @@ function readFootnoteReference(parser: InlineParser, opener: Bracket, close: num
   if (!(literal.charCodeAt(0) === C_CARET && (literal.length > 1 || first.next !== null))) return false;
 
   parser.pos = close + 1;
-  // The label is the rest of the text and the texts that directly follow it; the nodes after them are dropped. The
-  // texts `[`, those of the label and `]` are kept as they stand before emphasis is processed.
-  const texts = [copyText(opener.piece)];
+  // The label is the rest of the text and the texts that directly follow it, as they stand before emphasis is
+  // processed; the nodes after them are dropped.
   let label = '';
   for (let piece: Piece | null = first; piece !== null && piece.node.type === 'text'; piece = piece.next) {
     label += piece.node.value;
-    texts.push(copyText(piece));
   }
   label = label.slice(1);
-  texts.push(newPiece({ type: 'text', value: ']' }, close, close + 1, true));
   parser.processEmphasis(opener.previousDelimiter);
   const start = opener.piece.start;
   while (opener.piece.next !== null) unlinkPiece(opener.piece.next);
   unlinkPiece(opener.piece);
-
-  const reference = parser.appendNode({ type: 'footnoteReference', label } satisfies FootnoteReference, start, close + 1);
-  if (!parser.reading.footnotes.has(normalizeLabel(label))) {
-    // No definition has its key: the text `[^`, label and `]`, as cmark-gfm's footnote pass leaves it.
-    reference.givesWayToChildren = true;
-    for (const text of texts) appendPiece(reference, text);
-  }
+  parser.appendNode({ type: 'footnoteReference', label } satisfies FootnoteReference, start, close + 1);
   return true;
 }
 
-function copyText(piece: Piece): Piece {
-  return newPiece({ type: 'text', value: (piece.node as { value: string }).value }, piece.start, piece.end, piece.verbatim);
-}
+/**
+ * cmark-gfm's footnote pass, which ends the reading of inlines (`blocks.c:465`): a footnote reference whose label
+ * matches the key of no footnote definition becomes a `text` of `[^`, its label and `]` (`blocks.c:512`), without the
+ * `!` of a `![` it may start with. The text spans the whole reference (spec §7.3), and so does each node that
+ * postprocessing makes of it.
+ */
+export const unresolvedFootnoteReferences: Postprocess = (document: Document, reading: Reading) => {
+  for (const nodes of inlineLists(document)) {
+    for (let index = 0; index < nodes.length; index += 1) {
+      const node = nodes[index]!;
+      if (node.type !== 'footnoteReference' || reading.footnotes.has(normalizeLabel(node.label))) continue;
+      const text: Text = { type: 'text', value: '[^' + node.label + ']' };
+      reading.countNode();
+      const { start, end } = reading.spans.get(node)!;
+      reading.spans.delete(node);
+      reading.setSpan(text, start, end);
+      reading.textSegments.set(text, [{ length: text.value.length, start, end, verbatim: false }]);
+      nodes[index] = text;
+    }
+  }
+};
 
 export const footnoteBrackets: BracketHooks = {
   // `![^` opens no image (`inlines.c:1492`).

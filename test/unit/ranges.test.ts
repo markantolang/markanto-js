@@ -135,14 +135,22 @@ test('reference links and footnote references cover their brackets', () => {
   `);
 });
 
-test('the text of a footnote reference without a definition keeps the places of its characters', () => {
+test('the text of a footnote reference without a definition, and each node made of it, spans the whole reference', () => {
   assertOutline('[^a@b.co]\n', `
     document 1:1-1:10
       paragraph 1:1-1:10
-        text "[^" 1:1-1:3
-        link mailto:a@b.co 1:3-1:9
-          text "a@b.co" 1:3-1:9
-        text "]" 1:9-1:10
+        text "[^" 1:1-1:10
+        link mailto:a@b.co 1:1-1:10
+          text "a@b.co" 1:1-1:10
+        text "]" 1:1-1:10
+  `);
+  // From the `!` of a `![`, which the text leaves out.
+  assertOutline('*x*![\\^a]\n', `
+    document 1:1-1:10
+      paragraph 1:1-1:10
+        emphasis 1:1-1:4
+          text "x" 1:2-1:3
+        text "[^a]" 1:4-1:10
   `);
 });
 

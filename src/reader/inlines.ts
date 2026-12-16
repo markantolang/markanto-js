@@ -30,8 +30,9 @@
 //   without `normalizeURI` (§7.1).
 // - Each `]` of a link makes the link openers before it inactive down to the first that already is, not the whole
 //   stack: the link that made that one inactive made the ones below it inactive too, so that each opener goes inactive
-//   once. Each opener points to the link opener below it, so the walk skips image openers. (cmark-gfm 0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links
-//   `[a [b](u) [c] d](v)` around the inner link, against CommonMark.)
+//   once. Each opener points to the link opener below it, so that the walk skips image openers. (cmark-gfm
+//   0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links `[a [b](u) [c] d](v)` around
+//   the inner link, against CommonMark.)
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
 //   destination ends.
@@ -136,11 +137,6 @@ export interface Piece extends PieceList {
   end: number;
   /** A `text` whose value is the subject between `start` and `end`. */
   verbatim: boolean;
-  /**
-   * While the parser reads, the piece is an inline that is no text; when the pieces become nodes, its children take
-   * its place. A footnote reference that no definition resolves is one (`gfm/footnotes.ts`).
-   */
-  givesWayToChildren: boolean;
   parent: PieceList;
   previous: Piece | null;
   next: Piece | null;
@@ -193,10 +189,9 @@ export interface ReferenceMatch {
   readonly lineEnd: number;
 }
 
-export function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
+function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
   return {
-    node, start, end, verbatim, givesWayToChildren: false, parent: ROOTLESS, previous: null, next: null, first: null,
-    last: null,
+    node, start, end, verbatim, parent: ROOTLESS, previous: null, next: null, first: null, last: null,
   };
 }
 
@@ -822,8 +817,10 @@ export class InlineParser {
     // between them, and stops at the first that is already inactive: the link that made it inactive made every link
     // opener below it inactive too.
     if (!isImage) {
-      for (opener = linkOpenerFrom(this.brackets); opener !== null && opener.active; opener = opener.previousLinkOpener) {
+      opener = linkOpenerFrom(this.brackets);
+      while (opener !== null && opener.active) {
         opener.active = false; // deactivate this opener
+        opener = opener.previousLinkOpener;
       }
     }
     return true;
@@ -1030,10 +1027,6 @@ export class InlineParser {
         continue;
       }
       frame.piece = piece.next;
-      if (piece.givesWayToChildren) {
-        stack.push({ piece: piece.first, into: frame.into });
-        continue;
-      }
       const node = piece.node;
       frame.into.push(node);
       const start = map.sourceAt(base + piece.start);

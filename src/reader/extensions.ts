@@ -11,7 +11,8 @@
  *    order of `paragraphFinalisations`. It may take blocks from the start of the paragraph's content.
  * 3. **Inline special characters:** a character that ends a run of text, and the inline it may start.
  * 4. **Delimiter processing:** what a matched opener and closer of a delimiter character make.
- * 5. **Postprocessing:** the steps of spec §1.5 that this build implements, in order.
+ * 5. **Postprocessing:** the steps of spec §1.5 that this build implements, in order, after cmark-gfm's footnote
+ *    pass, which ends the reading of inlines (§3.4).
  *
  * Footnotes need a sixth point that cmark-gfm builds into its inline parser: **brackets** that form no link, and the
  * `![^` that opens no image.
@@ -35,7 +36,12 @@ import {
   thematicBreakStart,
 } from './blocks.ts';
 import { emailAutolinks, urlCharacter, wwwCharacter } from './gfm/autolink.ts';
-import { footnoteBrackets, footnoteDefinitionBlock, footnoteDefinitionStart } from './gfm/footnotes.ts';
+import {
+  footnoteBrackets,
+  footnoteDefinitionBlock,
+  footnoteDefinitionStart,
+  unresolvedFootnoteReferences,
+} from './gfm/footnotes.ts';
 import { strikethroughCharacter, strikethroughDelimiters } from './gfm/strikethrough.ts';
 import { tableBlock, tableStart } from './gfm/table.ts';
 import { taskListItemStart } from './gfm/tasklist.ts';
@@ -128,5 +134,5 @@ export const syntax: Syntax = {
   specialCharacters: [strikethroughCharacter, wwwCharacter, urlCharacter],
   delimiterProcessors: [strikethroughDelimiters],
   brackets: footnoteBrackets,
-  postprocessing: [emailAutolinks, mergeTexts, definitionWarnings],
+  postprocessing: [unresolvedFootnoteReferences, emailAutolinks, mergeTexts, definitionWarnings],
 };
