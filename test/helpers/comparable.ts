@@ -11,13 +11,12 @@
  * - A list has no delimiter, an empty title is no title, and a URL stands as written. commonmark.js percent-encodes
  *   its URLs, so for its recordings the reader's URLs are encoded as commonmark.js encodes them.
  *
- * Each form keeps, beside the tree, the blocks in the order of the tree with their ranges, so that equal trees pair
- * their blocks one by one (decision 2).
+ * Ranges are not compared with the oracles' sourcepos: test/spec/range-properties.test.ts checks what spec §7.3
+ * makes checkable without a second reader.
  */
 
 import type { Block, Document, Inline, Node, TableRow } from '../../src/ast.ts';
 import type { Annotations } from '../../src/index.ts';
-import type { Position, Range } from '../../src/source/position.ts';
 import { footnoteBinding } from './footnote-binding.ts';
 import type { XmlElement } from './oracle-xml.ts';
 
@@ -25,22 +24,6 @@ export interface Comparable {
   readonly type: string;
   readonly [field: string]: unknown;
 }
-
-/** A block of a comparable tree with its range, or with the oracle's sourcepos as written. */
-export interface PlacedBlock<Place> {
-  readonly node: Comparable;
-  readonly place: Place;
-  /** In the reader's form, the ranges of the definitions that stand directly before the block, which it leaves out. */
-  readonly definitionsBefore?: readonly Range[];
-}
-
-export interface ComparableForm<Place> {
-  readonly tree: Comparable;
-  readonly blocks: PlacedBlock<Place>[];
-}
-
-const blockTypes = new Set(['document', 'paragraph', 'heading', 'thematicBreak', 'blockQuote', 'list', 'listItem',
-  'codeBlock', 'htmlBlock', 'table', 'tableRow', 'tableCell', 'footnoteDefinition']);
 
 function mergeTexts(inlines: Comparable[]): Comparable[] {
   const merged: Comparable[] = [];
@@ -54,16 +37,13 @@ function mergeTexts(inlines: Comparable[]): Comparable[] {
   return merged;
 }
 
-/** Sort the trailing footnote definitions by their form, ties in block order, so that their order does not count. */
-function sortTrailingFootnotes<Place>(children: Comparable[], blocks: PlacedBlock<Place>[][]): void {
+/** Sort the trailing footnote definitions by their form, so that their order does not count. */
+function sortTrailingFootnotes(children: Comparable[]): void {
   const first = children.findIndex((child) => child.type === 'footnoteDefinition' && child['trailing'] === true);
   if (first < 0) return;
-  const tail = children.slice(first).map((node, index) => ({ node, blocks: blocks[first + index]!, key: JSON.stringify(node) }));
+  const tail = children.slice(first).map((node) => ({ node, key: JSON.stringify(node) }));
   tail.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  tail.forEach((entry, index) => {
-    children[first + index] = entry.node;
-    blocks[first + index] = entry.blocks;
-  });
+  tail.forEach((entry, index) => { children[first + index] = entry.node; });
 }
 
 // --- the reader's tree ---
@@ -94,17 +74,10 @@ export interface ReaderOptions {
   readonly encodeUrls: boolean;
 }
 
-export function readerForm(document: Document, annotations: Annotations, options: ReaderOptions):
-  ComparableForm<Range> {
+export function readerForm(document: Document, annotations: Annotations, options: ReaderOptions): Comparable {
   const { binding, used } = footnoteBinding(document, annotations);
   const url = (value: string) => (options.encodeUrls ? commonmarkJsEncode(value) : value);
-  const trailing: { node: Comparable; blocks: PlacedBlock<Range>[] }[] = [];
-
-  const rangeOf = (node: Node): Range => {
-    const range = annotations.forNode(node);
-    if (range === undefined) throw new Error(`a ${node.type} without a range`);
-    return range;
-  };
+  const trailing: Comparable[] = [];
 
   function inlines(nodes: readonly Inline[]): Comparable[] {
     return mergeTexts(nodes.map(inline));
@@ -125,57 +98,40 @@ export function readerForm(document: Document, annotations: Annotations, options
     }
   }
 
-  /** The comparable children of a block list, each with the placed blocks of its subtree. */
-  function blockList(nodes: readonly (Block | Node)[], placed: PlacedBlock<Range>[]): Comparable[] {
+  /** The comparable children of a block list, without definitions and with the trailing footnote definitions. */
+  function blockList(nodes: readonly (Block | Node)[]): Comparable[] {
     const children: Comparable[] = [];
-    let definitions: Range[] = [];
     for (const child of nodes) {
-      if (child.type === 'definition') {
-        definitions.push(rangeOf(child));
-        continue;
-      }
-      const own: PlacedBlock<Range>[] = [];
-      const form = block(child, own);
-      if (definitions.length > 0) own[0] = { ...own[0]!, definitionsBefore: definitions };
-      definitions = [];
+      if (child.type === 'definition') continue;
+      const form = block(child);
       if (child.type === 'footnoteDefinition' && binding.has(child) && used.has(child)) {
-        trailing.push({ node: { ...form, trailing: true }, blocks: own });
+        trailing.push({ ...form, trailing: true });
       } else {
         children.push(form);
-        placed.push(...own);
       }
     }
     return children;
   }
 
-  function row(node: TableRow, placed: PlacedBlock<Range>[]): Comparable {
-    const form: Comparable = { type: 'tableRow', children: [] };
-    placed.push({ node: form, place: rangeOf(node) });
-    for (const cell of node.children) {
-      const cellForm: Comparable = { type: 'tableCell', children: inlines(cell.children) };
-      placed.push({ node: cellForm, place: rangeOf(cell) });
-      (form['children'] as Comparable[]).push(cellForm);
-    }
-    return form;
+  function row(node: TableRow): Comparable {
+    return { type: 'tableRow', children: node.children.map((cell) => ({ type: 'tableCell', children: inlines(cell.children) })) };
   }
 
-  function block(node: Block | Node, placed: PlacedBlock<Range>[]): Comparable {
+  function block(node: Block | Node): Comparable {
     const fields: Record<string, unknown> = { type: node.type };
-    const form = fields as Comparable;
-    placed.push({ node: form, place: rangeOf(node) });
     switch (node.type) {
       case 'paragraph': fields['children'] = inlines(node.children); break;
       case 'heading': fields['level'] = node.level; fields['children'] = inlines(node.children); break;
       case 'thematicBreak': break;
       case 'document': case 'blockQuote': case 'listItem': case 'footnoteDefinition':
         if (node.type === 'listItem' && node.checked !== undefined) fields['checked'] = node.checked;
-        fields['children'] = blockList(node.children, placed);
+        fields['children'] = blockList(node.children);
         break;
       case 'list':
         fields['ordered'] = node.ordered;
         if (node.start !== undefined) fields['start'] = node.start;
         fields['tight'] = node.tight;
-        fields['children'] = blockList(node.children, placed);
+        fields['children'] = blockList(node.children);
         break;
       case 'codeBlock':
         if (node.info !== undefined) fields['info'] = node.info;
@@ -184,43 +140,26 @@ export function readerForm(document: Document, annotations: Annotations, options
       case 'htmlBlock': fields['value'] = node.value; break;
       case 'table':
         fields['align'] = node.align;
-        fields['head'] = row(node.head, placed);
-        fields['body'] = node.body.map((body) => row(body, placed));
+        fields['head'] = row(node.head);
+        fields['body'] = node.body.map(row);
         break;
       default: throw new Error(`unexpected block ${node.type}`);
     }
-    return form;
+    return fields as Comparable;
   }
 
-  const placed: PlacedBlock<Range>[] = [];
-  const tree = block(document, placed);
+  const tree = block(document);
   const children = tree['children'] as Comparable[];
-  const groups = [...children.map(() => [] as PlacedBlock<Range>[]), ...trailing.map((entry) => entry.blocks)];
-  // The blocks of the document's children, grouped by child, so that sorting the trailing ones keeps them paired.
-  regroup(placed.slice(1), children, groups);
-  children.push(...trailing.map((entry) => entry.node));
-  sortTrailingFootnotes(children, groups);
-  return { tree, blocks: [placed[0]!, ...groups.flat()] };
-}
-
-/** Split the blocks of the document's subtree, in tree order, into one group per child of the document. */
-function regroup<Place>(blocks: PlacedBlock<Place>[], children: readonly Comparable[], groups: PlacedBlock<Place>[][]) {
-  let child = -1;
-  for (const entry of blocks) {
-    if (children[child + 1] === entry.node) child += 1;
-    groups[child]!.push(entry);
-  }
+  for (const definition of trailing) children.push(definition);
+  sortTrailingFootnotes(children);
+  return tree;
 }
 
 // --- an oracle's XML ---
 
-export type Oracle = 'cmark-gfm' | 'commonmark.js';
-
 const alignments: Record<string, string> = { left: 'left', center: 'center', right: 'right' };
 
-export function oracleForm(root: XmlElement): ComparableForm<string | undefined> {
-  const placed: PlacedBlock<string | undefined>[] = [];
-
+export function oracleForm(root: XmlElement): Comparable {
   function inlines(elements: readonly XmlElement[]): Comparable[] {
     return mergeTexts(elements.map(inline));
   }
@@ -252,21 +191,14 @@ export function oracleForm(root: XmlElement): ComparableForm<string | undefined>
   }
 
   function row(element: XmlElement): Comparable {
-    const form: Comparable = { type: 'tableRow', children: [] };
-    placed.push({ node: form, place: element.attributes.get('sourcepos') });
-    for (const cell of element.children) {
+    return { type: 'tableRow', children: element.children.map((cell) => {
       if (cell.name !== 'table_cell') throw new Error(`unexpected ${cell.name} in a table row`);
-      const cellForm: Comparable = { type: 'tableCell', children: inlines(cell.children) };
-      placed.push({ node: cellForm, place: cell.attributes.get('sourcepos') });
-      (form['children'] as Comparable[]).push(cellForm);
-    }
-    return form;
+      return { type: 'tableCell', children: inlines(cell.children) };
+    }) };
   }
 
   function block(element: XmlElement): Comparable {
     const fields: Record<string, unknown> = {};
-    const form = fields as Comparable;
-    placed.push({ node: form, place: element.attributes.get('sourcepos') });
     const attribute = (name: string) => element.attributes.get(name);
     switch (element.name) {
       case 'document': fields['type'] = 'document'; fields['children'] = blockList(element.children); break;
@@ -316,83 +248,10 @@ export function oracleForm(root: XmlElement): ComparableForm<string | undefined>
       }
       default: throw new Error(`unexpected block element ${element.name}`);
     }
-    return form;
+    return fields as Comparable;
   }
 
   const tree = block(root);
-  const children = tree['children'] as Comparable[];
-  const groups = children.map(() => [] as PlacedBlock<string | undefined>[]);
-  regroup(placed.slice(1), children, groups);
-  sortTrailingFootnotes(children, groups);
-  return { tree, blocks: [placed[0]!, ...groups.flat()] };
-}
-
-export function isBlock(node: Comparable): boolean {
-  return blockTypes.has(node.type);
-}
-
-/** The lines of a source as cmark-gfm counts them, at LF, CR LF or CR, without their line endings. */
-export function sourceLines(source: Uint8Array): Uint8Array[] {
-  const lines: Uint8Array[] = [];
-  let start = 0;
-  for (let index = 0; index < source.length; index += 1) {
-    if (source[index] !== 0x0a && source[index] !== 0x0d) continue;
-    lines.push(source.subarray(start, index));
-    if (source[index] === 0x0d && source[index + 1] === 0x0a) index += 1;
-    start = index + 1;
-  }
-  lines.push(source.subarray(start));
-  return lines;
-}
-
-/**
- * The column (§2.2) after the first `bytes` bytes of a source line: the number of characters they decode to (§2.1),
- * plus 1. A byte order mark at the start of the first line is not part of the text.
- */
-function scalarColumn(line: Uint8Array, bytes: number, first: boolean): number {
-  const decoded = new TextDecoder('utf-8', { ignoreBOM: !first }).decode(line.subarray(0, bytes));
-  return [...decoded].length + 1;
-}
-
-/** An oracle's sourcepos as written: lines and byte columns, with an inclusive end. */
-export interface Sourcepos {
-  readonly startLine: number;
-  readonly startColumn: number;
-  readonly endLine: number;
-  readonly endColumn: number;
-}
-
-export function readSourcepos(sourcepos: string): Sourcepos {
-  const match = /^(\d+):(\d+)-(\d+):(\d+)$/u.exec(sourcepos);
-  if (match === null) throw new Error(`unreadable sourcepos ${sourcepos}`);
-  const [startLine, startColumn, endLine, endColumn] = match.slice(1).map(Number) as [number, number, number, number];
-  return { startLine, startColumn, endLine, endColumn };
-}
-
-/**
- * The start and the end of a sourcepos as positions (§2.2), each undefined where it names no place of the source:
- * columns of the text, and an end after the last character. cmark-gfm writes column 0 for the end of an empty line.
- */
-export function sourceposPositions({ startLine, startColumn, endLine, endColumn }: Sourcepos,
-  lines: readonly Uint8Array[]): { start: Position | undefined; end: Position | undefined } {
-  const position = (line: number, bytes: number): Position | undefined => {
-    const source = lines[line - 1];
-    if (source === undefined || bytes < 0 || bytes > source.length) return undefined;
-    return { line, column: scalarColumn(source, bytes, line === 1) };
-  };
-  return { start: position(startLine, startColumn - 1), end: position(endLine, endColumn) };
-}
-
-/**
- * commonmark.js's sourcepos as positions (§2.2), each undefined where it names no place of the source: its columns
- * count UTF-16 code units of the text's `lines`, and its end is inclusive.
- */
-export function codeUnitSourceposPositions({ startLine, startColumn, endLine, endColumn }: Sourcepos,
-  lines: readonly string[]): { start: Position | undefined; end: Position | undefined } {
-  const position = (line: number, units: number): Position | undefined => {
-    const text = lines[line - 1];
-    if (text === undefined || units < 0 || units > text.length) return undefined;
-    return { line, column: [...text.slice(0, units)].length + 1 };
-  };
-  return { start: position(startLine, startColumn - 1), end: position(endLine, endColumn) };
+  sortTrailingFootnotes(tree['children'] as Comparable[]);
+  return tree;
 }

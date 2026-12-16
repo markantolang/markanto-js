@@ -263,8 +263,7 @@ test('task items, quotes and headings', () => {
   `);
 });
 
-// Where cmark-gfm's sourcepos leaves a block's characters and no recording holds the case, the block's own characters
-// decide (§7.3).
+// Where cmark-gfm's sourcepos leaves a block's characters, the block's own characters decide (§7.3).
 test('a table row indented unlike the table\'s first line starts at its own first character', () => {
   // cmark-gfm gives every row the start column of its table and counts the cells' columns from there (`table.c:444`).
   assertOutline('a|b\n-|-\n  c|d\n', `
