@@ -12,6 +12,8 @@ export const rows = {
     'CommonMark 0.29',
   'unicode-version': '§1.1 a character whose properties differ between Unicode 18.0.0 and the reader\'s data',
   'task-later-x': '§1.1 an unchecked task list item whose first line holds `[x]` or `[X]` later on',
+  'table-ends-item': '§1.1 a list item that ends with a table without body rows, and a next item with no blank line ' +
+    'between them',
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
@@ -43,6 +45,9 @@ export const deviations: readonly Deviation[] = [
   // cmark-gfm finds the `[x]` after the item's text (`tasklist.c:92`).
   { id: 'baseline.task-later-x', row: 'task-later-x',
     expected: { by: 'spec-example', example: 'baseline.task-later-x' } },
+  // cmark-gfm takes what is left of the delimiter row for a blank line (`table.c:419`), which loosens the list.
+  { id: 'baseline.table-ends-item', row: 'table-ends-item',
+    expected: { by: 'spec-example', example: 'baseline.table-ends-item' } },
   { id: 'definitions.footnote-unused', row: 'definitions-kept',
     expected: { by: 'spec-example', example: 'definitions.footnote-unused' } },
   { id: 'definitions.footnote-duplicate', row: 'definitions-kept',
