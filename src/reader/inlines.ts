@@ -1,0 +1,1028 @@
+// Ported from commonmark.js 0.31.2, lib/inlines.js.
+//
+// Copyright (c) 2014, John MacFarlane
+//
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+// following conditions are met:
+//
+//     * Redistributions of source code must retain the above copyright notice, this list of conditions and the
+//       following disclaimer.
+//
+//     * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+//       following disclaimer in the documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+// INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+// WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+// USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Changes from the original:
+//
+// - The parser builds Markanto nodes (spec §7.1) and records the source range of each (§7.3). While it reads, the
+//   inlines of a block stand in a doubly linked list of pieces, so that emphasis and links regroup them in constant
+//   time per node; `parse` turns the pieces into arrays at the end, without recursion.
+// - No smart punctuation: `'` and `"` are ordinary characters. A destination is kept as written after decoding,
+//   without `normalizeURI` (§7.1).
+// - The regexes match at the cursor with the sticky flag instead of on a slice of the rest of the subject. Link
+//   titles, angle-bracket destinations, the closing heading sequence and the HTML comment, processing instruction,
+//   declaration and CDATA forms are short scanners. The last four remember, as cmark does, that no end marker follows,
+//   so that unclosed forms cost linear work. A backtick run looks for its closer with cmark's memory of the last run
+//   of each length.
+// - Whitespace and punctuation for flanking come from the Unicode 18.0.0 tables (spec §2.4) and are taken by code
+//   point, not by UTF-16 code unit. The subject is trimmed of spaces, tabs and line endings only.
+// - Before a line ending, only spaces of the source are removed, not one that a character reference gives.
+// - A link reference definition is returned to the block parser instead of entering a reference map; the reading
+//   binds definitions by their start (spec §3.4). A link records how it names its definition (`reference`).
+// - The GFM extensions attach at the points that `extensions.ts` names: inline special characters, delimiter
+//   processing and brackets that form no link.
+
+import type { CodeSpan, Emphasis, HtmlInline, Image, Inline, Link, Reference, Strong, Text } from '../ast.ts';
+import type { ContentMap } from './content-map.ts';
+import { CLOSETAG, ENTITY, ESCAPABLE, OPENTAG, decodeEntity, normalizeLabel, unescapeString } from './common.ts';
+import type { InlineSyntax } from './extensions.ts';
+import type { Reading, TextSegment } from './reading.ts';
+import { isUnicodePunctuation, isUnicodeWhitespace } from './unicode.ts';
+
+const C_NEWLINE = 10;
+const C_SPACE = 32;
+const C_ASTERISK = 42;
+const C_UNDERSCORE = 95;
+const C_BACKTICK = 96;
+const C_OPEN_BRACKET = 91;
+const C_CLOSE_BRACKET = 93;
+const C_LESSTHAN = 60;
+const C_GREATERTHAN = 62;
+const C_BANG = 33;
+const C_BACKSLASH = 92;
+const C_AMPERSAND = 38;
+const C_OPEN_PAREN = 40;
+const C_CLOSE_PAREN = 41;
+const C_COLON = 58;
+const C_DOUBLEQUOTE = 34;
+const C_SINGLEQUOTE = 39;
+
+const reEscapable = new RegExp(ESCAPABLE);
+
+const reEntityHere = new RegExp(ENTITY, 'iy');
+
+const reEmailAutolink =
+  /<([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>/y;
+
+const reAutolink = /<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*>/iy;
+
+const reOpenOrCloseTag = new RegExp('(?:' + OPENTAG + '|' + CLOSETAG + ')', 'y');
+
+const reSpnl = / *(?:\n *)?/y;
+
+const reInitialSpace = / */y;
+
+const reSpaceAtEndOfLine = / *(?:\n|$)/y;
+
+const reLinkLabel = /\[(?:[^\\[\]]|\\[\s\S]){0,1000}\]/y;
+
+/** CommonMark §2.1, ASCII whitespace as commonmark.js's `reWhitespaceChar` lists it. */
+function isWhitespaceChar(code: number): boolean {
+  return code === C_SPACE || (code >= 9 && code <= 13);
+}
+
+/** A list of sibling pieces: the root of a block's inlines, or the children of a piece. */
+export interface PieceList {
+  first: Piece | null;
+  last: Piece | null;
+}
+
+/** An inline while the parser reads: its node, its place among its siblings and its stretch of the subject. */
+export interface Piece extends PieceList {
+  readonly node: Inline;
+  /** The stretch of the subject the inline stands for, [start, end). */
+  start: number;
+  end: number;
+  /** A `text` whose value is the subject between `start` and `end`. */
+  verbatim: boolean;
+  parent: PieceList;
+  previous: Piece | null;
+  next: Piece | null;
+}
+
+/** An entry of the delimiter stack (CommonMark §6.2, "process emphasis"). */
+export interface Delimiter {
+  readonly cc: number;
+  numdelims: number;
+  readonly origdelims: number;
+  readonly piece: Piece & { node: Text };
+  previous: Delimiter | null;
+  next: Delimiter | null;
+  readonly canOpen: boolean;
+  readonly canClose: boolean;
+}
+
+/** An entry of the bracket stack: a `[` or `![` that may open a link or an image. */
+export interface Bracket {
+  readonly piece: Piece & { node: Text };
+  readonly previous: Bracket | null;
+  readonly previousDelimiter: Delimiter | null;
+  /** The subject position of the `[`. */
+  readonly index: number;
+  readonly image: boolean;
+  active: boolean;
+  bracketAfter: boolean;
+}
+
+export interface DelimiterRun {
+  readonly numdelims: number;
+  readonly canOpen: boolean;
+  readonly canClose: boolean;
+}
+
+/** A link reference definition at the start of a paragraph's content (CommonMark §4.7). */
+export interface ReferenceMatch {
+  /** The content offset after the definition and its line ending. */
+  readonly end: number;
+  /** The label as written, without its brackets. */
+  readonly label: string;
+  /** The content offsets of the `[` and after the `]`. */
+  readonly labelStart: number;
+  readonly labelEnd: number;
+  readonly destination: string;
+  readonly title: string;
+  /** The content offset after the last character before the line ending. */
+  readonly lineEnd: number;
+}
+
+function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
+  return { node, start, end, verbatim, parent: ROOTLESS, previous: null, next: null, first: null, last: null };
+}
+
+const ROOTLESS: PieceList = { first: null, last: null };
+
+export function appendPiece(parent: PieceList, piece: Piece): void {
+  piece.parent = parent;
+  piece.previous = parent.last;
+  piece.next = null;
+  if (parent.last !== null) parent.last.next = piece;
+  else parent.first = piece;
+  parent.last = piece;
+}
+
+export function unlinkPiece(piece: Piece): void {
+  const parent = piece.parent;
+  if (piece.previous !== null) piece.previous.next = piece.next;
+  else parent.first = piece.next;
+  if (piece.next !== null) piece.next.previous = piece.previous;
+  else parent.last = piece.previous;
+  piece.parent = ROOTLESS;
+  piece.previous = null;
+  piece.next = null;
+}
+
+/**
+ * Insert `piece` after `anchor`, which is an opener's piece: its closer's piece follows it, so it is never the last
+ * piece of its list.
+ */
+export function insertPieceAfter(anchor: Piece, piece: Piece): void {
+  const next = anchor.next!;
+  piece.parent = anchor.parent;
+  piece.previous = anchor;
+  piece.next = next;
+  next.previous = piece;
+  anchor.next = piece;
+}
+
+/** Move the siblings after `from`, up to but without `until` (or to the end), into `container`. */
+export function moveSiblingsInto(from: Piece, until: Piece | null, container: Piece): void {
+  let piece = from.next;
+  while (piece !== null && piece !== until) {
+    const next = piece.next;
+    unlinkPiece(piece);
+    appendPiece(container, piece);
+    piece = next;
+  }
+}
+
+export class InlineParser {
+  subject = '';
+  pos = 0;
+  delimiters: Delimiter | null = null;
+  brackets: Bracket | null = null;
+  /** The inlines read so far, at the top level of the block. */
+  root: PieceList = { first: null, last: null };
+  /** Matches a run of characters that are not special. */
+  private readonly reMain: RegExp;
+  private readonly specials: ReadonlyMap<number, (parser: InlineParser) => boolean>;
+  // cmark's memory for backtick runs: the position of the last run of each length, once the subject was scanned to
+  // its end.
+  private scannedForBackticks = false;
+  private readonly backtickRuns = new Map<number, number>();
+  // cmark's flags: no end marker of these HTML forms follows the position where the last search began.
+  private skipComment = false;
+  private skipInstruction = false;
+  private skipDeclaration = false;
+  private skipCdata = false;
+
+  readonly syntax: InlineSyntax;
+  readonly reading: Reading;
+
+  constructor(syntax: InlineSyntax, reading: Reading) {
+    this.syntax = syntax;
+    this.reading = reading;
+    const specials = new Map<number, (parser: InlineParser) => boolean>();
+    let characters = '';
+    for (const special of syntax.specialCharacters) {
+      specials.set(special.character.charCodeAt(0), special.parse);
+      characters += special.character;
+    }
+    this.specials = specials;
+    this.reMain = new RegExp('[^\\n`\\[\\]\\\\!<&*_' + characters.replace(/[\\\]^-]/g, '\\$&') + ']+', 'y');
+  }
+
+  // If re matches at current position in the subject, advance position in subject and return the match; otherwise
+  // return null.
+  match(re: RegExp): string | null {
+    re.lastIndex = this.pos;
+    const m = re.exec(this.subject);
+    if (m === null) return null;
+    this.pos += m[0].length;
+    return m[0];
+  }
+
+  // Returns the code for the character at the current subject position, or -1 there are no more characters.
+  peek(): number {
+    return this.pos < this.subject.length ? this.subject.charCodeAt(this.pos) : -1;
+  }
+
+  // Parse zero or more space characters, including at most one newline
+  spnl(): true {
+    this.match(reSpnl);
+    return true;
+  }
+
+  /** Add a node standing for the subject [start, end) to the block's inlines. */
+  appendNode(node: Inline, start: number, end: number): Piece {
+    this.reading.countNode();
+    const piece = newPiece(node, start, end, false);
+    appendPiece(this.root, piece);
+    return piece;
+  }
+
+  /** Add a `text`; a verbatim one is the subject [start, end) itself. */
+  appendText(value: string, start: number, end: number, verbatim: boolean): Piece & { node: Text } {
+    const piece = this.appendNode({ type: 'text', value }, start, end) as Piece & { node: Text };
+    piece.verbatim = verbatim;
+    return piece;
+  }
+
+  /** A node that is not yet in the list, for a construct that groups other pieces. */
+  createPiece(node: Inline, start: number, end: number): Piece {
+    this.reading.countNode();
+    return newPiece(node, start, end, false);
+  }
+
+  // All of the parsers below try to match something at the current position in the subject. If they succeed in
+  // matching anything, they return the inline matched, advancing the subject.
+
+  // Attempt to parse backticks, adding either a backtick code span or a literal sequence of backticks.
+  parseBackticks(): boolean {
+    const start = this.pos;
+    while (this.peek() === C_BACKTICK) this.pos += 1;
+    const ticks = this.pos - start;
+    const afterOpenTicks = this.pos;
+    const closer = this.scanToClosingBackticks(ticks);
+    if (closer === -1) {
+      // If we got here, we didn't match a closing backtick sequence.
+      this.pos = afterOpenTicks;
+      this.appendText(this.subject.slice(start, afterOpenTicks), start, afterOpenTicks, true);
+      return true;
+    }
+    this.pos = closer + ticks;
+    let contents = this.subject.slice(afterOpenTicks, closer).replaceAll('\n', ' ');
+    if (contents.length > 0 && /[^ ]/.test(contents) && contents.startsWith(' ') && contents.endsWith(' ')) {
+      contents = contents.slice(1, contents.length - 1);
+    }
+    this.appendNode({ type: 'codeSpan', value: contents } satisfies CodeSpan, start, this.pos);
+    return true;
+  }
+
+  /** The position of the next run of exactly `length` backticks, or -1; leaves `pos` unchanged. */
+  private scanToClosingBackticks(length: number): number {
+    if (this.scannedForBackticks && (this.backtickRuns.get(length) ?? -1) < this.pos) return -1;
+    let i = this.pos;
+    const subject = this.subject;
+    for (;;) {
+      while (i < subject.length && subject.charCodeAt(i) !== C_BACKTICK) i += 1;
+      if (i >= subject.length) break;
+      const runStart = i;
+      while (subject.charCodeAt(i) === C_BACKTICK) i += 1;
+      this.backtickRuns.set(i - runStart, runStart);
+      if (i - runStart === length) return runStart;
+    }
+    // got through whole input without finding closer
+    this.scannedForBackticks = true;
+    return -1;
+  }
+
+  // Parse a backslash-escaped special character, adding either the escaped character, a hard line break (if the
+  // backslash is followed by a newline), or a literal backslash to the block's children. Assumes current character is
+  // a backslash.
+  parseBackslash(): boolean {
+    const start = this.pos;
+    const subj = this.subject;
+    this.pos += 1;
+    if (this.peek() === C_NEWLINE) {
+      this.pos += 1;
+      this.appendNode({ type: 'hardBreak' }, start, this.pos);
+    } else if (this.pos < subj.length && reEscapable.test(subj.charAt(this.pos))) {
+      this.appendText(subj.charAt(this.pos), start, this.pos + 1, false);
+      this.pos += 1;
+    } else {
+      this.appendText('\\', start, this.pos, true);
+    }
+    return true;
+  }
+
+  // Attempt to parse an autolink (URL or email in pointy brackets).
+  parseAutolink(): boolean {
+    const start = this.pos;
+    let m = this.match(reEmailAutolink);
+    let destination: string;
+    if (m !== null) {
+      destination = 'mailto:' + m.slice(1, m.length - 1);
+    } else {
+      m = this.match(reAutolink);
+      if (m === null) return false;
+      destination = m.slice(1, m.length - 1);
+    }
+    const label = m.slice(1, m.length - 1);
+    const link = this.appendNode({ type: 'link', url: destination, children: [] } satisfies Link, start, this.pos);
+    const text = this.createPiece({ type: 'text', value: label }, start + 1, this.pos - 1);
+    text.verbatim = true;
+    appendPiece(link, text);
+    return true;
+  }
+
+  // Attempt to parse a raw HTML tag.
+  parseHtmlTag(): boolean {
+    const start = this.pos;
+    const end = this.scanHtmlTag(start);
+    if (end === -1) return false;
+    this.pos = end;
+    this.appendNode({ type: 'htmlInline', value: this.subject.slice(start, end) } satisfies HtmlInline, start, end);
+    return true;
+  }
+
+  /** The end of the raw HTML (CommonMark §6.6) that starts at `start`, or -1. */
+  private scanHtmlTag(start: number): number {
+    const subject = this.subject;
+    if (subject.startsWith('<!--', start)) {
+      if (subject.startsWith('>', start + 4)) return start + 5;
+      if (subject.startsWith('->', start + 4)) return start + 6;
+      if (this.skipComment) return -1;
+      const close = subject.indexOf('-->', start + 4);
+      if (close === -1) this.skipComment = true;
+      return close === -1 ? -1 : close + 3;
+    }
+    if (subject.startsWith('<?', start)) {
+      if (this.skipInstruction) return -1;
+      const close = subject.indexOf('?>', start + 2);
+      if (close === -1) this.skipInstruction = true;
+      return close === -1 ? -1 : close + 2;
+    }
+    if (subject.startsWith('<![CDATA[', start)) {
+      if (this.skipCdata) return -1;
+      const close = subject.indexOf(']]>', start + 9);
+      if (close === -1) this.skipCdata = true;
+      return close === -1 ? -1 : close + 3;
+    }
+    if (subject.startsWith('<!', start) && isAsciiLetter(subject.charCodeAt(start + 2))) {
+      if (this.skipDeclaration) return -1;
+      const close = subject.indexOf('>', start + 3);
+      if (close === -1) this.skipDeclaration = true;
+      return close === -1 ? -1 : close + 1;
+    }
+    reOpenOrCloseTag.lastIndex = start;
+    const m = reOpenOrCloseTag.exec(subject);
+    return m === null ? -1 : start + m[0].length;
+  }
+
+  // Scan a sequence of characters with code cc, and return information about the number of delimiters and whether
+  // they are positioned such that they can open and/or close emphasis or strong emphasis. A utility function for
+  // strong/emph parsing.
+  /**
+   * The delimiter run of `cc` at the cursor, and whether it can open or close. `isPunctuation` is CommonMark's Unicode
+   * punctuation for emphasis; an extension passes the punctuation of its reference.
+   */
+  scanDelims(cc: number, isPunctuation: (codePoint: number) => boolean = isUnicodePunctuation): DelimiterRun {
+    let numdelims = 0;
+    const startpos = this.pos;
+    while (this.peek() === cc) {
+      numdelims += 1;
+      this.pos += 1;
+    }
+    const before = startpos === 0 ? C_NEWLINE : this.subject.codePointAt(previousCharacterStart(this.subject, startpos))!;
+    const after = this.pos >= this.subject.length ? C_NEWLINE : this.subject.codePointAt(this.pos)!;
+
+    const afterIsWhitespace = isUnicodeWhitespace(after);
+    const afterIsPunctuation = isPunctuation(after);
+    const beforeIsWhitespace = isUnicodeWhitespace(before);
+    const beforeIsPunctuation = isPunctuation(before);
+
+    const leftFlanking = !afterIsWhitespace && (!afterIsPunctuation || beforeIsWhitespace || beforeIsPunctuation);
+    const rightFlanking = !beforeIsWhitespace && (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation);
+    let canOpen: boolean;
+    let canClose: boolean;
+    if (cc === C_UNDERSCORE) {
+      canOpen = leftFlanking && (!rightFlanking || beforeIsPunctuation);
+      canClose = rightFlanking && (!leftFlanking || afterIsPunctuation);
+    } else {
+      canOpen = leftFlanking;
+      canClose = rightFlanking;
+    }
+    this.pos = startpos;
+    return { numdelims, canOpen, canClose };
+  }
+
+  // Handle a delimiter marker for emphasis.
+  handleDelim(cc: number): boolean {
+    const res = this.scanDelims(cc);
+    const startpos = this.pos;
+    this.pos += res.numdelims;
+    const piece = this.appendText(this.subject.slice(startpos, this.pos), startpos, this.pos, true);
+    // Add entry to stack for this opener
+    if (res.canOpen || res.canClose) this.pushDelimiter(cc, res.numdelims, piece, res.canOpen, res.canClose);
+    return true;
+  }
+
+  pushDelimiter(cc: number, numdelims: number, piece: Piece & { node: Text }, canOpen: boolean, canClose: boolean): void {
+    const delimiter: Delimiter = {
+      cc,
+      numdelims,
+      origdelims: numdelims,
+      piece,
+      previous: this.delimiters,
+      next: null,
+      canOpen,
+      canClose,
+    };
+    if (delimiter.previous !== null) delimiter.previous.next = delimiter;
+    this.delimiters = delimiter;
+  }
+
+  removeDelimiter(delim: Delimiter): void {
+    if (delim.previous !== null) delim.previous.next = delim.next;
+    if (delim.next === null) {
+      // top of stack
+      this.delimiters = delim.previous;
+    } else {
+      delim.next.previous = delim.previous;
+    }
+  }
+
+  processEmphasis(stackBottom: Delimiter | null): void {
+    // The lowest opener worth a look, per kind of closer: cc, whether it can open, and its length modulo 3 for `*`
+    // and `_`; cc and length modulo 3 for an extension's delimiter, as cmark keys it.
+    const openersBottom = new Map<number, Delimiter | null>();
+    // find first closer above stack_bottom:
+    let closer = this.delimiters;
+    while (closer !== null && closer.previous !== stackBottom) closer = closer.previous;
+    // move forward, looking for closers, and handling each
+    while (closer !== null) {
+      if (!closer.canClose) {
+        closer = closer.next;
+        continue;
+      }
+      const closercc = closer.cc;
+      const emphasis = closercc === C_ASTERISK || closercc === C_UNDERSCORE;
+      const bottomKey = closercc * 8 + (emphasis && closer.canOpen ? 3 : 0) + (closer.origdelims % 3);
+      const bottom = openersBottom.has(bottomKey) ? openersBottom.get(bottomKey) ?? null : stackBottom;
+      // found emphasis closer. now look back for first matching opener:
+      let opener = closer.previous;
+      let openerFound = false;
+      while (opener !== null && opener !== stackBottom && opener !== bottom) {
+        const oddMatch = (closer.canOpen || opener.canClose) && closer.origdelims % 3 !== 0 &&
+          (opener.origdelims + closer.origdelims) % 3 === 0;
+        if (opener.cc === closer.cc && opener.canOpen && !oddMatch) {
+          openerFound = true;
+          break;
+        }
+        opener = opener.previous;
+      }
+      const oldCloser: Delimiter = closer;
+
+      if (!emphasis) {
+        const processor = this.syntax.delimiterProcessors.find((candidate) => candidate.character.charCodeAt(0) === closercc)!;
+        closer = openerFound ? processor.insert(this, opener!, closer) : closer.next;
+      } else if (!openerFound) {
+        closer = closer.next;
+      } else {
+        closer = this.insertEmphasis(opener!, closer);
+      }
+      if (!openerFound) {
+        // Set lower bound for future searches for openers:
+        openersBottom.set(bottomKey, oldCloser.previous);
+        // We can remove a closer that can't be an opener, once we've seen there's no matching opener:
+        if (!oldCloser.canOpen) this.removeDelimiter(oldCloser);
+      }
+    }
+    // remove all delimiters
+    while (this.delimiters !== null && this.delimiters !== stackBottom) this.removeDelimiter(this.delimiters);
+  }
+
+  /** Make emphasis or strong emphasis of a matched opener and closer; return the next closer to look at. */
+  private insertEmphasis(opener: Delimiter, closer: Delimiter): Delimiter | null {
+    // calculate actual number of delimiters used from closer
+    const useDelims = closer.numdelims >= 2 && opener.numdelims >= 2 ? 2 : 1;
+    const openerPiece = opener.piece;
+    const closerPiece = closer.piece;
+
+    // remove used delimiters from stack elts and inlines
+    opener.numdelims -= useDelims;
+    closer.numdelims -= useDelims;
+    openerPiece.node.value = openerPiece.node.value.slice(0, openerPiece.node.value.length - useDelims);
+    openerPiece.end -= useDelims;
+    closerPiece.node.value = closerPiece.node.value.slice(0, closerPiece.node.value.length - useDelims);
+    closerPiece.start += useDelims;
+
+    // build contents for new emph element
+    const node: Emphasis | Strong = { type: useDelims === 1 ? 'emphasis' : 'strong', children: [] };
+    const emph = this.createPiece(node, openerPiece.end, closerPiece.start);
+    moveSiblingsInto(openerPiece, closerPiece, emph);
+    insertPieceAfter(openerPiece, emph);
+
+    // remove elts between opener and closer in delimiters stack
+    if (opener.next !== closer) {
+      opener.next = closer;
+      closer.previous = opener;
+    }
+
+    // if opener has 0 delims, remove it and the inline
+    if (opener.numdelims === 0) {
+      unlinkPiece(openerPiece);
+      this.removeDelimiter(opener);
+    }
+    if (closer.numdelims === 0) {
+      unlinkPiece(closerPiece);
+      const next = closer.next;
+      this.removeDelimiter(closer);
+      return next;
+    }
+    return closer;
+  }
+
+  // Attempt to parse link title (sans quotes), returning the string or null if no match.
+  parseLinkTitle(): string | null {
+    const open = this.peek();
+    let close: number;
+    if (open === C_DOUBLEQUOTE || open === C_SINGLEQUOTE) close = open;
+    else if (open === C_OPEN_PAREN) close = C_CLOSE_PAREN;
+    else return null;
+    const subject = this.subject;
+    for (let i = this.pos + 1; i < subject.length; i += 1) {
+      const c = subject.charCodeAt(i);
+      if (c === C_BACKSLASH && i + 1 < subject.length) {
+        i += 1;
+      } else if (c === close) {
+        const title = subject.slice(this.pos + 1, i);
+        this.pos = i + 1;
+        // chop off quotes from title and unescape:
+        return unescapeString(title);
+      } else if ((open === C_OPEN_PAREN && c === C_OPEN_PAREN) || c === 0) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  // Attempt to parse link destination, returning the string or null if no match.
+  parseLinkDestination(): string | null {
+    const subject = this.subject;
+    if (this.peek() === C_LESSTHAN) {
+      for (let i = this.pos + 1; i < subject.length; i += 1) {
+        const c = subject.charCodeAt(i);
+        if (c === C_BACKSLASH && i + 1 < subject.length && subject.charCodeAt(i + 1) !== C_NEWLINE) {
+          i += 1;
+        } else if (c === C_GREATERTHAN) {
+          // chop off surrounding <..>:
+          const destination = subject.slice(this.pos + 1, i);
+          this.pos = i + 1;
+          return unescapeString(destination);
+        } else if (c === C_LESSTHAN || c === C_NEWLINE || c === C_BACKSLASH || c === 0) {
+          return null;
+        }
+      }
+      return null;
+    }
+    const savepos = this.pos;
+    let openparens = 0;
+    let c = -1;
+    while ((c = this.peek()) !== -1) {
+      if (c === C_BACKSLASH && reEscapable.test(subject.charAt(this.pos + 1))) {
+        this.pos += 1;
+        if (this.peek() !== -1) this.pos += 1;
+      } else if (c === C_OPEN_PAREN) {
+        this.pos += 1;
+        openparens += 1;
+      } else if (c === C_CLOSE_PAREN) {
+        if (openparens < 1) break;
+        this.pos += 1;
+        openparens -= 1;
+      } else if (isWhitespaceChar(c)) {
+        break;
+      } else {
+        this.pos += 1;
+      }
+    }
+    if (this.pos === savepos && c !== C_CLOSE_PAREN) return null;
+    if (openparens !== 0) return null;
+    return unescapeString(subject.slice(savepos, this.pos));
+  }
+
+  // Attempt to parse a link label, returning number of characters parsed.
+  parseLinkLabel(): number {
+    const m = this.match(reLinkLabel);
+    if (m === null || m.length > 1001) return 0;
+    return m.length;
+  }
+
+  // Add open bracket to delimiter stack and add a text node to block's children.
+  parseOpenBracket(): boolean {
+    const startpos = this.pos;
+    this.pos += 1;
+    const piece = this.appendText('[', startpos, this.pos, true);
+    // Add entry to stack for this opener
+    this.addBracket(piece, startpos, false);
+    return true;
+  }
+
+  // IF next character is [, and ! delimiter to delimiter stack and add a text node to block's children. Otherwise
+  // just add a text node.
+  parseBang(): boolean {
+    const startpos = this.pos;
+    this.pos += 1;
+    if (this.peek() === C_OPEN_BRACKET && !this.syntax.brackets.refusesImage(this.subject, this.pos)) {
+      this.pos += 1;
+      const piece = this.appendText('![', startpos, this.pos, true);
+      // Add entry to stack for this opener
+      this.addBracket(piece, startpos + 1, true);
+    } else {
+      this.appendText('!', startpos, this.pos, true);
+    }
+    return true;
+  }
+
+  // Try to match close bracket against an opening in the delimiter stack. Add either a link or image, or a plain [
+  // character, to block's children. If there is a matching delimiter, remove it from the delimiter stack.
+  parseCloseBracket(): boolean {
+    const closepos = this.pos;
+    this.pos += 1;
+    const startpos = this.pos;
+
+    // get last [ or ![
+    let opener = this.brackets;
+    if (opener === null) {
+      // no matched opener, just return a literal
+      this.appendText(']', closepos, startpos, true);
+      return true;
+    }
+    if (!opener.active) {
+      // no matched opener, just return a literal
+      this.appendText(']', closepos, startpos, true);
+      // take opener off brackets stack
+      this.removeBracket();
+      return true;
+    }
+
+    // If we got here, open is a potential opener
+    const isImage = opener.image;
+    let destination: string | null = null;
+    let title: string | null = null;
+    let reference: Reference | undefined;
+    let matched = false;
+
+    // Check to see if we have a link/image
+    const savepos = this.pos;
+
+    // Inline link?
+    if (this.peek() === C_OPEN_PAREN) {
+      this.pos += 1;
+      if (this.spnl() && (destination = this.parseLinkDestination()) !== null && this.spnl()) {
+        // make sure there's a space before the title:
+        if (isWhitespaceChar(this.subject.charCodeAt(this.pos - 1))) title = this.parseLinkTitle();
+        if (this.spnl() && this.peek() === C_CLOSE_PAREN) {
+          this.pos += 1;
+          matched = true;
+        }
+      }
+      if (!matched) this.pos = savepos;
+    }
+
+    if (!matched) {
+      // Next, see if there's a link label
+      const beforelabel = this.pos;
+      const n = this.parseLinkLabel();
+      let reflabel: string | null = null;
+      if (n > 2) {
+        reflabel = this.subject.slice(beforelabel + 1, beforelabel + n - 1);
+        reference = { kind: 'full', label: reflabel };
+      } else if (!opener.bracketAfter) {
+        // Empty or missing second label means to use the first label as the reference. The reference must not
+        // contain a bracket. If we know there's a bracket, we don't even bother checking it.
+        reflabel = this.subject.slice(opener.index + 1, closepos);
+        reference = { kind: n === 0 ? 'shortcut' : 'collapsed', label: reflabel };
+      }
+      if (n === 0) {
+        // If shortcut reference link, rewind before spaces we skipped.
+        this.pos = savepos;
+      }
+      if (reflabel !== null) {
+        // lookup rawlabel in the definitions
+        const link = this.reading.links.get(normalizeLabel(reflabel));
+        if (link !== undefined) {
+          link.record.used = true;
+          destination = link.target.destination;
+          title = link.target.title;
+          matched = true;
+        }
+      }
+    }
+
+    if (!matched) {
+      // no match: a footnote reference, or a literal `]`
+      if (this.syntax.brackets.unmatched(this, opener, closepos)) {
+        this.removeBracket();
+        return true;
+      }
+      this.removeBracket(); // remove this opener from stack
+      this.pos = startpos;
+      this.appendText(']', closepos, startpos, true);
+      return true;
+    }
+
+    const titleField = title === null || title === '' ? {} : { title };
+    const referenceField = reference === undefined ? {} : { reference };
+    const node: Link | Image = isImage
+      ? { type: 'image', url: destination!, ...titleField, ...referenceField, alt: [] }
+      : { type: 'link', url: destination!, ...titleField, ...referenceField, children: [] };
+    const piece = this.createPiece(node, opener.piece.start, this.pos);
+    moveSiblingsInto(opener.piece, null, piece);
+    appendPiece(this.root, piece);
+    this.processEmphasis(opener.previousDelimiter);
+    this.removeBracket();
+    unlinkPiece(opener.piece);
+
+    // We remove this bracket and processEmphasis will remove later delimiters. Now, for a link, we also deactivate
+    // earlier link openers. (no links in links)
+    if (!isImage) {
+      for (opener = this.brackets; opener !== null; opener = opener.previous) {
+        if (!opener.image) opener.active = false; // deactivate this opener
+      }
+    }
+    return true;
+  }
+
+  addBracket(piece: Piece & { node: Text }, index: number, image: boolean): void {
+    if (this.brackets !== null) this.brackets.bracketAfter = true;
+    this.brackets = {
+      piece,
+      previous: this.brackets,
+      previousDelimiter: this.delimiters,
+      index,
+      image,
+      active: true,
+      bracketAfter: false,
+    };
+  }
+
+  removeBracket(): void {
+    this.brackets = this.brackets!.previous;
+  }
+
+  // Attempt to parse an entity.
+  parseEntity(): boolean {
+    const start = this.pos;
+    const m = this.match(reEntityHere);
+    if (m === null) return false;
+    this.appendText(decodeEntity(m), start, this.pos, false);
+    return true;
+  }
+
+  // Parse a run of ordinary characters, or a single character with a special meaning in markdown, as a plain string.
+  parseString(): boolean {
+    const start = this.pos;
+    const m = this.match(this.reMain);
+    if (m === null) return false;
+    this.appendText(m, start, this.pos, true);
+    return true;
+  }
+
+  // Parse a newline. If it was preceded by two spaces, return a hard line break; otherwise a soft line break.
+  parseNewline(): boolean {
+    const newline = this.pos;
+    this.pos += 1; // assume we're at a \n
+    // check previous node for trailing spaces
+    const lastc = this.root.last;
+    let breakStart = newline;
+    let hardbreak = false;
+    // Only spaces of the source end a line: a space that a character reference gives stays (CommonMark §6.7), as in
+    // cmark-gfm, where commonmark.js removes it too.
+    if (lastc !== null && lastc.node.type === 'text' && lastc.verbatim && lastc.node.value.endsWith(' ')) {
+      const value = lastc.node.value;
+      hardbreak = value.charCodeAt(value.length - 2) === C_SPACE;
+      let kept = value.length;
+      while (kept > 0 && value.charCodeAt(kept - 1) === C_SPACE) kept -= 1;
+      lastc.node.value = value.slice(0, kept);
+      lastc.end -= value.length - kept;
+      breakStart = lastc.end;
+    }
+    this.appendNode({ type: hardbreak ? 'hardBreak' : 'softBreak' }, breakStart, this.pos);
+    this.match(reInitialSpace); // gobble leading spaces in next line
+    return true;
+  }
+
+  // Attempt to parse a link reference definition at `start` of `s`.
+  parseReference(s: string, start: number): ReferenceMatch | null {
+    this.subject = s;
+    this.pos = start;
+
+    // label:
+    const matchChars = this.parseLinkLabel();
+    if (matchChars === 0) return null;
+    const labelEnd = start + matchChars;
+    const rawlabel = s.slice(start + 1, labelEnd - 1);
+
+    // colon:
+    if (this.peek() !== C_COLON) return null;
+    this.pos += 1;
+
+    // link url
+    this.spnl();
+    const destination = this.parseLinkDestination();
+    if (destination === null) return null;
+
+    const beforetitle = this.pos;
+    this.spnl();
+    let title: string | null = null;
+    if (this.pos !== beforetitle) title = this.parseLinkTitle();
+    if (title === null) {
+      // rewind before spaces
+      this.pos = beforetitle;
+    }
+
+    // make sure we're at line end:
+    let lineEnd = this.pos;
+    let atLineEnd = true;
+    if (this.match(reSpaceAtEndOfLine) === null) {
+      if (title === null) {
+        atLineEnd = false;
+      } else {
+        // the potential title we found is not at the line end, but it could still be a legal link reference if we
+        // discard the title
+        title = null;
+        // rewind before spaces
+        this.pos = beforetitle;
+        lineEnd = this.pos;
+        // and instead check if the link URL is at the line end
+        atLineEnd = this.match(reSpaceAtEndOfLine) !== null;
+      }
+    }
+    if (!atLineEnd) return null;
+    // The spaces before the line ending belong to the definition.
+    while (lineEnd < this.pos && s.charCodeAt(lineEnd) !== C_NEWLINE) lineEnd += 1;
+
+    // label must contain non-whitespace characters
+    if (normalizeLabel(rawlabel) === '') return null;
+    return { end: this.pos, label: rawlabel, labelStart: start, labelEnd, destination, title: title ?? '', lineEnd };
+  }
+
+  // Parse the next inline element in subject, advancing subject position. On success, add the result to block's
+  // children and return true. On failure, return false.
+  parseInline(): boolean {
+    const c = this.peek();
+    if (c === -1) return false;
+    let res: boolean;
+    switch (c) {
+      case C_NEWLINE:
+        res = this.parseNewline();
+        break;
+      case C_BACKSLASH:
+        res = this.parseBackslash();
+        break;
+      case C_BACKTICK:
+        res = this.parseBackticks();
+        break;
+      case C_ASTERISK:
+      case C_UNDERSCORE:
+        res = this.handleDelim(c);
+        break;
+      case C_OPEN_BRACKET:
+        res = this.parseOpenBracket();
+        break;
+      case C_BANG:
+        res = this.parseBang();
+        break;
+      case C_CLOSE_BRACKET:
+        res = this.parseCloseBracket();
+        break;
+      case C_LESSTHAN:
+        res = this.parseAutolink() || this.parseHtmlTag();
+        break;
+      case C_AMPERSAND:
+        res = this.parseEntity();
+        break;
+      default: {
+        const special = this.specials.get(c);
+        res = special === undefined ? this.parseString() : special(this);
+      }
+    }
+    if (!res) {
+      this.appendText(this.subject.charAt(this.pos), this.pos, this.pos + 1, true);
+      this.pos += 1;
+    }
+    return true;
+  }
+
+  /**
+   * Parse the content of a paragraph, heading or table cell into inlines, using the reading's definitions to resolve
+   * references, and record the source range of each inline through `map`.
+   */
+  parse(content: string, from: number, map: ContentMap): Inline[] {
+    let start = from;
+    let end = content.length;
+    while (start < end && isTrimmed(content.charCodeAt(start))) start += 1;
+    while (end > start && isTrimmed(content.charCodeAt(end - 1))) end -= 1;
+    this.subject = content.slice(start, end);
+    this.pos = 0;
+    this.delimiters = null;
+    this.brackets = null;
+    this.root = { first: null, last: null };
+    this.scannedForBackticks = false;
+    this.backtickRuns.clear();
+    this.skipComment = false;
+    this.skipInstruction = false;
+    this.skipDeclaration = false;
+    this.skipCdata = false;
+    while (this.parseInline()) {
+      // each call reads one inline
+    }
+    this.processEmphasis(null);
+    return this.finish(start, map);
+  }
+
+  /** Turn the pieces into node arrays and record their source ranges, without recursion. */
+  private finish(base: number, map: ContentMap): Inline[] {
+    const top: Inline[] = [];
+    const stack: { piece: Piece | null; into: Inline[] }[] = [{ piece: this.root.first, into: top }];
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const piece = frame.piece;
+      if (piece === null) {
+        stack.pop();
+        continue;
+      }
+      frame.piece = piece.next;
+      const node = piece.node;
+      frame.into.push(node);
+      const start = map.sourceAt(base + piece.start);
+      const end = piece.end > piece.start ? map.sourceAfter(base + piece.end) : start;
+      this.reading.setSpan(node, start, end);
+      if (node.type === 'text') this.reading.textSegments.set(node, this.segmentsOf(piece, base, map, start, end));
+      if (piece.first !== null) {
+        const into = node.type === 'image' ? node.alt : (node as { children: Inline[] }).children;
+        stack.push({ piece: piece.first, into });
+      }
+    }
+    return top;
+  }
+
+  private segmentsOf(piece: Piece, base: number, map: ContentMap, start: number, end: number): TextSegment[] {
+    const value = (piece.node as Text).value;
+    if (!piece.verbatim) return [{ length: value.length, start, end, verbatim: false }];
+    return map.chunks(base + piece.start, base + piece.end).map((chunk) => ({
+      length: chunk.length,
+      start: chunk.sourceStart,
+      end: chunk.sourceStart + chunk.length,
+      verbatim: true,
+    }));
+  }
+}
+
+function isTrimmed(code: number): boolean {
+  return code === C_SPACE || code === 9 || code === C_NEWLINE || code === 13;
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+/** The offset where the character before `offset` starts: one code unit back, or two for a surrogate pair. */
+function previousCharacterStart(text: string, offset: number): number {
+  const low = text.charCodeAt(offset - 1);
+  if (low >= 0xdc00 && low <= 0xdfff && offset >= 2) {
+    const high = text.charCodeAt(offset - 2);
+    if (high >= 0xd800 && high <= 0xdbff) return offset - 2;
+  }
+  return offset - 1;
+}

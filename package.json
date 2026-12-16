@@ -34,15 +34,13 @@
     },
     "./package.json": "./package.json"
   },
-  "bin": {
-    "markanto": "dist/cli.js"
-  },
   "files": [
     "dist",
     "data/*.json",
     "data/README.md",
     "README.md",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "CHANGELOG.md"
   ],
   "engines": {

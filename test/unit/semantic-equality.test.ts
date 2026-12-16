@@ -1,17 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Document } from '../../src/ast.ts';
+import type { Document, Heading } from '../../src/ast.ts';
 import { semanticDocumentEquals } from '../../src/semantic-equality.ts';
-import {
-  deeplyNestedList,
-  doc,
-  heading,
-  paragraph,
-  quoteBlock,
-  quoteRegion,
-  text,
-} from '../helpers/ast-builders.ts';
+import { deeplyNestedList, doc, heading, listItem, paragraph, text, unorderedList } from '../helpers/ast-builders.ts';
 
 function assertEqual(a: Document, b: Document): void {
   const r = semanticDocumentEquals(a, b);
@@ -35,7 +27,7 @@ test('structurally identical documents are equal', () => {
 test('differences in any semantic field are detected', () => {
   assertNotEqual(doc([paragraph([text('a')])]), doc([paragraph([text('b')])]));
   assertNotEqual(doc([heading(1, [text('x')])]), doc([heading(2, [text('x')])]));
-  assertNotEqual(doc([paragraph([text('a')])]), doc([paragraph([text('a')], { id: 'p1' })]));
+  assertNotEqual(doc([unorderedList([listItem([])])]), doc([unorderedList([listItem([], { checked: false })])]));
 });
 
 test('array order is significant', () => {
@@ -72,8 +64,8 @@ test('a data-range attribute is a compared semantic value, not ignored', () => {
 
 test('omitted optional and explicit undefined compare equal', () => {
   assertEqual(
-    doc([paragraph([text('a')], { id: undefined as never })]),
-    doc([paragraph([text('a')])]),
+    doc([unorderedList([listItem([], { checked: undefined as never })])]),
+    doc([unorderedList([listItem([])])]),
   );
 });
 
@@ -82,24 +74,6 @@ test('an extra defined key makes objects unequal', () => {
     doc([{ ...paragraph([text('a')]), extra: 1 } as never]),
     doc([paragraph([text('a')])]),
   );
-});
-
-test('footnote array order participates in equality', () => {
-  const a = doc(
-    [paragraph([text('body')])],
-    [
-      { type: 'footnoteDefinition', identifier: 'a', children: [text('A')] },
-      { type: 'footnoteDefinition', identifier: 'b', children: [text('B')] },
-    ],
-  );
-  const b = doc(
-    [paragraph([text('body')])],
-    [
-      { type: 'footnoteDefinition', identifier: 'b', children: [text('B')] },
-      { type: 'footnoteDefinition', identifier: 'a', children: [text('A')] },
-    ],
-  );
-  assertNotEqual(a, b);
 });
 
 test('deep nesting does not overflow the call stack', () => {
@@ -113,7 +87,7 @@ test('exceeding the frame budget yields a resource result, not inequality', () =
   const right = doc([deeplyNestedList(5_000)]);
   const r = semanticDocumentEquals(left, right, { maxFrames: 50 });
   assert.equal(r.status, 'resource');
-  assert.equal(r.status === 'resource' && r.diagnostics[0]?.category, 'resource');
+  assert.match(r.status === 'resource' ? r.message : '', /frame budget/u);
 });
 
 test('the node budget is exact — no off-by-one past maxNodes', () => {
@@ -130,21 +104,12 @@ test('a very wide array trips the frame budget before mass-pushing children', ()
   assert.equal(r.status, 'resource');
 });
 
-test('quote regions compare by flat level records', () => {
-  const region = quoteRegion([
-    quoteBlock(1, paragraph([text('outer')])),
-    quoteBlock(2, paragraph([text('inner')])),
-  ]);
-  assertEqual(doc([region]), doc([
-    quoteRegion([
-      quoteBlock(1, paragraph([text('outer')])),
-      quoteBlock(2, paragraph([text('inner')])),
-    ]),
-  ]));
-  assertNotEqual(doc([region]), doc([
-    quoteRegion([
-      quoteBlock(1, paragraph([text('outer')])),
-      quoteBlock(1, paragraph([text('inner')])),
-    ]),
-  ]));
+test('a number field that is NaN on both sides is equal', () => {
+  const level = Number.NaN as Heading['level'];
+  assertEqual(doc([heading(level, [text('a')])]), doc([heading(level, [text('a')])]));
+});
+
+test('a frame budget of 0 admits not even the document', () => {
+  const r = semanticDocumentEquals(doc([]), doc([]), { maxFrames: 0 });
+  assert.deepEqual(r, { status: 'resource', message: 'semantic equality traversal exceeded its frame budget' });
 });

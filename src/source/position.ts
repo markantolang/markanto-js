@@ -1,32 +1,31 @@
 /**
- * Offset → line/column mapping.
+ * Offset to line and column (spec §2.2).
  *
- * Source locations are NOT part of the semantic AST (docs/PORTABILITY.md).
- * A `LineMap` is built over one string and reports positions in that string's
- * code-unit space:
+ * Positions are not part of the tree (§7.3). A `LineMap` is built over one text and maps a UTF-16 code-unit offset,
+ * the unit a JavaScript string indexes, to a position:
  *
- *  - `offset` is a UTF-16 code-unit offset into that string (the unit a
- *    JavaScript string indexes natively);
- *  - `line` is 1-based;
- *  - `column` is 1-based and counts Unicode scalar values from the line start,
- *    so a non-BMP character advances the column by one, not two.
+ *  - `line` is 1 plus the number of line endings before it;
+ *  - `column` is 1 plus the number of characters between the start of its line and it, counting Unicode scalar
+ *    values, so a non-BMP character advances the column by one, not two.
  *
- * All three fields are mandatory. The *unit* is declared once, away from the
- * point — on `SourceAnnotations.offsetUnit` for the parser sidecar. A Rust port
- * may build its `LineMap` over UTF-8 bytes instead.
+ * A line ending is a line feed, a carriage return not followed by a line feed, or a carriage return and a following
+ * line feed. A Rust port may build its map over UTF-8 bytes instead.
  */
 
-/** A resolved position. Every field is mandatory. */
-export interface Point {
+/** A place in the text: a line and a column, both 1-based. */
+export interface Position {
   readonly line: number;
   readonly column: number;
-  readonly offset: number;
 }
 
-/** A half-open span: `end` is the first position not covered. */
-export interface Span {
-  readonly start: Point;
-  readonly end: Point;
+/** A source range (§7.3): `end` is the position after the last character. */
+export interface Range {
+  readonly start: Position;
+  readonly end: Position;
+}
+
+interface Checkpoint extends Position {
+  readonly offset: number;
 }
 
 // One scalar-aligned starting point for each fixed-width source interval.
@@ -36,7 +35,7 @@ export class LineMap {
   private readonly text: string;
   /** `lineStarts[n]` is the code-unit offset where 1-based line `n + 1` begins. */
   private readonly lineStarts: readonly number[];
-  private readonly checkpoints: Point[] = [];
+  private readonly checkpoints: Checkpoint[] = [];
 
   constructor(text: string) {
     this.text = text;
@@ -47,7 +46,7 @@ export class LineMap {
       const code = text.charCodeAt(offset);
       const lowHalf = code >= 0xdc00 && code <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff;
       if (offset % CHECKPOINT_WIDTH === 0) {
-        // Both offsets inside and after a surrogate pair have a defined public column.
+        // Both offsets inside and after a surrogate pair have a defined column.
         const back = lowHalf ? 1 : 0;
         this.checkpoints.push({ offset: offset - back, line: starts.length, column: column - back });
       }
@@ -60,7 +59,7 @@ export class LineMap {
     this.lineStarts = starts;
   }
 
-  /** Number of line starts; a trailing newline opens a further (empty) line. */
+  /** Number of line starts; a trailing line ending opens a further (empty) line. */
   get lineCount(): number {
     return this.lineStarts.length;
   }
@@ -71,9 +70,9 @@ export class LineMap {
     return this.lineStarts[line - 1] ?? -1;
   }
 
-  pointAt(offset: number): Point {
+  positionAt(offset: number): Position {
     const clamped = Math.max(0, Math.min(offset, this.text.length));
-    // A CRLF stands whole where its CR stands (§7.9): the offset of its LF has the line and the column of the CR.
+    // A CRLF stands whole where its CR stands: the offset of its LF has the line and the column of the CR.
     const insideCrlf = this.text.charCodeAt(clamped) === 0x0a && this.text.charCodeAt(clamped - 1) === 0x0d;
     const counted = insideCrlf ? clamped - 1 : clamped;
     const checkpoint = this.checkpoints[Math.floor(counted / CHECKPOINT_WIDTH)] ?? this.checkpoints[0]!;
@@ -82,11 +81,11 @@ export class LineMap {
     const sameLine = line === checkpoint.line;
     const from = sameLine ? checkpoint.offset : this.lineStarts[line - 1]!;
     const column = (sameLine ? checkpoint.column : 1) + codePointCount(this.text, from, counted);
-    return { line, column, offset: clamped };
+    return { line, column };
   }
 
-  spanAt(start: number, end: number): Span {
-    return { start: this.pointAt(start), end: this.pointAt(end) };
+  rangeAt(start: number, end: number): Range {
+    return { start: this.positionAt(start), end: this.positionAt(end) };
   }
 }
 

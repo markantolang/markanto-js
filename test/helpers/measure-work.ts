@@ -1,142 +1,77 @@
-import { WrittenRun } from '../../src/formatter/run.ts';
-import { InlineWork, inlineWorkLimit } from '../../src/parser/inline/work.ts';
-import { LineCursor } from '../../src/source/lines.ts';
+/**
+ * Counted work, never time: while `run` runs, every string, regular expression and array operation that scans counts
+ * the characters or elements it visits, so that a test can show that the work of a reading grows linearly with its
+ * source.
+ *
+ * - A character access counts 1; a slice, a search or a comparison counts the characters it visits.
+ * - A regular expression counts what it covers: a sticky match its length, or 1 when it fails at its position; a
+ *   search from `lastIndex` (global) or from the start the distance to the end of its match, or to the end of the
+ *   string when it finds none. A sticky regular expression that fails after looking far ahead counts too little;
+ *   the reader's regular expressions are RE2-compatible and look ahead a bounded distance (AGENTS.md).
+ * - An array operation that visits the elements counts them, and so does iteration.
+ *
+ * The hooks last for one synchronous run and are restored even if it throws.
+ */
 
-export function workFor(source: string): InlineWork {
-  return new InlineWork(inlineWorkLimit(source.length));
-}
+type AnyFunction = (this: unknown, ...args: never[]) => unknown;
 
-/** Observe native string operations too: a cursor count alone misses a search to EOF inside one step.
- * The hooks last for one synchronous parse and are restored even if the parser throws. */
-export function measureWork<T>(run: (work: { steps: number }) => T): { units: number; result: T } {
-  const work = { steps: 0 };
-  const restore: (() => void)[] = [];
-  function wrap<T, K extends keyof T>(object: T, key: K, replacement: (fn: T[K]) => T[K]): void {
-    const fn = object[key];
-    restore.push(() => { object[key] = fn; });
-    object[key] = replacement(fn);
-  }
-  const strings = String.prototype;
-  const char = strings.charCodeAt;
-  function matchUnits(value: string, needle: string, start: number): number {
-    if (start < 0 || start + needle.length > value.length) return 1;
-    for (let i = 0; i < needle.length; i += 1) {
-      if (char.call(value, start + i) !== char.call(needle, i)) return i + 1;
-    }
-    return needle.length;
-  }
-  try {
-    for (const key of ['charCodeAt', 'codePointAt'] as const) {
-      wrap(strings, key, fn => function (this: string, offset: number) {
-        work.steps += 1;
-        return fn.call(this, offset);
-      });
-    }
-    const buffer = WrittenRun.prototype;
-    const unitAt = buffer.charCodeAt;
-    wrap(buffer, 'startsWith', fn => function (this: WrittenRun, needle, position = 0) {
-      let probes = 1;
-      if (position >= 0 && position + needle.length <= this.length) {
-        probes = 0;
-        while (probes < needle.length) {
-          const index = probes++;
-          if (unitAt.call(this, position + index) !== char.call(needle, index)) break;
-        }
-      }
-      work.steps += probes;
-      return fn.call(this, needle, position);
-    });
-    for (const key of ['charCodeAt', 'codePointAt'] as const) {
-      wrap(buffer, key, fn => function (this: WrittenRun, offset) {
-        work.steps++;
-        return fn.call(this, offset);
-      });
-    }
-    wrap(buffer, 'slice', fn => function (this: WrittenRun, start = 0, end = this.length) {
-      work.steps += end - start;
-      return fn.call(this, start, end);
-    });
-    wrap(strings, 'slice', fn => function (this: string, start, end) {
-      const part = fn.call(this, start, end);
-      work.steps += part.length;
-      return part;
-    });
-    wrap(strings, 'startsWith', fn => function (this: string, needle, start = 0) {
-      work.steps += matchUnits(this, needle, start);
-      return fn.call(this, needle, start);
-    });
-    wrap(strings, 'endsWith', fn => function (this: string, needle, end = this.length) {
-      work.steps += matchUnits(this, needle, end - needle.length);
-      return fn.call(this, needle, end);
-    });
-    wrap(strings, 'indexOf', fn => function (this: string, needle, start = 0) {
-      const found = fn.call(this, needle, start);
-      work.steps += Math.max(0, (found < 0 ? this.length : found + needle.length) - start);
-      return found;
-    });
-    wrap(strings, 'lastIndexOf', fn => function (this: string, needle, end = this.length) {
-      const found = fn.call(this, needle, end);
-      work.steps += Math.max(0, end - Math.max(0, found) + needle.length);
-      return found;
-    });
-    // Array spread consumes its source iterator. Count the elements actually
-    // visited, including when a loop terminates early.
-    const iterator: ArrayIterator<unknown> = Object.getPrototypeOf([][Symbol.iterator]());
-    wrap(iterator, 'next', fn => function (this: ArrayIterator<unknown>) {
-      const next = fn.call(this);
-      if (!next.done) work.steps++;
-      return next;
-    });
-    wrap(Array.prototype, 'slice', fn => function (this: unknown[], start?: number, end?: number) {
-      const part = fn.call(this, start, end);
-      work.steps += part.length;
-      return part;
-    });
-    // Bulk selection over the anchors is just as much work as visiting their rows individually.
-    wrap(Array.prototype, 'filter', fn => function (this: unknown[],
-      predicate: (entry: unknown, index: number, array: unknown[]) => unknown, thisArg?: unknown) {
-      work.steps += this.length;
-      return fn.call(this, predicate, thisArg);
-    });
-    const current = Object.getOwnPropertyDescriptor(LineCursor.prototype, 'current')!;
-    Object.defineProperty(LineCursor.prototype, 'current', {
-      ...current,
-      get(this: LineCursor) {
-        work.steps += 1;
-        return current.get!.call(this);
-      },
-    });
-    restore.push(() => Object.defineProperty(LineCursor.prototype, 'current', current));
-    for (const key of ['peek', 'advance', 'region', 'strip', 'lineAt'] as const) {
-      const descriptor = Object.getOwnPropertyDescriptor(LineCursor.prototype, key)!;
-      Object.defineProperty(LineCursor.prototype, key, {
-        ...descriptor,
-        value(this: LineCursor, ...args: unknown[]) {
-          work.steps += 1;
-          return Reflect.apply(descriptor.value, this, args);
-        },
-      });
-      restore.push(() => Object.defineProperty(LineCursor.prototype, key, descriptor));
-    }
-    const result = run(work);
-    return { result, units: work.steps };
-  } finally {
-    for (const undo of restore) undo();
-  }
-}
-
-/** Collect scanner steps through the public operations, including their nested readers. */
-export function measureInlineWork<T>(run: () => T): { result: T; units: number } {
-  const step = InlineWork.prototype.step;
+export function measureWork<T>(run: () => T): { units: number; result: T } {
   let units = 0;
-  InlineWork.prototype.step = function (count = 1) {
-    units += count;
-    step.call(this, count);
-  };
+  const restore: (() => void)[] = [];
+  // The cost of a call from its receiver, its arguments and its result, each typed as the wrapped method has them.
+  function wrap(object: object, key: PropertyKey, cost: (self: any, args: any, result: any) => number): void {
+    const target = object as Record<PropertyKey, AnyFunction>;
+    const original = target[key]!;
+    restore.push(() => { target[key] = original; });
+    target[key] = function (this: unknown, ...args: never[]) {
+      const result = original.apply(this, args);
+      units += cost(this, args, result);
+      return result;
+    };
+  }
+  const length = (value: { length: number }) => value.length;
   try {
+    const strings = String.prototype;
+    for (const key of ['charCodeAt', 'codePointAt', 'charAt', 'at']) wrap(strings, key, () => 1);
+    wrap(strings, 'slice', (_self, _args, part: string) => part.length + 1);
+    wrap(strings, 'substring', (_self, _args, part: string) => part.length + 1);
+    for (const key of ['startsWith', 'endsWith']) wrap(strings, key, (_self, [needle]: [string]) => needle.length + 1);
+    wrap(strings, 'indexOf', (self: string, [needle, from = 0]: [string, number?], found: number) =>
+      (found < 0 ? self.length : found + needle.length) - Math.min(from, self.length) + 1);
+    wrap(strings, 'lastIndexOf', (self: string) => self.length + 1);
+    wrap(strings, 'includes', (self: string) => self.length + 1);
+    for (const key of ['trim', 'trimStart', 'trimEnd', 'toLowerCase', 'toUpperCase', 'normalize', 'split', 'padStart']) {
+      wrap(strings, key, (self: string) => self.length + 1);
+    }
+    for (const key of ['replace', 'replaceAll']) wrap(strings, key, (self: string) => self.length + 1);
+    wrap(strings, 'repeat', (_self, _args, result: string) => result.length + 1);
+    wrap(strings, 'concat', (_self, _args, result: string) => result.length + 1);
+
+    // Each regular expression method of String.prototype and RegExp.prototype runs through `exec`.
+    const exec = RegExp.prototype.exec;
+    restore.push(() => { RegExp.prototype.exec = exec; });
+    RegExp.prototype.exec = function (this: RegExp, input: string) {
+      const from = this.global || this.sticky ? this.lastIndex : 0;
+      const match = exec.call(this, input);
+      if (this.sticky) units += match === null ? 1 : match[0].length + 1;
+      else units += (match === null ? input.length : match.index + match[0].length) - Math.min(from, input.length) + 1;
+      return match;
+    };
+
+    const arrays = Array.prototype;
+    wrap(arrays, 'slice', (_self, _args, part: unknown[]) => part.length + 1);
+    wrap(arrays, 'splice', (self: unknown[]) => self.length + 1);
+    for (const key of ['indexOf', 'lastIndexOf', 'includes', 'filter', 'map', 'flatMap', 'forEach', 'some', 'every',
+      'find', 'findIndex', 'findLast', 'join', 'reverse', 'fill', 'concat', 'flat', 'reduce']) {
+      wrap(arrays, key, (self: unknown[]) => length(self) + 1);
+    }
+    wrap(arrays, 'sort', (self: unknown[]) => length(self) * Math.max(1, Math.ceil(Math.log2(length(self) + 1))) + 1);
+    const iterator = Object.getPrototypeOf([][Symbol.iterator]()) as object;
+    wrap(iterator, 'next', () => 1);
+
     const result = run();
-    return { result, units };
+    return { units, result };
   } finally {
-    InlineWork.prototype.step = step;
+    for (const undo of restore.reverse()) undo();
   }
 }

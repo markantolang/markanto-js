@@ -1,8 +1,6 @@
 /**
- * UTF-8 byte length of a JS (UTF-16) string, computed directly so the Rust port
- * measures the same quantity `ResourceBudget.maxSourceBytes` names (bytes, not
- * code units). A surrogate pair is one 4-byte scalar; a lone surrogate — which
- * the parser rejects — is counted as 3 for the size gate only.
+ * The UTF-8 byte length of a string of UTF-16 code units, for `ResourceBudget.maxSourceBytes`, which counts bytes. A
+ * surrogate pair is one 4-byte scalar; an unpaired surrogate counts the 3 bytes of the U+FFFD that replaces it (§2.1).
  */
 export function utf8ByteLength(text: string): number {
   let bytes = 0;

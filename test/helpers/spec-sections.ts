@@ -14,7 +14,7 @@ export function specificationHeadings(draft: string, parsed: Extract<ParseResult
   const lines = draft.split('\n');
   return parsed.document.children.flatMap((block, index) => {
     if (block.type !== 'heading') return [];
-    const range = parsed.annotations.forNode(block)?.range;
+    const range = parsed.annotations.forNode(block);
     assert.ok(range);
     const line = range.start.line;
     const match = numberedHeading(lines[line - 1]!);

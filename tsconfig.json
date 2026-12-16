@@ -21,5 +21,20 @@
     "lib": ["ES2022"],
     "types": []
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  // Files kept for later builds, left out of the type check, the build and the coverage gate (scripts/check-coverage.mjs
+  // reads this list) until the build named beside each takes them back. The scripts kept for later builds are left
+  // out of check.sh, where the same builds are named.
+  "exclude": [
+    // The writer build: the CLI formats and adopts, and the entities serve the writer's escapes.
+    "src/cli.ts",
+    "src/validator/adopt.ts",
+    "src/writer/entities.ts",
+    // The writer build: the conformance corpus states strict-mode outcomes, and the soak builds and shrinks trees for
+    // the writer's round trip.
+    "test/helpers/case-schema.ts",
+    "test/helpers/corpus.ts",
+    "test/helpers/hostile-tree.ts",
+    "test/helpers/shrink-tree.ts"
+  ]
 }

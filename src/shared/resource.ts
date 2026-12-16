@@ -1,36 +1,32 @@
 import { InternalRangeError } from './internal-range-error.ts';
-import { DEFAULT_MAX_MATRIX_SLOTS, DEFAULT_MAX_PREFIX_UNITS, DEFAULT_MAX_TOTAL_MATRIX_SLOTS, HARD_MAX_MATRIX_SLOTS, type ResourceBudget } from '../ast.ts';
-import { diagnostic } from '../diagnostics.ts';
+import { DEFAULT_MAX_FRAMES, type ResourceBudget } from '../ast.ts';
 
-function limit(value: number | undefined, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+/** The limits of one reading, with the defaults filled in. */
+export interface Limits {
+  readonly maxNodes: number;
+  readonly maxFrames: number;
+  readonly maxSourceBytes: number;
 }
 
-function requestedMatrixSlots(budget?: ResourceBudget): number {
-  return limit(budget?.maxMatrixSlots, DEFAULT_MAX_MATRIX_SLOTS);
+/** A limit the caller gave, or the default; a limit that is no number of 0 or more is the caller's error. */
+function limit(budget: ResourceBudget, name: keyof ResourceBudget, fallback: number): number {
+  const value: unknown = budget[name];
+  if (value === undefined) return fallback;
+  if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
+    throw new TypeError(`the resource limit ${name} must be a number of 0 or more, not ${String(value)}`);
+  }
+  return value;
 }
 
-export function matrixSlotLimit(budget?: ResourceBudget): number {
-  return Math.min(requestedMatrixSlots(budget), HARD_MAX_MATRIX_SLOTS);
-}
-
-export function totalMatrixLimit(budget?: ResourceBudget): number {
-  return limit(budget?.maxTotalMatrixSlots, Math.max(DEFAULT_MAX_TOTAL_MATRIX_SLOTS, requestedMatrixSlots(budget)));
-}
-
-export function prefixLimit(budget?: ResourceBudget): number {
-  return limit(budget?.maxPrefixUnits, DEFAULT_MAX_PREFIX_UNITS);
+export function limitsOf(budget: ResourceBudget = {}): Limits {
+  return {
+    maxNodes: limit(budget, 'maxNodes', Infinity),
+    maxFrames: limit(budget, 'maxFrames', DEFAULT_MAX_FRAMES),
+    maxSourceBytes: limit(budget, 'maxSourceBytes', Infinity),
+  };
 }
 
 export class ResourceExceeded extends Error {}
-
-export function checkMatrixSlots(largest: number, total: number, perGridLimit: number, totalLimit: number): void {
-  if (largest > perGridLimit) {
-    throw new ResourceExceeded(perGridLimit === HARD_MAX_MATRIX_SLOTS
-      ? 'Grid exceeds the hard ceiling for maxMatrixSlots' : 'Grid exceeds maxMatrixSlots');
-  }
-  if (total > totalLimit) throw new ResourceExceeded('Grid exceeds maxTotalMatrixSlots');
-}
 
 /** A budget that ran out, or a string, typed array or traversal allocation that the host refused. */
 export function isResourceFailure(error: unknown): error is Error {
@@ -42,5 +38,5 @@ export function isResourceFailure(error: unknown): error is Error {
 /** Such a failure is an operational result. Every other error is thrown on. */
 export function resourceFailure(error: unknown) {
   if (!isResourceFailure(error)) throw error;
-  return { status: 'resource', diagnostics: [diagnostic('resource', 'error', { message: error.message })] } as const;
+  return { status: 'resource', message: error.message } as const;
 }

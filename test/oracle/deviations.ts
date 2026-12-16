@@ -1,0 +1,131 @@
+/**
+ * The closed list of recorded inputs whose tree differs from cmark-gfm's in the comparable form (decision 1).
+ *
+ * Each entry names the row it follows, a row of the §1.1 table or one of the §1.3 rows in this build's scope, and how
+ * its expected tree is checked: by commonmark.js's recording when the input holds no GFM construct; otherwise by the
+ * spec example of the same source, or by a tree stated here in the lines of §1.4, which the oracle test checks. An
+ * input that differs without an entry fails the gate, and so does an entry that no longer differs.
+ */
+
+export const rows = {
+  'shared-core': '§1.1 the shared core: CommonMark 0.31.2, then commonmark.js 0.31.2; the reference reader reads ' +
+    'CommonMark 0.29',
+  'unicode-version': '§1.1 a character whose properties differ between Unicode 18.0.0 and the reader\'s data',
+  'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
+  'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
+  'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
+} as const;
+
+export type Row = keyof typeof rows;
+
+export type ExpectedBy =
+  | { readonly by: 'commonmark.js' }
+  | { readonly by: 'spec-example'; readonly example: string }
+  | { readonly by: 'stated-tree'; readonly tree: readonly string[] };
+
+export interface Deviation {
+  /** The id of the recorded input. */
+  readonly id: string;
+  readonly row: Row;
+  readonly expected: ExpectedBy;
+}
+
+export const deviations: readonly Deviation[] = [
+  // `&#87654321;` has more than 7 digits, so it is no character reference (CommonMark 0.31.2 example 28).
+  { id: 'cm-28', row: 'shared-core', expected: { by: 'commonmark.js' } },
+  // £ and € are Unicode punctuation since CommonMark 0.31.2, which flanking takes into account (example 354).
+  { id: 'cm-354', row: 'shared-core', expected: { by: 'commonmark.js' } },
+  // A space from a character reference stays in the info string.
+  { id: 'writing.info-edge-space', row: 'shared-core', expected: { by: 'commonmark.js' } },
+  { id: 'source-text.unicode-version', row: 'unicode-version',
+    expected: { by: 'spec-example', example: 'source-text.unicode-version' } },
+  { id: 'definitions.footnote-unused', row: 'definitions-kept',
+    expected: { by: 'spec-example', example: 'definitions.footnote-unused' } },
+  { id: 'definitions.footnote-duplicate', row: 'definitions-kept',
+    expected: { by: 'spec-example', example: 'definitions.footnote-duplicate' } },
+  { id: 'definitions.footnote-nested-duplicate', row: 'footnote-binding',
+    expected: { by: 'spec-example', example: 'definitions.footnote-nested-duplicate' } },
+  { id: 'definitions.footnote-space-line', row: 'footnote-blank-line',
+    expected: { by: 'spec-example', example: 'definitions.footnote-space-line' } },
+  // The definition `[^unused]` stays.
+  {
+    id: 'gfm-extensions-23',
+    row: 'definitions-kept',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph',
+        '    text "This is some text!"',
+        '    footnoteReference label="1"',
+        '    text ". Other text."',
+        '    footnoteReference label="footnote"',
+        '    text "."',
+        '  paragraph',
+        '    text "Here\'s a thing"',
+        '    footnoteReference label="other-note"',
+        '    text "."',
+        '  paragraph',
+        '    text "And another thing"',
+        '    footnoteReference label="codeblock-note"',
+        '    text "."',
+        '  paragraph',
+        '    text "This doesn\'t have a referent[^nope]."',
+        '  footnoteDefinition label="other-note"',
+        '    paragraph',
+        '      text "no code block here (spaces are stripped away)"',
+        '  footnoteDefinition label="codeblock-note"',
+        '    codeBlock "this is now a code block (8 spaces indentation)\\n"',
+        '  footnoteDefinition label="1"',
+        '    paragraph',
+        '      text "Some "',
+        '      emphasis',
+        '        text "bolded"',
+        '      text " footnote definition."',
+        '  paragraph',
+        '    text "Hi!"',
+        '  footnoteDefinition label="footnote"',
+        '    blockQuote',
+        '      paragraph',
+        '        text "Blockquotes can be in a footnote."',
+        '    codeBlock "as well as code blocks\\n"',
+        '    paragraph',
+        '      text "or, naturally, simple paragraphs."',
+        '  footnoteDefinition label="unused"',
+        '    paragraph',
+        '      text "This is unused."',
+      ],
+    },
+  },
+  // The reference's label ends at the HTML tag, so it names no definition, and the definition stays unused.
+  {
+    id: 'gfm-extensions-25',
+    row: 'definitions-kept',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph',
+        '    text "Hello[^\\">]"',
+        '  footnoteDefinition label="\\"><script>alert(1)</script>"',
+        '    paragraph',
+        '      text "pwned"',
+      ],
+    },
+  },
+  // Two unused footnote definitions, the second inside the first.
+  {
+    id: 'gfm-regression-25',
+    row: 'definitions-kept',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph',
+        '    text "Hello world"',
+        '  footnoteDefinition label="a"',
+        '    footnoteDefinition label="b"',
+      ],
+    },
+  },
+];

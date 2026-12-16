@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 
+// The package has no runtime dependencies: src/ imports only its own modules and Node's.
 const sourceRoot = new URL('../src/', import.meta.url);
-const commonmarkRoot = new URL('../src/commonmark/', import.meta.url);
-const commonmarkDependencies = new Set([
-  'mdast-util-from-markdown',
-  'mdast-util-gfm',
-  'micromark-extension-gfm',
-]);
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -32,8 +27,7 @@ for (const file of await sourceFiles(sourceRoot)) {
     for (const match of contents.matchAll(pattern)) {
       const specifier = match[1];
       assert.ok(
-        specifier.startsWith('.') || specifier.startsWith('node:') ||
-          (file.pathname.startsWith(commonmarkRoot.pathname) && commonmarkDependencies.has(specifier)),
+        specifier.startsWith('.') || specifier.startsWith('node:'),
         `${file.pathname} imports shipped runtime dependency ${JSON.stringify(specifier)}`,
       );
     }

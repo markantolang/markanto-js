@@ -9,10 +9,9 @@
  *    stays a compared semantic value;
  *  - ignores keys whose value is `undefined`, so an omitted optional and an
  *    explicit `undefined` compare equal (relevant under exactOptionalPropertyTypes);
- *  - is order-sensitive for arrays — `Document.footnotes` and every `children`
- *    list are already in canonical order in a valid AST (docs/INVARIANTS.md);
+ *  - is order-sensitive for arrays: every `children` list is in document order;
  *  - uses an explicit work stack, never call-stack recursion, so deeply nested
- *    list/quote structures cannot overflow (docs/INVARIANTS.md, "Lists");
+ *    list/quote structures cannot overflow;
  *  - returns an operational `resource` result if the traversal exceeds its
  *    budget, never `equal: false` on that basis.
  *
@@ -24,8 +23,11 @@
  * correct as the AST grows.
  */
 
-import type { Document, ResourceBudget, SemanticEqualityResult } from './ast.ts';
-import { diagnostic, type Diagnostic } from './diagnostics.ts';
+import type { Document, ResourceBudget } from './ast.ts';
+
+export type SemanticEqualityResult =
+  | { readonly status: 'ok'; readonly equal: boolean }
+  | { readonly status: 'resource'; readonly message: string };
 
 const DEFAULT_MAX_FRAMES = 200_000;
 const DEFAULT_MAX_NODES = 20_000_000;
@@ -49,13 +51,13 @@ export function semanticDocumentEquals(
 
   while (stack.length > 0) {
     if (stack.length > maxFrames) {
-      return { status: 'resource', diagnostics: [resourceDiagnostic('frame budget')] };
+      return resource('frame budget');
     }
 
     const { a, b, dataAttrs } = stack.pop()!;
     visited += 1;
     if (visited > maxNodes) {
-      return { status: 'resource', diagnostics: [resourceDiagnostic('node budget')] };
+      return resource('node budget');
     }
 
     if (a === b) continue;
@@ -79,7 +81,7 @@ export function semanticDocumentEquals(
       const arrB = b as readonly unknown[];
       if (arrA.length !== arrB.length) return notEqual();
       if (stack.length + arrA.length > maxFrames) {
-        return { status: 'resource', diagnostics: [resourceDiagnostic('frame budget')] };
+        return resource('frame budget');
       }
       for (let i = 0; i < arrA.length; i += 1) {
         stack.push({ a: arrA[i], b: arrB[i] });
@@ -93,7 +95,7 @@ export function semanticDocumentEquals(
     const keysB = semanticKeys(objB, dataAttrs);
     if (keysA.length !== keysB.length) return notEqual();
     if (stack.length + keysA.length > maxFrames) {
-      return { status: 'resource', diagnostics: [resourceDiagnostic('frame budget')] };
+      return resource('frame budget');
     }
 
     for (const key of keysA) {
@@ -106,8 +108,8 @@ export function semanticDocumentEquals(
 }
 
 function semanticKeys(obj: Record<string, unknown>, dataAttrs = false): string[] {
-  // A `range` sibling of a string `type` is node-level source-location metadata
-  // (docs/INVARIANTS.md), never semantic. In a plain map — e.g. `dataAttrs`
+  // A `range` sibling of a string `type` is node-level source-location metadata,
+  // never semantic. In a plain map — e.g. `dataAttrs`
   // carrying `data-range` — `range` is an ordinary compared value.
   const isNode = !dataAttrs && typeof obj['type'] === 'string';
   const keys: string[] = [];
@@ -123,8 +125,6 @@ function notEqual(): SemanticEqualityResult {
   return { status: 'ok', equal: false };
 }
 
-function resourceDiagnostic(which: string): Diagnostic {
-  return diagnostic('resource', 'error', {
-    message: `semantic equality traversal exceeded its ${which}`,
-  });
+function resource(which: string): SemanticEqualityResult {
+  return { status: 'resource', message: `semantic equality traversal exceeded its ${which}` };
 }

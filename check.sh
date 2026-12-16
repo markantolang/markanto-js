@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # The gate before every commit, the one definition of it: `bun run verify` and CI run this script. Cheap checks
-# first: the conformance corpus and its spec references under Bun, the type and boundary checks, the tests under Bun
-# with coverage, the corpus and the same test files under Node, the facts check (it reruns the Bun tests and the
-# corpus), the package smoke test (it builds dist/, the gate's one build, and runs the packed package in a consumer
-# project on the Node on the PATH and on Bun), and gitleaks on the commits and on what is staged.
+# first: the generated Unicode tables, the type and boundary checks, the tests under Bun with the coverage gate, the
+# same test files under Node, the package smoke test (it builds dist/, the gate's one build, and runs the packed
+# package in a consumer project on the Node on the PATH and on Bun), and gitleaks on the commits and on what is staged.
 # No step writes a tracked file: generated reports are compared with what the code produces, and only their own
 # commands rewrite them (named in the failure).
 # It guards against mistakes in an ordinary clone, not against deliberate circumvention: NODE_OPTIONS, git
@@ -13,6 +12,9 @@
 # pins. With neither, the secret scan is left out, and the gate says so.
 # On Windows, run `./check.sh` in Git Bash.
 # check:spec-sync is left out: it needs a checkout of the specification beside this repository.
+# Kept for the writer build, which takes them back into this gate: the conformance corpus and its audit
+# (scripts/validate-corpus.mjs, scripts/audit-corpus.mjs), which state strict-mode outcomes, and the facts check
+# (scripts/facts.ts), which measures the writer's round trip. tsconfig.json names the source files kept for it.
 set -euo pipefail
 # Run from the repository root, the directory of this script, with no tool to find it.
 if [[ $0 == */* ]]; then cd "${0%/*}"; fi
@@ -64,18 +66,16 @@ if ((${#misnamed[@]} > 0)); then
   exit 1
 fi
 
-bun scripts/validate-corpus.mjs
-bun scripts/audit-corpus.mjs
-node scripts/check-parser-search.mjs
+node scripts/gen-unicode-tables.mjs --check
 npm --ignore-scripts run check
 # Bun's tests run in its CI mode (this Bun has no --ci), so that a missing snapshot fails instead of being written,
 # with the empty configuration scripts/bunfig.empty.toml, so that no bunfig.toml redirects their output, and with the
-# coverage output in a temporary directory.
-CI=true bun test --config=scripts/bunfig.empty.toml --coverage --coverage-dir="$work_directory/coverage"
-node scripts/validate-corpus.mjs
+# coverage output in a temporary directory, where the coverage gate reads it.
+CI=true bun test --config=scripts/bunfig.empty.toml --coverage --coverage-reporter=text --coverage-reporter=lcov \
+  --coverage-dir="$work_directory/coverage"
+node scripts/check-coverage.mjs "$work_directory/coverage/lcov.info"
 # Node runs the same test files by the naming convention's globs; it has no discovery of its own.
 node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'
-CI=true bun scripts/facts.ts --check
 node test/package-smoke.ts
 if [[ $secret_scan == yes ]]; then
   gitleaks git .

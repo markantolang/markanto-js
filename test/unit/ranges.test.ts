@@ -1,0 +1,282 @@
+// Ranges of spec §7.3: a node's range runs from its first character to the position after its last, counted in
+// Unicode scalars (§2.2). Block ranges are also compared with cmark-gfm's recordings (test/oracle); these cases state
+// the inline ranges and the empty ranges of §7.3 that no recording decides.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { outline } from '../helpers/outline.ts';
+
+function assertOutline(source: string | Uint8Array, expected: string): void {
+  assert.deepEqual(outline(source), expected.trim().split('\n').map((line) => line.replace(/^ {4}/, '')));
+}
+
+test('the empty document has the position 1:1 (§7.3 rule 1)', () => {
+  assertOutline('', 'document 1:1-1:1');
+});
+
+test('an added cell sits at the end of its row, an empty cell after the first `|` (§7.3 rules 2 and 3)', () => {
+  assertOutline('| a | b |\n|:-|-:|\n| | x \\| y |\n| z\n', `
+    document 1:1-4:4
+      table 1:1-4:4
+        tableRow 1:1-1:10
+          tableCell 1:2-1:5
+            text "a" 1:3-1:4
+          tableCell 1:6-1:9
+            text "b" 1:7-1:8
+        tableRow 3:1-3:13
+          tableCell 3:2-3:3
+          tableCell 3:4-3:12
+            text "x | y" 3:5-3:11
+        tableRow 4:1-4:4
+          tableCell 4:2-4:4
+            text "z" 4:3-4:4
+          tableCell 4:4-4:4
+  `);
+  assertOutline('| a ||\n|-|-|\n', `
+    document 1:1-2:6
+      table 1:1-2:6
+        tableRow 1:1-1:7
+          tableCell 1:2-1:5
+            text "a" 1:3-1:4
+          tableCell 1:6-1:6
+  `);
+  // Without a line ending, the row's line ends at the end of the source.
+  assertOutline('a|b\n-|-\nc', `
+    document 1:1-3:2
+      table 1:1-3:2
+        tableRow 1:1-1:4
+          tableCell 1:1-1:2
+            text "a" 1:1-1:2
+          tableCell 1:3-1:4
+            text "b" 1:3-1:4
+        tableRow 3:1-3:2
+          tableCell 3:1-3:2
+            text "c" 3:1-3:2
+          tableCell 3:2-3:2
+  `);
+});
+
+test('inline ranges cover their delimiters', () => {
+  assertOutline('a *b* **c** `d` [e](f) ![g](h "t")\n', `
+    document 1:1-1:35
+      paragraph 1:1-1:35
+        text "a " 1:1-1:3
+        emphasis 1:3-1:6
+          text "b" 1:4-1:5
+        text " " 1:6-1:7
+        strong 1:7-1:12
+          text "c" 1:9-1:10
+        text " " 1:12-1:13
+        codeSpan "d" 1:13-1:16
+        text " " 1:16-1:17
+        link f 1:17-1:23
+          text "e" 1:18-1:19
+        text " " 1:23-1:24
+        image h 1:24-1:35
+          text "g" 1:26-1:27
+  `);
+  assertOutline('x ![a *b*](u) <a@b.cd> &#97;@b.cd\n', `
+    document 1:1-1:34
+      paragraph 1:1-1:34
+        text "x " 1:1-1:3
+        image u 1:3-1:14
+          text "a " 1:5-1:7
+          emphasis 1:7-1:10
+            text "b" 1:8-1:9
+        text " " 1:14-1:15
+        link mailto:a@b.cd 1:15-1:23
+          text "a@b.cd" 1:16-1:22
+        text " " 1:23-1:24
+        link mailto:a@b.cd 1:24-1:34
+          text "a@b.cd" 1:24-1:34
+  `);
+  assertOutline('x\\\ny <b>c</b> <http://a.b> &amp;\n', `
+    document 1:1-2:30
+      paragraph 1:1-2:30
+        text "x" 1:1-1:2
+        hardBreak 1:2-2:1
+        text "y " 2:1-2:3
+        htmlInline "<b>" 2:3-2:6
+        text "c" 2:6-2:7
+        htmlInline "</b>" 2:7-2:11
+        text " " 2:11-2:12
+        link http://a.b 2:12-2:24
+          text "http://a.b" 2:13-2:23
+        text " &" 2:24-2:30
+  `);
+});
+
+test('reference links and footnote references cover their brackets', () => {
+  assertOutline('[^1] [x][y] [y][] [y]\n\n[y]: /u\n[^1]: n\n', `
+    document 1:1-4:8
+      paragraph 1:1-1:22
+        footnoteReference 1:1-1:5
+        text " " 1:5-1:6
+        link /u 1:6-1:12
+          text "x" 1:7-1:8
+        text " " 1:12-1:13
+        link /u 1:13-1:18
+          text "y" 1:14-1:15
+        text " " 1:18-1:19
+        link /u 1:19-1:22
+          text "y" 1:20-1:21
+      definition /u 3:1-3:8
+      footnoteDefinition 4:1-4:8
+        paragraph 4:7-4:8
+          text "n" 4:7-4:8
+  `);
+  assertOutline('[a\nb]: /u\n\n[a b]\n', `
+    document 1:1-4:6
+      definition /u 1:1-2:7
+      paragraph 4:1-4:6
+        link /u 4:1-4:6
+          text "a b" 4:2-4:5
+  `);
+});
+
+test('extended autolinks cover their text only', () => {
+  assertOutline('www.a.com, http://b.c/d) e@f.gh.\n', `
+    document 1:1-1:33
+      paragraph 1:1-1:33
+        link http://www.a.com 1:1-1:10
+          text "www.a.com" 1:1-1:10
+        text ", " 1:10-1:12
+        link http://b.c/d 1:12-1:24
+          text "http://b.c/d" 1:12-1:24
+        text ") " 1:24-1:26
+        link mailto:e@f.gh 1:26-1:32
+          text "e@f.gh" 1:26-1:32
+        text "." 1:32-1:33
+  `);
+});
+
+test('columns count Unicode scalars, not code units', () => {
+  assertOutline('😀*a* é ~~s~~\n', `
+    document 1:1-1:13
+      paragraph 1:1-1:13
+        text "😀" 1:1-1:2
+        emphasis 1:2-1:5
+          text "a" 1:3-1:4
+        text " é " 1:5-1:8
+        strikethrough 1:8-1:13
+          text "s" 1:10-1:11
+  `);
+});
+
+test('a line break spans the line ending, and the spaces of a hard break', () => {
+  assertOutline('x  \ny\n', `
+    document 1:1-2:2
+      paragraph 1:1-2:2
+        text "x" 1:1-1:2
+        hardBreak 1:2-2:1
+        text "y" 2:1-2:2
+  `);
+  assertOutline(new Uint8Array([0x61, 0x0d, 0x0a, 0x62, 0x0d, 0x0a]), `
+    document 1:1-2:2
+      paragraph 1:1-2:2
+        text "a" 1:1-1:2
+        softBreak 1:2-2:1
+        text "b" 2:1-2:2
+  `);
+  // A space that a character reference gives stays in the text, and the break starts after the reference.
+  assertOutline('a&#32;\nb\n', `
+    document 1:1-2:2
+      paragraph 1:1-2:2
+        text "a " 1:1-1:7
+        softBreak 1:7-2:1
+        text "b" 2:1-2:2
+  `);
+});
+
+test('a byte order mark that decoding removes takes no column', () => {
+  assertOutline(new Uint8Array([0xef, 0xbb, 0xbf, 0x61, 0x0a]), `
+    document 1:1-1:2
+      paragraph 1:1-1:2
+        text "a" 1:1-1:2
+  `);
+  assertOutline('﻿a\n', `
+    document 1:1-1:2
+      paragraph 1:1-1:2
+        text "a" 1:1-1:2
+  `);
+});
+
+test('task items, quotes and headings', () => {
+  assertOutline('- [ ] a\n- [x] b\n', `
+    document 1:1-2:8
+      list 1:1-2:8
+        listItem 1:1-1:8
+          paragraph 1:7-1:8
+            text "a" 1:7-1:8
+        listItem 2:1-2:8
+          paragraph 2:7-2:8
+            text "b" 2:7-2:8
+  `);
+  assertOutline('> # t #\n> ---\n', `
+    document 1:1-2:6
+      blockQuote 1:1-2:6
+        heading 1:3-1:6
+          text "t" 1:5-1:6
+        thematicBreak 2:3-2:6
+  `);
+  assertOutline('```\ncode\n', `
+    document 1:1-2:5
+      codeBlock "code\\n" 1:1-2:5
+  `);
+});
+
+// Where cmark-gfm's sourcepos leaves a block's characters and no recording holds the case, the block's own characters
+// decide (§7.3).
+test('a table row indented unlike the table\'s first line starts at its own first character', () => {
+  // cmark-gfm gives every row the start column of its table and counts the cells' columns from there (`table.c:444`).
+  assertOutline('a|b\n-|-\n  c|d\n', `
+    document 1:1-3:6
+      table 1:1-3:6
+        tableRow 1:1-1:4
+          tableCell 1:1-1:2
+            text "a" 1:1-1:2
+          tableCell 1:3-1:4
+            text "b" 1:3-1:4
+        tableRow 3:3-3:6
+          tableCell 3:3-3:4
+            text "c" 3:3-3:4
+          tableCell 3:5-3:6
+            text "d" 3:5-3:6
+  `);
+});
+
+test('an empty list item ends on its own line', () => {
+  // CommonMark §5.2: a list item can begin with at most one blank line, so `a` is no part of the item. cmark-gfm lets
+  // the indented line of spaces continue the item, and then `a` (`blocks.c:945`).
+  assertOutline('*\n  \n  a\n', `
+    document 1:1-3:4
+      list 1:1-2:3
+        listItem 1:1-1:2
+      paragraph 3:3-3:4
+        text "a" 3:3-3:4
+  `);
+});
+
+test('a line of only spaces continues a footnote definition, and its range', () => {
+  // Spec §3.4 rule 1; cmark-gfm ends the definition before such a line (`blocks.c:929`).
+  assertOutline('[^1]: a\n \nb [^1]\n', `
+    document 1:1-3:7
+      footnoteDefinition 1:1-2:2
+        paragraph 1:7-1:8
+          text "a" 1:7-1:8
+      paragraph 3:1-3:7
+        text "b " 3:1-3:3
+        footnoteReference 3:3-3:7
+  `);
+});
+
+test('a paragraph after definitions in a list item starts at its own first line', () => {
+  assertOutline('1. [a]: /u\nb\n', `
+    document 1:1-2:2
+      list 1:1-2:2
+        listItem 1:1-2:2
+          definition /u 1:4-1:11
+          paragraph 2:1-2:2
+            text "b" 2:1-2:2
+  `);
+});

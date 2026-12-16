@@ -1,0 +1,55 @@
+// Resource limits: the nodes of the tree, the nesting of open blocks and the size of the source. Hitting one gives the
+// `resource` status instead of a tree.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { DEFAULT_MAX_FRAMES, parse, type ResourceBudget } from '../../src/index.ts';
+import { InternalRangeError } from '../../src/shared/internal-range-error.ts';
+import { ResourceExceeded, resourceFailure } from '../../src/shared/resource.ts';
+
+function statusOf(source: string | Uint8Array, budget: ResourceBudget): string {
+  const result = parse(source, budget);
+  return result.status === 'ok' ? 'ok' : `resource: ${result.message}`;
+}
+
+test('maxNodes bounds the nodes a reading makes', () => {
+  // paragraph, the texts `a `, `*`, `b`, `*`, and the emphasis that takes the place of the two `*`
+  assert.equal(statusOf('a *b*', { maxNodes: 6 }), 'ok');
+  assert.equal(statusOf('a *b*', { maxNodes: 5 }), 'resource: the reading makes more nodes than maxNodes (5)');
+  assert.equal(statusOf('', { maxNodes: 0 }), 'ok');
+});
+
+test('maxFrames bounds the nesting of open blocks', () => {
+  // document, two block quotes and a paragraph
+  assert.equal(statusOf('> > a', { maxFrames: 4 }), 'ok');
+  assert.equal(statusOf('> > a', { maxFrames: 3 }), 'resource: the open blocks nest deeper than maxFrames (3)');
+  assert.equal(statusOf('> '.repeat(DEFAULT_MAX_FRAMES - 1), {}), 'ok');
+  assert.equal(statusOf('> '.repeat(DEFAULT_MAX_FRAMES), {}),
+    `resource: the open blocks nest deeper than maxFrames (${DEFAULT_MAX_FRAMES})`);
+});
+
+test('maxSourceBytes bounds the source in UTF-8 bytes', () => {
+  assert.equal(statusOf(new Uint8Array(4), { maxSourceBytes: 4 }), 'ok');
+  assert.equal(statusOf(new Uint8Array(5), { maxSourceBytes: 4 }), 'resource: the source of 5 bytes exceeds maxSourceBytes (4)');
+  assert.equal(statusOf('é😀', { maxSourceBytes: 6 }), 'ok');
+  assert.equal(statusOf('é😀', { maxSourceBytes: 5 }), 'resource: the source of 6 bytes exceeds maxSourceBytes (5)');
+});
+
+test('a limit that is no number of 0 or more is the caller\'s error', () => {
+  assert.throws(() => parse('a', { maxNodes: -1 }), new TypeError('the resource limit maxNodes must be a number of 0 or more, not -1'));
+  assert.throws(() => parse('a', { maxFrames: Number.NaN }), /maxFrames must be a number of 0 or more, not NaN/u);
+  assert.throws(() => parse('a', { maxSourceBytes: '9' as unknown as number }), /maxSourceBytes must be a number/u);
+  assert.equal(statusOf('a', { maxNodes: Infinity, maxSourceBytes: 0 }), 'resource: the source of 1 bytes exceeds maxSourceBytes (0)');
+});
+
+test('a refused allocation is a resource failure, and every other error is thrown on', () => {
+  assert.deepEqual(resourceFailure(new ResourceExceeded('limit')), { status: 'resource', message: 'limit' });
+  assert.deepEqual(resourceFailure(new RangeError('Invalid string length')), { status: 'resource', message: 'Invalid string length' });
+  const outOfMemory = Object.assign(new Error('out of memory'), { name: 'OutOfMemoryError' });
+  assert.deepEqual(resourceFailure(outOfMemory), { status: 'resource', message: 'out of memory' });
+  const internal = new InternalRangeError('index 3 is outside 0..2');
+  assert.throws(() => resourceFailure(internal), (error) => error === internal);
+  assert.equal(internal.name, 'InternalRangeError');
+  assert.throws(() => resourceFailure(new TypeError('bug')), TypeError);
+  assert.throws(() => resourceFailure('text'), (error) => error === 'text');
+});

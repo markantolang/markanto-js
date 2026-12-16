@@ -1,0 +1,95 @@
+/**
+ * What one reading collects beside the tree: the source span of every node, the definitions with their bindings, and
+ * the counts the resource limits bound. Every phase of the reader writes here; `read.ts` turns it into the result.
+ */
+
+import type { Node, Text } from '../ast.ts';
+import type { WarningCode } from '../diagnostics.ts';
+import { type Limits, ResourceExceeded } from '../shared/resource.ts';
+
+/** A stretch of the decoded text, as [start, end) code-unit offsets. */
+export interface Span {
+  start: number;
+  end: number;
+}
+
+/**
+ * A stretch of a `text` value and the source it was read from. A verbatim stretch copies the source character for
+ * character from `start` on; any other stretch, such as a decoded entity, stands for the source as a whole.
+ */
+export interface TextSegment {
+  /** Length of this stretch in the value. */
+  readonly length: number;
+  readonly start: number;
+  readonly end: number;
+  readonly verbatim: boolean;
+}
+
+/** A link reference or footnote definition, for binding (spec §3.4) and its warnings. */
+export interface DefinitionRecord {
+  readonly kind: 'link' | 'footnote';
+  /** The normalised label (CommonMark §4.7). */
+  readonly key: string;
+  /** Where the definition starts: the definition that starts first binds. */
+  readonly start: number;
+  /** The label from `[` to `]`, the range of the definition's warnings (§7.3). */
+  readonly label: Span;
+  used: boolean;
+}
+
+export interface LinkTarget {
+  readonly destination: string;
+  readonly title: string;
+}
+
+/** A warning of the reading, by source offsets (spec §7.3). */
+export interface SpanWarning {
+  readonly code: WarningCode;
+  readonly message: string;
+  readonly span: Span;
+}
+
+export class Reading {
+  /** The decoded text the reading reads. */
+  readonly text: string;
+  readonly limits: Limits;
+  readonly spans = new Map<Node, Span>();
+  /** The source of each `text` stretch, for the postprocessing that splits a `text` (spec §1.5 step 1). */
+  readonly textSegments = new Map<Text, TextSegment[]>();
+  readonly definitions: DefinitionRecord[] = [];
+  /** The binding link reference definition of each key, with its target. */
+  readonly links = new Map<string, { readonly record: DefinitionRecord; readonly target: LinkTarget }>();
+  /** The binding footnote definition of each key. */
+  readonly footnotes = new Map<string, DefinitionRecord>();
+  readonly warnings: SpanWarning[] = [];
+  private nodes = 0;
+
+  constructor(text: string, limits: Limits) {
+    this.text = text;
+    this.limits = limits;
+  }
+
+  /** Count one more node against `maxNodes`. */
+  countNode(): void {
+    this.nodes += 1;
+    if (this.nodes > this.limits.maxNodes) {
+      throw new ResourceExceeded(`the reading makes more nodes than maxNodes (${this.limits.maxNodes})`);
+    }
+  }
+
+  setSpan(node: Node, start: number, end: number): void {
+    this.spans.set(node, { start, end });
+  }
+
+  /** Record a definition, and make it the binding one of its key if it starts before the one found so far. */
+  define(record: DefinitionRecord, target?: LinkTarget): void {
+    this.definitions.push(record);
+    if (record.kind === 'footnote') {
+      const known = this.footnotes.get(record.key);
+      if (known === undefined || record.start < known.start) this.footnotes.set(record.key, record);
+    } else {
+      const known = this.links.get(record.key);
+      if (known === undefined || record.start < known.record.start) this.links.set(record.key, { record, target: target! });
+    }
+  }
+}

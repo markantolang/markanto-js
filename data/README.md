@@ -7,9 +7,14 @@ and provenance. Implementations may compile this data into a more efficient
 representation, but accepted names and decoded Unicode strings must be
 identical.
 
-`unicode-classes-v0.1.0.json` is the normative Unicode 15.1.0 range table for
-Markanto's W/S character classes. `word` contains `General_Category=L*` or
-`Nd`, plus U+005F LOW LINE; `whitespace` contains `White_Space=Yes`. The pinned
-UCD inputs and their SHA-256 metadata live in `unicode-15.1.0/`; regenerate the
-table with `node scripts/gen-unicode-tables.mjs`. Implementations may compile
-the ranges into another representation, but classification must be identical.
+`unicode-18.0.0-tables.json` is the Unicode 18.0.0 character data the reader
+uses (spec §2.4), as sorted, merged ranges of code points: `whitespace` and
+`punctuation` are CommonMark's Unicode whitespace (general category Zs, and tab,
+line feed, form feed, carriage return) and Unicode punctuation (general category
+P or S); `cmarkGfmPunctuation` is the punctuation cmark-gfm's extensions test
+(ASCII punctuation, and general category P); `caseFolding` maps each character
+to its full case folding (CaseFolding.txt statuses C and F). The pinned UCD
+inputs and their SHA-256 metadata live in `unicode-18.0.0/`; regenerate the
+table with `node scripts/gen-unicode-tables.mjs`, and `./check.sh` checks it
+with `--check`. Implementations may compile the data into another
+representation, but classification and folding must be identical.

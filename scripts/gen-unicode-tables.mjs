@@ -1,11 +1,27 @@
+// Generates data/unicode-18.0.0-tables.json, the character data CommonMark needs (spec §2.4), from the pinned
+// Unicode 18.0.0 files in data/unicode-18.0.0/:
+//
+//   whitespace    CommonMark §2.1 Unicode whitespace: general category Zs, and tab, line feed, form feed, carriage
+//                 return
+//   punctuation   CommonMark §2.1 Unicode punctuation: general category P or S
+//   cmarkGfmPunctuation
+//                 the punctuation that cmark-gfm's extensions test (`cmark_utf8proc_is_punctuation`, the definition of
+//                 CommonMark 0.29): ASCII punctuation, and general category P
+//   caseFolding   full case folding (CaseFolding.txt statuses C and F) for link labels, CommonMark §4.7
+//
+// Ranges are inclusive [first, last] code points, sorted and merged. Case folding maps a character to its folding.
+//
+//   node scripts/gen-unicode-tables.mjs           write the table
+//   node scripts/gen-unicode-tables.mjs --check   exit 1 if the committed table differs from the generated one
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
-const sourceRoot = new URL('data/unicode-15.1.0/', root);
+const sourceRoot = new URL('data/unicode-18.0.0/', root);
+const output = new URL('data/unicode-18.0.0-tables.json', root);
 const metadata = JSON.parse(await readFile(new URL('.meta.json', sourceRoot), 'utf8'));
-assert.equal(metadata.unicodeVersion, '15.1.0');
+assert.equal(metadata.unicodeVersion, '18.0.0');
 
 const sources = new Map();
 for (const source of metadata.sources) {
@@ -15,7 +31,10 @@ for (const source of metadata.sources) {
   sources.set(source.file, text);
 }
 
-const word = [];
+const whitespace = [[0x09, 0x0a], [0x0c, 0x0d]];
+const punctuation = [];
+// CommonMark §2.1 ASCII punctuation: ! to /, : to @, [ to `, { to ~.
+const cmarkGfmPunctuation = [[0x21, 0x2f], [0x3a, 0x40], [0x5b, 0x60], [0x7b, 0x7e]];
 let pendingFirst;
 for (const line of sources.get('UnicodeData.txt').split('\n')) {
   if (line.length === 0) continue;
@@ -27,37 +46,56 @@ for (const line of sources.get('UnicodeData.txt').split('\n')) {
     pendingFirst = { code, category };
     continue;
   }
-  let start = code;
+  let first = code;
   if (name.endsWith(', Last>')) {
     assert.ok(pendingFirst !== undefined, `${name}: Last without First`);
     assert.equal(category, pendingFirst.category, `${name}: category mismatch`);
-    start = pendingFirst.code;
+    first = pendingFirst.code;
     pendingFirst = undefined;
   }
-  if (category.startsWith('L') || category === 'Nd') word.push([start, code]);
+  if (category === 'Zs') whitespace.push([first, code]);
+  if (category.startsWith('P') || category.startsWith('S')) punctuation.push([first, code]);
+  if (category.startsWith('P')) cmarkGfmPunctuation.push([first, code]);
 }
 assert.equal(pendingFirst, undefined, 'unterminated UnicodeData range');
-word.push([0x5f, 0x5f]);
 
-const whitespace = [];
-for (const line of sources.get('PropList.txt').split('\n')) {
-  const match = /^([0-9A-F]+)(?:\.\.([0-9A-F]+))?\s+;\s+White_Space\b/u.exec(line);
-  if (match === null) continue;
-  whitespace.push([Number.parseInt(match[1], 16), Number.parseInt(match[2] ?? match[1], 16)]);
+const caseFolding = {};
+for (const line of sources.get('CaseFolding.txt').split('\n')) {
+  if (line.length === 0 || line.startsWith('#')) continue;
+  const [code, status, mapping] = line.split('; ');
+  if (status !== 'C' && status !== 'F') continue;
+  const character = String.fromCodePoint(Number.parseInt(code, 16));
+  assert.equal(caseFolding[character], undefined, `${code}: folded twice`);
+  caseFolding[character] = String.fromCodePoint(...mapping.split(' ').map((unit) => Number.parseInt(unit, 16)));
 }
 
 function merge(ranges) {
   ranges.sort((left, right) => left[0] - right[0] || left[1] - right[1]);
   const merged = [];
-  for (const [start, end] of ranges) {
-    assert.ok(Number.isInteger(start) && start >= 0 && end >= start && end <= 0x10ffff);
+  for (const [first, last] of ranges) {
+    assert.ok(Number.isInteger(first) && first >= 0 && last >= first && last <= 0x10ffff);
     const previous = merged.at(-1);
-    if (previous !== undefined && start <= previous[1] + 1) previous[1] = Math.max(previous[1], end);
-    else merged.push([start, end]);
+    if (previous !== undefined && first <= previous[1] + 1) previous[1] = Math.max(previous[1], last);
+    else merged.push([first, last]);
   }
   return merged;
 }
 
-const table = { word: merge(word), whitespace: merge(whitespace) };
-await writeFile(new URL('data/unicode-classes-v0.1.0.json', root), `${JSON.stringify(table)}\n`);
-console.log(`Unicode ${metadata.unicodeVersion} classes: ${table.word.length} word ranges, ${table.whitespace.length} whitespace ranges.`);
+const table = {
+  whitespace: merge(whitespace),
+  punctuation: merge(punctuation),
+  cmarkGfmPunctuation: merge(cmarkGfmPunctuation),
+  caseFolding,
+};
+const generated = `${JSON.stringify(table)}\n`;
+if (process.argv.includes('--check')) {
+  const committed = await readFile(output, 'utf8').catch(() => undefined);
+  if (committed !== generated) {
+    console.error('data/unicode-18.0.0-tables.json differs from what the generator gives: run node scripts/gen-unicode-tables.mjs');
+    process.exit(1);
+  }
+} else {
+  await writeFile(output, generated);
+  console.log(`Unicode ${metadata.unicodeVersion}: ${table.whitespace.length} whitespace ranges, ` +
+    `${table.punctuation.length} punctuation ranges, ${table.cmarkGfmPunctuation.length} cmark-gfm punctuation ranges, ${Object.keys(caseFolding).length} case foldings.`);
+}
