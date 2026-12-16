@@ -6,7 +6,9 @@
 // (`autolink.c:281`). E-mail links form in postprocessing, on the joined texts outside links (`autolink.c:465`, spec
 // §1.5 step 1). cmark-gfm scans bytes; this port scans UTF-16 code units and decides at a character of more than one
 // byte as cmark-gfm does at its first byte. A host character is neither whitespace nor punctuation as cmark-gfm defines
-// them, with the categories of Unicode 18.0.0 (spec §2.4).
+// them, with the categories of Unicode 18.0.0 (spec §2.4). The source positions of the e-mail links of a text come
+// from one forward walk over the text's segments, as cmark-gfm goes on in the rest of the text after each link it
+// splits off, so that they cost work linear in the text.
 
 import type { Document, Inline, Link, Text } from '../../ast.ts';
 import type { InlineSpecialCharacter, Postprocess } from '../extensions.ts';
@@ -290,36 +292,63 @@ function findEmailLinks(data: string): EmailLink[] {
   return links;
 }
 
-/** Where position `at` of a text value stands in the source, as a start or as an end of a range. */
-function sourceOffset(segments: readonly TextSegment[], at: number, asEnd: boolean): number {
-  let base = 0;
-  for (const segment of segments) {
-    if (asEnd ? at <= base + segment.length : at < base + segment.length) {
-      if (segment.verbatim) return segment.start + at - base;
-      return asEnd && at > base ? segment.end : segment.start;
-    }
-    base += segment.length;
-  }
-  return segments[segments.length - 1]!.end;
+/** A stretch of a text value: where it stands in the source, and its segments. */
+interface Stretch {
+  readonly start: number;
+  readonly end: number;
+  readonly segments: TextSegment[];
 }
 
-/** The segments of a text value's stretch [from, to). */
-function segmentsBetween(segments: readonly TextSegment[], from: number, to: number): TextSegment[] {
-  const result: TextSegment[] = [];
-  let base = 0;
-  for (const segment of segments) {
-    const first = Math.max(from, base);
-    const last = Math.min(to, base + segment.length);
-    if (first < last) {
-      result.push(
-        segment.verbatim
-          ? { length: last - first, start: segment.start + first - base, end: segment.start + last - base, verbatim: true }
-          : segment,
-      );
+/**
+ * The stretches of a text value, asked for in order of position, from one forward walk over its segments: cmark-gfm
+ * goes on in the rest of the text after each link it splits off, and the links of a text cost work linear in it.
+ */
+function stretchWalk(segments: readonly TextSegment[], span: { readonly start: number; readonly end: number },
+  length: number): (from: number, to: number) => Stretch {
+  let index = 0; // the first segment that ends at or after the last position sought
+  let base = 0; // the position in the value where segments[index] starts
+  const seek = (at: number): void => {
+    while (index < segments.length && base + segments[index]!.length < at) {
+      base += segments[index]!.length;
+      index += 1;
     }
-    base += segment.length;
-  }
-  return result;
+  };
+  // Where position `at` stands in the source, as a start or as an end of a range.
+  const sourceOffset = (at: number, asEnd: boolean): number => {
+    seek(at);
+    let i = index;
+    let segmentBase = base;
+    // A start stands in the segment that holds the character at `at`.
+    while (!asEnd && i < segments.length && segmentBase + segments[i]!.length <= at) {
+      segmentBase += segments[i]!.length;
+      i += 1;
+    }
+    const segment = segments[i];
+    // No segment holds the end of the value.
+    if (segment === undefined) return segments[segments.length - 1]!.end;
+    if (segment.verbatim) return segment.start + at - segmentBase;
+    return asEnd && at > segmentBase ? segment.end : segment.start;
+  };
+  return (from, to) => {
+    const start = from === 0 ? span.start : sourceOffset(from, false);
+    seek(from);
+    const between: TextSegment[] = [];
+    for (let i = index, segmentBase = base; i < segments.length && segmentBase < to; i += 1) {
+      const segment = segments[i]!;
+      const first = Math.max(from, segmentBase);
+      const last = Math.min(to, segmentBase + segment.length);
+      if (first < last) {
+        between.push(
+          segment.verbatim
+            ? { length: last - first, start: segment.start + first - segmentBase, end: segment.start + last - segmentBase, verbatim: true }
+            : segment,
+        );
+      }
+      segmentBase += segment.length;
+    }
+    const end = to === length ? span.end : sourceOffset(to, true);
+    return { start, end: Math.max(start, end), segments: between };
+  };
 }
 
 /** Split the e-mail links out of the text at `index` of `nodes`; returns the number of nodes added. */
@@ -328,15 +357,13 @@ function linkEmails(nodes: Inline[], index: number, reading: Reading): number {
   if (!node.value.includes('@')) return 0;
   const links = findEmailLinks(node.value);
   if (links.length === 0) return 0;
-  const segments = reading.textSegments.get(node)!;
-  const span = reading.spans.get(node)!;
   const value = node.value;
+  const stretch = stretchWalk(reading.textSegments.get(node)!, reading.spans.get(node)!, value.length);
   const textOf = (from: number, to: number, text: Text = { type: 'text', value: '' }): Text => {
     text.value = value.slice(from, to);
-    const start = from === 0 ? span.start : sourceOffset(segments, from, false);
-    const end = to === value.length ? span.end : sourceOffset(segments, to, true);
-    reading.setSpan(text, start, Math.max(start, end));
-    reading.textSegments.set(text, segmentsBetween(segments, from, to));
+    const { start, end, segments } = stretch(from, to);
+    reading.setSpan(text, start, end);
+    reading.textSegments.set(text, segments);
     return text;
   };
   const replacement: Inline[] = [];

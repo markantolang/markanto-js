@@ -229,8 +229,9 @@ bun run bench         # parse throughput vs marked.lexer (Node; bench:bun for Bu
 Bun and Node run the same test files, the TypeScript source as it is: Node
 strips the types, so relative imports name the `.ts` file and the code uses only
 syntax that stripping can remove (`bun run check` rejects the rest); the build
-rewrites the specifiers to `.js`. `bun test` finds the test files by its own
-discovery, and Node runs them by the naming convention's globs,
+rewrites the specifiers to `.js`. `bun test --isolate` finds the test files by
+its own discovery and runs each in a global of its own, and Node runs them by the
+naming convention's globs, each in a process of its own,
 `node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'`. The package smoke test
 (`test/package-smoke.ts`, a plain script with no test to skip) builds `dist/`
 and runs the packed package in a consumer project on the Node on the PATH and

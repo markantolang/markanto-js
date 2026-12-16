@@ -1,8 +1,15 @@
 /**
- * Counted work, never time: while `run` runs, every string, regular expression and array operation that scans counts
- * the characters or elements it visits, so that a test can show that the work of a reading grows linearly with its
- * source.
+ * Counted work, never time, so that a test can show that the work of a reading grows linearly with its source. The
+ * work of a run is the number of times the code blocks of the source files ran, which counts every loop of the reader,
+ * plus the characters and elements that the built-in string, regular expression and array operations visited, which
+ * the block counts do not see.
  *
+ * The block counts are the runtime's precise coverage (the Profiler domain of `node:inspector/promises`, in Node and
+ * in Bun). A runtime counts the blocks of code it compiled after counting started, so a test starts counting before
+ * it loads the code it measures, in a process or global of its own (`node --test`, `bun test --isolate`); a run of
+ * code compiled earlier shows no block counts, and its measurement fails.
+ *
+ * The built-in operations count as follows:
  * - A character access counts 1; a slice, a search or a comparison counts the characters it visits.
  * - A regular expression counts what it covers: a sticky match its length, or 1 when it fails at its position; a
  *   search from `lastIndex` (global) or from the start the distance to the end of its match, or to the end of the
@@ -10,12 +17,61 @@
  *   the reader's regular expressions are RE2-compatible and look ahead a bounded distance (AGENTS.md).
  * - An array operation that visits the elements counts them, and so does iteration.
  *
- * The hooks last for one synchronous run and are restored even if it throws.
+ * The hooks on the built-in operations last for one synchronous run and are restored even if it throws.
  */
+
+import { Session } from 'node:inspector/promises';
+
+export interface WorkCounter {
+  /** The work of `run`, which calls the source files only through code loaded after counting started. */
+  measure<T>(run: () => T): Promise<{ units: number; result: T }>;
+  stop(): Promise<void>;
+}
+
+/** Start counting the blocks of the files below `directory` (a URL ending in `/`) that load from now on. */
+export async function startWorkCounting(directory: URL): Promise<WorkCounter> {
+  const session = new Session();
+  session.connect();
+  await session.post('Profiler.enable');
+  await session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  // Taking the coverage resets its counts.
+  const blockCounts = async (): Promise<{ count: number; blocks: boolean }> => {
+    const { result } = await session.post('Profiler.takePreciseCoverage');
+    let count = 0;
+    let blocks = false;
+    for (const script of result) {
+      if (!script.url.startsWith(directory.href)) continue;
+      for (const { ranges } of script.functions) {
+        // The first range of a function counts its calls, the ranges within it its blocks.
+        if (ranges.length > 1) blocks = true;
+        for (const range of ranges) count += range.count;
+      }
+    }
+    return { count, blocks };
+  };
+  return {
+    async measure(run) {
+      await blockCounts();
+      const { units, result } = countBuiltinWork(run);
+      const { count, blocks } = await blockCounts();
+      if (!blocks) {
+        throw new Error(`no block counts below ${directory.href}: the code that ran was compiled before work counting ` +
+          'started; load it after startWorkCounting, in a process or global of its own (node --test, bun test --isolate)');
+      }
+      return { units: units + count, result };
+    },
+    async stop() {
+      await session.post('Profiler.stopPreciseCoverage');
+      await session.post('Profiler.disable');
+      session.disconnect();
+    },
+  };
+}
 
 type AnyFunction = (this: unknown, ...args: never[]) => unknown;
 
-export function measureWork<T>(run: () => T): { units: number; result: T } {
+/** The work of the built-in string, regular expression and array operations that `run` calls. */
+function countBuiltinWork<T>(run: () => T): { units: number; result: T } {
   let units = 0;
   const restore: (() => void)[] = [];
   // The cost of a call from its receiver, its arguments and its result, each typed as the wrapped method has them.

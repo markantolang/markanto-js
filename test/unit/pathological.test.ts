@@ -1,11 +1,17 @@
-// commonmark.js's pathological cases (test/test.js of commonmark.js 0.31.2, from line 175): each reads as commonmark.js
-// renders it, and a source ten times as long costs at most a bounded multiple of ten times the counted work.
+// commonmark.js's pathological cases (test/test.js of commonmark.js 0.31.2, from line 175), and cases of the GFM
+// extensions and of the limits the reader takes from cmark: each reads as commonmark.js or cmark-gfm renders it, and a
+// source ten times as long costs at most a bounded multiple of ten times the counted work.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 import type { Block, Inline, ListItem } from '../../src/ast.ts';
-import { parse, type ResourceBudget } from '../../src/index.ts';
-import { measureWork } from '../helpers/measure-work.ts';
+import type { ResourceBudget } from '../../src/index.ts';
+import { startWorkCounting } from '../helpers/measure-work.ts';
+
+// The reader loads after work counting starts, so that the blocks of its code are counted.
+const workCounter = await startWorkCounting(new URL('../../src/', import.meta.url));
+after(() => workCounter.stop());
+const { parse } = await import('../../src/index.ts');
 
 const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
@@ -19,7 +25,8 @@ function render(blocks: readonly Block[]): string {
     if (typeof item === 'string') { html += item; continue; }
     const push = (open: string, children: readonly (Block | ListItem | Inline)[], close: string) => {
       // A block starts on a line of its own.
-      if (open !== '<li>' && item.type !== 'emphasis' && item.type !== 'strong' && html !== '' && !html.endsWith('\n')) {
+      const inline = item.type === 'emphasis' || item.type === 'strong' || item.type === 'link';
+      if (open !== '<li>' && !inline && html !== '' && !html.endsWith('\n')) {
         html += '\n';
       }
       html += open;
@@ -37,6 +44,7 @@ function render(blocks: readonly Block[]): string {
       }
       case 'emphasis': push('<em>', item.children, '</em>'); break;
       case 'strong': push('<strong>', item.children, '</strong>'); break;
+      case 'link': push(`<a href="${escapeHtml(item.url)}">`, item.children, '</a>'); break;
       case 'text': html += escapeHtml(item.value); break;
       default: throw new Error(`no rendering for ${item.type}`);
     }
@@ -83,6 +91,13 @@ const cases: readonly Case[] = [
   { name: 'deeply nested lists', input: (x) => repeat('- ', x) + 'a\n', budget: { maxFrames: 30_000 },
     expected: (x) => `${repeat('<ul>\n<li>\n', x - 1)}<ul>\n<li>a</li>\n</ul>\n${repeat('</li>\n</ul>\n', x - 1)}` },
   { name: '[\\\\...', input: (x) => '[' + repeat('\\', x) + '\n', expected: (x) => `<p>[${repeat('\\', x / 2)}</p>\n` },
+  // cmark-gfm's cases: a link makes the link openers before it inactive down to the first that already is; a link
+  // destination nests at most 32 parentheses; the e-mail links of a text walk its segments once.
+  { name: 'link openers before links', input: (x) => repeat('[', x) + repeat('[x](u)', x),
+    expected: (x) => `<p>${repeat('[', x)}${repeat('<a href="u">x</a>', x)}</p>\n` },
+  { name: 'unclosed link destinations', input: (x) => repeat('[x](', x), expected: (x) => `<p>${repeat('[x](', x)}</p>\n` },
+  { name: 'e-mail links after character references', input: (x) => repeat('&#97;@b.cd ', x),
+    expected: (x) => `<p>${repeat('<a href="mailto:a@b.cd">a@b.cd</a> ', x - 1)}<a href="mailto:a@b.cd">a@b.cd</a></p>\n` },
   { name: 'backslashes in unclosed link title', input: (x) => '[test](\\url "' + repeat('\\', x) + '\n',
     expected: (x) => `<p>[test](\\url &quot;${repeat('\\', x / 2)}</p>\n`, sizes: [10, 100, 1000] },
 ];
@@ -102,14 +117,15 @@ test('alternate line endings', () => {
 const LINEAR_SLACK = 1.5;
 
 for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
-  test(`${name}: the expected reading, with linear work`, () => {
-    const work = sizes.map((size) => {
+  test(`${name}: the expected reading, with linear work`, async () => {
+    const work: number[] = [];
+    for (const size of sizes) {
       const source = input(size);
-      const { units, result } = measureWork(() => parse(source, budget));
+      const { units, result } = await workCounter.measure(() => parse(source, budget));
       assert.equal(result.status, 'ok');
       assert.equal(result.status === 'ok' && render(result.document.children), expected(size), `size ${size}`);
-      return units;
-    });
+      work.push(units);
+    }
     for (let index = 1; index < work.length; index += 1) {
       const ratio = work[index]! / work[index - 1]!;
       assert.ok(ratio <= 10 * LINEAR_SLACK, `work grew ${ratio.toFixed(1)} times for a source 10 times as long`);

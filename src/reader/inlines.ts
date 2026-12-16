@@ -28,6 +28,13 @@
 //   time per node; `parse` turns the pieces into arrays at the end, without recursion.
 // - No smart punctuation: `'` and `"` are ordinary characters. A destination is kept as written after decoding,
 //   without `normalizeURI` (§7.1).
+// - Each `]` of a link makes the link openers before it inactive down to the first that already is, not the whole
+//   stack: the link that made that one inactive made the ones below it inactive too, so that each opener goes inactive
+//   once. (cmark-gfm 0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links
+//   `[a [b](u) [c] d](v)` around the inner link, against CommonMark.)
+// - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
+//   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
+//   destination ends.
 // - The regexes match at the cursor with the sticky flag instead of on a slice of the rest of the subject. Link
 //   titles, angle-bracket destinations, the closing heading sequence and the HTML comment, processing instruction,
 //   declaration and CDATA forms are short scanners. The last four remember, as cmark does, that no end marker follows,
@@ -83,6 +90,8 @@ const reInitialSpace = / */y;
 
 const reSpaceAtEndOfLine = / *(?:\n|$)/y;
 
+/** cmark's limit on the parentheses a link destination nests (`manual_scan_link_url_2`). */
+const MAX_DESTINATION_PARENTHESES = 32;
 const reLinkLabel = /\[(?:[^\\[\]]|\\[\s\S]){0,1000}\]/y;
 
 /** CommonMark §2.1, ASCII whitespace as commonmark.js's `reWhitespaceChar` lists it. */
@@ -625,6 +634,7 @@ export class InlineParser {
       } else if (c === C_OPEN_PAREN) {
         this.pos += 1;
         openparens += 1;
+        if (openparens > MAX_DESTINATION_PARENTHESES) return null;
       } else if (c === C_CLOSE_PAREN) {
         if (openparens < 1) break;
         this.pos += 1;
@@ -774,10 +784,13 @@ export class InlineParser {
     unlinkPiece(opener.piece);
 
     // We remove this bracket and processEmphasis will remove later delimiters. Now, for a link, we also deactivate
-    // earlier link openers. (no links in links)
+    // earlier link openers. (no links in links) The walk stops at the first link opener that is already inactive:
+    // the link that made it inactive made every link opener below it inactive too.
     if (!isImage) {
       for (opener = this.brackets; opener !== null; opener = opener.previous) {
-        if (!opener.image) opener.active = false; // deactivate this opener
+        if (opener.image) continue;
+        if (!opener.active) break;
+        opener.active = false; // deactivate this opener
       }
     }
     return true;
