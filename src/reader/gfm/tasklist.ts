@@ -4,9 +4,9 @@
 // Copyright (c) 2014, John MacFarlane. BSD-2-Clause; the full notice stands in THIRD_PARTY_NOTICES.md.
 //
 // When no other block starts in a list item, a line that begins with a list marker, `[ ]`, `[x]` or `[X]`, and a space
-// or a tab makes the item a task item (`tasklist.c:83`). The rule in ext_scanners.re reads `"[x]"`, but the
-// ext_scanners.c that re2c made from it, which cmark-gfm builds, also takes `[X]`. The line is scanned from its first
-// character, as cmark-gfm scans it. Whether the item is checked comes from its own marker: cmark-gfm looks for `[x]` or
+// or a tab makes the item a task item (`tasklist.c:83`). The rule in ext_scanners.re reads `"[x]"`, and takes `[X]` by
+// design: cmark-gfm's Makefile runs re2c with `--case-insensitive`, which makes its quoted strings match either case,
+// as the generated ext_scanners.c does. The line is scanned from its first character, as cmark-gfm scans it. Whether the item is checked comes from its own marker: cmark-gfm looks for `[x]` or
 // `[X]` anywhere in the line (`tasklist.c:92`), which the baseline of spec §1.1 does not follow
 // (`baseline.task-later-x`).
 
