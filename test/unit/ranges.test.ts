@@ -14,7 +14,7 @@ test('the empty document has the position 1:1 (§7.3 rule 1)', () => {
   assertOutline('', 'document 1:1-1:1');
 });
 
-test('an added cell sits at the end of its row, an empty cell after the first `|` (§7.3 rules 2 and 3)', () => {
+test('an added cell sits at the end of its row, an empty cell after the first `|`, a cell of spaces spans them (§7.3 rules 2 and 3)', () => {
   assertOutline('| a | b |\n|:-|-:|\n| | x \\| y |\n| z\n', `
     document 1:1-4:4
       table 1:1-4:4

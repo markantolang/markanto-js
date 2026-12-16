@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { extractExamples } from '../helpers/spec-examples.ts';
+import { extractExamples, readTree } from '../helpers/spec-examples.ts';
 import { runExample } from '../helpers/run-examples.ts';
 import { pendingChecks } from './pending.ts';
 
@@ -24,4 +24,12 @@ test('every pending entry names an example of the specification', () => {
 test('every example reads as it states, or its check is pending', () => {
   const failures = examples.flatMap((example) => runExample(example, pendingChecks[example.id] ?? {}));
   assert.equal(failures.length, 0, failures.join('\n'));
+});
+
+test('a field line alone holds no nodes (§1.4, tree rule 4)', () => {
+  const lines = ['document', '  paragraph', '    image url="u" title=""', '      alt:', '    text "x"'];
+  assert.deepEqual(readTree(lines), {
+    type: 'document',
+    children: [{ type: 'paragraph', children: [{ type: 'image', url: 'u', title: '', alt: [] }, { type: 'text', value: 'x' }] }],
+  });
 });

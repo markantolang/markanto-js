@@ -11,6 +11,7 @@ export const rows = {
   'shared-core': '§1.1 the shared core: CommonMark 0.31.2, then commonmark.js 0.31.2; the reference reader reads ' +
     'CommonMark 0.29',
   'unicode-version': '§1.1 a character whose properties differ between Unicode 18.0.0 and the reader\'s data',
+  'task-later-x': '§1.1 an unchecked task list item whose first line holds `[x]` or `[X]` later on',
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
@@ -39,6 +40,9 @@ export const deviations: readonly Deviation[] = [
   { id: 'writing.info-edge-space', row: 'shared-core', expected: { by: 'commonmark.js' } },
   { id: 'source-text.unicode-version', row: 'unicode-version',
     expected: { by: 'spec-example', example: 'source-text.unicode-version' } },
+  // cmark-gfm finds the `[x]` after the item's text (`tasklist.c:92`).
+  { id: 'baseline.task-later-x', row: 'task-later-x',
+    expected: { by: 'spec-example', example: 'baseline.task-later-x' } },
   { id: 'definitions.footnote-unused', row: 'definitions-kept',
     expected: { by: 'spec-example', example: 'definitions.footnote-unused' } },
   { id: 'definitions.footnote-duplicate', row: 'definitions-kept',
