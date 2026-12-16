@@ -19,7 +19,14 @@ import {
   sourceposPositions,
 } from '../helpers/comparable.ts';
 import { parseOracleXml } from '../helpers/oracle-xml.ts';
-import { bytesOf, type Recording, readRecordings, recordingSets } from '../helpers/recordings.ts';
+import {
+  bytesOf,
+  holdsGfmConstruct,
+  type Recording,
+  readRecordings,
+  recordedInputs,
+  recordingSets,
+} from '../helpers/recordings.ts';
 import { extractExamples, readTree } from '../helpers/spec-examples.ts';
 import { deviations, rows } from './deviations.ts';
 import { type RangeCase, rangeDefects } from './range-defects.ts';
@@ -29,7 +36,6 @@ const examples = new Map(extractExamples(readFileSync(join(import.meta.dirname, 
 const deviationOf = new Map(deviations.map((deviation) => [deviation.id, deviation]));
 const recordedIds = new Set<string>();
 const usedDefects = new Set<string>();
-const gfmElements = /<(?:table|strikethrough|tasklist|<unknown>)[ >]/u;
 
 function asJson(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
@@ -40,7 +46,7 @@ function checkDeviation(id: string, bytes: Uint8Array, recording: Recording, res
   const deviation = deviationOf.get(id)!;
   const { expected } = deviation;
   if (expected.by === 'commonmark.js') {
-    if (gfmElements.test(recording.cmarkGfm)) return 'holds a GFM construct, so commonmark.js cannot check it';
+    if (holdsGfmConstruct(recording)) return 'holds a GFM construct, so commonmark.js cannot check it';
     const mine = readerForm(result.document, result.annotations, { encodeUrls: true }).tree;
     const theirs = oracleForm(parseOracleXml(recording.commonmarkJs)).tree;
     return isDeepStrictEqual(mine, theirs) ? undefined :
@@ -167,4 +173,21 @@ test('every deviation entry names a recorded input and a row in scope', () => {
 
 test('every entry of range-defects.ts explains a difference of the recordings', () => {
   assert.deepEqual(rangeDefects.map((defect) => defect.name).filter((name) => !usedDefects.has(name)), []);
+});
+
+test('each recorded set holds the inputs of the files it comes from, in their order', () => {
+  const asText = (input: { id: string; bytes: Uint8Array }) => `${input.id} ${Buffer.from(input.bytes).toString('base64')}`;
+  for (const set of recordingSets) {
+    const recorded = readRecordings(set).map((recording) => asText({ id: recording.id, bytes: bytesOf(recording) }));
+    assert.deepEqual(recorded, recordedInputs(set).map(asText), `the recordings of ${set}`);
+  }
+});
+
+test('an extended autolink is a GFM construct that commonmark.js cannot check', () => {
+  const paragraph = (inline: string) => `<document><paragraph>${inline}</paragraph></document>`;
+  const link = '<link destination="http://www.x.com" title=""><text>www.x.com</text></link>';
+  const recording = (cmarkGfm: string, commonmarkJs: string) => ({ id: 'case', source: '', cmarkGfm, commonmarkJs });
+  assert.equal(holdsGfmConstruct(recording(paragraph(link), paragraph('<text>www.x.com</text>'))), true);
+  assert.equal(holdsGfmConstruct(recording(paragraph(link), paragraph(link))), false);
+  assert.equal(holdsGfmConstruct(recording('<document><table>', '<document>')), true);
 });

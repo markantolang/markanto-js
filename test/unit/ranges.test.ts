@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { parse } from '../../src/index.ts';
 import { outline } from '../helpers/outline.ts';
 
 function assertOutline(source: string | Uint8Array, expected: string): void {
@@ -308,4 +309,14 @@ test('a paragraph after definitions in a list item starts at its own first line'
           paragraph 2:1-2:2
             text "b" 2:1-2:2
   `);
+});
+
+test('a reading gives no range for a node of another reading', () => {
+  const first = parse('# a\n');
+  const second = parse('# a\n');
+  assert.ok(first.status === 'ok' && second.status === 'ok');
+  assert.ok(first.annotations.forNode(first.document.children[0]!) !== undefined);
+  assert.equal(first.annotations.forNode(second.document), undefined);
+  assert.equal(first.annotations.forNode(second.document.children[0]!), undefined);
+  assert.equal(first.annotations.forNode({ type: 'thematicBreak' }), undefined);
 });

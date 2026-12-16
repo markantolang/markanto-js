@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { extractExamples, readTree } from '../helpers/spec-examples.ts';
+import { extractExamples, readTree, sectionNumbers } from '../helpers/spec-examples.ts';
 import { runExample } from '../helpers/run-examples.ts';
 import { pendingChecks } from './pending.ts';
 
@@ -19,6 +19,14 @@ test('the specification holds examples, each with a unique id', () => {
 test('every pending entry names an example of the specification', () => {
   const ids = new Set(examples.map((example) => example.id));
   assert.deepEqual(Object.keys(pendingChecks).filter((id) => !ids.has(id)), []);
+});
+
+test('every pending check waits for a section of the specification', () => {
+  const sections = sectionNumbers(specification);
+  const unknown = Object.entries(pendingChecks).flatMap(([id, checks]) => Object.values(checks)
+    .filter((pending) => !sections.has(pending.section)).map((pending) => `${id}: ${pending.build} §${pending.section}`));
+  assert.deepEqual(unknown, []);
+  assert.ok(sections.has('3.1') && !sections.has('9.99'));
 });
 
 test('every example reads as it states, or its check is pending', () => {
