@@ -37,8 +37,6 @@ function isSpace(code: number): boolean {
   return code === 32 || code === 9 || code === C_NEWLINE || code === C_CARRIAGE_RETURN;
 }
 
-const ESCAPABLE = '!"#$%&\'()*+,./:;<=>?@[\\]^_`{|}~-';
-
 /** `scan_table_cell`: `(escaped_char | [^|\r\n])+`, matched as long as possible. */
 function scanTableCell(s: string, offset: number): number {
   let i = offset;

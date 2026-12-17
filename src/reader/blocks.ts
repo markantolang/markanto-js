@@ -989,24 +989,30 @@ export class BlockParser {
    */
   finalizeParagraphs(document: BlockNode): void {
     const finalisations = this.syntax.paragraphFinalisations;
-    const stack: BlockNode[] = [document];
+    // Each frame walks the children of a block, which keeps what remains of them once the walk is done.
+    const stack: { children: BlockNode[]; index: number; kept: BlockNode[] }[] = [
+      { children: document.children, index: 0, kept: [] },
+    ];
     while (stack.length > 0) {
-      const children = stack.pop()!.children;
-      const kept: BlockNode[] = [];
-      for (const child of children) {
-        if (child.type === 'paragraph') {
-          for (const finalisation of finalisations) {
-            for (const block of finalisation(this, child)) kept.push(block);
-          }
-          // A paragraph that definitions or a task list item marker were taken from goes when nothing else remains.
-          if (child.contentStart === 0 || !isBlankFrom(child.content, child.contentStart)) kept.push(child);
-        } else {
-          kept.push(child);
-          if (child.children.length > 0) stack.push(child);
-        }
+      const frame = stack[stack.length - 1]!;
+      const child = frame.children[frame.index];
+      if (child === undefined) {
+        frame.children.length = 0;
+        for (const block of frame.kept) frame.children.push(block);
+        stack.pop();
+        continue;
       }
-      children.length = 0;
-      for (const block of kept) children.push(block);
+      frame.index += 1;
+      if (child.type === 'paragraph') {
+        for (const finalisation of finalisations) {
+          for (const block of finalisation(this, child)) frame.kept.push(block);
+        }
+        // A paragraph that definitions or a task list item marker were taken from goes when nothing else remains.
+        if (child.contentStart === 0 || !isBlankFrom(child.content, child.contentStart)) frame.kept.push(child);
+      } else {
+        frame.kept.push(child);
+        if (child.children.length > 0) stack.push({ children: child.children, index: 0, kept: [] });
+      }
     }
   }
 
