@@ -1,6 +1,7 @@
 // Ranges of spec §7.3: a node's range runs from its first character to the position after its last, counted in
-// Unicode scalars (§2.2). Block ranges are also compared with cmark-gfm's recordings (test/oracle); these cases state
-// the inline ranges and the empty ranges of §7.3 that no recording decides.
+// Unicode scalars (§2.2). These cases state ranges that the properties of test/spec/range-properties.test.ts leave
+// open: the ranges of inlines and of blocks, and the empty ranges of §7.3. Beside the ranges, the reader keeps the
+// source of each stretch of a text, for the e-mail links that split it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
