@@ -142,6 +142,36 @@ test('reference links and footnote references cover their brackets', () => {
   `);
 });
 
+test('a cell of whitespace between `|` spans it, and a last one without a closing `|` sits at its row\'s end (§7.3 rules 2 and 3)', () => {
+  // Whitespace here is a space, a tab, U+000B or U+000C.
+  assertOutline('|a|b|\n|-|-|\n|\v|\f |\n|x| \v', `
+    document 1:1-4:6
+      table 1:1-4:6
+        tableRow 1:1-1:6
+          tableCell 1:2-1:3
+            text "a" 1:2-1:3
+          tableCell 1:4-1:5
+            text "b" 1:4-1:5
+        tableRow 3:1-3:7
+          tableCell 3:2-3:3
+          tableCell 3:4-3:6
+        tableRow 4:1-4:6
+          tableCell 4:2-4:3
+            text "x" 4:2-4:3
+          tableCell 4:6-4:6
+  `);
+});
+
+test('a block starts after its container prefixes and indentation, an HTML block too; indented code after four columns', () => {
+  assertOutline('  <div>\n\n> \t<p>\n\n \t  code', `
+    document 1:1-5:9
+      htmlBlock "  <div>\\n" 1:3-1:8
+      blockQuote 3:1-3:7
+        htmlBlock "\\t<p>\\n" 3:4-3:7
+      codeBlock "  code\\n" 5:3-5:9
+  `);
+});
+
 test('the text of a footnote reference without a definition, and each node made of it, spans the whole reference', () => {
   assertOutline('[^a@b.co]\n', `
     document 1:1-1:10
