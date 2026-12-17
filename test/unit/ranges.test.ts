@@ -5,7 +5,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { parse } from '../../src/index.ts';
+import { BlockParser } from '../../src/reader/blocks.ts';
+import { syntax } from '../../src/reader/extensions.ts';
+import { Reading } from '../../src/reader/reading.ts';
+import { limitsOf } from '../../src/shared/resource.ts';
+import { decodeSource } from '../../src/source/decode.ts';
 import { outline } from '../helpers/outline.ts';
+import { recordedInputs, recordingSets } from '../helpers/recordings.ts';
 
 function assertOutline(source: string | Uint8Array, expected: string): void {
   assert.deepEqual(outline(source), expected.trim().split('\n').map((line) => line.replace(/^ {4}/, '')));
@@ -152,6 +158,23 @@ test('the text of a footnote reference without a definition, and each node made 
           text "x" 1:2-1:3
         text "[^a]" 1:4-1:10
   `);
+});
+
+/** Each text that a reading of `source` keeps the stretches of, with the lengths of its stretches. */
+function stretchLengths(source: string | Uint8Array): [string, number[]][] {
+  const reading = new Reading(decodeSource(source).text, limitsOf());
+  const document = new BlockParser(syntax, reading).parse();
+  for (const step of syntax.postprocessing) step(document, reading);
+  return [...reading.textSegments].map(([text, segments]) => [text.value, segments.map((segment) => segment.length)]);
+}
+
+test('each part that an e-mail link splits from a text has stretches of its own length', () => {
+  // The text of the footnote reference is one stretch of the whole reference; each part stands for all of it.
+  assert.deepEqual(stretchLengths('[^a@b.co]\n'), [['[^', [2]], ['a@b.co', [6]], [']', [1]]]);
+  const mismatched = recordingSets.flatMap((set) => recordedInputs(set)).flatMap(({ id, bytes }) => stretchLengths(bytes)
+    .filter(([value, lengths]) => lengths.reduce((sum, length) => sum + length, 0) !== value.length)
+    .map(([value, lengths]) => `${id}: ${JSON.stringify(value)} ${lengths.join(' ')}`));
+  assert.deepEqual(mismatched, []);
 });
 
 test('the `|` of an escaped pipe in a table cell covers its backslash', () => {

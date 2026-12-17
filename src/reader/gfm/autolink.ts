@@ -341,10 +341,11 @@ function stretchWalk(segments: readonly TextSegment[], span: { readonly start: n
       const first = Math.max(from, segmentBase);
       const last = Math.min(to, segmentBase + segment.length);
       if (first < last) {
+        // A part of a stretch that is not verbatim stands for the stretch's whole source, with its own length.
         between.push(
           segment.verbatim
             ? { length: last - first, start: segment.start + first - segmentBase, end: segment.start + last - segmentBase, verbatim: true }
-            : segment,
+            : { length: last - first, start: segment.start, end: segment.end, verbatim: false },
         );
       }
       segmentBase += segment.length;
