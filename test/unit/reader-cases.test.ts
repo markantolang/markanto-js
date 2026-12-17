@@ -149,6 +149,11 @@ test('a vertical tab or a form feed is no blank: a line that holds one is text (
   assert.deepEqual(blocksOf('[a]: /u\n\v\n'), [definition, paragraph(text('\v'))]);
 });
 
+test('a blank line after a footnote definition in a list item makes the list loose, as in cmark-gfm', () => {
+  // The definition ends with the last line it holds (spec §7.3), so a blank line stands between it and `b`.
+  assert.equal((blocksOf('- [^1]: a\n\n  b\n- c\n')[0] as { tight: boolean }).tight, false);
+});
+
 test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {
   const tightness = (source: string) => (blocksOf(source)[0] as { tight: boolean }).tight;
   assert.equal(tightness('- x\n  a|b\n  -|-'), true);

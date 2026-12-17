@@ -307,13 +307,91 @@ test('task items, quotes and headings', () => {
   assertOutline('> # t #\n> ---\n', `
     document 1:1-2:6
       blockQuote 1:1-2:6
-        heading 1:3-1:6
+        heading 1:3-1:8
           text "t" 1:5-1:6
         thematicBreak 2:3-2:6
   `);
   assertOutline('```\ncode\n', `
     document 1:1-2:5
       codeBlock "code\\n" 1:1-2:5
+  `);
+});
+
+test('a block ends at the end of the last line it holds, and the document where its last block ends (§7.3)', () => {
+  // cmark-gfm ends a list, a list item, an indented code block and a footnote definition on the blank line after them,
+  // and the document on its last line.
+  assertOutline('- a\n\nb\n', `
+    document 1:1-3:2
+      list 1:1-1:4
+        listItem 1:1-1:4
+          paragraph 1:3-1:4
+            text "a" 1:3-1:4
+      paragraph 3:1-3:2
+        text "b" 3:1-3:2
+  `);
+  assertOutline('    code\n    \nnext\n', `
+    document 1:1-3:5
+      codeBlock "code\\n" 1:5-1:9
+      paragraph 3:1-3:5
+        text "next" 3:1-3:5
+  `);
+  assertOutline('[^1]: a\n\nb\n', `
+    document 1:1-3:2
+      footnoteDefinition 1:1-1:8
+        paragraph 1:7-1:8
+          text "a" 1:7-1:8
+      paragraph 3:1-3:2
+        text "b" 3:1-3:2
+  `);
+  assertOutline('# a\n\n', `
+    document 1:1-1:4
+      heading 1:1-1:4
+        text "a" 1:3-1:4
+  `);
+  // The `>` holds its line, and a setext heading its underline with the spaces and tabs after it.
+  assertOutline('> a\n>\n', `
+    document 1:1-2:2
+      blockQuote 1:1-2:2
+        paragraph 1:3-1:4
+          text "a" 1:3-1:4
+  `);
+  assertOutline('a\n=== \t\n\n', `
+    document 1:1-2:6
+      heading 1:1-2:6
+        text "a" 1:1-1:2
+  `);
+});
+
+test('an ATX heading ends at the end of its line, after its closing sequence and the spaces and tabs (§7.3)', () => {
+  // cmark-gfm ends it before them (`chop_trailing_hashtags`).
+  assertOutline('# t #\n', `
+    document 1:1-1:6
+      heading 1:1-1:6
+        text "t" 1:3-1:4
+  `);
+  assertOutline('# ###\n', `
+    document 1:1-1:6
+      heading 1:1-1:6
+  `);
+  assertOutline('#   \n', `
+    document 1:1-1:5
+      heading 1:1-1:5
+  `);
+  // U+000B and U+000C are no spaces or tabs (CommonMark §2.1), so they stay in the heading's text.
+  assertOutline('# a \v\n', `
+    document 1:1-1:6
+      heading 1:1-1:6
+        text "a \\u000b" 1:3-1:6
+  `);
+  assertOutline('# \v\n', `
+    document 1:1-1:4
+      heading 1:1-1:4
+        text "\\u000b" 1:3-1:4
+  `);
+  assertOutline('# a \f #\n', `
+    document 1:1-1:8
+      heading 1:1-1:8
+        text "a \\f" 1:3-1:6
   `);
 });
 
@@ -337,22 +415,31 @@ test('a table row indented unlike the table\'s first line starts at its own firs
 });
 
 test('an empty list item ends on its own line', () => {
-  // CommonMark §5.2: a list item can begin with at most one blank line, so `a` is no part of the item. cmark-gfm lets
-  // the indented line of spaces continue the item, and then `a` (`blocks.c:945`).
+  // CommonMark §5.2: a list item can begin with at most one blank line, so `a` is no part of the item, and the list
+  // ends with the item: the line of spaces holds nothing. cmark-gfm lets the indented line of spaces continue the
+  // item, and then `a` (`blocks.c:945`).
   assertOutline('*\n  \n  a\n', `
     document 1:1-3:4
-      list 1:1-2:3
+      list 1:1-1:2
         listItem 1:1-1:2
       paragraph 3:3-3:4
         text "a" 3:3-3:4
   `);
 });
 
-test('a line of only spaces continues a footnote definition, and its range', () => {
+test('a line of only spaces continues a footnote definition, which ends before it unless a later line follows', () => {
   // Spec §3.4 rule 1; cmark-gfm ends the definition before such a line (`blocks.c:929`).
+  assertOutline('[^1]: a\n \n    b\n', `
+    document 1:1-3:6
+      footnoteDefinition 1:1-3:6
+        paragraph 1:7-1:8
+          text "a" 1:7-1:8
+        paragraph 3:5-3:6
+          text "b" 3:5-3:6
+  `);
   assertOutline('[^1]: a\n \nb [^1]\n', `
     document 1:1-3:7
-      footnoteDefinition 1:1-2:2
+      footnoteDefinition 1:1-1:8
         paragraph 1:7-1:8
           text "a" 1:7-1:8
       paragraph 3:1-3:7

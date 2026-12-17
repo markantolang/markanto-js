@@ -1,6 +1,7 @@
 // What spec §7.3 makes checkable about ranges without a second reader, for every node of every recorded input and
-// spec example. The test shares no code with the reader: it decodes the source (§2.1) with the WHATWG decoder, counts
-// lines and columns (§2.2) on its own, and reads the tree and the ranges through `parse`.
+// spec example, and of sources made of pieces of syntax. The test shares no code with the reader: it decodes the
+// source (§2.1) with the WHATWG decoder, counts lines and columns (§2.2) on its own, and reads the tree and the ranges
+// through `parse`.
 //
 // It checks:
 // 1. Every node has a range, its start is not after its end, and both are positions of the text, in whole numbers.
@@ -25,6 +26,10 @@
 //    document has an empty range; an empty table cell stands either directly after a `|` that another `|` follows,
 //    or at the end of its row's line; no other node has an empty range. A table cell with no children and a
 //    non-empty range holds only whitespace: spaces, tabs, U+000B and U+000C.
+// 7. A block other than a table cell ends at the end of a line, before its line ending, and that line is one the
+//    block holds: a line of only spaces and tabs is not, unless it is a line of the value of a code block or an
+//    `htmlBlock` that ends there, the block itself or the last of the blocks it ends with. The document ends where its
+//    last block ends.
 //
 // It cannot check:
 // - That a range starts at the node's first character and ends after its last: which characters are a node's needs
@@ -37,6 +42,7 @@
 //   merged texts spans all of them, and that a footnote reference's text spans the whole reference.
 // - That an empty table cell is one the reader added, or one with no character between its `|`, or a last cell of
 //   whitespace without a closing `|`: only that it stands where one of them may.
+// - That a block ends at the last line it holds, not at an earlier one: a list that ends with its first item passes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -81,6 +87,10 @@ const footnoteReference = /^!?\[(?:\^|\\\^|&Hat;|&#0*94;|&#[xX]0*5[eE];)[\s\S]*\
 /** Whitespace in a table cell (§7.3). */
 const cellWhitespace = /^[ \t\v\f]+$/u;
 
+/** The blocks of §7.1 but the document and the table cell. */
+const lineBlocks = new Set(['blockQuote', 'codeBlock', 'definition', 'footnoteDefinition', 'heading', 'htmlBlock', 'list',
+  'listItem', 'paragraph', 'table', 'tableRow', 'thematicBreak']);
+
 /**
  * Whether a block may start at `first`, the character at its start (§7.3 and the block's section), given the start of
  * its first child and the list it belongs to; undefined for a type that the rule leaves out.
@@ -104,6 +114,18 @@ function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: N
     case 'tableRow': return first === '|' || atFirstChild;
     default: return undefined;
   }
+}
+
+/** Whether a code block or an `htmlBlock` ends at the end of `node`'s `range`: the node or the last of its blocks. */
+function endsWithValue(result: ParseOk, node: Node, range: Range): boolean {
+  for (let block: Node | undefined = node; block !== undefined;) {
+    if (block.type === 'codeBlock' || block.type === 'htmlBlock') return true;
+    const children = childrenOf(block);
+    block = children[children.length - 1];
+    const last = block === undefined ? undefined : result.annotations.forNode(block);
+    if (last === undefined || !same(last.end, range.end)) return false;
+  }
+  return false;
 }
 
 /** The properties that `result`, a reading of `bytes`, breaks, each as a line naming the node. */
@@ -169,6 +191,19 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
       fault(`an empty range ${show(range)}`);
     }
 
+    // 7. A block ends at the end of a line it holds; the document where its last block ends.
+    if (lineBlocks.has(node.type)) {
+      const line = lines[range.end.line - 1]!;
+      if (range.end.column !== line.length + 1) {
+        fault(`${show(range)} ends before the end of its line`);
+      } else if (/^[ \t]*$/u.test(line.join('')) && !endsWithValue(result, node, range)) {
+        fault(`${show(range)} ends on a line of only spaces and tabs that no value holds`);
+      }
+    } else if (node.type === 'document' && children.length > 0) {
+      const last = result.annotations.forNode(children[children.length - 1]!);
+      if (last !== undefined && !same(range.end, last.end)) fault(`${show(range)} ends where its last block does not`);
+    }
+
     // 3. Siblings in order, without overlap but for a footnote reference they share.
     let previous: { range: Range; index: number } | undefined;
     for (const [index, child] of children.entries()) {
@@ -203,6 +238,32 @@ for (const set of recordingSets) {
   });
 }
 
+/** A small deterministic generator, so that a failure repeats. */
+function generator(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state >>> 16;
+  };
+}
+
+// Pieces of syntax, with the spaces, tabs, U+000B, U+000C and line endings that decide where lines and blocks end.
+const pieces = ['- ', '* ', '1. ', '> ', '#', '# ', ' #', '    ', '  ', ' ', '\t', '\v', '\f', '\n', '\n', '\r\n', '\r', 'a',
+  'b ', '*', '_', '`', '```', '~~~', '|', '|-|', '-|-', '---', '===', '[a]: /u', '[a]', '[^1]: ', '[^1]', '<div>',
+  '<!--', '-->', '\\', '&amp;', '[ ] ', '[x] ', 'www.a.bc', 'a@b.co'];
+
+test('sources made of pieces of syntax read with the properties of spec §7.3', () => {
+  const next = generator(11);
+  const failures: string[] = [];
+  for (let round = 0; round < 3000; round += 1) {
+    let source = '';
+    for (let count = 3 + (next() % 20); count > 0; count -= 1) source += pieces[next() % pieces.length];
+    const bytes = new TextEncoder().encode(source);
+    failures.push(...rangeFaults(bytes, read(bytes)).map((fault) => `${JSON.stringify(source)}: ${fault}`));
+  }
+  assert.deepEqual(failures, []);
+});
+
 /** The faults of a reading of `source` whose ranges `change` alters. */
 function faultsWithRanges(source: string | Uint8Array, change: (node: Node, range: Range) => Range): string[] {
   const bytes = typeof source === 'string' ? new TextEncoder().encode(source) : source;
@@ -236,9 +297,10 @@ function faultsWith(source: string, path: number[], range: string): string[] {
 
 test('the properties hold where §7.3 says so', () => {
   // Documents that hold no block, cells of whitespace between `|` and a last one without a closing `|`, an HTML block
-  // and indented code after their indentation, and a footnote reference whose `^` is escaped.
+  // and indented code after their indentation, a footnote reference whose `^` is escaped, and blocks that end on a
+  // line of spaces that the value of a code block or an HTML block holds.
   for (const source of ['', '\n', '\r\n', '\n\n', ' \t\n', '|a|b|c|\n|-|-|-|\n|\v|\f| \t\v\f |\n|x|\v\f', '  <div>\n> \t<p>',
-    '      code\n- a\n\n  \t  code', '[\\^a@b.co] ![&#94;c@d.ef]']) {
+    '      code\n- a\n\n  \t  code', '[\\^a@b.co] ![&#94;c@d.ef]', '- ~~~\n  a\n  \n- b', '- <!--\n\n- b']) {
     assert.deepEqual(faultsOf(source), [], JSON.stringify(source));
   }
 });
@@ -253,7 +315,8 @@ test('each property finds a range that breaks it', () => {
   assert.deepEqual(faultsWith(source, [0], '1:1-1:7.5'), ['document 0:paragraph: 1:1-1:7.5 is no range of the text']);
   assert.deepEqual(faultsWith(source, [0, 2], '1:8-1:6'), ['document 0:paragraph 2:text: 1:8-1:6 ends before it starts']);
   // 2
-  assert.deepEqual(faultsWith(source, [], '1:1-1:8'), ['document 1:table: 3:1-5:6 lies outside its parent\'s 1:1-1:8']);
+  assert.deepEqual(faultsWith('> a\n\nc', [0, 0], '1:3-3:2'),
+    ['document 0:blockQuote 0:paragraph: 1:3-3:2 lies outside its parent\'s 1:1-1:4']);
   // 3 and 5
   assert.deepEqual(faultsWith(source, [0, 2], '1:5-1:8'), [
     'document 0:paragraph: children 1 1:3-1:6 and 2 1:5-1:8 overlap',
@@ -295,4 +358,9 @@ test('each property finds a range that breaks it', () => {
     ['document: 1:1-1:1: a document has an empty range when it holds no block']);
   assert.deepEqual(faultsWith('\n\n', [], '1:1-2:1'), ['document: 1:1-2:1: a document has an empty range when it holds no block']);
   assert.deepEqual(faultsWith('', [], '1:1-1:2'), ['document: 1:1-1:2 is no range of the text']);
+  // 7: the ends of cmark-gfm's `sourcepos`, before an ATX heading's closing sequence and on a blank line after a list.
+  assert.deepEqual(faultsWith('# t #\nb\n', [0], '1:1-1:4'), ['document 0:heading: 1:1-1:4 ends before the end of its line']);
+  assert.deepEqual(faultsWith('- a\n\nb\n', [0], '1:1-2:1'),
+    ['document 0:list: 1:1-2:1 ends on a line of only spaces and tabs that no value holds']);
+  assert.deepEqual(faultsWith('# a\n\n', [], '1:1-2:1'), ['document: 1:1-2:1 ends where its last block does not']);
 });

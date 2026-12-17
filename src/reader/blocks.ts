@@ -28,13 +28,11 @@
 //   each key to the definition that starts first.
 // - Lines end as cmark splits them: a last line without a line ending counts, an empty one after the last line
 //   ending does not. U+0000 becomes U+FFFD as before.
-// - Each block records its source range as cmark-gfm 0.29.0.gfm.14 gives it (decision 2 of the build): it starts at
-//   its first non-space character, and it ends at the end of the last line it holds, or of the line before the one
-//   that closes it. A line that holds an ATX heading with content ends there before its trailing whitespace and
-//   closing sequence, as in cmark-gfm. Where cmark-gfm's range is not the block's own characters, the block gets
-//   those: an HTML block that its end condition closes ends on that line; a setext heading, and a fenced code block
-//   that a later line closes, end on the line before; a thematic break ends on its own line. The line numbers of
-//   commonmark.js stay beside the ranges, for tight lists.
+// - Each block records its source range (spec §7.3): it starts at its first character other than a space or a tab,
+//   and it ends at the end of the last line it holds, before the line ending. A block holds a line that one of its
+//   characters other than a space or a tab stands on, or that a block in it holds; a code block and an HTML block
+//   also hold each line of their value. Beside the range stand the numbers of the block's first and last line, which
+//   decide whether a list is tight, as commonmark.js's `sourcepos` does.
 // - An HTML block keeps the line ending of its last line, as cmark-gfm's tree and the spec's examples do (§7.1).
 // - The two regexes with lookahead, `reCodeFence` and `reClosingCodeFence`, are scanners, and so are the closing
 //   sequence of an ATX heading and the thematic break, whose scans a line of nested list markers shares. The regexes
@@ -148,9 +146,9 @@ export interface BlockNode {
   open: boolean;
   /** Source offset of the first character. */
   start: number;
-  /** Source offset after the last character, once the block is closed. */
+  /** Source offset of the end of the last line it holds so far, before the line ending. */
   end: number;
-  /** The lines of commonmark.js's `sourcepos`, which decide whether a list is tight. */
+  /** The lines of commonmark.js's `sourcepos`, which decide whether a list is tight: the last is the last line held. */
   startLine: number;
   endLine: number;
   /** The open blocks around it, the document included. */
@@ -347,28 +345,6 @@ function withoutClosingSequence(rest: string): string {
   return before < end ? rest.slice(0, before) : rest;
 }
 
-/** The length of `line` up to `end` without the characters `cmark_isspace` names at its end. */
-function cmarkTrimmedEnd(line: string, end: number): number {
-  let length = end;
-  while (length > 0) {
-    const c = line.charCodeAt(length - 1);
-    if (c !== C_SPACE && (c < C_TAB || c > C_CARRIAGE_RETURN)) break;
-    length -= 1;
-  }
-  return length;
-}
-
-/**
- * cmark-gfm's `chop_trailing_hashtags` on a heading's whole line, as the length that remains: without trailing
- * whitespace, and without a closing sequence that a space or tab precedes.
- */
-function chopTrailingHashtags(line: string): number {
-  const trimmed = cmarkTrimmedEnd(line, line.length);
-  let n = trimmed - 1;
-  while (n >= 0 && line.charCodeAt(n) === C_NUMBER_SIGN) n -= 1;
-  return n !== trimmed - 1 && n >= 0 && isSpaceOrTab(line.charCodeAt(n)) ? cmarkTrimmedEnd(line, n) : trimmed;
-}
-
 /** A leaf block holds no blocks. */
 export const containsNothing = (): boolean => false;
 
@@ -418,15 +394,16 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
           }
         }
       }
-      block.endLine = block.children[block.children.length - 1]!.endLine;
     },
     canContain: (t) => t === 'listItem',
     acceptsLines: false,
   },
   blockQuote: {
-    continue: (parser) => {
+    continue: (parser, container) => {
       const ln = parser.currentLine;
       if (!parser.indented && peek(ln, parser.nextNonspace) === C_GREATERTHAN) {
+        // The `>` holds the line, also when nothing follows it.
+        parser.holdLine(container);
         parser.advanceNextNonspace();
         parser.advanceOffset(1, false);
         if (isSpaceOrTab(peek(ln, parser.offset))) parser.advanceOffset(1, true);
@@ -452,12 +429,7 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
       }
       return 0;
     },
-    finalize: (_parser, block) => {
-      // The definitions that a setext heading takes stand before its paragraph, so the last child is no definition.
-      const last = block.children[block.children.length - 1];
-      // An empty list item ends on its own line.
-      block.endLine = last === undefined ? block.startLine : last.endLine;
-    },
+    finalize: () => {},
     canContain: (t) => t !== 'listItem' && t !== 'tableRow' && t !== 'tableCell',
     acceptsLines: false,
   },
@@ -471,7 +443,8 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
         const closing = indent <= 3 ? closingFenceLength(ln, parser.nextNonspace, container.fenceChar) : 0;
         if (closing >= container.fenceLength) {
           // closing fence - we're at end of line, so we can return
-          parser.finalize(container, parser.lineNumber);
+          parser.holdLine(container);
+          parser.finalize(container);
           return 2;
         }
         // skip optional spaces of fence offset
@@ -501,7 +474,6 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
         const lines = block.content.split('\n');
         while (/^[ \t]*$/.test(lines[lines.length - 1]!)) lines.pop();
         block.literal = lines.join('\n') + '\n';
-        block.endLine = block.startLine + lines.length - 1;
       }
       block.content = '';
     },
@@ -566,11 +538,6 @@ export const atxHeadingStart: BlockStart = (parser) => {
   container.content = withoutClosingSequence(parser.currentLine.slice(parser.offset));
   container.map = parser.newContentMap(container);
   container.map.add(0, parser.lineStart + parser.offset);
-  // The line of an ATX heading with content ends, for the ranges that end on it, where cmark-gfm ends it: before
-  // trailing whitespace and the closing sequence (decision 2).
-  let rest = parser.offset;
-  while (rest < parser.currentLine.length && isSpaceOrTab(parser.currentLine.charCodeAt(rest))) rest += 1;
-  if (rest < parser.currentLine.length) parser.lineContentEnd = parser.lineStart + chopTrailingHashtags(parser.currentLine);
   parser.advanceOffset(parser.currentLine.length - parser.offset, false);
   return 2;
 };
@@ -624,6 +591,8 @@ export const setextHeadingStart: BlockStart = (parser, container) => {
   if (container.contentStart >= container.content.length) return 0;
   container.type = 'heading';
   container.level = match[0].charCodeAt(0) === 61 ? 1 : 2;
+  // The heading holds its underline.
+  parser.holdLine(container);
   parser.advanceOffset(parser.currentLine.length - parser.offset, false);
   return 2;
 };
@@ -708,10 +677,9 @@ export class BlockParser {
   partiallyConsumedTab = false;
   allClosed = true;
   lastMatchedContainer: BlockNode;
-  /** Source offsets: where the current line starts, where its content ends, and where the previous line's ended. */
+  /** Source offsets: where the current line starts, and where its content ends, before its line ending. */
   lineStart = 0;
   lineContentEnd = 0;
-  previousLineContentEnd = 0;
   /** Where the last scan for a thematic break stopped: on which line, for which marker, from where. */
   thematicBreakScan = { line: 0, marker: 0, from: 0, stop: 0 };
   readonly inlineParser: InlineParser;
@@ -750,15 +718,30 @@ export class BlockParser {
     if (tip.type === 'paragraph' && tip.contentStart === tip.content.length) tip.start = this.lineStart + this.offset;
     tip.map?.add(tip.content.length, this.lineStart + this.offset);
     tip.content += this.currentLine.slice(this.offset) + '\n';
+    // An indented code block drops its blank lines at the end (CommonMark §4.4); one before a line of code is held by
+    // the code that follows it.
+    if (!(tip.type === 'codeBlock' && !tip.isFenced && this.blank)) this.holdLine(tip);
+  }
+
+  /**
+   * The current line belongs to `block` (spec §7.3): a character of it other than a space or a tab does, or it is a
+   * line of the block's value. The block ends at the end of the line, so far, and so do the blocks around it once they
+   * are closed.
+   */
+  holdLine(block: BlockNode): void {
+    block.end = this.lineContentEnd;
+    block.endLine = this.lineNumber;
   }
 
   // Add block of type tag as a child of the tip. If the tip can't accept children, close and finalize it and try its
   // parent, and so on til we find a block that can accept children.
   addChild(type: BlockType, offset: number): BlockNode {
-    while (!this.blockTypes[this.tip.type].canContain(type)) this.finalize(this.tip, this.lineNumber - 1);
+    while (!this.blockTypes[this.tip.type].canContain(type)) this.finalize(this.tip);
     const depth = this.tip.depth + 1;
     this.checkDepth(depth);
     const newBlock_ = newBlock(type, this.lineStart + offset, this.lineNumber, depth);
+    // Its first character holds the line.
+    this.holdLine(newBlock_);
     this.appendBlock(this.tip, newBlock_);
     this.tip = newBlock_;
     return newBlock_;
@@ -784,7 +767,7 @@ export class BlockParser {
     // finalize any blocks not matched
     while (this.oldtip !== this.lastMatchedContainer) {
       const parent = this.oldtip.parent!;
-      this.finalize(this.oldtip, this.lineNumber - 1);
+      this.finalize(this.oldtip);
       this.oldtip = parent;
     }
     this.allClosed = true;
@@ -863,7 +846,6 @@ export class BlockParser {
     this.blank = false;
     this.partiallyConsumedTab = false;
     this.lineNumber += 1;
-    this.previousLineContentEnd = this.lineContentEnd;
     this.lineStart = lineStart;
     this.lineContentEnd = lineContentEnd;
 
@@ -929,7 +911,7 @@ export class BlockParser {
         container.htmlBlockType <= 5 &&
         reHtmlBlockClose[container.htmlBlockType]!.test(this.currentLine.slice(this.offset))
       ) {
-        this.finalize(container, this.lineNumber);
+        this.finalize(container);
       }
     } else if (this.offset < ln.length && !this.blank) {
       // create paragraph container for line
@@ -943,12 +925,16 @@ export class BlockParser {
   // Finalize a block. Close it and do any necessary postprocessing, e.g. creating string_content from strings,
   // setting the 'tight' or 'loose' status of a list, and parsing the beginnings of paragraphs for reference
   // definitions. Reset the tip to the parent of the closed block.
-  finalize(block: BlockNode, lineNumber: number): void {
+  finalize(block: BlockNode): void {
     const above = block.parent;
     block.open = false;
-    block.endLine = lineNumber;
-    block.end = lineNumber === this.lineNumber ? this.lineContentEnd : this.previousLineContentEnd;
     this.blockTypes[block.type].finalize(this, block);
+    // The lines its blocks hold are its own; the last of them holds the latest line.
+    const last = block.children[block.children.length - 1];
+    if (last !== undefined && last.end > block.end) {
+      block.end = last.end;
+      block.endLine = last.endLine;
+    }
     this.tip = above!;
   }
 
@@ -1043,7 +1029,7 @@ export class BlockParser {
     }
     for (;;) {
       const block = this.tip;
-      this.finalize(block, this.lineNumber);
+      this.finalize(block);
       if (block === this.doc) break;
     }
     return this.doc;
@@ -1077,8 +1063,9 @@ export class BlockParser {
         stack.push({ blocks: block.children, index: 0, into: node.children as (Block | ListItem)[] });
       }
     }
-    // A document that holds no block has the empty range at line 1, column 1 (spec §7.3).
-    this.reading.setSpan(tree, document.start, tree.children.length === 0 ? document.start : document.end);
+    // The document ends where its last block ends; one that holds no block has the empty range at its start, line 1,
+    // column 1 (spec §7.3).
+    this.reading.setSpan(tree, document.start, document.end);
     return tree;
   }
 

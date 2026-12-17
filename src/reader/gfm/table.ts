@@ -288,6 +288,8 @@ function tryTableHeader(parser: BlockParser, paragraph: BlockNode): 0 | 2 {
   table.align = delimiterRow.cells.map((cell) => alignmentOf(delimiterString, cell));
   table.content = '';
   table.map = null;
+  // The delimiter row holds its line.
+  parser.holdLine(table);
   rowBlock(parser, table, headerRow, content, headerRow.cells.length, table.start, sourceOf(content.length - 1), sourceOf);
   parser.advanceOffset(parser.currentLine.length - parser.offset, false);
   return 2;
