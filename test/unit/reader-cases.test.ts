@@ -97,6 +97,21 @@ test('a link label holds at most 999 characters, counted as code points (CommonM
   assert.deepEqual(blocksOf(`[a]: /u\n\n[${long}] [${long}][]`).slice(1), [paragraph(text(`[${long}] [${long}][]`))]);
 });
 
+test('a link destination nests at most 32 parentheses, in an inline link and in a definition (spec §1.1)', () => {
+  const nested = (count: number, middle: string) => '('.repeat(count) + middle + ')'.repeat(count);
+  const blocks = (count: number) => blocksOf(`[a](b${nested(count, 'c')})\n\n[d]: e${nested(count, 'f')}\n\n[d]`);
+  assert.deepEqual(blocks(32), [
+    paragraph(link(`b${nested(32, 'c')}`, 'a')),
+    { type: 'definition', label: 'd', url: `e${nested(32, 'f')}` },
+    paragraph({ type: 'link', url: `e${nested(32, 'f')}`, reference: { kind: 'shortcut', label: 'd' }, children: [text('d')] }),
+  ]);
+  assert.deepEqual(blocks(33), [
+    paragraph(text(`[a](b${nested(33, 'c')})`)),
+    paragraph(text(`[d]: e${nested(33, 'f')}`)),
+    paragraph(text('[d]')),
+  ]);
+});
+
 test('an ASCII control character, U+007F among them, stands in no link destination or autolink (CommonMark §2.1)', () => {
   assert.deepEqual(blocksOf('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'), [paragraph(text('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'))]);
 });
