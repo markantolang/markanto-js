@@ -89,6 +89,17 @@ test('strikethrough flanking takes cmark-gfm\'s punctuation, which leaves out th
   assert.deepEqual(blocksOf('*a😀**+'), [paragraph(text('*a😀**+'))]);
 });
 
+test('a closer that found no opener bounds later searches by its position, as in cmark-gfm', () => {
+  // The `~` in `bc~de` finds no opener: the rule of 3 keeps it from `~~`. Later `~` closers look no lower than it,
+  // even after the emphasis around it took the `*` before it off the stack, so `f~` leaves `~~` to the last closer.
+  const emphasis = (value: string) => ({ type: 'emphasis', children: [text(value)] });
+  const strikethrough = (...children: object[]) => ({ type: 'strikethrough', children });
+  assert.deepEqual(blocksOf('~~a *bc~de* f~ g~~'),
+    [paragraph(strikethrough(text('a '), emphasis('bc~de'), text(' f~ g')))]);
+  assert.deepEqual(blocksOf('~a *bc~~de* f~~ g~'),
+    [paragraph(strikethrough(text('a '), emphasis('bc~~de'), text(' f~~ g')))]);
+});
+
 test('definitions that a setext heading takes in a list item leave the list tight', () => {
   assert.deepEqual(blocksOf('- [a]: /u\n  b\n  ---\n- c\n'), [{
     type: 'list',

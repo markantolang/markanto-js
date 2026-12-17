@@ -33,6 +33,10 @@
 //   once. Each opener points to the link opener below it, so that the walk skips image openers. (cmark-gfm
 //   0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links `[a [b](u) [c] d](v)` around
 //   the inner link, against CommonMark; it reads `[^a[b](u)[c]]` as a footnote reference, against spec §1.1.)
+// - The lower bound of the search for an opener is the position of the closer that found none, as cmark keeps it
+//   (`inlines.c:752`), not the delimiter before that closer: emphasis that forms later can remove that delimiter from
+//   the stack, and a search that passes it costs quadratic work and lets a `~` closer reach a `~~` opener below the
+//   bound, which drops the opener.
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
 //   destination ends.
@@ -152,6 +156,8 @@ export interface Delimiter {
   next: Delimiter | null;
   readonly canOpen: boolean;
   readonly canClose: boolean;
+  /** The subject offset where the run starts. */
+  readonly position: number;
 }
 
 /** An entry of the bracket stack: a `[` or `![` that may open a link or an image. */
@@ -503,6 +509,7 @@ export class InlineParser {
       next: null,
       canOpen,
       canClose,
+      position: piece.start,
     };
     if (delimiter.previous !== null) delimiter.previous.next = delimiter;
     this.delimiters = delimiter;
@@ -519,9 +526,9 @@ export class InlineParser {
   }
 
   processEmphasis(stackBottom: Delimiter | null): void {
-    // The lowest opener worth a look, per kind of closer: cc, whether it can open, and its length modulo 3 for `*`
-    // and `_`; cc and length modulo 3 for an extension's delimiter, as cmark keys it.
-    const openersBottom = new Map<number, Delimiter | null>();
+    // The lowest position of an opener worth a look, per kind of closer: cc, whether it can open, and its length
+    // modulo 3 for `*` and `_`; cc and length modulo 3 for an extension's delimiter, as cmark keys it.
+    const openersBottom = new Map<number, number>();
     // find first closer above stack_bottom:
     let closer = this.delimiters;
     while (closer !== null && closer.previous !== stackBottom) closer = closer.previous;
@@ -534,11 +541,11 @@ export class InlineParser {
       const closercc = closer.cc;
       const emphasis = closercc === C_ASTERISK || closercc === C_UNDERSCORE;
       const bottomKey = closercc * 8 + (emphasis && closer.canOpen ? 3 : 0) + (closer.origdelims % 3);
-      const bottom = openersBottom.has(bottomKey) ? openersBottom.get(bottomKey) ?? null : stackBottom;
+      const bottom = openersBottom.get(bottomKey) ?? 0;
       // found emphasis closer. now look back for first matching opener:
       let opener = closer.previous;
       let openerFound = false;
-      while (opener !== null && opener !== stackBottom && opener !== bottom) {
+      while (opener !== null && opener !== stackBottom && opener.position >= bottom) {
         const oddMatch = (closer.canOpen || opener.canClose) && closer.origdelims % 3 !== 0 &&
           (opener.origdelims + closer.origdelims) % 3 === 0;
         if (opener.cc === closer.cc && opener.canOpen && !oddMatch) {
@@ -559,7 +566,7 @@ export class InlineParser {
       }
       if (!openerFound) {
         // Set lower bound for future searches for openers:
-        openersBottom.set(bottomKey, oldCloser.previous);
+        openersBottom.set(bottomKey, oldCloser.position);
         // We can remove a closer that can't be an opener, once we've seen there's no matching opener:
         if (!oldCloser.canOpen) this.removeDelimiter(oldCloser);
       }

@@ -150,6 +150,10 @@ const cases: readonly Case[] = [
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.cd">a@b.cd</a> ', x - 1)}<a href="mailto:a@b.cd">a@b.cd</a></p>\n` },
   { name: 'e-mail links between emphasis', input: (x) => repeat('a@b.co *x* ', x),
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.co">a@b.co</a> <em>x</em> ', x - 1)}<a href="mailto:a@b.co">a@b.co</a> <em>x</em></p>\n` },
+  // Each `*` inside a word finds no opener, since the rule of 3 keeps it from every `**`, and the emphasis of `_`
+  // around it then takes the delimiter before it off the stack.
+  { name: 'emphasis around closers that found no opener', input: (x) => repeat('**a ', x) + repeat('_b c*d_ ', x),
+    expected: (x) => `<p>${repeat('**a ', x)}${repeat('<em>b c*d</em> ', x - 1)}<em>b c*d</em></p>\n` },
   { name: 'backslashes in unclosed link title', input: (x) => '[test](\\url "' + repeat('\\', x) + '\n',
     expected: (x) => `<p>[test](\\url &quot;${repeat('\\', x / 2)}</p>\n`, sizes: [10, 100, 1000] },
 ];
