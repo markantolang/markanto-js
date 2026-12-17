@@ -98,6 +98,30 @@ test('a closer that found no opener bounds later searches by its position, as in
     [paragraph(strikethrough(text('a '), emphasis('bc~de'), text(' f~ g')))]);
   assert.deepEqual(blocksOf('~a *bc~~de* f~~ g~'),
     [paragraph(strikethrough(text('a '), emphasis('bc~~de'), text(' f~~ g')))]);
+  // The bound is the closer's own position, not that of the delimiter before it: `c~` looks no lower than `~b~`'s
+  // closer, so it leaves `~~a` to `d~~`.
+  assert.deepEqual(blocksOf('~~a~b~ c~ d~~'),
+    [paragraph(strikethrough(text('a'), strikethrough(text('b')), text(' c~ d')))]);
+});
+
+test('emphasis keeps the bounds of closers that can open apart from those that cannot, as CommonMark 0.31.2 does', () => {
+  // Spec §1.1, shared core: cmark-gfm keeps one bound for both and leaves `**a … e*` as text. The `*` in `c*d` can
+  // open and finds no opener; `e*` cannot open, so it still reaches `**`.
+  const emphasis = (...children: object[]) => ({ type: 'emphasis', children });
+  assert.deepEqual(blocksOf('**a _b c*d_ e*'),
+    [paragraph(text('*'), emphasis(text('a '), emphasis(text('b c*d')), text(' e')))]);
+});
+
+test('where emphasis and strikethrough cross, emphasis forms as CommonMark 0.31.2 reads it', () => {
+  // Spec §1.1, shared core: emphasis is read first, as commonmark.js reads it, and strikethrough forms from the
+  // tildes that are left. cmark-gfm forms no emphasis around `**a … e*` or `**b … g*` (see the test above), so its
+  // strikethrough takes the place, around `b … f` and `x g* y`.
+  const emphasis = (...children: object[]) => ({ type: 'emphasis', children });
+  const strikethrough = (...children: object[]) => ({ type: 'strikethrough', children });
+  assert.deepEqual(blocksOf('**a ~~b _c*d_ e* f~~'),
+    [paragraph(text('*'), emphasis(text('a ~~b '), emphasis(text('c*d')), text(' e')), text(' f~~'))]);
+  assert.deepEqual(blocksOf('~~a **b _c*d~e_ f~ ~~x g* y~~'), [paragraph(strikethrough(
+    text('a *'), emphasis(text('b '), emphasis(text('c*d~e')), text(' f~ ~~x g')), text(' y')))]);
 });
 
 test('definitions that a setext heading takes in a list item leave the list tight', () => {

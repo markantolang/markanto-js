@@ -35,8 +35,8 @@
 //   the inner link, against CommonMark; it reads `[^a[b](u)[c]]` as a footnote reference, against spec §1.1.)
 // - The lower bound of the search for an opener is the position of the closer that found none, as cmark keeps it
 //   (`inlines.c:752`), not the delimiter before that closer: emphasis that forms later can remove that delimiter from
-//   the stack, and a search that passes it costs quadratic work and lets a `~` closer reach a `~~` opener below the
-//   bound, which drops the opener.
+//   the stack, and searches that pass it again and again cost quadratic work in total and let a `~` closer reach a
+//   `~~` opener below the bound, which drops the opener.
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
 //   destination ends.
