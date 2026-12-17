@@ -11,10 +11,15 @@ Markanto is CommonMark 0.31.2 with the GFM extensions and the exceptions of §1.
 The **baseline** is that combination without the exceptions:
 
 1. CommonMark 0.31.2 decides the shared core. Where its text leaves a reading open, commonmark.js 0.31.2 decides.
-2. Tables, task list items, strikethrough, extended autolinks and footnotes read as the reference reader reads them,
-   except where the table below names a difference.
-3. Every character property comes from Unicode 18.0.0 (§2.4).
-4. A link destination that is not in angle brackets nests at most 32 parentheses; with more, it is no destination.
+2. Tables, strikethrough, extended autolinks and footnotes read as the reference reader reads them, except where the
+   table below names a difference.
+3. A list item is a **task item** when its first block is a paragraph whose source begins with `[ ]`, `[x]` or `[X]`
+   followed by a space, a tab, a line ending or the paragraph's end (GFM §5.3). It is checked for `[x]` and `[X]`.
+   The paragraph's link reference definitions are taken before the marker is read. The marker and the spaces,
+   tabs and line endings after it are not part of the paragraph, and a paragraph that holds nothing else goes.
+   Where GFM §5.3 leaves a reading open, comrak 1.2.0 with its extension `tasklist` decides.
+4. Every character property comes from Unicode 18.0.0 (§2.4).
+5. A link destination that is not in angle brackets nests at most 32 parentheses; with more, it is no destination.
    CommonMark §6.3 lets a reader limit the nesting, and the reference reader has this limit.
 
 A construct this specification does not name reads as in the baseline. "CommonMark §4.2" names a section of
@@ -31,6 +36,9 @@ the reader's implementation limits, such as the longest backtick run it matches.
 | a character whose properties differ between Unicode 18.0.0 and the reader's data | Unicode 18.0.0 | the reader's data | `source-text.unicode-version` |
 | a link whose text holds an angle autolink | no link holds a link (CommonMark §6.3) | the autolink nested in the link | `link.autolink-inside` |
 | an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
+| a task list item marker in a list item that starts inside a block quote or another list item on the same line, that starts with an empty line, or with no space or tab after the marker | a task item (item 3) | no task item: the reader scans the item's first line from its first character for a list marker, the marker and a space or tab (`tasklist.c:83`) | `baseline.task-in-quote`, `baseline.task-blank-first` |
+| a list item whose first block is not a paragraph | no task item | a task item when its first line begins with the marker, which it drops, or when a later line is no block start and begins with what that scan reads as one, such as `12 [x]` | `baseline.task-setext`, `baseline.task-later-line` |
+| a task list item marker followed by a link reference definition | the definition is text of the paragraph | a definition | `baseline.task-definition` |
 | a list item that ends with a table without body rows, and a next item with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item` |
 | the brackets of a footnote reference that hold a link, with another `[` after the link | text around the link, as when no `[` follows (CommonMark §6.3) | a footnote reference without the link (`no_link_openers`, `inlines.c:1164`) | `baseline.footnote-around-link` |
 
@@ -45,6 +53,80 @@ document
         text "a [x]"
 .
 canonical
+```
+
+```markanto-example
+baseline.task-in-quote
+> - [x] a
+.
+document
+  blockQuote
+    list ordered=false tight=true
+      listItem checked=true
+        paragraph
+          text "a"
+.
+canonical
+```
+
+```markanto-example
+baseline.task-blank-first
+-
+  [x] a
+.
+document
+  list ordered=false tight=true
+    listItem checked=true
+      paragraph
+        text "a"
+.
+written:
+- [x] a
+```
+
+```markanto-example
+baseline.task-setext
+- [x] a
+  ---
+.
+document
+  list ordered=false tight=true
+    listItem
+      heading level=2
+        text "[x] a"
+.
+written:
+- ## [x] a
+```
+
+```markanto-example
+baseline.task-later-line
+- # H
+  12 [x] b
+.
+document
+  list ordered=false tight=true
+    listItem
+      heading level=1
+        text "H"
+      paragraph
+        text "12 [x] b"
+.
+canonical
+```
+
+```markanto-example
+baseline.task-definition
+- [x] [a]: /u
+.
+document
+  list ordered=false tight=true
+    listItem checked=true
+      paragraph
+        text "[a]: /u"
+.
+written:
+- [x] \[a]: /u
 ```
 
 ```markanto-example
@@ -4182,7 +4264,17 @@ and two trees are equal without them.
 A **range** is a start position and an end position (§2.2). The start is the node's first character in the source;
 the end is the position after its last. The first character of a block other than a table cell is the first of its
 first line after the container prefixes and the spaces and tabs that indent it, also for an `htmlBlock`, whose value
-keeps them; for an indented code block, it is the first after the indentation that makes it one (CommonMark §4.4).
+keeps them; for an indented code block, it is the first after the indentation that makes it one (CommonMark §4.4);
+for the paragraph of a task item (§1.1, item 3), it is the first character that remains of the paragraph after the
+marker.
+
+A block other than a table cell ends at the end of the last line it holds, before that line's line ending. A block
+holds a line when a character of the line other than a space or a tab belongs to it, such as its text, a list marker,
+a fence, the `>` of a block quote, the closing sequence of an ATX heading or the underline of a setext heading. A code
+block and an `htmlBlock` also hold each line of their value. So the spaces and tabs at the end of a held line belong
+to the block, and blank lines after its last held line belong to none. The document starts at line 1, column 1, and
+ends where its last block ends.
+
 A node with merged texts (§7.1) spans all of them. The `text` that a footnote
 reference without a definition becomes (§3.4), and each node that postprocessing makes of that text, spans the whole
 reference, from its `[` or `![` to its `]`.
