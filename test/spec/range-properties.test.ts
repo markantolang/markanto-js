@@ -3,30 +3,40 @@
 // lines and columns (§2.2) on its own, and reads the tree and the ranges through `parse`.
 //
 // It checks:
-// 1. Every node has a range, its start is not after its end, and both are positions of the text.
+// 1. Every node has a range, its start is not after its end, and both are positions of the text, in whole numbers.
 // 2. Every range lies inside its parent's.
 // 3. Siblings stand in order and do not overlap. The nodes that postprocessing makes of the text of a footnote
 //    reference without a definition each span the whole reference (§7.3), so two siblings may share such a
-//    reference: a stretch from `[` or `![` to `]`.
-// 4. A block's range starts at a character of its line that is not a space or tab, but for a table cell, which holds
-//    the spaces and tabs between its `|` (the third empty range of §7.3), and a code block whose value starts with a
-//    space or tab: an indented code block starts at the first character after its indentation.
+//    reference: a stretch from `[` or `![` to `]` whose label starts with `^`, an escaped `^` or a character reference
+//    to `^`.
+// 4. A block's range starts at a character that its type may start with, after the container prefixes and the
+//    indentation (§7.3): `<` for an `htmlBlock`, `>` for a `blockQuote`, a bullet for a `list` or `listItem` of a
+//    bullet list and a digit for one of an ordered list, `*`, `-` or `_` for a `thematicBreak`, `[` for a `definition`
+//    and a `footnoteDefinition`. A `heading` starts at `#` or where its first inline starts, and a `paragraph` where
+//    its first inline starts. A `codeBlock` starts at a fence character or at the first character of its value: a
+//    tab when the indentation takes part of it (CommonMark §2.2). A `table` starts where its header row starts, and a
+//    `tableRow` at `|` or where its first cell starts. No such block but a `codeBlock` starts at a space or tab. Table
+//    cells hold the whitespace between their `|`, and the first character rule leaves them out.
 // 5. A `text` whose source holds no backslash, `&`, line ending, U+0000 or `[^` equals that source. A line ending
 //    stands before each container prefix, so such a source holds none; a backslash or `&` may start an escape or a
 //    character reference, U+0000 reads as U+FFFD (CommonMark §2.3), and every text made of a footnote reference spans
 //    its `[^`.
 // 6. The empty ranges of §7.3: a document that holds no block has the empty range at line 1, column 1, and no other
-//    document has an empty range; a table cell stands either directly after a `|` that another `|` follows, or at the
-//    end of its row's line. A table cell with no children and a non-empty range holds only spaces or tabs.
+//    document has an empty range; an empty table cell stands either directly after a `|` that another `|` follows,
+//    or at the end of its row's line; no other node has an empty range. A table cell with no children and a
+//    non-empty range holds only whitespace: spaces, tabs, U+000B and U+000C.
 //
 // It cannot check:
 // - That a range starts at the node's first character and ends after its last: which characters are a node's needs
 //   a second reader. A range one character short or long passes where the properties above still hold, which is the
-//   case for every inline but a plain `text`.
+//   case for the end of every node, and for the start of every inline but a plain `text`.
+// - That a block starts at the first character of its kind after the container prefixes and the indentation, not at
+//   a later one: a `blockQuote` that starts at the second `>` of `> >` passes, and so does a block whose start lies
+//   on a later line.
 // - The range of a `text` whose source holds a backslash, `&`, line ending, U+0000 or `[^`, and so that a text of
 //   merged texts spans all of them, and that a footnote reference's text spans the whole reference.
-// - That an empty table cell is one the reader added, or one with no character between its `|`: only that it stands
-//   where one of them may.
+// - That an empty table cell is one the reader added, or one with no character between its `|`, or a last cell of
+//   whitespace without a closing `|`: only that it stands where one of them may.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -58,9 +68,6 @@ function sourceBetween(lines: readonly string[][], start: Position, end: Positio
   return parts.join('\n');
 }
 
-const blockTypes = new Set(['document', 'paragraph', 'heading', 'thematicBreak', 'blockQuote', 'list', 'listItem',
-  'codeBlock', 'htmlBlock', 'definition', 'table', 'tableRow', 'tableCell', 'footnoteDefinition']);
-
 /** The children of a node, in order, read from the fields of §7.1 that hold nodes. */
 function childrenOf(node: Node): Node[] {
   const fields = node as { children?: Node[]; alt?: Node[]; head?: Node; body?: Node[] };
@@ -68,10 +75,42 @@ function childrenOf(node: Node): Node[] {
   return fields.children ?? fields.alt ?? [];
 }
 
+/** A footnote reference from `[` or `![` to `]`: its label starts with `^`, written plain, escaped or as a reference. */
+const footnoteReference = /^!?\[(?:\^|\\\^|&Hat;|&#0*94;|&#[xX]0*5[eE];)[\s\S]*\]$/u;
+
+/** Whitespace in a table cell (§7.3). */
+const cellWhitespace = /^[ \t\v\f]+$/u;
+
+/**
+ * Whether a block may start at `first`, the character at its start (§7.3 and the block's section), given the start of
+ * its first child and the list it belongs to; undefined for a type that the rule leaves out.
+ */
+function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: Node | undefined): boolean | undefined {
+  const bullet = () => (list as { ordered: boolean } | undefined)?.ordered ? /^[0-9]$/u.test(first) : '-+*'.includes(first);
+  switch (node.type) {
+    case 'htmlBlock': return first === '<';
+    case 'blockQuote': return first === '>';
+    case 'list': return bullet();
+    case 'listItem': return bullet();
+    case 'thematicBreak': return '*-_'.includes(first);
+    case 'definition': case 'footnoteDefinition': return first === '[';
+    case 'heading': return first === '#' || atFirstChild;
+    case 'paragraph': return atFirstChild;
+    case 'codeBlock': {
+      const value = (node as { value: string }).value;
+      return first === '`' || first === '~' || first === value[0] || (first === '\t' && value.startsWith(' '));
+    }
+    case 'table': return atFirstChild;
+    case 'tableRow': return first === '|' || atFirstChild;
+    default: return undefined;
+  }
+}
+
 /** The properties that `result`, a reading of `bytes`, breaks, each as a line naming the node. */
 function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
   const lines = linesOf(bytes);
-  const isPosition = (position: Position) => position.line >= 1 && position.line <= lines.length &&
+  const isPosition = (position: Position) => Number.isInteger(position.line) && Number.isInteger(position.column) &&
+    position.line >= 1 && position.line <= lines.length &&
     position.column >= 1 && position.column <= lines[position.line - 1]!.length + 1;
   const characterAt = (position: Position): string | undefined => lines[position.line - 1]?.[position.column - 1];
   const faults: string[] = [];
@@ -89,18 +128,23 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
     if (before(range.end, range.start)) { fault(`${show(range)} ends before it starts`); continue; }
     const empty = same(range.start, range.end);
     const source = sourceBetween(lines, range.start, range.end);
+    const children = childrenOf(node);
 
     // 2. Inside the parent's range.
     if (parent !== undefined && (before(range.start, parent.range.start) || before(parent.range.end, range.end))) {
       fault(`${show(range)} lies outside its parent's ${show(parent.range)}`);
     }
 
-    // 4. A block starts at a character that is not a space or tab.
-    const spaceFirst = node.type === 'codeBlock' && /^[ \t]/u.test(node.value);
-    if (blockTypes.has(node.type) && node.type !== 'document' && node.type !== 'tableCell' && !spaceFirst && !empty) {
-      const first = characterAt(range.start);
-      if (first === undefined || first === ' ' || first === '\t') {
-        fault(`${show(range)} starts at ${first === undefined ? 'the end of a line' : JSON.stringify(first)}`);
+    // 4. A block starts at a character its type may start with.
+    if (!empty) {
+      const first = characterAt(range.start) ?? 'the end of a line';
+      const firstChild = children[0] && result.annotations.forNode(children[0]);
+      const atFirstChild = firstChild !== undefined && same(firstChild.start, range.start);
+      const list = node.type === 'list' ? node : node.type === 'listItem' ? parent?.node : undefined;
+      const may = startsAsItMay(node, first, atFirstChild, list);
+      const spaceFirst = (first === ' ' || first === '\t') && node.type !== 'codeBlock';
+      if (may === false || (may !== undefined && spaceFirst)) {
+        fault(`${show(range)} starts at ${JSON.stringify(first)}, where no ${node.type} starts`);
       }
     }
 
@@ -111,7 +155,7 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
 
     // 6. The empty ranges.
     if (node.type === 'document') {
-      if (empty !== (childrenOf(node).length === 0)) fault(`${show(range)}: a document has an empty range when it holds no block`);
+      if (empty !== (children.length === 0)) fault(`${show(range)}: a document has an empty range when it holds no block`);
       else if (empty && !same(range.start, { line: 1, column: 1 })) fault(`a document without blocks at ${show(range)}, not at 1:1`);
     } else if (node.type === 'tableCell' && empty) {
       const afterEmptyCell = characterAt({ line: range.start.line, column: range.start.column - 1 }) === '|' &&
@@ -119,14 +163,13 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
       const atRowEnd = parent !== undefined && range.start.line === parent.range.start.line &&
         range.start.column === lines[range.start.line - 1]!.length + 1;
       if (!afterEmptyCell && !atRowEnd) fault(`an empty table cell at ${show(range)}, neither between two | nor at its row's end`);
-    } else if (node.type === 'tableCell' && childrenOf(node).length === 0 && !/^[ \t]+$/u.test(source)) {
-      fault(`a table cell without children spans ${JSON.stringify(source)}, not only spaces or tabs`);
+    } else if (node.type === 'tableCell' && children.length === 0 && !cellWhitespace.test(source)) {
+      fault(`a table cell without children spans ${JSON.stringify(source)}, not only whitespace`);
     } else if (empty && node.type !== 'tableCell') {
       fault(`an empty range ${show(range)}`);
     }
 
     // 3. Siblings in order, without overlap but for a footnote reference they share.
-    const children = childrenOf(node);
     let previous: { range: Range; index: number } | undefined;
     for (const [index, child] of children.entries()) {
       const childRange = result.annotations.forNode(child);
@@ -134,7 +177,7 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
       if (previous !== undefined && before(childRange.start, previous.range.end)) {
         const inOrder = atOrBefore(previous.range.start, childRange.start) && atOrBefore(previous.range.end, childRange.end);
         const shared = sourceBetween(lines, childRange.start, previous.range.end);
-        if (!inOrder || !/^!?\[[\s\S]*\]$/u.test(shared)) {
+        if (!inOrder || !footnoteReference.test(shared)) {
           fault(`children ${previous.index} ${show(previous.range)} and ${index} ${show(childRange)} overlap`);
         }
       }
@@ -160,37 +203,89 @@ for (const set of recordingSets) {
   });
 }
 
-test('each property finds a range that breaks it', () => {
-  /** The faults of a reading of `source` whose node at `path` (child indexes from the document) has `range`. */
-  const faultsWith = (source: string, path: number[], range: string): string[] => {
-    const bytes = new TextEncoder().encode(source);
-    const result = read(bytes);
-    let changed: Node = result.document;
-    for (const index of path) changed = childrenOf(changed)[index]!;
-    const [start, end] = range.split('-').map((position) => {
-      const [line, column] = position.split(':').map(Number) as [number, number];
-      return { line, column };
-    }) as [Position, Position];
-    const annotations = { forNode: (node: Node) => (node === changed ? { start, end } : result.annotations.forNode(node)) };
-    return rangeFaults(bytes, { ...result, annotations });
+/** The faults of a reading of `source` whose ranges `change` alters. */
+function faultsWithRanges(source: string | Uint8Array, change: (node: Node, range: Range) => Range): string[] {
+  const bytes = typeof source === 'string' ? new TextEncoder().encode(source) : source;
+  const result = read(bytes);
+  const annotations = {
+    forNode: (node: Node) => {
+      const range = result.annotations.forNode(node);
+      return range === undefined ? undefined : change(node, range);
+    },
   };
+  return rangeFaults(bytes, { ...result, annotations });
+}
+
+const faultsOf = (source: string) => faultsWithRanges(source, (_node, range) => range);
+
+/** The faults of a reading of `source` whose node at `path` (child indexes from the document) has `range`. */
+function faultsWith(source: string, path: number[], range: string): string[] {
+  let changed: Node = read(new TextEncoder().encode(source)).document;
+  const [start, end] = range.split('-').map((position) => {
+    const [line, column] = position.split(':').map(Number) as [number, number];
+    return { line, column };
+  }) as [Position, Position];
+  return faultsWithRanges(source, (node, original) => {
+    if (node.type === 'document') {
+      changed = node;
+      for (const index of path) changed = childrenOf(changed)[index]!;
+    }
+    return node === changed ? { start, end } : original;
+  });
+}
+
+test('the properties hold where §7.3 says so', () => {
+  // Documents that hold no block, cells of whitespace between `|` and a last one without a closing `|`, an HTML block
+  // and indented code after their indentation, and a footnote reference whose `^` is escaped.
+  for (const source of ['', '\n', '\r\n', '\n\n', ' \t\n', '|a|b|c|\n|-|-|-|\n|\v|\f| \t\v\f |\n|x|\v\f', '  <div>\n> \t<p>',
+    '      code\n- a\n\n  \t  code', '[\\^a@b.co] ![&#94;c@d.ef]']) {
+    assert.deepEqual(faultsOf(source), [], JSON.stringify(source));
+  }
+});
+
+test('each property finds a range that breaks it', () => {
   // paragraph 1:1-1:8: text "a " 1:1-1:3, emphasis 1:3-1:6, text " c" 1:6-1:8; table 3:1-5:6: cells 3:2-3:5 and
   // 3:6-3:8 (spaces), 5:2-5:5 and 5:6 (added)
   const source = 'a *b* c\n\n| x |  |\n|-|-|\n| y |\n';
-  assert.deepEqual(rangeFaults(new TextEncoder().encode(source), read(new TextEncoder().encode(source))), []);
+  assert.deepEqual(faultsOf(source), []);
+  // 1
   assert.deepEqual(faultsWith(source, [0], '1:1-1:30'), ['document 0:paragraph: 1:1-1:30 is no range of the text']);
-  assert.deepEqual(faultsWith(source, [0, 0], '1:3-1:1'), ['document 0:paragraph 0:text: 1:3-1:1 ends before it starts']);
+  assert.deepEqual(faultsWith(source, [0], '1:1-1:7.5'), ['document 0:paragraph: 1:1-1:7.5 is no range of the text']);
+  assert.deepEqual(faultsWith(source, [0, 2], '1:8-1:6'), ['document 0:paragraph 2:text: 1:8-1:6 ends before it starts']);
+  // 2
   assert.deepEqual(faultsWith(source, [], '1:1-1:8'), ['document 1:table: 3:1-5:6 lies outside its parent\'s 1:1-1:8']);
+  // 3 and 5
   assert.deepEqual(faultsWith(source, [0, 2], '1:5-1:8'), [
     'document 0:paragraph: children 1 1:3-1:6 and 2 1:5-1:8 overlap',
     'document 0:paragraph 2:text: the text " c" differs from its source "* c"',
   ]);
-  assert.deepEqual(faultsWith(' a', [0], '1:1-1:3'), ['document 0:paragraph: 1:1-1:3 starts at " "']);
+  // A shared stretch from `[` to `]` is no footnote reference's.
+  assert.deepEqual(faultsWith('[x]*b*', [0, 1], '1:1-1:7'), ['document 0:paragraph: children 0 1:1-1:4 and 1 1:1-1:7 overlap']);
+  // 4
+  assert.deepEqual(faultsWith(' a', [0], '1:1-1:3'), ['document 0:paragraph: 1:1-1:3 starts at " ", where no paragraph starts']);
+  assert.deepEqual(faultsWith('# a\n\n> b', [1], '3:2-3:4'), ['document 1:blockQuote: 3:2-3:4 starts at " ", where no blockQuote starts']);
+  assert.deepEqual(faultsWith('# a', [0], '1:2-1:4'), ['document 0:heading: 1:2-1:4 starts at " ", where no heading starts']);
+  assert.deepEqual(faultsWith('1. a', [0, 0], '1:2-1:5'),
+    ['document 0:list 0:listItem: 1:2-1:5 starts at ".", where no listItem starts']);
+  // Every HTML block of the recordings, one character later, starts where none does.
+  const htmlBlocks = new Set<Node>();
+  let faults = 0;
+  for (const { bytes } of recordingSets.flatMap((set) => recordedInputs(set))) {
+    const shifted = faultsWithRanges(bytes, (node, range) => {
+      if (node.type !== 'htmlBlock') return range;
+      htmlBlocks.add(node);
+      return { start: { line: range.start.line, column: range.start.column + 1 }, end: range.end };
+    });
+    faults += shifted.filter((fault) => /:htmlBlock: .* where no htmlBlock starts$/u.test(fault)).length;
+  }
+  assert.ok(htmlBlocks.size > 100);
+  assert.equal(faults, htmlBlocks.size);
+  // 6
   assert.deepEqual(faultsWith(source, [1, 1, 1], '5:5-5:5'), [
     'document 1:table 1:tableRow 1:tableCell: an empty table cell at 5:5-5:5, neither between two | nor at its row\'s end',
   ]);
   assert.deepEqual(faultsWith(source, [1, 0, 1], '3:5-3:8'), [
-    'document 1:table 0:tableRow 1:tableCell: a table cell without children spans "|  ", not only spaces or tabs',
+    'document 1:table 0:tableRow 1:tableCell: a table cell without children spans "|  ", not only whitespace',
   ]);
   assert.deepEqual(faultsWith(source, [0, 0], '1:1-1:1'), [
     'document 0:paragraph 0:text: the text "a " differs from its source ""',
@@ -200,7 +295,4 @@ test('each property finds a range that breaks it', () => {
     ['document: 1:1-1:1: a document has an empty range when it holds no block']);
   assert.deepEqual(faultsWith('\n\n', [], '1:1-2:1'), ['document: 1:1-2:1: a document has an empty range when it holds no block']);
   assert.deepEqual(faultsWith('', [], '1:1-1:2'), ['document: 1:1-1:2 is no range of the text']);
-  // The nodes made of the texts of two footnote references without a definition share them.
-  const shared = new TextEncoder().encode('[^a@b.co] x [^c@d.ef]');
-  assert.deepEqual(rangeFaults(shared, read(shared)), []);
 });
