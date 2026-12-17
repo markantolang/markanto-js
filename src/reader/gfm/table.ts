@@ -260,13 +260,14 @@ function tryTableHeader(parser: BlockParser, paragraph: BlockNode): 0 | 2 {
   }
   const map = paragraph.map!;
   const sourceOf = (offset: number) => map.sourceAt(paragraph.contentStart + offset);
-  // The table starts on the line of its header row, right after the lines before it, so that no blank line seems to
-  // stand between them for a tight list.
-  let headerLine = paragraph.startLine;
-  for (let i = 0; i < paragraph.contentStart + headerRow.paragraphOffset; i += 1) {
-    if (paragraph.content.charCodeAt(i) === C_NEWLINE) headerLine += 1;
-  }
   if (headerRow.paragraphOffset > 0) {
+    // The table starts on the line of its header row, right after the lines before it, so that no blank line seems to
+    // stand between them for a tight list. Without such lines it keeps the paragraph's first line, which the
+    // definitions that a setext heading start took stand on, as a setext heading keeps it.
+    let headerLine = paragraph.startLine;
+    for (let i = 0; i < paragraph.contentStart + headerRow.paragraphOffset; i += 1) {
+      if (paragraph.content.charCodeAt(i) === C_NEWLINE) headerLine += 1;
+    }
     // The lines before the header stay a paragraph, without escaped pipes, that holds no definitions.
     const before = newBlock('paragraph', paragraph.start, paragraph.startLine, paragraph.depth);
     before.endLine = headerLine - 1;
@@ -280,10 +281,10 @@ function tryTableHeader(parser: BlockParser, paragraph: BlockNode): 0 | 2 {
     const siblings = paragraph.parent!.children;
     siblings.pop();
     siblings.push(before, paragraph);
+    paragraph.startLine = headerLine;
   }
   const table = paragraph;
   table.type = 'table';
-  table.startLine = headerLine;
   table.start = sourceOf(headerRow.paragraphOffset);
   table.align = delimiterRow.cells.map((cell) => alignmentOf(delimiterString, cell));
   table.content = '';

@@ -194,6 +194,11 @@ test('a table in a list item starts on its header row\'s line, so no blank line 
   assert.equal(tightness('- x\n  a|b\n  -|-'), true);
   assert.equal(tightness('- x\n  y\n  a|b\n  -|-\n  c|d\n- e'), true);
   assert.equal(tightness('- x\n\n  a|b\n  -|-'), false);
+  // Without lines before the header row, the table stands on the line of the definitions that a setext heading start
+  // took, as cmark-gfm reads it.
+  assert.equal(tightness('- # H\n  [a]: /u\n  ===\n  |-|\n  body\n'), true);
+  assert.equal(tightness('- # H\n  [a]: /u\n  ===\n  |-|\n  body\n- next\n'), true);
+  assert.equal(tightness('- # H\n\n  [a]: /u\n  ===\n  |-|\n  body\n- next\n'), false);
 });
 
 test('the extended autolinks and the table take cmark_isspace: no vertical tab or form feed', () => {
