@@ -36,10 +36,11 @@ the reader's implementation limits, such as the longest backtick run it matches.
 | a character whose properties differ between Unicode 18.0.0 and the reader's data | Unicode 18.0.0 | the reader's data | `source-text.unicode-version` |
 | a link whose text holds an angle autolink | no link holds a link (CommonMark §6.3) | the autolink nested in the link | `link.autolink-inside` |
 | an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
-| a task list item marker in a list item that starts inside a block quote or another list item on the same line, that starts with an empty line, or with no space or tab after the marker | a task item (item 3) | no task item: the reader scans the item's first line from its first character for a list marker, the marker and a space or tab (`tasklist.c:83`) | `baseline.task-in-quote`, `baseline.task-blank-first` |
+| a task list item marker in a list item that starts inside a block quote or another list item on the same line, that starts with an empty line or with link reference definitions, or with no space or tab after the marker | a task item (item 3) | no task item: the reader scans the item's first line from its first character for a list marker, the marker and a space or tab (`tasklist.c:83`) | `baseline.task-in-quote`, `baseline.task-blank-first`, `writing.task-definition-first` |
 | a list item whose first block is not a paragraph | no task item | a task item when its first line begins with the marker, which it drops, or when a later line is no block start and begins with what that scan reads as one, such as `12 [x]` | `baseline.task-setext`, `baseline.task-later-line` |
 | a task list item marker followed by a link reference definition | the definition is text of the paragraph | a definition | `baseline.task-definition` |
-| a list item that ends with a table without body rows, and a next item with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item` |
+| a table without body rows in a list item, followed by another block of the item or by the next item, with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item`, `baseline.table-then-block` |
+| a footnote definition in a list item with nothing after its label, followed by another line of the item | a tight list | a loose list: the reader takes the definition's line for a blank line | `baseline.footnote-empty-first-line` |
 | the brackets of a footnote reference that hold a link, with another `[` after the link | text around the link, as when no `[` follows (CommonMark §6.3) | a footnote reference without the link (`no_link_openers`, `inlines.c:1164`) | `baseline.footnote-around-link` |
 
 ```markanto-example
@@ -154,6 +155,50 @@ written:
 - | a | b |
   | --- | --- |
 - c
+```
+
+```markanto-example
+baseline.table-then-block
+- a
+  |-|
+  # b
+.
+document
+  list ordered=false tight=true
+    listItem
+      table align=["none"]
+        head:
+          tableRow
+            tableCell
+              text "a"
+        body:
+      heading level=1
+        text "b"
+.
+written:
+- | a |
+  | --- |
+  # b
+```
+
+```markanto-example
+baseline.footnote-empty-first-line
+- [^1]:
+  b
+- c
+.
+document
+  list ordered=false tight=true
+    listItem
+      footnoteDefinition label="1"
+      paragraph
+        text "b"
+    listItem
+      paragraph
+        text "c"
+.
+warning footnote/unused
+canonical
 ```
 
 ```markanto-example
@@ -3593,7 +3638,9 @@ at that place; otherwise the rule's other spelling is used.
    4. An empty item that is not a task item is its marker alone.
    5. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
       is not a paragraph, an image block or a resource block, that is the whole line, ending with that space, and its
-      children start on the next line.
+      children start on the next line. If its first children are link reference definitions, they come first, the
+      first of them after the marker's space, and the box and its space start the line after the last of them; the
+      rule above then applies to the child after them.
 9. **Table.** Each row is `| `, its cells separated by ` | `, and ` |`. In the written inlines of a cell, each `|` is
    written `\|`. The delimiter row writes `---`, `:--`, `--:` or `:-:` for no, left, right and centre alignment.
    Columns are not padded to a common width.
@@ -3871,6 +3918,22 @@ document
       heading level=1
         text "H"
 .
+canonical
+```
+
+```markanto-example
+writing.task-definition-first
+- [a]: /u
+  [x] b
+.
+document
+  list ordered=false tight=true
+    listItem checked=true
+      definition label="a" url="/u"
+      paragraph
+        text "b"
+.
+warning definition/unused
 canonical
 ```
 

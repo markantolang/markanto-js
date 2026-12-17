@@ -13,11 +13,14 @@ export const rows = {
   'unicode-version': '§1.1 a character whose properties differ between Unicode 18.0.0 and the reader\'s data',
   'task-later-x': '§1.1 an unchecked task list item whose first line holds `[x]` or `[X]` later on',
   'task-marker-place': '§1.1 a task list item marker in a list item that starts inside a block quote or another ' +
-    'list item on the same line, that starts with an empty line, or with no space or tab after the marker',
+    'list item on the same line, that starts with an empty line or with link reference definitions, or with no space ' +
+    'or tab after the marker',
   'task-first-block': '§1.1 a list item whose first block is not a paragraph',
   'task-definition': '§1.1 a task list item marker followed by a link reference definition',
-  'table-ends-item': '§1.1 a list item that ends with a table without body rows, and a next item with no blank line ' +
-    'between them',
+  'table-ends-item': '§1.1 a table without body rows in a list item, followed by another block of the item or by the ' +
+    'next item, with no blank line between them',
+  'footnote-empty-first-line': '§1.1 a footnote definition in a list item with nothing after its label, followed by ' +
+    'another line of the item',
   'footnote-around-link': '§1.1 the brackets of a footnote reference that hold a link, with another `[` after the link',
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
@@ -68,6 +71,15 @@ export const deviations: readonly Deviation[] = [
   // cmark-gfm takes what is left of the delimiter row for a blank line (`table.c:419`), which loosens the list.
   { id: 'baseline.table-ends-item', row: 'table-ends-item',
     expected: { by: 'spec-example', example: 'baseline.table-ends-item' } },
+  // The same, with a heading after the table in the item.
+  { id: 'baseline.table-then-block', row: 'table-ends-item',
+    expected: { by: 'spec-example', example: 'baseline.table-then-block' } },
+  // cmark-gfm takes the line of the empty footnote definition for a blank line, which loosens the list.
+  { id: 'baseline.footnote-empty-first-line', row: 'footnote-empty-first-line',
+    expected: { by: 'spec-example', example: 'baseline.footnote-empty-first-line' } },
+  // cmark-gfm finds no list marker on the line of the task list item marker after the definition.
+  { id: 'writing.task-definition-first', row: 'task-marker-place',
+    expected: { by: 'spec-example', example: 'writing.task-definition-first' } },
   // A newer `[` clears cmark-gfm's `no_link_openers` (`inlines.c:564`), and the brackets form a footnote reference.
   { id: 'baseline.footnote-around-link', row: 'footnote-around-link',
     expected: { by: 'spec-example', example: 'baseline.footnote-around-link' } },
