@@ -32,6 +32,7 @@ the reader's implementation limits, such as the longest backtick run it matches.
 | a link whose text holds an angle autolink | no link holds a link (CommonMark §6.3) | the autolink nested in the link | `link.autolink-inside` |
 | an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
 | a list item that ends with a table without body rows, and a next item with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item` |
+| the brackets of a footnote reference that hold a link, with another `[` after the link | text around the link, as when no `[` follows (CommonMark §6.3) | a footnote reference without the link (`no_link_openers`, `inlines.c:1164`) | `baseline.footnote-around-link` |
 
 ```markanto-example
 baseline.task-later-x
@@ -71,6 +72,29 @@ written:
 - | a | b |
   | --- | --- |
 - c
+```
+
+```markanto-example
+baseline.footnote-around-link
+[^a[b](u)[c]]
+
+[^a]: A
+.
+document
+  paragraph
+    text "[^a"
+    link url="u"
+      text "b"
+    text "[c]]"
+  footnoteDefinition label="a"
+    paragraph
+      text "A"
+.
+warning footnote/unused
+written:
+\[^a[b](u)[c]]
+
+[^a]: A
 ```
 
 ```markanto-example
@@ -4156,17 +4180,20 @@ A reading gives the tree and, beside it, a range for every node and a list of wa
 and two trees are equal without them.
 
 A **range** is a start position and an end position (§2.2). The start is the node's first character in the source;
-the end is the position after its last. A node with merged texts (§7.1) spans all of them. The `text` that a footnote
+the end is the position after its last. The first character of a block other than a table cell is the first of its
+first line after the container prefixes and the spaces and tabs that indent it, also for an `htmlBlock`, whose value
+keeps them; for an indented code block, it is the first after the indentation that makes it one (CommonMark §4.4).
+A node with merged texts (§7.1) spans all of them. The `text` that a footnote
 reference without a definition becomes (§3.4), and each node that postprocessing makes of that text, spans the whole
 reference, from its `[` or `![` to its `]`.
 
 A node without a character of its own has an **empty range**, whose start and end are the same position:
 
-1. The empty document has the position line 1, column 1.
-2. A table cell that the reader adds to a short row has the position at the end of that row's line, before its line
-   ending if it has one.
-3. A table cell with no character between its two `|` has the position after the first of them. A cell that holds
-   only spaces or tabs spans them.
+1. A document that holds no block has the position line 1, column 1.
+2. A table cell that the reader adds to a short row, and a last cell without a closing `|` that holds only
+   whitespace, have the position at the end of that row's line, before its line ending if it has one.
+3. A table cell with no character between its two `|` has the position after the first of them. A cell between two
+   `|` that holds only whitespace spans it. Whitespace here is a space, a tab, U+000B or U+000C.
 
 A **warning** has a code and a range. The range covers the part of the source the table names.
 
