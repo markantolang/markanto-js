@@ -128,11 +128,16 @@ const cases: readonly Case[] = [
     input: (x) => Array.from({ length: 16 * x }, (_, index) => `[${index + 1}]: u\n`).join('') + repeat('[0] ', x),
     expected: (x) => `<p>${repeat('[0] ', x - 1)}[0]</p>\n` },
   // cmark-gfm's reference collisions: keys whose hashes collide in its table. A Map has no fixed hash, so many
-  // distinct keys stand for them.
+  // distinct keys stand for them, and labels spelled unlike their keys, in case, `ß` and whitespace, make finding the
+  // key of each one work.
   { name: 'many distinct reference keys', sizes: [1000, 10_000],
     input: (x) => Array.from({ length: x }, (_, index) => `[k${index}]: u\n`).join('') +
       Array.from({ length: x }, (_, index) => `[k${index}]`).join(' '),
     expected: (x) => `<p>${Array.from({ length: x }, (_, index) => `<a href="u">k${index}</a>`).join(' ')}</p>\n` },
+  { name: 'reference labels spelled unlike their keys', sizes: [1000, 10_000],
+    input: (x) => Array.from({ length: x }, (_, index) => `[Straße ${index}]: u\n`).join('') +
+      Array.from({ length: x }, (_, index) => `[STRASSE \t ${index}]`).join(' '),
+    expected: (x) => `<p>${Array.from({ length: x }, (_, index) => `<a href="u">STRASSE \t ${index}</a>`).join(' ')}</p>\n` },
   // The families the reviews found: a link makes the link openers before it inactive down to the first that already
   // is, past the image openers; a link destination nests at most 32 parentheses; the e-mail links of a text walk its
   // segments once, and an inline list is built once.
