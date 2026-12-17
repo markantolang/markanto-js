@@ -3002,7 +3002,7 @@ count as Unicode whitespace.
 
 1. A run is **left-flanking** when it is not followed by Unicode whitespace, and either it is not followed by a
    non-CJK punctuation character, or it is preceded by Unicode whitespace, a non-CJK punctuation sequence, a CJK
-   sequence or an ideographic variation selector.
+   sequence, a CJK ambiguous punctuation sequence or an ideographic variation selector.
 2. A run is **right-flanking** when it is not preceded by Unicode whitespace, and either it is not preceded by a
    non-CJK punctuation sequence, or it is followed by Unicode whitespace, a non-CJK punctuation character or a CJK
    character.
@@ -3070,7 +3070,9 @@ cjk.ambiguous-punctuation
 .
 document
   paragraph
-    text "a‘︁*!b*"
+    text "a‘︁"
+    emphasis
+      text "!b"
 .
 canonical
 ```

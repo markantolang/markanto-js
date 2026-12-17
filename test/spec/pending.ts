@@ -97,6 +97,7 @@ export const pendingChecks: Readonly<Record<string, PendingChecks>> = {
   'inline-math.digit-after': { tree: { build: 'own', section: '4.4' } },
   'inline-math.dollars': { tree: { build: 'own', section: '4.4' } },
   'inline-math.escaped-dollar': { tree: { build: 'own', section: '4.4' } },
+  'cjk.ambiguous-punctuation': { tree: { build: 'own', section: '4.5' } },
   'cjk.chinese-strong': { tree: { build: 'own', section: '4.5' } },
   'cjk.korean-strong': { tree: { build: 'own', section: '4.5' } },
   'cjk.strikethrough': { tree: { build: 'own', section: '4.5' } },
