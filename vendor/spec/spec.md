@@ -568,7 +568,8 @@ paragraph inside a block quote, list item or footnote definition (CommonMark §5
 
 A **block-ID line** is a line of up to 3 spaces of indentation, an ID brace, and optional spaces or tabs.
 
-A **line-end ID** is an ID brace at the end of a line, before optional spaces or tabs, after a space or a tab.
+A **line-end ID** is an ID brace at the end of a line, before optional spaces or tabs, after a space or a tab. Of two
+such ID braces that end at the same place, as in `a {#b {#c}`, the one that starts later is the line-end ID.
 
 An **ID-line block** is a block that holds one block-ID line. It never stays in the tree.
 
@@ -592,7 +593,7 @@ cell carry none.
 1. If all of the following hold, open an ID-line block:
    1. the line is a block-ID line;
    2. the current container is not a paragraph;
-   3. a previous line exists and is not blank.
+   3. a previous line exists and is not blank after its block quote markers, so that a line `>` counts as blank.
 2. Close the ID-line block at the end of its line.
 
 When a paragraph or heading is finalised, after link reference definitions are removed from a paragraph:
@@ -616,7 +617,8 @@ In postprocessing (§1.5):
     2. the sibling is a block of the table above other than a paragraph;
     3. the sibling has no `id`;
     4. the sibling ends on the line before the ID-line block.
-15. Otherwise replace the ID-line block by a paragraph holding the line's text.
+15. Otherwise replace the ID-line block by a paragraph whose inline content is the line, which inline reading reads
+    as it reads any paragraph's.
 16. If step 15 replaced it and the ID brace is malformed, warn `block-id/malformed`.
 17. If step 15 replaced it and the ID brace is well-formed, warn `block-id/unattached`.
 
@@ -854,6 +856,25 @@ written:
 ```
 
 ```markanto-example
+block-id.after-quote-blank-line
+> a
+>
+> {#b}
+> more
+.
+document
+  blockQuote
+    paragraph
+      text "a"
+    paragraph
+      text "{#b}"
+      softBreak
+      text "more"
+.
+canonical
+```
+
+```markanto-example
 block-id.second-line
 ***
 {#a}
@@ -975,15 +996,17 @@ Otherwise it is **malformed**.
 
 1. If the colon fence is not bare, open a fenced container with the fence's length, and read its header from the rest
    of the line.
-2. If the colon fence is bare, find the innermost open fenced container that the line has reached.
+2. If the colon fence is bare and the line opens no block quote or list item before it, find the innermost open
+   fenced container that the line has reached.
 3. If one is found and the fence's length is at least that container's length, close that container and every block
    open inside it.
-4. For each fenced container that step 3 closed other than the one found, warn `container/unclosed`.
-5. If step 3 closed nothing, open a fenced container with the fence's length and no header.
+4. If step 3 closed nothing, open a fenced container with the fence's length and no header.
 
-A colon fence may interrupt a paragraph. When the block that holds an open fenced container closes:
+A colon fence may interrupt a paragraph. The blocks that a line does not continue close before its block starts are
+read (CommonMark §5), so no fenced container is open inside the one that step 3 closes. When the block that holds an
+open fenced container closes:
 
-6. Close the fenced container, and warn `container/unclosed`.
+5. Close the fenced container, and warn `container/unclosed`.
 
 **Header.** To read a header from the rest of the opener's line:
 
@@ -1265,6 +1288,27 @@ written:
 :::
 ```
 
+A bare colon fence on a line that opens a block quote or a list item stands inside it, and closes no fenced container
+outside it.
+
+```markanto-example
+fenced.opener-in-new-quote
+::: note
+> :::
+> x
+> :::
+:::
+.
+document
+  container form="fenced" containerType="note"
+    blockQuote
+      container form="fenced"
+        paragraph
+          text "x"
+.
+canonical
+```
+
 ```markanto-example
 fenced.attributes-malformed
 ::: note {.wide}
@@ -1358,13 +1402,14 @@ When a lined container closes:
 
 At the end of the document:
 
-6. If a lined container is still open, put a paragraph holding its header line in its place.
+6. If a lined container is still open, put a paragraph holding its header line in its place. It is finalised as any
+   paragraph, so that a line-end ID on the header line gives it an `id` (§3.1).
 7. Put a thematic break after that paragraph.
 8. Move the container's children after the thematic break, in order.
 9. Warn `container/unclosed`.
 
-The fallback of an unclosed lined container is A: its header line and fence read as in the baseline, and its
-children keep their reading.
+The fallback of an unclosed lined container is A: its header line reads as a paragraph, its fence as a thematic
+break, and its children keep their reading.
 
 ```markanto-example
 lined.typed
@@ -1899,7 +1944,9 @@ block the line reaches:
 3. Otherwise, if the last child of C is a definition list, add a definition details at the marker to the last item of
    that list, and stop.
 4. Otherwise the line reads as in the baseline, and stop.
-5. If P is open, finalise it: this removes its link reference definitions and reads its block ID (§3.1).
+5. If P is open, finalise it: this removes its link reference definitions and a task list item marker (§1.1), and
+   reads its block ID (§3.1). A closed P was finalised when it closed; one that finalising removed is no last child,
+   and step 2 does not find it.
 6. If nothing remains of P, the line starts a paragraph, and stop.
 7. Let S be the previous sibling of P.
 8. Remove P from C.
@@ -4379,7 +4426,7 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `block-id/duplicate` | §3.1 | the ID brace that does not give its block an `id` |
 | `block-id/duplicate` | §3.6 | the ID brace of the credit paragraph |
 | `container/attributes` | §3.2 | the brace group |
-| `container/unclosed` | §3.2, §3.3 | the colon fence of the opener; for a lined container, its header line and fence |
+| `container/unclosed` | §3.2, §3.3 | the colon fence of the opener, from its first `:`; for a lined container, its header line from its first character other than a space or a tab, and its fence |
 | `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 | the definition's label, from `[` to `]` |
 | `metadata/unpaired` | §5.2 | the tag |
 | `metadata/attributes`, `resource/content` | §5.2, §5.3 | the opener's tag |
