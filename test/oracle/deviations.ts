@@ -5,6 +5,9 @@
  * its expected tree is checked: by commonmark.js's recording when the input holds no GFM construct; otherwise by the
  * spec example of the same source, or by a tree stated here in the lines of §1.4, which the oracle test checks. An
  * input that differs without an entry fails the gate, and so does an entry that no longer differs.
+ *
+ * The files of test/corpus-realistic/ that read with one of Markanto's own blocks stand in
+ * test/oracle/corpus-own-blocks.ts instead: they leave the comparison.
  */
 
 export const rows = {
@@ -26,6 +29,13 @@ export const rows = {
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
+  'block-id': '§1.3 block-id: a block ID names a block for links and tracking',
+  'fenced-container': '§1.3 fenced-container: a fenced container groups blocks anywhere, nested',
+  'container-attributes': '§1.3 container-attributes: a brace group addresses and configures a container',
+  'lined-container': '§1.3 lined-container: a lined container groups top-level blocks under a readable header',
+  'definition-list': '§1.3 definition-list: a definition list keeps a term with its definitions',
+  'attribution': '§1.3 attribution: an attribution keeps the source with its quotation',
+  'math-block': '§1.3 math-block: a math block holds a formula as its own node',
 } as const;
 
 export type Row = keyof typeof rows;
@@ -40,6 +50,11 @@ export interface Deviation {
   readonly id: string;
   readonly row: Row;
   readonly expected: ExpectedBy;
+}
+
+/** Entries for recorded spec examples that each read as their own example states. */
+function asTheirExamples(row: Row, ids: readonly string[]): Deviation[] {
+  return ids.map((id) => ({ id, row, expected: { by: 'spec-example', example: id } }));
 }
 
 export const deviations: readonly Deviation[] = [
@@ -174,6 +189,96 @@ export const deviations: readonly Deviation[] = [
         '    text "Hello world"',
         '  footnoteDefinition label="a"',
         '    footnoteDefinition label="b"',
+      ],
+    },
+  },
+  // Markanto's own blocks of spec chapter 3: each recorded example that differs reads as the example states, and so
+  // does a paragraph of §5.1 that is no image block, with its block ID.
+  ...asTheirExamples('block-id', [
+    'block-id.heading', 'block-id.block-quote', 'block-id.code-block', 'block-id.duplicate',
+    'block-id.footnote-definition', 'block-id.heading-empty', 'block-id.line-after-paragraph', 'block-id.list',
+    'block-id.list-item-indented', 'block-id.list-item-paragraph', 'block-id.paragraph', 'block-id.paragraph-lines',
+    'block-id.second-line', 'block-id.setext-last-line', 'block-id.table', 'block-id.thematic-break',
+    'image-block.not-caption',
+  ]),
+  ...asTheirExamples('fenced-container', [
+    'fenced.anonymous', 'fenced.bracket-title', 'fenced.closer-outside-item', 'fenced.empty', 'fenced.id-line-after',
+    'fenced.in-list-item', 'fenced.interrupts-paragraph', 'fenced.nested', 'fenced.nested-longer', 'fenced.no-space',
+    'fenced.title', 'fenced.title-escaped', 'fenced.typed', 'fenced.unclosed',
+  ]),
+  ...asTheirExamples('container-attributes', [
+    'fenced.attributes', 'fenced.attributes-malformed', 'fenced.attributes-no-space', 'fenced.braces-first',
+    'fenced.escaped-title',
+  ]),
+  ...asTheirExamples('lined-container', [
+    'lined.after-heading', 'lined.empty', 'lined.fenced-inside', 'lined.id-line-after', 'lined.inside-fenced',
+    'lined.no-blank-line', 'lined.title-and-id', 'lined.typed',
+  ]),
+  ...asTheirExamples('definition-list', [
+    'definition-list.blocks', 'definition-list.empty-details', 'definition-list.item-id', 'definition-list.lazy',
+    'definition-list.list-id', 'definition-list.loose', 'definition-list.several-details',
+    'definition-list.several-items', 'definition-list.term-lines', 'definition-list.term-reference-later',
+    'definition-list.tight',
+  ]),
+  ...asTheirExamples('attribution', [
+    'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-duplicate', 'attribution.id',
+    'attribution.leading-space', 'attribution.lines', 'attribution.marker-break', 'attribution.nested',
+  ]),
+  ...asTheirExamples('math-block', [
+    'math.block', 'math.empty', 'math.id', 'math.info', 'math.tilde',
+  ]),
+  // Examples of chapter 5 whose image block or resource a later build reads: until then the paragraph reads as in
+  // the baseline, with the block ID that §3.1 takes from its last line.
+  {
+    id: 'image-block.id',
+    row: 'block-id',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph id="cat"',
+        '    image url="cat.jpg"',
+        '      alt:',
+        '        text "Cat"',
+      ],
+    },
+  },
+  {
+    id: 'image-block.caption-id',
+    row: 'block-id',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph id="mia"',
+        '    image url="cat.jpg" title="Mia"',
+        '      alt:',
+        '        text "Cat"',
+        '    hardBreak',
+        '    emphasis',
+        '      text "Our cat, "',
+        '      strong',
+        '        text "Mia"',
+      ],
+    },
+  },
+  {
+    id: 'resource.caption',
+    row: 'block-id',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph id="song"',
+        '    htmlInline "<m audio>"',
+        '    link url="song.mp3"',
+        '      text "Song"',
+        '    hardBreak',
+        '    emphasis',
+        '      text "Recorded in "',
+        '      strong',
+        '        text "2026"',
+        '    htmlInline "</m>"',
       ],
     },
   },

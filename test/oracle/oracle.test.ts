@@ -1,17 +1,19 @@
 // The oracle comparison of decisions 1 and 5: every recorded input reads as cmark-gfm reads it, in the comparable
 // form, except for the closed list of test/oracle/deviations.ts, whose entries each say how their expected tree is
-// checked. Ranges are checked by test/spec/range-properties.test.ts, not against the oracles' sourcepos.
+// checked, and for the corpus files of test/oracle/corpus-own-blocks.ts, which read with Markanto's own blocks and
+// leave the comparison. Ranges are checked by test/spec/range-properties.test.ts, not against the oracles' sourcepos.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 
-import { parse, type ParseOk } from '../../src/index.ts';
+import { type Node, parse, type ParseOk } from '../../src/index.ts';
 import { oracleForm, readerForm } from '../helpers/comparable.ts';
 import { parseOracleXml } from '../helpers/oracle-xml.ts';
 import { bytesOf, type Recording, readRecordings, recordedInputs, recordingSets } from '../helpers/recordings.ts';
 import { extractExamples, readTree } from '../helpers/spec-examples.ts';
+import { corpusOwnBlocks } from './corpus-own-blocks.ts';
 import { deviations, rows } from './deviations.ts';
 
 const examples = new Map(extractExamples(readFileSync(join(import.meta.dirname, '../../vendor/spec/spec.md'), 'utf8'))
@@ -21,6 +23,36 @@ const recordedIds = new Set<string>();
 
 function asJson(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
+}
+
+// The nodes of Markanto's own blocks of spec chapter 3, and the fields they give the blocks of the baseline (§7.1).
+const ownBlockTypes = new Set(['container', 'definitionList', 'definitionItem', 'definitionDetails', 'mathBlock']);
+const ownBlockFields = ['id', 'attribution'];
+
+/** Whether a tree holds a node or a field of Markanto's own blocks, found through every field of every node. */
+function holdsOwnBlock(document: Node): boolean {
+  const pending: unknown[] = [document];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (Array.isArray(value)) pending.push(...value);
+    else if (typeof value === 'object' && value !== null) {
+      const node = value as Record<string, unknown>;
+      if (ownBlockTypes.has(node['type'] as string) || ownBlockFields.some((field) => node[field] !== undefined)) {
+        return true;
+      }
+      pending.push(...Object.values(node));
+    }
+  }
+  return false;
+}
+
+/** Why a corpus file that leaves the comparison does not read as its entry says, or undefined. */
+function checkOwnBlocks(id: string, result: ParseOk, differs: boolean): string | undefined {
+  if (!differs) return 'reads as cmark-gfm; remove it from test/oracle/corpus-own-blocks.ts';
+  if (!holdsOwnBlock(result.document)) return 'differs from cmark-gfm without an own block of chapter 3';
+  const warnings = result.warnings.map((warning) => `${warning.code} ${warning.range.start.line}`);
+  return isDeepStrictEqual(warnings, corpusOwnBlocks[id]) ? undefined :
+    `reads with the warnings ${JSON.stringify(warnings)}, not ${JSON.stringify(corpusOwnBlocks[id])}`;
 }
 
 /** Why a deviation's expected tree does not hold, or undefined when it holds. */
@@ -61,7 +93,10 @@ for (const set of recordingSets) {
       const mine = readerForm(result.document, result.annotations, { encodeUrls: false });
       const theirs = oracleForm(parseOracleXml(recording.cmarkGfm));
       const differs = !isDeepStrictEqual(mine, theirs);
-      if (deviationOf.has(recording.id)) {
+      if (set === 'corpus-realistic' && Object.hasOwn(corpusOwnBlocks, recording.id)) {
+        const problem = checkOwnBlocks(recording.id, result, differs);
+        if (problem !== undefined) failures.push(`${recording.id}: ${problem}`);
+      } else if (deviationOf.has(recording.id)) {
         if (!differs) failures.push(`${recording.id}: reads as cmark-gfm; remove its deviation entry`);
         const problem = checkDeviation(recording.id, bytes, recording, result);
         if (problem !== undefined) failures.push(`${recording.id}: ${problem}`);
@@ -78,6 +113,11 @@ test('every deviation entry names a recorded input and a row in scope', () => {
   assert.deepEqual(deviations.filter((deviation) => !recordedIds.has(deviation.id)).map((d) => d.id), []);
   assert.deepEqual(deviations.filter((deviation) => !(deviation.row in rows)).map((d) => d.id), []);
   assert.equal(deviationOf.size, deviations.length, 'an input has two deviation entries');
+});
+
+test('every corpus file that leaves the comparison is a recorded one', () => {
+  const recorded = new Set(readRecordings('corpus-realistic').map((recording) => recording.id));
+  assert.deepEqual(Object.keys(corpusOwnBlocks).filter((id) => !recorded.has(id)), []);
 });
 
 test('each recorded set holds the inputs of the files it comes from, in their order', () => {

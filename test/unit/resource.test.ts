@@ -34,6 +34,21 @@ test('maxFrames bounds the nesting of open blocks', () => {
     `resource: the open blocks nest deeper than maxFrames (${DEFAULT_MAX_FRAMES})`);
 });
 
+test('maxFrames bounds the nesting of Markanto\'s own blocks (decision 7 of build 2a)', () => {
+  const deeper = (frames: number) => `resource: the open blocks nest deeper than maxFrames (${frames})`;
+  // document, two fenced containers and a paragraph, closed or not
+  assert.equal(statusOf('::: a\n::: b\nx\n:::\n:::', { maxFrames: 4 }), 'ok');
+  assert.equal(statusOf('::: a\n::: b\nx\n:::\n:::', { maxFrames: 3 }), deeper(3));
+  assert.equal(statusOf('::: a\n'.repeat(DEFAULT_MAX_FRAMES - 1), {}), 'ok');
+  assert.equal(statusOf('::: a\n'.repeat(DEFAULT_MAX_FRAMES), {}), deeper(DEFAULT_MAX_FRAMES));
+  // document, definition list, item, details and paragraph
+  assert.equal(statusOf('t\n: d', { maxFrames: 5 }), 'ok');
+  assert.equal(statusOf('t\n: d', { maxFrames: 4 }), deeper(4));
+  // document, lined container and paragraph
+  assert.equal(statusOf('A\n___\nx\n___', { maxFrames: 3 }), 'ok');
+  assert.equal(statusOf('A\n___\nx\n___', { maxFrames: 2 }), deeper(2));
+});
+
 test('maxSourceBytes bounds the source in UTF-8 bytes', () => {
   assert.equal(statusOf(new Uint8Array(4), { maxSourceBytes: 4 }), 'ok');
   assert.equal(statusOf(new Uint8Array(5), { maxSourceBytes: 4 }), 'resource: the source of 5 bytes exceeds maxSourceBytes (4)');

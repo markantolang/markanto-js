@@ -249,3 +249,31 @@ test('an extended autolink\'s domain scan stops after a first character of more 
   assert.deepEqual(blocksOf('http://é_z'), [paragraph(link('http://é_z', 'http://é_z'))]);
   assert.deepEqual(blocksOf('http://a_é.b_z'), [paragraph(text('http://a_é.b_z'))]);
 });
+
+test('a container header takes its type, title, id and attributes in their order, with the escapes of §3.2', () => {
+  // A quoted value holds `\"` and `\\` as `"` and `\`, and spaces; a title decodes its escapes as an info string does.
+  assert.deepEqual(blocksOf('::: note Title \\{x} {#n k="a\\"b\\\\" w=1 z="two words"}\n:::\n'), [{
+    type: 'container', form: 'fenced', containerType: 'note', title: 'Title {x}',
+    attrs: { k: 'a"b\\', w: '1', z: 'two words' }, id: 'n', children: [],
+  }]);
+  // An escaped `{` begins no brace group, and no type.
+  assert.deepEqual(blocksOf('::: \\{a}\n:::\n'), [{ type: 'container', form: 'fenced', title: '{a}', children: [] }]);
+  // A lined container reads its header line when it closes (§3.3 step 5).
+  assert.deepEqual(blocksOf('Note {#a k=v}\n___\n___\n'), [{
+    type: 'container', form: 'lined', containerType: 'Note', attrs: { k: 'v' }, id: 'a', children: [],
+  }]);
+});
+
+test('a task list item marker is taken before the block ID of its paragraph, and from no term (spec §1.1, §3.1, §3.5)', () => {
+  const item = (source: string) => (blocksOf(source)[0] as { children: object[] }).children[0];
+  assert.deepEqual(item('- [ ] a {#b}\n'), { type: 'listItem', checked: false, children: [
+    { type: 'paragraph', id: 'b', children: [text('a')] },
+  ] });
+  // The marker leaves a paragraph of one block-ID line, which keeps it as text (§3.1 step 6).
+  assert.deepEqual(item('- [ ] {#a}\n'), { type: 'listItem', checked: false, children: [paragraph(text('{#a}'))] });
+  // A term is no paragraph of the item: its first block is the definition list (§3.5 step 5).
+  assert.deepEqual(item('- [ ] a\n  : d\n'), { type: 'listItem', children: [{ type: 'definitionList', children: [{
+    type: 'definitionItem', tight: true, term: [text('[ ] a')],
+    children: [{ type: 'definitionDetails', children: [paragraph(text('d'))] }],
+  }] }] });
+});

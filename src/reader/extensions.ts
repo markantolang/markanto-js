@@ -3,13 +3,14 @@
  *
  * The block parser (`blocks.ts`) and the inline parser (`inlines.ts`) are ports of commonmark.js; everything beyond
  * CommonMark attaches here. The GFM extensions of `gfm/` follow cmark-gfm 0.29.0.gfm.14, but for task list items,
- * which follow spec §1.1, item 3; Markanto's own constructs attach at the same points in a later build.
+ * which follow spec §1.1, item 3. Markanto's own blocks of spec chapter 3, in `own/`, attach at the same points; its
+ * own inlines and resources of chapters 4 and 5 in a later build.
  *
  * 1. **Block start:** a function tried at the start of a line, in the order of `blockStarts`, and the behaviour of the
  *    block it opens (`blockTypes`).
  * 2. **Paragraph finalisation:** a function run on each paragraph once the block phase has closed every block, in the
  *    order of `paragraphFinalisations`. It may take blocks, or a task list item marker, from the start of the
- *    paragraph's content.
+ *    paragraph's content, or a block ID from its end.
  * 3. **Inline special characters:** a character that ends a run of text, and the inline it may start.
  * 4. **Delimiter processing:** what a matched opener and closer of a delimiter character make.
  * 5. **Postprocessing:** the steps of spec §1.5 that this build implements, in order, after cmark-gfm's footnote
@@ -46,6 +47,17 @@ import {
 import { strikethroughCharacter, strikethroughDelimiters } from './gfm/strikethrough.ts';
 import { tableBlock, tableStart } from './gfm/table.ts';
 import { taskListItemMarker } from './gfm/tasklist.ts';
+import { attributions } from './own/attribution.ts';
+import { bindBlockIdLines, blockIdLineStart, headingBlock, idLineBlock, paragraphBlockId } from './own/block-id.ts';
+import {
+  definitionDetailsBlock,
+  definitionItemBlock,
+  definitionListBlock,
+  definitionMarkerStart,
+} from './own/definition-lists.ts';
+import { colonFenceStart, fencedContainerBlock } from './own/fenced-containers.ts';
+import { linedContainerBlock, underscoreFenceStart } from './own/lined-containers.ts';
+import { mathBlocks } from './own/math-blocks.ts';
 import { definitionWarnings, mergeTexts } from './postprocess.ts';
 
 /** 0: no match; 1: matched a container, keep going; 2: matched a leaf or used the line, no more block starts. */
@@ -56,12 +68,11 @@ export type BlockStart = (parser: BlockParser, container: BlockNode) => BlockSta
 export interface BlockBehaviour {
   /**
    * Whether the block continues on the current line: 0 matched, 1 not matched, 2 the line is done (a closing code
-   * fence).
+   * fence). Null for a block that continues on every line, until it closes otherwise.
    */
-  readonly continue: (parser: BlockParser, block: BlockNode) => BlockStartResult;
+  readonly continue: ((parser: BlockParser, block: BlockNode) => BlockStartResult) | null;
   /** Run when the block closes. */
   readonly finalize: (parser: BlockParser, block: BlockNode) => void;
-  readonly canContain: (type: BlockType) => boolean;
   /** A leaf that takes the text of its lines. */
   readonly acceptsLines: boolean;
 }
@@ -106,34 +117,69 @@ export interface Syntax extends InlineSyntax {
   readonly postprocessing: readonly Postprocess[];
 }
 
-/** What attaches at each point in this build: CommonMark (`blocks.ts`, `inlines.ts`) and the GFM extensions. */
+/**
+ * What attaches at each point in this build: CommonMark (`blocks.ts`, `inlines.ts`), the GFM extensions, and
+ * Markanto's own blocks of spec chapter 3.
+ */
 export const syntax: Syntax = {
   // cmark-gfm's order (`blocks.c:1118`): the footnote definition before the list item, the extensions after the
-  // blocks of CommonMark.
+  // blocks of CommonMark. No own block start reads a line that another start before the table reads: the colon fence
+  // (§3.2) needs `:::`, the definition marker (§3.5) `:` and a space, a tab or the line's end, the block-ID line
+  // (§3.1) `{#`. Their place counts in two cases:
+  // - the underscore fence (§3.3) comes right before the thematic break, which reads `___` when the fence opens and
+  //   closes nothing (step 4);
+  // - the colon fence, the definition marker and the block-ID line come before the table, whose body rows are the
+  //   lines where no other block starts (`table.c:428`): a block-ID line after a table binds to it and is no row
+  //   (`block-id.table`). A definition marker after a table finds no paragraph and reads as in the baseline, as a row.
   blockStarts: [
     blockQuoteStart,
     atxHeadingStart,
     fencedCodeStart,
     htmlBlockStart,
     setextHeadingStart,
+    underscoreFenceStart,
     thematicBreakStart,
     footnoteDefinitionStart,
     listItemStart,
     indentedCodeStart,
+    colonFenceStart,
+    definitionMarkerStart,
+    blockIdLineStart,
     tableStart,
   ],
   blockTypes: {
     ...coreBlockTypes,
+    // A heading reads its block ID when it is finalised (§3.1).
+    heading: headingBlock,
     table: tableBlock,
     // A table makes its rows and cells closed.
     tableRow: leafBlock,
     tableCell: leafBlock,
     footnoteDefinition: footnoteDefinitionBlock,
+    idLine: idLineBlock,
+    fencedContainer: fencedContainerBlock,
+    linedContainer: linedContainerBlock,
+    definitionList: definitionListBlock,
+    definitionItem: definitionItemBlock,
+    definitionDetails: definitionDetailsBlock,
   },
-  // A task list item marker is read once the definitions are taken (spec §1.1, item 3).
-  paragraphFinalisations: [linkReferenceDefinitions, taskListItemMarker],
+  // A task list item marker is read once the definitions are taken (spec §1.1, item 3), and a block ID once they are
+  // removed (§3.1): from the paragraph that remains after the marker, whose inline content the marker is not part of.
+  paragraphFinalisations: [linkReferenceDefinitions, taskListItemMarker, paragraphBlockId],
   specialCharacters: [strikethroughCharacter, wwwCharacter, urlCharacter],
   delimiterProcessors: [strikethroughDelimiters],
   brackets: footnoteBrackets,
-  postprocessing: [unresolvedFootnoteReferences, emailAutolinks, mergeTexts, definitionWarnings],
+  // The steps of §1.5 that this build implements, in its order: 1 the e-mail autolinks, 3 the texts, 5 the math
+  // blocks, 7 the block-ID lines, 8 the attributions, and 9 the definitions. One of them depends on another: an
+  // attribution stops when its block quote has an id (§3.6 step 4), which a block-ID line after the quote gives in
+  // step 7 (`attribution.credit-id-duplicate`).
+  postprocessing: [
+    unresolvedFootnoteReferences,
+    emailAutolinks,
+    mergeTexts,
+    mathBlocks,
+    bindBlockIdLines,
+    attributions,
+    definitionWarnings,
+  ],
 };

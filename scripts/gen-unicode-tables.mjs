@@ -1,4 +1,4 @@
-// Generates data/unicode-18.0.0-tables.json, the character data CommonMark needs (spec §2.4), from the pinned
+// Generates data/unicode-18.0.0-tables.json, the character data the reader needs (spec §2.4), from the pinned
 // Unicode 18.0.0 files in data/unicode-18.0.0/:
 //
 //   whitespace    CommonMark §2.1 Unicode whitespace: general category Zs, and tab, line feed, form feed, carriage
@@ -7,6 +7,8 @@
 //   cmarkGfmPunctuation
 //                 the punctuation that cmark-gfm's extensions test (`cmark_utf8proc_is_punctuation`, the definition of
 //                 CommonMark 0.29): ASCII punctuation, and general category P
+//   control       general category Cc, which a TYPE character of a container header is not (spec §3.2)
+//   letter        general category L, which the header line of a lined container starts with (spec §3.3)
 //   caseFolding   full case folding (CaseFolding.txt statuses C and F) for link labels, CommonMark §4.7
 //
 // Ranges are inclusive [first, last] code points, sorted and merged. Case folding maps a character to its folding.
@@ -35,6 +37,8 @@ const whitespace = [[0x09, 0x0a], [0x0c, 0x0d]];
 const punctuation = [];
 // CommonMark §2.1 ASCII punctuation: ! to /, : to @, [ to `, { to ~.
 const cmarkGfmPunctuation = [[0x21, 0x2f], [0x3a, 0x40], [0x5b, 0x60], [0x7b, 0x7e]];
+const control = [];
+const letter = [];
 let pendingFirst;
 for (const line of sources.get('UnicodeData.txt').split('\n')) {
   if (line.length === 0) continue;
@@ -56,6 +60,8 @@ for (const line of sources.get('UnicodeData.txt').split('\n')) {
   if (category === 'Zs') whitespace.push([first, code]);
   if (category.startsWith('P') || category.startsWith('S')) punctuation.push([first, code]);
   if (category.startsWith('P')) cmarkGfmPunctuation.push([first, code]);
+  if (category === 'Cc') control.push([first, code]);
+  if (category.startsWith('L')) letter.push([first, code]);
 }
 assert.equal(pendingFirst, undefined, 'unterminated UnicodeData range');
 
@@ -85,6 +91,8 @@ const table = {
   whitespace: merge(whitespace),
   punctuation: merge(punctuation),
   cmarkGfmPunctuation: merge(cmarkGfmPunctuation),
+  control: merge(control),
+  letter: merge(letter),
   caseFolding,
 };
 const generated = `${JSON.stringify(table)}\n`;
@@ -97,5 +105,7 @@ if (process.argv.includes('--check')) {
 } else {
   await writeFile(output, generated);
   console.log(`Unicode ${metadata.unicodeVersion}: ${table.whitespace.length} whitespace ranges, ` +
-    `${table.punctuation.length} punctuation ranges, ${table.cmarkGfmPunctuation.length} cmark-gfm punctuation ranges, ${Object.keys(caseFolding).length} case foldings.`);
+    `${table.punctuation.length} punctuation ranges, ${table.cmarkGfmPunctuation.length} cmark-gfm punctuation ranges, ` +
+    `${table.control.length} control ranges, ${table.letter.length} letter ranges, ` +
+    `${Object.keys(caseFolding).length} case foldings.`);
 }

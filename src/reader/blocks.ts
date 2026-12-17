@@ -44,18 +44,28 @@
 // - The first non-space character of the line is looked for again only once the offset has reached the last one
 //   found, as cmark does (`S_find_first_nonspace`), so that a line under deeply nested list items costs work linear
 //   in its length.
+// - Which block may stand in which is one predicate, `canContain`, not a function of each block type.
+// - The descent over the open blocks of a line visits only those whose continuation a line must meet: a block that
+//   continues on every line, such as a list or a fenced container, has no `continue` function. So a line under n
+//   nested fenced containers, which consume no characters, costs no work for them.
+// - Markanto's own blocks of spec chapter 3 attach at the extension points of `extensions.ts`; a paragraph or heading
+//   keeps the `id` that its finalisation reads (§3.1).
 
 import type {
   Alignment,
   Block,
   CodeBlock,
+  Container,
   Definition,
+  DefinitionDetails,
+  DefinitionItem,
   Document,
   FootnoteDefinition,
   Heading,
   Inline,
   List,
   ListItem,
+  Paragraph,
   Table,
   TableCell,
   TableRow,
@@ -65,7 +75,8 @@ import { ContentMap } from './content-map.ts';
 import { CLOSETAG, OPENTAG, normalizeLabel, unescapeString } from './common.ts';
 import type { BlockBehaviour, BlockStart, BlockStartResult, Syntax } from './extensions.ts';
 import { InlineParser } from './inlines.ts';
-import type { Reading } from './reading.ts';
+import type { ContainerHeader } from './own/fenced-containers.ts';
+import type { Reading, Span } from './reading.ts';
 
 const CODE_INDENT = 4;
 
@@ -111,7 +122,11 @@ const reATXHeadingMarker = /#{1,6}(?:[ \t]+|$)/y;
 
 const reSetextHeadingLine = /(?:=+|-+)[ \t]*$/y;
 
-/** The block kinds of the reader: the blocks of §7.1, and the rows and cells of a table. */
+/**
+ * The block kinds of the reader: the blocks of §7.1 but a math block, which postprocessing makes of a code block
+ * (§3.7); the rows and cells of a table; the two forms of a container; and the ID-line block of §3.1, which never
+ * stays in the tree.
+ */
 export type BlockType =
   | 'document'
   | 'paragraph'
@@ -126,7 +141,13 @@ export type BlockType =
   | 'table'
   | 'tableRow'
   | 'tableCell'
-  | 'footnoteDefinition';
+  | 'footnoteDefinition'
+  | 'idLine'
+  | 'fencedContainer'
+  | 'linedContainer'
+  | 'definitionList'
+  | 'definitionItem'
+  | 'definitionDetails';
 
 export interface ListData {
   readonly type: 'bullet' | 'ordered';
@@ -176,10 +197,36 @@ export interface BlockNode {
   url: string;
   title: string;
   align: Alignment[];
+  /** The identifier the block took while the parser read (§3.1), or null; of an ID-line block, null when malformed. */
+  id: string | null;
+  /** The ID brace that `id` came from: of a paragraph, for the warning of its attribution (§3.6); of an ID line. */
+  idBrace: Span | null;
+  /** What the opener of a fenced container or the header line of a lined container states (§3.2). */
+  header: ContainerHeader | null;
+  /** A container's colon fence, or its header line and underscore fence: the range of `container/unclosed`. */
+  opener: Span | null;
+  /** Whether a fence of its own closed the container (§3.2 step 3, §3.3 step 1). */
+  closedByFence: boolean;
+  /** The paragraph of a lined container's header line, which goes back in its place when it stays unclosed (§3.3). */
+  headerLine: BlockNode | null;
+  /** The underscore fence of a lined container, as the thematic break it reads as when it stays unclosed (§3.3). */
+  fence: BlockNode | null;
+  /** Of a definition item (§3.5 steps 14 to 16). */
+  tight: boolean;
+  /** Of a definition details: the column its content starts at, after the marker (§3.5). */
+  contentColumn: number;
 }
 
 /** A block that stands among the children of a block: any block but the document and a table's rows and cells. */
 type ChildBlockNode = BlockNode & { readonly type: Exclude<BlockType, 'document' | 'tableRow' | 'tableCell'> };
+
+/** A node of the tree that stands among the children of a node. */
+type ChildNode = Block | ListItem | DefinitionItem | DefinitionDetails;
+
+/** The `id` field of a block's node: present when the block took an identifier. */
+function idOf(block: BlockNode): { id?: string } {
+  return block.id === null ? {} : { id: block.id };
+}
 
 function isSpaceOrTab(c: number): boolean {
   return c === C_SPACE || c === C_TAB;
@@ -238,6 +285,15 @@ export function newBlock(type: BlockType, start: number, line: number, depth: nu
     url: '',
     title: '',
     align: [],
+    id: null,
+    idBrace: null,
+    header: null,
+    opener: null,
+    closedByFence: false,
+    headerLine: null,
+    fence: null,
+    tight: true,
+    contentColumn: 0,
   };
 }
 
@@ -248,6 +304,18 @@ function withoutDefinitions(blocks: BlockNode[]): BlockNode[] {
 // Returns true if block ends with a blank line.
 function endsWithBlankLine(block: BlockNode, next: BlockNode | undefined): boolean {
   return next !== undefined && block.endLine !== next.startLine - 1;
+}
+
+/**
+ * Whether a blank line stands between two of `blocks`, the children of a list item or a definition details. The
+ * definitions that a setext heading took are no blocks for commonmark.js.
+ */
+export function blankLineBetween(blocks: BlockNode[]): boolean {
+  const subitems = withoutDefinitions(blocks);
+  for (let j = 0; j < subitems.length; j += 1) {
+    if (endsWithBlankLine(subitems[j]!, subitems[j + 1])) return true;
+  }
+  return false;
 }
 
 // Parse a list marker and return data on the marker (type, start, delimiter, bullet character, padding) or null.
@@ -283,25 +351,51 @@ function parseListMarker(parser: BlockParser, container: BlockNode): ListData | 
   // we've got a match! advance offset and calculate padding
   const markerOffset = parser.indent;
   parser.advanceNextNonspace(); // to start of marker
+  const padding = advancePastMarker(parser, markerLength);
+  return { type, tight: true, bulletChar, start, delimiter, padding, markerOffset };
+}
+
+/**
+ * Advance past a marker of `markerLength` characters at the offset and the spaces after it, and give the padding: the
+ * marker and 1 to 4 spaces; or the marker and 1 space when 5 or more spaces, none, or the line's end follow (CommonMark
+ * §5.2). A definition marker takes its content column the same way (spec §3.5).
+ */
+export function advancePastMarker(parser: BlockParser, markerLength: number): number {
+  const line = parser.currentLine;
   parser.advanceOffset(markerLength, true); // to end of marker
   const spacesStartCol = parser.column;
   const spacesStartOffset = parser.offset;
+  let nextc: number;
   do {
     parser.advanceOffset(1, true);
     nextc = peek(line, parser.offset);
   } while (parser.column - spacesStartCol < 5 && isSpaceOrTab(nextc));
   const blankItem = peek(line, parser.offset) === -1;
   const spacesAfterMarker = parser.column - spacesStartCol;
-  let padding: number;
   if (spacesAfterMarker >= 5 || spacesAfterMarker < 1 || blankItem) {
-    padding = markerLength + 1;
     parser.column = spacesStartCol;
     parser.offset = spacesStartOffset;
     if (isSpaceOrTab(peek(line, parser.offset))) parser.advanceOffset(1, true);
-  } else {
-    padding = markerLength + spacesAfterMarker;
+    return markerLength + 1;
   }
-  return { type, tight: true, bulletChar, start, delimiter, padding, markerOffset };
+  return markerLength + spacesAfterMarker;
+}
+
+/**
+ * A list item, or a definition details (spec §3.5), continues on a line indented to its content column, and on a
+ * blank line when it holds a block.
+ */
+export function continuesAtColumn(parser: BlockParser, block: BlockNode, column: number): BlockStartResult {
+  if (parser.blank) {
+    // Blank line after empty list item
+    if (block.children.length === 0) return 1;
+    parser.advanceNextNonspace();
+  } else if (parser.indent >= column) {
+    parser.advanceOffset(column, true);
+  } else {
+    return 1;
+  }
+  return 0;
 }
 
 // Returns true if the two list items are of the same type, with the same delimiter and bullet character. This is
@@ -345,57 +439,106 @@ function withoutClosingSequence(rest: string): string {
   return before < end ? rest.slice(0, before) : rest;
 }
 
-/** A leaf block holds no blocks. */
-export const containsNothing = (): boolean => false;
+/**
+ * A block that may stand wherever blocks stand (§7.1 "children (blocks)"): not the document, nor a block that stands
+ * only in its own kind of parent, nor a lined container, which stands only in the document (§3.3).
+ */
+function standsAnywhere(type: BlockType): boolean {
+  switch (type) {
+    case 'document':
+    case 'listItem':
+    case 'tableRow':
+    case 'tableCell':
+    case 'definitionItem':
+    case 'definitionDetails':
+    case 'linedContainer':
+      return false;
+    default:
+      return true;
+  }
+}
 
-/** A container that every line continues: the document, and a list, whose items decide. */
-const matchesEveryLine = (): 0 => 0;
+/**
+ * Which block may stand in which (§7.1): a list holds list items, a table rows, a row cells, a definition list
+ * definition items and an item its details. The document, a block quote, a list item, a footnote definition, a
+ * container and a definition details hold blocks that may stand anywhere, and the document also a lined container.
+ * Leaves hold nothing.
+ */
+export function canContain(parent: BlockType, child: BlockType): boolean {
+  switch (parent) {
+    case 'document':
+      return standsAnywhere(child) || child === 'linedContainer';
+    case 'blockQuote':
+    case 'listItem':
+    case 'footnoteDefinition':
+    case 'fencedContainer':
+    case 'linedContainer':
+    case 'definitionDetails':
+      return standsAnywhere(child);
+    case 'list':
+      return child === 'listItem';
+    case 'table':
+      return child === 'tableRow';
+    case 'tableRow':
+      return child === 'tableCell';
+    case 'definitionList':
+      return child === 'definitionItem';
+    case 'definitionItem':
+      return child === 'definitionDetails';
+    default:
+      return false;
+  }
+}
+
+/**
+ * The innermost container block (CommonMark §5) at or above `block`: the innermost that holds blocks of any kind,
+ * which a list, a definition list or item, and a leaf are not.
+ */
+export function innermostContainerBlock(block: BlockNode): BlockNode {
+  let container = block;
+  while (!canContain(container.type, 'paragraph')) container = container.parent!;
+  return container;
+}
 
 /**
  * A block of one line, which no later line continues: a heading or a thematic break, and the blocks that the reader
- * makes closed, a link reference definition and a table's rows and cells.
+ * makes closed, a link reference definition, a table's rows and cells, and an ID-line block.
  */
 export const leafBlock: BlockBehaviour = {
   continue: () => 1,
   finalize: () => {},
-  canContain: containsNothing,
   acceptsLines: false,
 };
 
+/** The core blocks, and the blocks of the extensions that only the reader's own code makes. */
+type CoreBlockType = Exclude<BlockType, 'table' | 'tableRow' | 'tableCell' | 'footnoteDefinition' | 'idLine' |
+  'fencedContainer' | 'linedContainer' | 'definitionList' | 'definitionItem' | 'definitionDetails'>;
+
 // 'finalize' is run when the block is closed. 'continue' is run to check whether the block is continuing at a
 // certain line and offset (e.g. whether a block quote contains a `>`. It returns 0 for matched, 1 for not matched,
-// and 2 for "we've dealt with this line completely, go to next."
-export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'tableRow' | 'tableCell' | 'footnoteDefinition'>, BlockBehaviour>> = {
+// and 2 for "we've dealt with this line completely, go to next." A block that continues on every line has none.
+export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
   document: {
-    continue: matchesEveryLine,
+    continue: null,
     finalize: (parser, block) => parser.finalizeParagraphs(block),
-    canContain: (t) => t !== 'listItem' && t !== 'tableRow' && t !== 'tableCell',
     acceptsLines: false,
   },
+  // A list continues on every line; its items decide.
   list: {
-    continue: matchesEveryLine,
+    continue: null,
     finalize: (_parser, block) => {
       const listData = block.listData!;
       const items = block.children;
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i]!;
-        // check for non-final list item ending with blank line:
-        if (endsWithBlankLine(item, items[i + 1])) {
+        // check for non-final list item ending with blank line, and recurse into children of list item, to see if
+        // there are spaces between any of them.
+        if (endsWithBlankLine(item, items[i + 1]) || blankLineBetween(item.children)) {
           listData.tight = false;
           break;
         }
-        // recurse into children of list item, to see if there are spaces between any of them. The definitions that
-        // a setext heading took are no blocks for commonmark.js.
-        const subitems = withoutDefinitions(item.children);
-        for (let j = 0; j < subitems.length; j += 1) {
-          if (endsWithBlankLine(subitems[j]!, subitems[j + 1])) {
-            listData.tight = false;
-            break;
-          }
-        }
       }
     },
-    canContain: (t) => t === 'listItem',
     acceptsLines: false,
   },
   blockQuote: {
@@ -412,25 +555,12 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
       return 1;
     },
     finalize: () => {},
-    canContain: (t) => t !== 'listItem' && t !== 'tableRow' && t !== 'tableCell',
     acceptsLines: false,
   },
   listItem: {
-    continue: (parser, container) => {
-      const listData = container.listData!;
-      if (parser.blank) {
-        // Blank line after empty list item
-        if (container.children.length === 0) return 1;
-        parser.advanceNextNonspace();
-      } else if (parser.indent >= listData.markerOffset + listData.padding) {
-        parser.advanceOffset(listData.markerOffset + listData.padding, true);
-      } else {
-        return 1;
-      }
-      return 0;
-    },
+    continue: (parser, container) =>
+      continuesAtColumn(parser, container, container.listData!.markerOffset + container.listData!.padding),
     finalize: () => {},
-    canContain: (t) => t !== 'listItem' && t !== 'tableRow' && t !== 'tableCell',
     acceptsLines: false,
   },
   heading: leafBlock,
@@ -477,7 +607,6 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
       }
       block.content = '';
     },
-    canContain: containsNothing,
     acceptsLines: true,
   },
   htmlBlock: {
@@ -487,13 +616,11 @@ export const coreBlockTypes: Readonly<Record<Exclude<BlockType, 'table' | 'table
       block.literal = block.content;
       block.content = '';
     },
-    canContain: containsNothing,
     acceptsLines: true,
   },
   paragraph: {
     continue: (parser) => (parser.blank ? 1 : 0),
     finalize: () => {},
-    canContain: containsNothing,
     acceptsLines: true,
   },
   definition: leafBlock,
@@ -682,10 +809,18 @@ export class BlockParser {
   lineContentEnd = 0;
   /** Where the last scan for a thematic break stopped: on which line, for which marker, from where. */
   thematicBreakScan = { line: 0, marker: 0, from: 0, stop: 0 };
+  /** Whether a line stands before the current one and is not blank, as a block-ID line needs (spec §3.1 step 1). */
+  afterTextLine = false;
+  private lineHasText = false;
   readonly inlineParser: InlineParser;
   readonly syntax: Syntax;
   readonly reading: Reading;
   private readonly blockTypes: Readonly<Record<BlockType, BlockBehaviour>>;
+  /**
+   * The open blocks whose continuation a line must meet, outermost first: the open blocks but those that continue on
+   * every line. Only the tip closes, so the innermost of them closes first.
+   */
+  private readonly conditionalBlocks: BlockNode[] = [];
 
   constructor(syntax: Syntax, reading: Reading) {
     this.syntax = syntax;
@@ -736,7 +871,7 @@ export class BlockParser {
   // Add block of type tag as a child of the tip. If the tip can't accept children, close and finalize it and try its
   // parent, and so on til we find a block that can accept children.
   addChild(type: BlockType, offset: number): BlockNode {
-    while (!this.blockTypes[this.tip.type].canContain(type)) this.finalize(this.tip);
+    while (!canContain(this.tip.type, type)) this.finalize(this.tip);
     const depth = this.tip.depth + 1;
     this.checkDepth(depth);
     const newBlock_ = newBlock(type, this.lineStart + offset, this.lineNumber, depth);
@@ -744,7 +879,35 @@ export class BlockParser {
     this.holdLine(newBlock_);
     this.appendBlock(this.tip, newBlock_);
     this.tip = newBlock_;
+    if (this.blockTypes[type].continue !== null) this.conditionalBlocks.push(newBlock_);
     return newBlock_;
+  }
+
+  /**
+   * Open a paragraph at the line's first character other than a space or a tab, for the rest of the line, which the
+   * caller adds or leaves to the end of `incorporateLine`.
+   */
+  openParagraph(): void {
+    const paragraph = this.addChild('paragraph', this.nextNonspace);
+    paragraph.map = this.newContentMap(paragraph);
+    this.advanceNextNonspace();
+  }
+
+  /**
+   * Open again `block`, a closed block that is the last child of the tip, as the tip: a definition list that takes
+   * another item (spec §3.5 step 9). Only a block that continues on every line opens again.
+   */
+  reopen(block: BlockNode): void {
+    block.open = true;
+    this.tip = block;
+  }
+
+  /** Close the tip, a leaf, and take it out of the tree, for a construct that takes its lines (spec §3.3, §3.5). */
+  removeTip(): BlockNode {
+    const block = this.tip;
+    this.finalize(block);
+    block.parent!.children.pop();
+    return block;
   }
 
   /** A block may open at `depth`: the open blocks, the document among them, nest at most `maxFrames` deep. */
@@ -848,25 +1011,27 @@ export class BlockParser {
     this.lineNumber += 1;
     this.lineStart = lineStart;
     this.lineContentEnd = lineContentEnd;
+    this.afterTextLine = this.lineHasText;
+    this.lineHasText = !isBlankFrom(ln, 0);
 
     // replace NUL characters for security
     this.currentLine = ln.includes('\0') ? ln.replaceAll('\0', '�') : ln;
 
     // For each containing block, try to parse the associated line start. Bail out on failure: container will point
-    // to the last matching block. Set all_matched to false if not all containers match.
-    let lastChild: BlockNode | undefined;
-    while ((lastChild = container.children[container.children.length - 1]) !== undefined && lastChild.open) {
-      container = lastChild;
+    // to the last matching block. Set all_matched to false if not all containers match. The blocks that continue on
+    // every line match without a call, and when every block matches, the last matching block is the tip.
+    for (const block of this.conditionalBlocks) {
       this.findNextNonspace();
-      const result = this.blockTypes[container.type].continue(this, container);
+      const result = this.blockTypes[block.type].continue!(this, block);
       if (result === 2) return; // we've hit end of line for fenced code close and can return
       if (result === 1) {
         // we've failed to match a block; back up to last matching block
         allMatched = false;
-        container = container.parent!;
+        container = block.parent!;
         break;
       }
     }
+    if (allMatched) container = this.tip;
 
     this.allClosed = container === this.oldtip;
     this.lastMatchedContainer = container;
@@ -915,9 +1080,7 @@ export class BlockParser {
       }
     } else if (this.offset < ln.length && !this.blank) {
       // create paragraph container for line
-      const paragraph = this.addChild('paragraph', this.nextNonspace);
-      paragraph.map = this.newContentMap(paragraph);
-      this.advanceNextNonspace();
+      this.openParagraph();
       this.addLine();
     }
   }
@@ -928,6 +1091,8 @@ export class BlockParser {
   finalize(block: BlockNode): void {
     const above = block.parent;
     block.open = false;
+    // The tip closes, and so the innermost of the blocks that a line must continue.
+    if (this.blockTypes[block.type].continue !== null) this.conditionalBlocks.pop();
     this.blockTypes[block.type].finalize(this, block);
     // The lines its blocks hold are its own; the last of them holds the latest line.
     const last = block.children[block.children.length - 1];
@@ -1050,7 +1215,7 @@ export class BlockParser {
   /** Turn the blocks into the tree of §7.1, parsing inlines and recording ranges, without recursion. */
   private buildTree(document: BlockNode): Document {
     const tree: Document = { type: 'document', children: [] };
-    const stack: { blocks: BlockNode[]; index: number; into: (Block | ListItem)[] }[] = [
+    const stack: { blocks: BlockNode[]; index: number; into: ChildNode[] }[] = [
       { blocks: document.children, index: 0, into: tree.children },
     ];
     while (stack.length > 0) {
@@ -1066,7 +1231,7 @@ export class BlockParser {
       const node = this.nodeOf(block as ChildBlockNode);
       frame.into.push(node);
       if (node.type !== 'table' && 'children' in node && block.children.length > 0) {
-        stack.push({ blocks: block.children, index: 0, into: node.children as (Block | ListItem)[] });
+        stack.push({ blocks: block.children, index: 0, into: node.children as ChildNode[] });
       }
     }
     // The document ends where its last block ends; one that holds no block has the empty range at its start, line 1,
@@ -1080,18 +1245,32 @@ export class BlockParser {
   }
 
   /** The node of a block, with its range; a table comes with its rows and cells. */
-  private nodeOf(block: ChildBlockNode): Block | ListItem {
+  private nodeOf(block: ChildBlockNode): ChildNode {
     const node = this.nodeWithoutChildBlocks(block);
     this.reading.setSpan(node, block.start, block.end);
     return node;
   }
 
-  private nodeWithoutChildBlocks(block: ChildBlockNode): Block | ListItem {
+  private nodeWithoutChildBlocks(block: ChildBlockNode): ChildNode {
     switch (block.type) {
-      case 'paragraph':
-        return { type: 'paragraph', children: this.inlinesOf(block) };
+      case 'paragraph': {
+        const paragraph: Paragraph = { type: 'paragraph', ...idOf(block), children: this.inlinesOf(block) };
+        if (block.idBrace !== null) this.reading.paragraphIdBraces.set(paragraph, block.idBrace);
+        return paragraph;
+      }
+      case 'idLine': {
+        // It stands in the tree as the paragraph it becomes unless postprocessing binds it (spec §3.1 step 15).
+        const paragraph: Paragraph = { type: 'paragraph', children: this.inlinesOf(block) };
+        this.reading.idLines.set(paragraph, { identifier: block.id, brace: block.idBrace! });
+        return paragraph;
+      }
       case 'heading':
-        return { type: 'heading', level: block.level as Heading['level'], children: this.inlinesOf(block) };
+        return {
+          type: 'heading',
+          level: block.level as Heading['level'],
+          ...idOf(block),
+          children: this.inlinesOf(block),
+        };
       case 'thematicBreak':
         return { type: 'thematicBreak' };
       case 'blockQuote':
@@ -1130,6 +1309,32 @@ export class BlockParser {
         const footnote: FootnoteDefinition = { type: 'footnoteDefinition', label: block.label, children: [] };
         return footnote;
       }
+      case 'fencedContainer':
+      case 'linedContainer': {
+        const header = block.header!;
+        const container: Container = {
+          type: 'container',
+          form: block.type === 'fencedContainer' ? 'fenced' : 'lined',
+          ...(header.containerType === null ? {} : { containerType: header.containerType }),
+          ...(header.title === null ? {} : { title: header.title }),
+          ...(header.attrs === null ? {} : { attrs: header.attrs }),
+          ...(header.id === null ? {} : { id: header.id }),
+          children: [],
+        };
+        return container;
+      }
+      case 'definitionList':
+        return { type: 'definitionList', children: [] };
+      case 'definitionItem':
+        return {
+          type: 'definitionItem',
+          tight: block.tight,
+          ...idOf(block),
+          term: this.inlinesOf(block),
+          children: [],
+        };
+      case 'definitionDetails':
+        return { type: 'definitionDetails', children: [] };
     }
   }
 

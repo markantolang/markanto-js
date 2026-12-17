@@ -1,12 +1,13 @@
 // The pathological cases that linear work is promised for: commonmark.js's (test/test.js of commonmark.js 0.31.2, from
 // line 175), cmark-gfm's (test/pathological_tests.py of cmark-gfm 0.29.0.gfm.14) where commonmark.js has no case of
-// the same family, and each family a review found. Each reads as commonmark.js or cmark-gfm reads it, in the HTML of
-// the nodes it gives, and a source that grows a number of times costs at most a bounded multiple of that number of
-// times the counted work (`test/helpers/measure-work.ts`).
+// the same family, each family a review found, and the families of Markanto's own blocks (decision 7 of build 2a).
+// Each reads as commonmark.js or cmark-gfm reads it, in the HTML of the nodes it gives, or, for an own block, as the
+// tree it states, with its warnings; and a source that grows a number of times costs at most a bounded multiple of
+// that number of times the counted work (`test/helpers/measure-work.ts`).
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 
-import type { Block, Inline, ListItem, TableRow } from '../../src/ast.ts';
+import type { Block, Document, Inline, ListItem, TableRow } from '../../src/ast.ts';
 import type { ResourceBudget } from '../../src/index.ts';
 import { startWorkCounting } from '../helpers/measure-work.ts';
 
@@ -14,6 +15,7 @@ import { startWorkCounting } from '../helpers/measure-work.ts';
 const workCounter = await startWorkCounting(new URL('../../src/', import.meta.url));
 after(() => workCounter.stop());
 const { parse } = await import('../../src/index.ts');
+const { semanticDocumentEquals } = await import('../../src/semantic-equality.ts');
 
 const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
@@ -74,12 +76,26 @@ function render(blocks: readonly Block[]): string {
 interface Case {
   readonly name: string;
   readonly input: (size: number) => string;
-  readonly expected: (size: number) => string;
+  /** The HTML of the reading, or the tree and the codes of the warnings, in order, of one with an own block. */
+  readonly expected: ((size: number) => string) | { tree: (size: number) => Document; warnings: (size: number) => string[] };
   readonly sizes?: readonly number[];
   readonly budget?: ResourceBudget;
 }
 
 const repeat = (text: string, times: number) => text.repeat(times);
+const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index));
+
+// The nodes of the trees that the own blocks' cases state.
+const text = (value: string) => ({ type: 'text', value }) as const;
+const paragraphOf = (value: string): Block => ({ type: 'paragraph', children: [text(value)] });
+const documentOf = (children: Block[]): Document => ({ type: 'document', children });
+/** `depth` blocks that `wrap` makes, each around the next, around `innermost`. */
+function nested(depth: number, innermost: Block, wrap: (inner: Block) => Block): Block {
+  let block = innermost;
+  for (let level = 0; level < depth; level += 1) block = wrap(block);
+  return block;
+}
+const fenced = (inner: Block): Block => ({ type: 'container', form: 'fenced', containerType: 'a', children: [inner] });
 
 const cases: readonly Case[] = [
   { name: 'nested strong emph', input: (x) => repeat('*a **a ', x) + 'b' + repeat(' a** a*', x),
@@ -156,6 +172,43 @@ const cases: readonly Case[] = [
     expected: (x) => `<p>${repeat('**a ', x)}${repeat('<em>b c*d</em> ', x - 1)}<em>b c*d</em></p>\n` },
   { name: 'backslashes in unclosed link title', input: (x) => '[test](\\url "' + repeat('\\', x) + '\n',
     expected: (x) => `<p>[test](\\url &quot;${repeat('\\', x / 2)}</p>\n`, sizes: [10, 100, 1000] },
+  // Markanto's own blocks (spec chapter 3). A fenced container continues on every line, so that the descent of a line
+  // passes it without work, and a bare colon fence finds the innermost container from the line's last block.
+  { name: 'nested colon fences, closed', input: (x) => repeat('::: a\n', x) + 'x\n' + repeat(':::\n', x),
+    budget: { maxFrames: 30_000 },
+    expected: { tree: (x) => documentOf([nested(x, paragraphOf('x'), fenced)]), warnings: () => [] } },
+  { name: 'nested colon fences, unclosed', input: (x) => repeat('::: a\n', x) + 'x\n', budget: { maxFrames: 30_000 },
+    expected: { tree: (x) => documentOf([nested(x, paragraphOf('x'), fenced)]),
+      warnings: (x) => times(x, () => 'container/unclosed') } },
+  // Each second fence closes the container that the one before opened.
+  { name: 'bare colon fences in a row', input: (x) => repeat(':::\n', x),
+    expected: { tree: (x) => documentOf(times(x / 2, () => ({ type: 'container', form: 'fenced', children: [] }))),
+      warnings: () => [] } },
+  // The first line binds; each later one finds a block with an id, or a paragraph, before it.
+  { name: 'block-ID lines after one block', input: (x) => '# A\n' + repeat('{#a}\n', x),
+    expected: { tree: (x) => documentOf([{ type: 'heading', level: 1, id: 'a', children: [text('A')] },
+      ...times(x - 1, () => paragraphOf('{#a}'))]), warnings: (x) => times(x - 1, () => 'block-id/unattached') } },
+  { name: 'one term with definition details', input: (x) => 't\n' + repeat(': d\n', x),
+    expected: { tree: (x) => documentOf([{ type: 'definitionList', children: [{ type: 'definitionItem', tight: true,
+      term: [text('t')], children: times(x, () => ({ type: 'definitionDetails', children: [paragraphOf('d')] })) }] }]),
+    warnings: () => [] } },
+  // A blank line ends the details, so that the next term is no lazy continuation line of its paragraph.
+  { name: 'definition items', input: (x) => repeat('t\n: d\n\n', x),
+    expected: { tree: (x) => documentOf([{ type: 'definitionList', children: times(x, () => ({ type: 'definitionItem',
+      tight: true, term: [text('t')], children: [{ type: 'definitionDetails', children: [paragraphOf('d')] }] })) }]),
+    warnings: () => [] } },
+  // Each quote holds a paragraph, the next quote, and its credit paragraph; the source grows as the square of the
+  // depth, and the work with the source.
+  { name: 'nested block quotes with attributions', sizes: [100, 1000], budget: { maxFrames: 3000 },
+    input: (x) => times(x, (depth) => `${repeat('> ', depth + 1)}a\n`).join('') +
+      times(x, (index) => `${repeat('> ', x - index).trimEnd()}\n${repeat('> ', x - index)}-- b\n`).join(''),
+    expected: { tree: (x) => documentOf([nested(x - 1,
+      { type: 'blockQuote', children: [paragraphOf('a')], attribution: [text('b')] },
+      (inner) => ({ type: 'blockQuote', children: [paragraphOf('a'), inner], attribution: [text('b')] }))]),
+    warnings: () => [] } },
+  { name: 'lined containers in a row', input: (x) => repeat('Note\n___\nx\n___\n', x),
+    expected: { tree: (x) => documentOf(times(x, () => ({ type: 'container', form: 'lined', containerType: 'Note',
+      children: [paragraphOf('x')] }))), warnings: () => [] } },
 ];
 
 test('U+0000 in input', () => {
@@ -179,8 +232,14 @@ for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
     for (const size of sizes) {
       const source = input(size);
       const { units, result } = await workCounter.measure(() => parse(source, budget));
-      assert.equal(result.status, 'ok');
-      assert.equal(result.status === 'ok' && render(result.document.children), expected(size), `size ${size}`);
+      if (result.status !== 'ok') assert.fail(`size ${size}: ${result.status}`);
+      if (typeof expected === 'function') {
+        assert.equal(render(result.document.children), expected(size), `size ${size}`);
+      } else {
+        const equality = semanticDocumentEquals(result.document, expected.tree(size), { maxFrames: 100_000 });
+        assert.deepEqual(equality, { status: 'ok', equal: true }, `size ${size}`);
+        assert.deepEqual(result.warnings.map((warning) => warning.code), expected.warnings(size), `size ${size}`);
+      }
       work.push(units);
       lengths.push(source.length);
     }

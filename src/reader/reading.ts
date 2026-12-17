@@ -3,7 +3,7 @@
  * the counts the resource limits bound. Every phase of the reader writes here; `read.ts` turns it into the result.
  */
 
-import type { Node, Text } from '../ast.ts';
+import type { Node, Paragraph, Text } from '../ast.ts';
 import type { WarningCode } from '../diagnostics.ts';
 import { type Limits, ResourceExceeded } from '../shared/resource.ts';
 
@@ -41,6 +41,14 @@ export interface LinkTarget {
   readonly title: string;
 }
 
+/** An ID-line block (spec §3.1), which stands in the tree as a paragraph until postprocessing binds it (step 7). */
+export interface IdLine {
+  /** The identifier of its ID brace, or null when the brace is malformed. */
+  readonly identifier: string | null;
+  /** The ID brace, the range of its warnings (§7.3). */
+  readonly brace: Span;
+}
+
 /** A warning of the reading, by source offsets (spec §7.3). */
 export interface SpanWarning {
   readonly code: WarningCode;
@@ -60,6 +68,10 @@ export class Reading {
   readonly links = new Map<string, { readonly record: DefinitionRecord; readonly target: LinkTarget }>();
   /** The binding footnote definition of each key. */
   readonly footnotes = new Map<string, DefinitionRecord>();
+  /** The paragraphs that stand for ID-line blocks until postprocessing binds them (§3.1). */
+  readonly idLines = new Map<Paragraph, IdLine>();
+  /** The ID brace that gave a paragraph its `id` (§3.1), the range of the warning of its attribution (§3.6). */
+  readonly paragraphIdBraces = new Map<Paragraph, Span>();
   readonly warnings: SpanWarning[] = [];
   private nodes = 0;
 

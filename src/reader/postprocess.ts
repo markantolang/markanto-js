@@ -8,25 +8,7 @@ import type { Document, Inline } from '../ast.ts';
 import { normalizeLabel } from './common.ts';
 import type { Postprocess } from './extensions.ts';
 import type { DefinitionRecord, Reading } from './reading.ts';
-
-/** Every inline list of the document: block contents, and the children and alt texts of inlines. */
-export function inlineLists(document: Document): Inline[][] {
-  const lists: Inline[][] = [];
-  const stack: object[] = [document];
-  while (stack.length > 0) {
-    const node = stack.pop() as { type: string; children?: object[]; alt?: Inline[]; head?: object; body?: object[] };
-    const inlines = node.type === 'image' ? node.alt! : node.children;
-    if (
-      node.type === 'paragraph' || node.type === 'heading' || node.type === 'tableCell' || node.type === 'emphasis' ||
-      node.type === 'strong' || node.type === 'strikethrough' || node.type === 'link' || node.type === 'image'
-    ) {
-      lists.push(inlines as Inline[]);
-    }
-    const children = node.type === 'table' ? [node.head!, ...node.body!] : inlines ?? [];
-    for (let i = children.length - 1; i >= 0; i -= 1) stack.push(children[i]!);
-  }
-  return lists;
-}
+import { inlineLists } from './walk.ts';
 
 /** Join each run of adjacent texts into one, which spans all of them. */
 export function joinAdjacentTexts(nodes: Inline[], reading: Reading): void {

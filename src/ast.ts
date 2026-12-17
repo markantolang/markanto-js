@@ -1,9 +1,9 @@
 /**
- * The tree of shared syntax (spec §7.1): the nodes CommonMark and GFM give, as plain records.
+ * The tree (spec §7.1): the nodes CommonMark and GFM give, and those of Markanto's own blocks of chapter 3, as plain
+ * records.
  *
  * A node's fields are the ones §7.1 lists for it, in that order. Ranges and warnings are not part of the tree; a
- * reading gives them beside it (§7.3). Markanto's own constructs of chapters 3 to 5 add nodes and fields in a later
- * build.
+ * reading gives them beside it (§7.3). The own constructs of chapters 4 and 5 add nodes and fields in a later build.
  */
 
 export interface Document {
@@ -21,25 +21,35 @@ export type Block =
   | HtmlBlock
   | Definition
   | Table
-  | FootnoteDefinition;
+  | FootnoteDefinition
+  | Container
+  | DefinitionList
+  | MathBlock;
 
 export interface Paragraph {
   type: 'paragraph';
+  /** An identifier (§3.1). */
+  id?: string;
   children: Inline[];
 }
 
 export interface Heading {
   type: 'heading';
   level: 1 | 2 | 3 | 4 | 5 | 6;
+  id?: string;
   children: Inline[];
 }
 
 export interface ThematicBreak {
   type: 'thematicBreak';
+  id?: string;
 }
 
 export interface BlockQuote {
   type: 'blockQuote';
+  id?: string;
+  /** The source of the quotation (§3.6); present only on a block quote with children. */
+  attribution?: Inline[];
   children: Block[];
 }
 
@@ -49,6 +59,7 @@ export interface List {
   /** The number of the first item, for an ordered list only. */
   start?: number;
   tight: boolean;
+  id?: string;
   children: ListItem[];
 }
 
@@ -62,6 +73,7 @@ export interface ListItem {
 export interface CodeBlock {
   type: 'codeBlock';
   info?: string;
+  id?: string;
   value: string;
 }
 
@@ -85,6 +97,7 @@ export interface Table {
   type: 'table';
   /** One entry per column. */
   align: Alignment[];
+  id?: string;
   head: TableRow;
   body: TableRow[];
 }
@@ -104,7 +117,53 @@ export interface FootnoteDefinition {
   type: 'footnoteDefinition';
   /** The label as written between `[^` and `]`. */
   label: string;
+  id?: string;
   children: Block[];
+}
+
+/** A fenced (§3.2) or lined (§3.3) container of blocks. */
+export interface Container {
+  type: 'container';
+  form: 'fenced' | 'lined';
+  /** A run of TYPE characters (§3.2); a lined container's starts with a letter. */
+  containerType?: string;
+  /** Absent when empty: an absent title and an empty one are the same value. */
+  title?: string;
+  /** Names to values, in their order. */
+  attrs?: Record<string, string>;
+  id?: string;
+  children: Block[];
+}
+
+/** A definition list (§3.5). */
+export interface DefinitionList {
+  type: 'definitionList';
+  id?: string;
+  children: DefinitionItem[];
+}
+
+export interface DefinitionItem {
+  type: 'definitionItem';
+  tight: boolean;
+  id?: string;
+  /** The inlines of the term's paragraph. */
+  term: Inline[];
+  /** One for each definition marker. */
+  children: DefinitionDetails[];
+}
+
+export interface DefinitionDetails {
+  type: 'definitionDetails';
+  children: Block[];
+}
+
+/** A formula of a fenced code block whose info string starts with the word `math` (§3.7). */
+export interface MathBlock {
+  type: 'mathBlock';
+  /** The rest of the info string after `math`. */
+  info?: string;
+  id?: string;
+  value: string;
 }
 
 export type Inline =
@@ -187,7 +246,7 @@ export interface FootnoteReference {
   label: string;
 }
 
-export type Node = Document | Block | ListItem | TableRow | TableCell | Inline;
+export type Node = Document | Block | ListItem | TableRow | TableCell | DefinitionItem | DefinitionDetails | Inline;
 
 /**
  * Limits on the work of one reading. They are implementation policy, not grammar: hitting one gives the `resource`

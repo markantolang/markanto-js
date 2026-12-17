@@ -12,7 +12,10 @@ uses (spec §2.4), as sorted, merged ranges of code points: `whitespace` and
 `punctuation` are CommonMark's Unicode whitespace (general category Zs, and tab,
 line feed, form feed, carriage return) and Unicode punctuation (general category
 P or S); `cmarkGfmPunctuation` is the punctuation cmark-gfm's extensions test
-(ASCII punctuation, and general category P); `caseFolding` maps each character
+(ASCII punctuation, and general category P); `control` is general category Cc,
+which no TYPE character of a container header is (spec §3.2), and `letter`
+general category L, which the header line of a lined container starts with
+(spec §3.3); `caseFolding` maps each character
 to its full case folding (CaseFolding.txt statuses C and F). The pinned UCD
 inputs and their SHA-256 metadata live in `unicode-18.0.0/`; regenerate the
 table with `node scripts/gen-unicode-tables.mjs`, and `./check.sh` checks it

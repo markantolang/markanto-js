@@ -10,6 +10,8 @@
  *   in its place, where cmark-gfm has none: §3.4 keeps it.
  * - A list has no delimiter, an empty title is no title, and a URL stands as written. commonmark.js percent-encodes
  *   its URLs, so for its recordings the reader's URLs are encoded as commonmark.js encodes them.
+ * - The nodes and fields of Markanto's own blocks (spec chapter 3) keep their place in the reader's form; the XML has
+ *   none, so an input that reads with one differs from the oracles.
  *
  * Ranges are not compared with the oracles' sourcepos: test/spec/range-properties.test.ts checks what spec §7.3
  * makes checkable without a second reader.
@@ -123,9 +125,29 @@ export function readerForm(document: Document, annotations: Annotations, options
       case 'paragraph': fields['children'] = inlines(node.children); break;
       case 'heading': fields['level'] = node.level; fields['children'] = inlines(node.children); break;
       case 'thematicBreak': break;
-      case 'document': case 'blockQuote': case 'listItem': case 'footnoteDefinition':
+      case 'document': case 'blockQuote': case 'listItem': case 'footnoteDefinition': case 'definitionDetails':
         if (node.type === 'listItem' && node.checked !== undefined) fields['checked'] = node.checked;
+        if (node.type === 'blockQuote' && node.attribution !== undefined) {
+          fields['attribution'] = inlines(node.attribution);
+        }
         fields['children'] = blockList(node.children);
+        break;
+      case 'container':
+        fields['form'] = node.form;
+        if (node.containerType !== undefined) fields['containerType'] = node.containerType;
+        if (node.title !== undefined) fields['title'] = node.title;
+        if (node.attrs !== undefined) fields['attrs'] = node.attrs;
+        fields['children'] = blockList(node.children);
+        break;
+      case 'definitionList': fields['children'] = blockList(node.children); break;
+      case 'definitionItem':
+        fields['tight'] = node.tight;
+        fields['term'] = inlines(node.term);
+        fields['children'] = blockList(node.children);
+        break;
+      case 'mathBlock':
+        if (node.info !== undefined) fields['info'] = node.info;
+        fields['value'] = node.value;
         break;
       case 'list':
         fields['ordered'] = node.ordered;
@@ -145,6 +167,7 @@ export function readerForm(document: Document, annotations: Annotations, options
         break;
       default: throw new Error(`unexpected block ${node.type}`);
     }
+    if ('id' in node && node.id !== undefined) fields['id'] = node.id;
     return fields as Comparable;
   }
 

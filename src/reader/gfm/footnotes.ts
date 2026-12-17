@@ -17,8 +17,8 @@ import type { Document, FootnoteReference, Text } from '../../ast.ts';
 import type { BlockBehaviour, BlockStart, BracketHooks, Postprocess } from '../extensions.ts';
 import { normalizeLabel } from '../common.ts';
 import { type Bracket, type InlineParser, type Piece, unlinkPiece } from '../inlines.ts';
-import { inlineLists } from '../postprocess.ts';
 import type { Reading } from '../reading.ts';
+import { inlineLists } from '../walk.ts';
 
 const C_CARET = 94;
 const C_CLOSE_BRACKET = 93;
@@ -80,7 +80,6 @@ export const footnoteDefinitionBlock: BlockBehaviour = {
     return isSpacesAndTabs(parser.currentLine) ? 0 : 1;
   },
   finalize: () => {},
-  canContain: (t) => t !== 'listItem' && t !== 'tableRow' && t !== 'tableCell',
   acceptsLines: false,
 };
 

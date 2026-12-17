@@ -11,7 +11,12 @@ export type WarningCode =
   | 'definition/unused'
   | 'definition/duplicate'
   | 'footnote/unused'
-  | 'footnote/duplicate';
+  | 'footnote/duplicate'
+  | 'block-id/malformed'
+  | 'block-id/unattached'
+  | 'block-id/duplicate'
+  | 'container/attributes'
+  | 'container/unclosed';
 
 export interface Warning {
   /** Stable within a compatibility line; the machine-facing part of a warning. */

@@ -16,8 +16,11 @@
 //    and a `footnoteDefinition`. A `heading` starts at `#` or where its first inline starts, and a `paragraph` where
 //    its first inline starts. A `codeBlock` starts at a fence character or at the first character of its value: a
 //    tab when the indentation takes part of it (CommonMark §2.2). A `table` starts where its header row starts, and a
-//    `tableRow` at `|` or where its first cell starts. No such block but a `codeBlock` starts at a space or tab. Table
-//    cells hold the whitespace between their `|`, and the first character rule leaves them out.
+//    `tableRow` at `|` or where its first cell starts. A fenced `container` and a `definitionDetails` start at `:`, a
+//    lined `container` at the letter that starts its header line (§3.3), and a `definitionList` and a
+//    `definitionItem` where the item's term starts. A `mathBlock` starts at a fence character. No such block but a
+//    `codeBlock` starts at a space or tab. Table cells hold the whitespace between their `|`, and the first character
+//    rule leaves them out.
 // 5. A `text` whose source holds no backslash, `&`, line ending, U+0000 or `[^` equals that source. A line ending
 //    stands before each container prefix, so such a source holds none; a backslash or `&` may start an escape or a
 //    character reference, U+0000 reads as U+FFFD (CommonMark §2.3), and every text made of a footnote reference spans
@@ -27,9 +30,13 @@
 //    or at the end of its row's line; no other node has an empty range. A table cell with no children and a
 //    non-empty range holds only whitespace: spaces, tabs, U+000B and U+000C.
 // 7. A block other than a table cell ends at the end of a line, before its line ending, and that line is one the
-//    block holds: a line of only spaces and tabs is not, unless it is a line of the value of a code block or an
-//    `htmlBlock` that ends there, the block itself or the last of the blocks it ends with. The document ends where its
-//    last block ends.
+//    block holds: a line of only spaces and tabs is not, unless it is a line of the value of a code block, a math
+//    block or an `htmlBlock` that ends there, the block itself or the last of the blocks it ends with. The document
+//    ends where its last block ends. A block with an `id` holds the `#` and the identifier it takes it from (§3.1): a
+//    block-ID line that names it is one of its lines.
+//
+// The inline fields `term` and `attribution` count as children, in the order of the source: a term before the
+// details of its item, an attribution after the blocks of its quote.
 //
 // It cannot check:
 // - That a range starts at the node's first character and ends after its last: which characters are a node's needs
@@ -43,6 +50,8 @@
 // - That an empty table cell is one the reader added, or one with no character between its `|`, or a last cell of
 //   whitespace without a closing `|`: only that it stands where one of them may.
 // - That a block ends at the last line it holds, not at an earlier one: a list that ends with its first item passes.
+// - That a block with an `id` holds the very characters that name it: the same `#` and identifier elsewhere in its
+//   range pass.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -77,8 +86,12 @@ function sourceBetween(lines: readonly string[][], start: Position, end: Positio
 
 /** The children of a node, in order, read from the fields of §7.1 that hold nodes. */
 function childrenOf(node: Node): Node[] {
-  const fields = node as { children?: Node[]; alt?: Node[]; head?: Node; body?: Node[] };
+  const fields = node as {
+    children?: Node[]; alt?: Node[]; head?: Node; body?: Node[]; term?: Node[]; attribution?: Node[];
+  };
   if (node.type === 'table') return [fields.head!, ...fields.body!];
+  if (node.type === 'definitionItem') return [...fields.term!, ...fields.children!];
+  if (node.type === 'blockQuote') return [...fields.children!, ...(fields.attribution ?? [])];
   return fields.children ?? fields.alt ?? [];
 }
 
@@ -89,8 +102,12 @@ const footnoteReference = /^!?\[(?:\^|\\\^|&Hat;|&#0*94;|&#[xX]0*5[eE];)[\s\S]*\
 const cellWhitespace = /^[ \t\v\f]+$/u;
 
 /** The blocks of §7.1 but the document and the table cell. */
-const lineBlocks = new Set(['blockQuote', 'codeBlock', 'definition', 'footnoteDefinition', 'heading', 'htmlBlock', 'list',
-  'listItem', 'paragraph', 'table', 'tableRow', 'thematicBreak']);
+const lineBlocks = new Set(['blockQuote', 'codeBlock', 'container', 'definition', 'definitionDetails', 'definitionItem',
+  'definitionList', 'footnoteDefinition', 'heading', 'htmlBlock', 'list', 'listItem', 'mathBlock', 'paragraph', 'table',
+  'tableRow', 'thematicBreak']);
+
+/** A letter, general category L (§2.4), as the runtime knows it: the inputs hold no letter newer than its data. */
+const letter = /^\p{L}$/u;
 
 /**
  * Whether a block may start at `first`, the character at its start (§7.3 and the block's section), given the start of
@@ -113,6 +130,10 @@ function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: N
     }
     case 'table': return atFirstChild;
     case 'tableRow': return first === '|' || atFirstChild;
+    case 'container': return (node as { form: string }).form === 'fenced' ? first === ':' : letter.test(first);
+    case 'definitionDetails': return first === ':';
+    case 'definitionList': case 'definitionItem': return atFirstChild;
+    case 'mathBlock': return first === '`' || first === '~';
     default: return undefined;
   }
 }
@@ -120,7 +141,7 @@ function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: N
 /** Whether a code block or an `htmlBlock` ends at the end of `node`'s `range`: the node or the last of its blocks. */
 function endsWithValue(result: ParseOk, node: Node, range: Range): boolean {
   for (let block: Node | undefined = node; block !== undefined;) {
-    if (block.type === 'codeBlock' || block.type === 'htmlBlock') return true;
+    if (block.type === 'codeBlock' || block.type === 'mathBlock' || block.type === 'htmlBlock') return true;
     const children = childrenOf(block);
     block = children[children.length - 1];
     const last = block === undefined ? undefined : result.annotations.forNode(block);
@@ -204,6 +225,8 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
       const last = result.annotations.forNode(children[children.length - 1]!);
       if (last !== undefined && !same(range.end, last.end)) fault(`${show(range)} ends where its last block does not`);
     }
+    const id = (node as { id?: string }).id;
+    if (id !== undefined && !source.includes(`#${id}`)) fault(`${show(range)} does not hold the #${id} that names it`);
 
     // 3. Siblings in order, without overlap but for a footnote reference they share.
     let previous: { range: Range; index: number } | undefined;
@@ -242,7 +265,8 @@ for (const set of recordingSets) {
 // Pieces of syntax, with the spaces, tabs, U+000B, U+000C and line endings that decide where lines and blocks end.
 const pieces = ['- ', '* ', '1. ', '> ', '#', '# ', ' #', '    ', '  ', ' ', '\t', '\v', '\f', '\n', '\n', '\r\n', '\r', 'a',
   'b ', '*', '_', '`', '```', '~~~', '|', '|-|', '-|-', '---', '===', '[a]: /u', '[a]', '[^1]: ', '[^1]', '<div>',
-  '<!--', '-->', '\\', '&amp;', '[ ] ', '[x] ', 'www.a.bc', 'a@b.co'];
+  '<!--', '-->', '\\', '&amp;', '[ ] ', '[x] ', 'www.a.bc', 'a@b.co', ':::', '::: ', '::::', ': ', '___', '{#a}',
+  ' {#a}', ' {x=1}', '-- ', '```math', 'Ab', 'Ab\n___\n', '\n>\n> -- '];
 
 test('sources made of pieces of syntax read with the properties of spec §7.3', () => {
   // The high bits, as the low bits of the generator repeat after a few numbers.
@@ -324,6 +348,23 @@ test('each property finds a range that breaks it', () => {
   assert.deepEqual(faultsWith('# a', [0], '1:2-1:4'), ['document 0:heading: 1:2-1:4 starts at " ", where no heading starts']);
   assert.deepEqual(faultsWith('1. a', [0, 0], '1:2-1:5'),
     ['document 0:list 0:listItem: 1:2-1:5 starts at ".", where no listItem starts']);
+  assert.deepEqual(faultsWith('::: a\nb\n:::', [0], '2:1-3:4'),
+    ['document 0:container: 2:1-3:4 starts at "b", where no container starts']);
+  assert.deepEqual(faultsWith('Ab\n___\nc\n___', [0], '2:1-4:4'),
+    ['document 0:container: 2:1-4:4 starts at "_", where no container starts']);
+  assert.deepEqual(faultsWith('ab\n: c', [0, 0], '1:2-2:4'), [
+    'document 0:definitionList: 1:1-2:4 starts at "a", where no definitionList starts',
+    'document 0:definitionList 0:definitionItem: 1:2-2:4 starts at "b", where no definitionItem starts',
+    'document 0:definitionList 0:definitionItem 0:text: 1:1-1:3 lies outside its parent\'s 1:2-2:4',
+  ]);
+  assert.deepEqual(faultsWith('ab\n: c', [0], '2:1-2:4'), [
+    'document 0:definitionList: 2:1-2:4 starts at ":", where no definitionList starts',
+    'document 0:definitionList 0:definitionItem: 1:1-2:4 lies outside its parent\'s 2:1-2:4',
+  ]);
+  assert.deepEqual(faultsWith('ab\n: c', [0, 0, 1], '2:2-2:4'),
+    ['document 0:definitionList 0:definitionItem 1:definitionDetails: 2:2-2:4 starts at " ", where no definitionDetails starts']);
+  assert.deepEqual(faultsWith('```math\nx\n```', [0], '2:1-3:4'),
+    ['document 0:mathBlock: 2:1-3:4 starts at "x", where no mathBlock starts']);
   // Every HTML block of the recordings, one character later, starts where none does.
   const htmlBlocks = new Set<Node>();
   let faults = 0;
@@ -357,4 +398,9 @@ test('each property finds a range that breaks it', () => {
   assert.deepEqual(faultsWith('- a\n\nb\n', [0], '1:1-2:1'),
     ['document 0:list: 1:1-2:1 ends on a line of only spaces and tabs that no value holds']);
   assert.deepEqual(faultsWith('# a\n\n', [], '1:1-2:1'), ['document: 1:1-2:1 ends where its last block does not']);
+  assert.deepEqual(faultsWith('::: a\nb\n:::\n\nc', [0], '1:1-3:2'),
+    ['document 0:container: 1:1-3:2 ends before the end of its line']);
+  // A block that leaves out the block-ID line that names it.
+  assert.deepEqual(faultsWith('a\n{#b}\n\nc', [0], '1:1-1:2'),
+    ['document 0:paragraph: 1:1-1:2 does not hold the #b that names it']);
 });

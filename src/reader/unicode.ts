@@ -1,5 +1,5 @@
 /**
- * The character data of CommonMark (spec §2.4), from the Unicode 18.0.0 tables that scripts/gen-unicode-tables.mjs
+ * The character data of the reader (spec §2.4), from the Unicode 18.0.0 tables that scripts/gen-unicode-tables.mjs
  * generates. No property comes from the runtime: no `\p{…}`, no `\s`, no `toLowerCase`.
  */
 
@@ -10,6 +10,8 @@ type Ranges = readonly (readonly [number, number])[];
 const whitespace = tables.whitespace as unknown as Ranges;
 const punctuation = tables.punctuation as unknown as Ranges;
 const cmarkGfmPunctuation = tables.cmarkGfmPunctuation as unknown as Ranges;
+const control = tables.control as unknown as Ranges;
+const letter = tables.letter as unknown as Ranges;
 const caseFolding: Readonly<Record<string, string>> = tables.caseFolding;
 
 function inRanges(ranges: Ranges, codePoint: number): boolean {
@@ -43,6 +45,16 @@ export function isUnicodePunctuation(codePoint: number): boolean {
  */
 export function isCmarkGfmPunctuation(codePoint: number): boolean {
   return inRanges(cmarkGfmPunctuation, codePoint);
+}
+
+/** General category Cc, which no TYPE character of a container header is (spec §3.2). */
+export function isControl(codePoint: number): boolean {
+  return inRanges(control, codePoint);
+}
+
+/** General category L, which the header line of a lined container starts with (spec §3.3). */
+export function isLetter(codePoint: number): boolean {
+  return inRanges(letter, codePoint);
 }
 
 /** Full case folding (CaseFolding.txt statuses C and F), as link labels need (CommonMark §4.7). */

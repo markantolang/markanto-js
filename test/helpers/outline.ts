@@ -28,10 +28,14 @@ export function outlineOf({ document, annotations }: ParseOk): string[] {
     const detail = typeof fields['value'] === 'string' ? ` ${JSON.stringify(fields['value'])}` :
       typeof fields['url'] === 'string' ? ` ${fields['url']}` : '';
     lines.push(`${'  '.repeat(depth)}${node.type}${detail} ${showRange(range)}`);
+    // The nodes of every field, in the order of the source: a term before its details, an attribution after the
+    // blocks of its quote.
     const children: Node[] = [];
     if (node.type === 'table') children.push(node.head, ...node.body);
     if (node.type === 'image') children.push(...node.alt);
+    if (node.type === 'definitionItem') children.push(...node.term);
     if (Array.isArray(fields['children'])) children.push(...(fields['children'] as Node[]));
+    if (node.type === 'blockQuote' && node.attribution !== undefined) children.push(...node.attribution);
     for (let index = children.length - 1; index >= 0; index -= 1) stack.push({ node: children[index]!, depth: depth + 1 });
   }
   return lines;

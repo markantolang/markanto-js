@@ -14,7 +14,7 @@
 // the header. cmark-gfm's limit on added cells is an implementation limit and is left out.
 
 import type { Alignment } from '../../ast.ts';
-import { type BlockNode, type BlockParser, containsNothing, newBlock } from '../blocks.ts';
+import { type BlockNode, type BlockParser, newBlock } from '../blocks.ts';
 import type { BlockBehaviour, BlockStart } from '../extensions.ts';
 
 const C_PIPE = 124;
@@ -317,6 +317,5 @@ export const tableBlock: BlockBehaviour = {
   // A table goes on while a line has cells (`table.c:505`).
   continue: (parser) => (!parser.blank && rowFromString(rowString(parser)) !== null ? 0 : 1),
   finalize: () => {},
-  canContain: containsNothing,
   acceptsLines: false,
 };

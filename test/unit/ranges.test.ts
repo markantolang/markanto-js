@@ -467,6 +467,115 @@ test('a paragraph after definitions in a list item starts at its own first line'
   `);
 });
 
+test('the own blocks of chapter 3 hold their opener, closer and the block-ID line they take their id from (§7.3)', () => {
+  // A fenced container starts at its first `:` and ends with its closer; the list takes the block-ID line after it.
+  assertOutline('- ::: note {#a}\n  x\n  :::\n{#b}\n', `
+    document 1:1-4:5
+      list 1:1-4:5
+        listItem 1:1-3:6
+          container 1:3-3:6
+            paragraph 2:3-2:4
+              text "x" 2:3-2:4
+  `);
+  // An unclosed one ends with its holder, at the last line it holds.
+  assertOutline('> ::: a\n> x\n\nb\n', `
+    document 1:1-4:2
+      blockQuote 1:1-2:4
+        container 1:3-2:4
+          paragraph 2:3-2:4
+            text "x" 2:3-2:4
+      paragraph 4:1-4:2
+        text "b" 4:1-4:2
+  `);
+  // A lined container starts at its header line; a heading and a math block hold the block-ID line after them.
+  assertOutline('Note\n___\nx\n___\n{#a}\n', `
+    document 1:1-5:5
+      container 1:1-5:5
+        paragraph 3:1-3:2
+          text "x" 3:1-3:2
+  `);
+  assertOutline('# A\n{#h}\n', `
+    document 1:1-2:5
+      heading 1:1-2:5
+        text "A" 1:3-1:4
+  `);
+  assertOutline('```math tex\nx\n```\n{#m}\n', `
+    document 1:1-4:5
+      mathBlock "x\\n" 1:1-4:5
+  `);
+  // A definition list and its item start at the term, a details at its `:`; an empty details is its `:`.
+  assertOutline('Term {#t}\nline\n: a\n\n  b\n:\n', `
+    document 1:1-6:2
+      definitionList 1:1-6:2
+        definitionItem 1:1-6:2
+          text "Term {#t}" 1:1-1:10
+          softBreak 1:10-2:1
+          text "line" 2:1-2:5
+          definitionDetails 3:1-5:4
+            paragraph 3:3-3:4
+              text "a" 3:3-3:4
+            paragraph 5:3-5:4
+              text "b" 5:3-5:4
+          definitionDetails 6:1-6:2
+  `);
+  // An attribution's inlines keep their ranges: its first text starts after the credit marker and its spaces, and a
+  // text that the marker was all of leaves.
+  assertOutline('> a\n>\n>  --  Thomas Edison\n', `
+    document 1:1-3:21
+      blockQuote 1:1-3:21
+        paragraph 1:3-1:4
+          text "a" 1:3-1:4
+        text "Thomas Edison" 3:8-3:21
+  `);
+  assertOutline('> a\n>\n> -- *b*\n> c\n', `
+    document 1:1-4:4
+      blockQuote 1:1-4:4
+        paragraph 1:3-1:4
+          text "a" 1:3-1:4
+        emphasis 3:6-3:9
+          text "b" 3:7-3:8
+        softBreak 3:9-4:1
+        text "c" 4:3-4:4
+  `);
+  // An unclosed lined container leaves its header line and fence as a paragraph and a thematic break.
+  assertOutline('Ab\n___\nx\n', `
+    document 1:1-3:2
+      paragraph 1:1-1:3
+        text "Ab" 1:1-1:3
+      thematicBreak 2:1-2:4
+      paragraph 3:1-3:2
+        text "x" 3:1-3:2
+  `);
+});
+
+test('a reading keeps ranges and stretches only for the nodes of its tree', () => {
+  // Nodes that postprocessing removes: merged texts, footnote references without a definition, a bound block-ID line
+  // with the emphasis that `_` makes in it, a credit paragraph and its marker, the code block a math block replaces.
+  const own = ['# A\n{#_a_}\n', '> a\n>\n> -- b\n', '> a\n>\n> --\tb\n> c\n', '```math\nx\n```\n{#m}\n', '[^x] a*b\n'];
+  const sources = [...own.map((source) => new TextEncoder().encode(source)),
+    ...recordingSets.flatMap((set) => recordedInputs(set)).map(({ bytes }) => bytes)];
+  const strays: string[] = [];
+  for (const source of sources) {
+    const reading = new Reading(decodeSource(source).text, limitsOf());
+    const document = new BlockParser(syntax, reading).parse();
+    for (const step of syntax.postprocessing) step(document, reading);
+    const nodes = new Set<object>();
+    const pending: unknown[] = [document];
+    while (pending.length > 0) {
+      const value = pending.pop();
+      if (Array.isArray(value)) pending.push(...value);
+      else if (typeof value === 'object' && value !== null && 'type' in value) {
+        nodes.add(value);
+        pending.push(...Object.values(value));
+      }
+    }
+    for (const node of [...reading.spans.keys(), ...reading.textSegments.keys()]) {
+      if (!nodes.has(node)) strays.push(`${JSON.stringify(new TextDecoder().decode(source))}: ${JSON.stringify(node)}`);
+    }
+  }
+  assert.deepEqual(strays, []);
+});
+
 test('a reading gives no range for a node of another reading', () => {
   const first = parse('# a\n');
   const second = parse('# a\n');

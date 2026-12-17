@@ -16,6 +16,7 @@ import { appendPiece, type InlineParser } from '../inlines.ts';
 import { joinAdjacentTexts } from '../postprocess.ts';
 import type { Reading, TextSegment } from '../reading.ts';
 import { isCmarkGfmPunctuation, isUnicodeWhitespace } from '../unicode.ts';
+import { inlineContents, inlinesIn } from '../walk.ts';
 
 const C_AMPERSAND = 38;
 const C_OPEN_PAREN = 40;
@@ -419,30 +420,10 @@ export const emailAutolinks: Postprocess = (document: Document, reading: Reading
         continue;
       }
       frame.kept.push(node);
-      if (node.type === 'link') {
-        inLink = true;
-        enter(node.children, true);
-      } else if (node.type === 'image') {
-        enter(node.alt, false);
-      } else if ('children' in node) {
-        enter(node.children, false);
-      }
+      const inner = inlinesIn(node);
+      if (inner === undefined) continue;
+      if (node.type === 'link') inLink = true;
+      enter(inner, node.type === 'link');
     }
   }
 };
-
-/** The inline contents of the document's blocks, in document order. */
-function inlineContents(document: Document): Inline[][] {
-  const contents: Inline[][] = [];
-  const stack: object[] = [document];
-  while (stack.length > 0) {
-    const node = stack.pop() as { type: string; children?: object[]; head?: object; body?: object[] };
-    if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'tableCell') {
-      contents.push(node.children as Inline[]);
-      continue;
-    }
-    const children = node.type === 'table' ? [node.head!, ...node.body!] : node.children ?? [];
-    for (let i = children.length - 1; i >= 0; i -= 1) stack.push(children[i]!);
-  }
-  return contents;
-}
