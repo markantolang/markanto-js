@@ -1,8 +1,8 @@
 # Third-party notices
 
 The reader in `src/reader/` is a port of commonmark.js 0.31.2 (`blocks.ts`, `inlines.ts`, `common.ts`), and its GFM
-extensions in `src/reader/gfm/` follow cmark-gfm 0.29.0.gfm.14. Both are distributed under the BSD 2-Clause license
-below; each ported file names its source and keeps the copyright line.
+extensions in `src/reader/gfm/` but for `tasklist.ts` follow cmark-gfm 0.29.0.gfm.14. Both are distributed under the
+BSD 2-Clause license below; each ported file names its source and keeps the copyright line.
 
 ## commonmark.js 0.31.2
 

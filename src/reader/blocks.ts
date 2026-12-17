@@ -998,7 +998,7 @@ export class BlockParser {
           for (const finalisation of finalisations) {
             for (const block of finalisation(this, child)) kept.push(block);
           }
-          // A paragraph that definitions were taken from goes when nothing else remains of it.
+          // A paragraph that definitions or a task list item marker were taken from goes when nothing else remains.
           if (child.contentStart === 0 || !isBlankFrom(child.content, child.contentStart)) kept.push(child);
         } else {
           kept.push(child);

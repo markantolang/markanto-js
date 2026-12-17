@@ -1,62 +1,55 @@
-// Task list items, after cmark-gfm 0.29.0.gfm.14, extensions/tasklist.c and the `tasklist` rule of
-// extensions/ext_scanners.re.
+// Task list items (spec §1.1, item 3; GFM §5.3).
 //
-// Copyright (c) 2014, John MacFarlane. BSD-2-Clause; the full notice stands in THIRD_PARTY_NOTICES.md.
-//
-// When no other block starts in a list item, a line that begins with a list marker, `[ ]`, `[x]` or `[X]`, and a space
-// or a tab makes the item a task item (`tasklist.c:83`). The rule in ext_scanners.re reads `"[x]"`, and takes `[X]` by
-// design: cmark-gfm's Makefile runs re2c with `--case-insensitive`, which makes its quoted strings match either case,
-// as the generated ext_scanners.c does. The line is scanned from its first character, as cmark-gfm scans it. Whether the item is checked comes from its own marker: cmark-gfm looks for `[x]` or
-// `[X]` anywhere in the line (`tasklist.c:92`), which the baseline of spec §1.1 does not follow
-// (`baseline.task-later-x`).
+// A list item is a task item when its first block is a paragraph whose source begins with `[ ]`, `[x]` or `[X]` and
+// then a space, a tab, a line ending or the paragraph's end. The marker is read on the source once the paragraph's
+// link reference definitions are taken: so `\[x] a` holds no marker, `- [a]: /u\n  [x] b` is a task item, and in
+// `- [x] [a]: /u` the definition is text. comrak 1.2.0 also decides on the item's first paragraph. cmark-gfm instead
+// scans each line of the item where no other block starts for a list marker, the marker and a space or tab
+// (`tasklist.c:83`), which the baseline does not follow (spec §1.1).
 
-import type { BlockStart } from '../extensions.ts';
+import type { BlockNode } from '../blocks.ts';
+import type { ParagraphFinalisation } from '../extensions.ts';
 
+const C_TAB = 9;
+const C_NEWLINE = 10;
 const C_SPACE = 32;
+const C_OPEN_BRACKET = 91;
+const C_CLOSE_BRACKET = 93;
+const C_UPPER_X = 88;
+const C_LOWER_X = 120;
 
-/** cmark-gfm's `spacechar`: space, tab, vertical tab, form feed. */
-function isSpacechar(code: number): boolean {
-  return code === 32 || code === 9 || code === 11 || code === 12;
+/** A space, a tab, or the line feed that ends each line of a paragraph's content. */
+function isSpaceTabOrLineEnding(code: number): boolean {
+  return code === C_SPACE || code === C_TAB || code === C_NEWLINE;
+}
+
+/** Whether `paragraph` is the first block of a list item. */
+function isFirstInItem(paragraph: BlockNode): boolean {
+  const item = paragraph.parent!;
+  return item.type === 'listItem' && item.children[0] === paragraph;
 }
 
 /**
- * `spacechar* ("-"|"+"|"*"|[0-9]+ .) spacechar+ ("[ ]"|"[x]"|"[X]") spacechar+` at the start of `line`: the offset of
- * the `[`, or -1.
+ * The marker of a task item makes its item checked or unchecked; the paragraph then starts after the marker and the
+ * spaces, tabs and line endings after it, and goes when nothing else remains of it.
  */
-function scanTasklist(line: string): number {
-  let i = 0;
-  while (isSpacechar(line.charCodeAt(i))) i += 1;
-  const marker = line.charCodeAt(i);
-  if (marker === 45 || marker === 43 || marker === 42) return scanBox(line, i + 1);
-  if (!isDigit(marker)) return -1;
-  const digitsStart = i;
-  while (isDigit(line.charCodeAt(i))) i += 1;
-  // re2c's `.` takes any one character: the one after the digits, or else the last digit.
-  const afterDigits = i < line.length ? scanBox(line, i + 1) : -1;
-  return afterDigits === -1 && i - digitsStart >= 2 ? scanBox(line, i) : afterDigits;
-}
-
-function isDigit(code: number): boolean {
-  return code >= 48 && code <= 57;
-}
-
-/** `spacechar+ ("[ ]"|"[x]"|"[X]") spacechar+` at `from`: the offset of the `[`, or -1. */
-function scanBox(line: string, from: number): number {
-  let i = from;
-  if (!isSpacechar(line.charCodeAt(i))) return -1;
-  while (isSpacechar(line.charCodeAt(i))) i += 1;
-  const box = line.slice(i, i + 3);
-  if (box !== '[ ]' && box !== '[x]' && box !== '[X]') return -1;
-  return isSpacechar(line.charCodeAt(i + 3)) ? i : -1;
-}
-
-export const taskListItemStart: BlockStart = (parser, container) => {
-  if (container.type !== 'listItem') return 0;
-  const box = scanTasklist(parser.currentLine);
-  if (box === -1) return 0;
-  parser.advanceOffset(3, false);
-  container.checked = parser.currentLine.charCodeAt(box + 1) !== C_SPACE;
-  // The rest of the line is the item's text; no other block starts on it.
-  parser.findNextNonspace();
-  return 2;
+export const taskListItemMarker: ParagraphFinalisation = (_parser, paragraph) => {
+  if (!isFirstInItem(paragraph)) return [];
+  const content = paragraph.content;
+  const marker = paragraph.contentStart;
+  const box = content.charCodeAt(marker + 1);
+  if (
+    content.charCodeAt(marker) !== C_OPEN_BRACKET ||
+    (box !== C_SPACE && box !== C_LOWER_X && box !== C_UPPER_X) ||
+    content.charCodeAt(marker + 2) !== C_CLOSE_BRACKET
+  ) {
+    return [];
+  }
+  let rest = marker + 3;
+  if (rest < content.length && !isSpaceTabOrLineEnding(content.charCodeAt(rest))) return [];
+  while (rest < content.length && isSpaceTabOrLineEnding(content.charCodeAt(rest))) rest += 1;
+  paragraph.parent!.checked = box !== C_SPACE;
+  paragraph.contentStart = rest;
+  if (rest < content.length) paragraph.start = paragraph.map!.sourceAt(rest);
+  return [];
 };

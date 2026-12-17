@@ -2,13 +2,14 @@
  * The extension points of the reader, named in one place (AGENTS.md, "Architecture").
  *
  * The block parser (`blocks.ts`) and the inline parser (`inlines.ts`) are ports of commonmark.js; everything beyond
- * CommonMark attaches here. The GFM extensions of `gfm/` follow cmark-gfm 0.29.0.gfm.14; Markanto's own constructs
- * attach at the same points in a later build.
+ * CommonMark attaches here. The GFM extensions of `gfm/` follow cmark-gfm 0.29.0.gfm.14, but for task list items,
+ * which follow spec §1.1, item 3; Markanto's own constructs attach at the same points in a later build.
  *
  * 1. **Block start:** a function tried at the start of a line, in the order of `blockStarts`, and the behaviour of the
  *    block it opens (`blockTypes`).
  * 2. **Paragraph finalisation:** a function run on each paragraph once the block phase has closed every block, in the
- *    order of `paragraphFinalisations`. It may take blocks from the start of the paragraph's content.
+ *    order of `paragraphFinalisations`. It may take blocks, or a task list item marker, from the start of the
+ *    paragraph's content.
  * 3. **Inline special characters:** a character that ends a run of text, and the inline it may start.
  * 4. **Delimiter processing:** what a matched opener and closer of a delimiter character make.
  * 5. **Postprocessing:** the steps of spec §1.5 that this build implements, in order, after cmark-gfm's footnote
@@ -44,7 +45,7 @@ import {
 } from './gfm/footnotes.ts';
 import { strikethroughCharacter, strikethroughDelimiters } from './gfm/strikethrough.ts';
 import { tableBlock, tableStart } from './gfm/table.ts';
-import { taskListItemStart } from './gfm/tasklist.ts';
+import { taskListItemMarker } from './gfm/tasklist.ts';
 import { definitionWarnings, mergeTexts } from './postprocess.ts';
 
 /** 0: no match; 1: matched a container, keep going; 2: matched a leaf or used the line, no more block starts. */
@@ -120,7 +121,6 @@ export const syntax: Syntax = {
     listItemStart,
     indentedCodeStart,
     tableStart,
-    taskListItemStart,
   ],
   blockTypes: {
     ...coreBlockTypes,
@@ -130,7 +130,8 @@ export const syntax: Syntax = {
     tableCell: leafBlock,
     footnoteDefinition: footnoteDefinitionBlock,
   },
-  paragraphFinalisations: [linkReferenceDefinitions],
+  // A task list item marker is read once the definitions are taken (spec §1.1, item 3).
+  paragraphFinalisations: [linkReferenceDefinitions, taskListItemMarker],
   specialCharacters: [strikethroughCharacter, wwwCharacter, urlCharacter],
   delimiterProcessors: [strikethroughDelimiters],
   brackets: footnoteBrackets,

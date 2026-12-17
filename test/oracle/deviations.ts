@@ -12,6 +12,10 @@ export const rows = {
     'CommonMark 0.29',
   'unicode-version': '§1.1 a character whose properties differ between Unicode 18.0.0 and the reader\'s data',
   'task-later-x': '§1.1 an unchecked task list item whose first line holds `[x]` or `[X]` later on',
+  'task-marker-place': '§1.1 a task list item marker in a list item that starts inside a block quote or another ' +
+    'list item on the same line, that starts with an empty line, or with no space or tab after the marker',
+  'task-first-block': '§1.1 a list item whose first block is not a paragraph',
+  'task-definition': '§1.1 a task list item marker followed by a link reference definition',
   'table-ends-item': '§1.1 a list item that ends with a table without body rows, and a next item with no blank line ' +
     'between them',
   'footnote-around-link': '§1.1 the brackets of a footnote reference that hold a link, with another `[` after the link',
@@ -46,6 +50,21 @@ export const deviations: readonly Deviation[] = [
   // cmark-gfm finds the `[x]` after the item's text (`tasklist.c:92`).
   { id: 'baseline.task-later-x', row: 'task-later-x',
     expected: { by: 'spec-example', example: 'baseline.task-later-x' } },
+  // cmark-gfm scans the item's first line from its first character, the `>` included (`tasklist.c:83`).
+  { id: 'baseline.task-in-quote', row: 'task-marker-place',
+    expected: { by: 'spec-example', example: 'baseline.task-in-quote' } },
+  // cmark-gfm finds no list marker on the line of the task list item marker.
+  { id: 'baseline.task-blank-first', row: 'task-marker-place',
+    expected: { by: 'spec-example', example: 'baseline.task-blank-first' } },
+  // cmark-gfm takes the marker from the first line before the underline makes it a heading.
+  { id: 'baseline.task-setext', row: 'task-first-block',
+    expected: { by: 'spec-example', example: 'baseline.task-setext' } },
+  // cmark-gfm reads `12 [x] ` on the second line as a list marker and a task list item marker.
+  { id: 'baseline.task-later-line', row: 'task-first-block',
+    expected: { by: 'spec-example', example: 'baseline.task-later-line' } },
+  // cmark-gfm takes the marker before the paragraph's definitions.
+  { id: 'baseline.task-definition', row: 'task-definition',
+    expected: { by: 'spec-example', example: 'baseline.task-definition' } },
   // cmark-gfm takes what is left of the delimiter row for a blank line (`table.c:419`), which loosens the list.
   { id: 'baseline.table-ends-item', row: 'table-ends-item',
     expected: { by: 'spec-example', example: 'baseline.table-ends-item' } },

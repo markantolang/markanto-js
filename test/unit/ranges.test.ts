@@ -304,6 +304,14 @@ test('task items, quotes and headings', () => {
           paragraph 2:7-2:8
             text "b" 2:7-2:8
   `);
+  // The paragraph of a task item starts after the marker and the spaces, tabs and line endings after it.
+  assertOutline('- [x]\n  b\n', `
+    document 1:1-2:4
+      list 1:1-2:4
+        listItem 1:1-2:4
+          paragraph 2:3-2:4
+            text "b" 2:3-2:4
+  `);
   assertOutline('> # t #\n> ---\n', `
     document 1:1-2:6
       blockQuote 1:1-2:6

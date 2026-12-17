@@ -16,7 +16,7 @@ const text = (value: string) => ({ type: 'text', value });
 const paragraph = (...children: object[]) => ({ type: 'paragraph', children });
 const link = (url: string, value: string) => ({ type: 'link', url, children: [text(value)] });
 
-test('a task item takes `[ ]`, `[x]` and `[X]`, as the scanner cmark-gfm builds does', () => {
+test('a task item takes `[ ]`, `[x]` and `[X]` (spec §1.1, item 3)', () => {
   const items = (blocksOf('- [X] a\n- [x] b\n- [ ] c\n- [y] d\n')[0] as { children: object[] }).children;
   assert.deepEqual(items, [
     { type: 'listItem', checked: true, children: [paragraph(text('a'))] },
@@ -29,6 +29,41 @@ test('a task item takes `[ ]`, `[x]` and `[X]`, as the scanner cmark-gfm builds 
 test('a task item is checked by its own marker, not by a later `[x]` (spec §1.1, baseline.task-later-x)', () => {
   const items = (blocksOf('- [ ] a [x]\n')[0] as { children: object[] }).children;
   assert.deepEqual(items, [{ type: 'listItem', checked: false, children: [paragraph(text('a [x]'))] }]);
+});
+
+test('a task item is decided on its first paragraph, once the definitions are taken (spec §1.1, item 3)', () => {
+  // Where GFM §5.3 leaves a reading open, comrak 1.2.0 decides. cmark-gfm scans each line of the item where no other
+  // block starts instead, and differs on most of these.
+  const items = (source: string): object[] => {
+    let blocks = blocksOf(source);
+    while (blocks[0]!.type !== 'list') blocks = (blocks[0] as { children: Block[] }).children;
+    return (blocks[0] as { children: object[] }).children;
+  };
+  const item = (checked: boolean | undefined, ...children: object[]) =>
+    checked === undefined ? { type: 'listItem', children } : { type: 'listItem', checked, children };
+  const heading = (level: number, value: string) => ({ type: 'heading', level, children: [text(value)] });
+  // A marker on the item's first line after another container's, on its second line, or before a line ending.
+  assert.deepEqual(items('> - [x] a'), [item(true, paragraph(text('a')))]);
+  const inner = { type: 'list', ordered: false, tight: true, children: [item(true, paragraph(text('a')))] };
+  assert.deepEqual(items('- - [x] a'), [item(undefined, inner)]);
+  assert.deepEqual(items('-\n  [x] a'), [item(true, paragraph(text('a')))]);
+  assert.deepEqual(items('- [x]\n'), [item(true)]);
+  assert.deepEqual(items('- [x]\n  b'), [item(true, paragraph(text('b')))]);
+  // A first block that is no paragraph, and a later paragraph.
+  assert.deepEqual(items('- [x] a\n  ---'), [item(undefined, heading(2, '[x] a'))]);
+  const cell = (value: string) => ({ type: 'tableCell', children: [text(value)] });
+  assert.deepEqual(items('- [x] a|b\n  -|-'), [item(undefined, {
+    type: 'table', align: ['none', 'none'], head: { type: 'tableRow', children: [cell('[x] a'), cell('b')] }, body: [],
+  })]);
+  assert.deepEqual(items('- [ ] \n  # H'), [item(false, heading(1, 'H'))]);
+  assert.deepEqual(items('- > ~~~\n  12 [x] b'), [item(undefined,
+    { type: 'blockQuote', children: [{ type: 'codeBlock', value: '' }] }, paragraph(text('12 [x] b')))]);
+  assert.deepEqual(items('- # H\n  12 [x] b'), [item(undefined, heading(1, 'H'), paragraph(text('12 [x] b')))]);
+  // The definitions come first, and the marker is read on the source.
+  const definition = { type: 'definition', label: 'a', url: '/u' };
+  assert.deepEqual(items('- [x] [a]: /u'), [item(true, paragraph(text('[a]: /u')))]);
+  assert.deepEqual(items('- [a]: /u\n  [x] b'), [item(true, definition, paragraph(text('b')))]);
+  assert.deepEqual(items('- \\[x] a'), [item(undefined, paragraph(text('[x] a')))]);
 });
 
 test('an extended autolink needs the scheme http, https or ftp', () => {
