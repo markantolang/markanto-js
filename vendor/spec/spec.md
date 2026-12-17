@@ -4352,7 +4352,8 @@ marker.
 A block other than a table cell ends at the end of the last line it holds, before that line's line ending. A block
 holds a line when a character of the line other than a space or a tab belongs to it, such as its text, a list marker,
 a fence, the `>` of a block quote, the closing sequence of an ATX heading or the underline of a setext heading. A code
-block and an `htmlBlock` also hold each line of their value. So the spaces and tabs at the end of a held line belong
+block and an `htmlBlock` also hold each line of their value. A block that takes its `id` from a block-ID line (§3.1)
+also holds that line. So the spaces and tabs at the end of a held line belong
 to the block, and blank lines after its last held line belong to none. The document starts at line 1, column 1, and
 ends where its last block ends.
 
