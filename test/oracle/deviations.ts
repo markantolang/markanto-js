@@ -14,6 +14,7 @@ export const rows = {
   'task-later-x': '§1.1 an unchecked task list item whose first line holds `[x]` or `[X]` later on',
   'table-ends-item': '§1.1 a list item that ends with a table without body rows, and a next item with no blank line ' +
     'between them',
+  'footnote-around-link': '§1.1 the brackets of a footnote reference that hold a link, with another `[` after the link',
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
@@ -48,6 +49,9 @@ export const deviations: readonly Deviation[] = [
   // cmark-gfm takes what is left of the delimiter row for a blank line (`table.c:419`), which loosens the list.
   { id: 'baseline.table-ends-item', row: 'table-ends-item',
     expected: { by: 'spec-example', example: 'baseline.table-ends-item' } },
+  // A newer `[` clears cmark-gfm's `no_link_openers` (`inlines.c:564`), and the brackets form a footnote reference.
+  { id: 'baseline.footnote-around-link', row: 'footnote-around-link',
+    expected: { by: 'spec-example', example: 'baseline.footnote-around-link' } },
   { id: 'definitions.footnote-unused', row: 'definitions-kept',
     expected: { by: 'spec-example', example: 'definitions.footnote-unused' } },
   { id: 'definitions.footnote-duplicate', row: 'definitions-kept',

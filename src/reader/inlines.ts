@@ -30,11 +30,9 @@
 //   without `normalizeURI` (§7.1).
 // - Each `]` of a link makes the link openers before it inactive down to the first that already is, not the whole
 //   stack: the link that made that one inactive made the ones below it inactive too, so that each opener goes inactive
-//   once. Each opener points to the link opener below it, so that the walk skips image openers.
-// - cmark-gfm 0.29.0.gfm.14 keeps one flag instead, `no_link_openers`, that a newer link opener clears; it then links
-//   `[a [b](u) [c] d](v)` around the inner link, against CommonMark. This parser keeps the flag too, for footnote
-//   references only: at an inactive opener after a newer link opener, a bracket text that forms no link may form a
-//   footnote reference, as `[^a[b](u)[c]]` does in cmark-gfm.
+//   once. Each opener points to the link opener below it, so that the walk skips image openers. (cmark-gfm
+//   0.29.0.gfm.14 keeps a flag, `no_link_openers`, that a newer opener clears, and links `[a [b](u) [c] d](v)` around
+//   the inner link, against CommonMark; it reads `[^a[b](u)[c]]` as a footnote reference, against spec §1.1.)
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
 //   destination ends.
@@ -248,12 +246,6 @@ export class InlineParser {
   pos = 0;
   delimiters: Delimiter | null = null;
   brackets: Bracket | null = null;
-  /**
-   * cmark-gfm's `no_link_openers`: a link closed after the last link opener. Until a new link opener clears it, a `]`
-   * at an inactive opener is a literal `]` in cmark-gfm too; after that, cmark-gfm reads the bracket text again, and
-   * this parser reads it as a footnote reference when it forms one.
-   */
-  private noLinkOpeners = true;
   /** The inlines read so far, at the top level of the block. */
   root: PieceList = { first: null, last: null };
   /** Matches a run of characters that are not special. */
@@ -734,7 +726,7 @@ export class InlineParser {
       this.appendText(']', closepos, startpos, true);
       return true;
     }
-    if (!opener.active && this.noLinkOpeners) {
+    if (!opener.active) {
       // no matched opener, just return a literal
       this.appendText(']', closepos, startpos, true);
       // take opener off brackets stack
@@ -802,9 +794,6 @@ export class InlineParser {
         this.removeBracket();
         return true;
       }
-    }
-    if (!matched || !opener.active) {
-      // An inactive opener that matches forms a link inside a link in cmark-gfm, and none here. (no links in links)
       this.removeBracket(); // remove this opener from stack
       this.pos = startpos;
       this.appendText(']', closepos, startpos, true);
@@ -833,14 +822,12 @@ export class InlineParser {
         opener.active = false; // deactivate this opener
         opener = opener.previousLinkOpener;
       }
-      this.noLinkOpeners = true;
     }
     return true;
   }
 
   addBracket(piece: Piece & { node: Text }, index: number, image: boolean): void {
     if (this.brackets !== null) this.brackets.bracketAfter = true;
-    if (!image) this.noLinkOpeners = false;
     this.brackets = {
       piece,
       previous: this.brackets,
@@ -1014,7 +1001,6 @@ export class InlineParser {
     this.pos = 0;
     this.delimiters = null;
     this.brackets = null;
-    this.noLinkOpeners = true;
     this.root = { first: null, last: null };
     this.scannedForBackticks = false;
     this.backtickRuns.clear();
