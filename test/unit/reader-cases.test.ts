@@ -1,5 +1,5 @@
-// Readings that no recorded input holds, each checked against cmark-gfm 0.29.0.gfm.14 or CommonMark 0.31.2 as its
-// comment says.
+// Readings that no recorded input holds, each checked against cmark-gfm 0.29.0.gfm.14, CommonMark 0.31.2 or the
+// spec, as its name or comment says.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

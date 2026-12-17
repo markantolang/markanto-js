@@ -47,6 +47,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { type Node, parse, type ParseOk, type Range } from '../../src/index.ts';
+import { generator } from '../helpers/generator.ts';
 import { recordedInputs, recordingSets } from '../helpers/recordings.ts';
 
 /** The lines of the decoded text, each as its characters, without its line ending. */
@@ -238,22 +239,15 @@ for (const set of recordingSets) {
   });
 }
 
-/** A small deterministic generator, so that a failure repeats. */
-function generator(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state >>> 16;
-  };
-}
-
 // Pieces of syntax, with the spaces, tabs, U+000B, U+000C and line endings that decide where lines and blocks end.
 const pieces = ['- ', '* ', '1. ', '> ', '#', '# ', ' #', '    ', '  ', ' ', '\t', '\v', '\f', '\n', '\n', '\r\n', '\r', 'a',
   'b ', '*', '_', '`', '```', '~~~', '|', '|-|', '-|-', '---', '===', '[a]: /u', '[a]', '[^1]: ', '[^1]', '<div>',
   '<!--', '-->', '\\', '&amp;', '[ ] ', '[x] ', 'www.a.bc', 'a@b.co'];
 
 test('sources made of pieces of syntax read with the properties of spec §7.3', () => {
-  const next = generator(11);
+  // The high bits, as the low bits of the generator repeat after a few numbers.
+  const random = generator(11);
+  const next = () => random() >>> 16;
   const failures: string[] = [];
   for (let round = 0; round < 3000; round += 1) {
     let source = '';

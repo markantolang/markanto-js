@@ -5,15 +5,7 @@ import test from 'node:test';
 
 import { decodeSource } from '../../src/source/decode.ts';
 import { utf8ByteLength } from '../../src/source/utf8.ts';
-
-/** A small deterministic generator, so that a failure repeats. */
-function generator(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state;
-  };
-}
+import { generator } from '../helpers/generator.ts';
 
 // Bytes around every boundary of the UTF-8 decoder's table: ASCII, continuation bytes, the lead bytes with their
 // narrowed second-byte ranges (E0, ED, F0, F4) and the bytes that never start a sequence.
