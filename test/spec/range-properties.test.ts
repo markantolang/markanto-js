@@ -15,9 +15,9 @@
 //    stands before each container prefix, so such a source holds none; a backslash or `&` may start an escape or a
 //    character reference, U+0000 reads as U+FFFD (CommonMark §2.3), and every text made of a footnote reference spans
 //    its `[^`.
-// 6. The empty ranges of §7.3: the document of the empty text at line 1, column 1, and nothing else; a table cell
-//    either directly after a `|` that another `|` follows, or at the end of its row's line. A table cell with no
-//    children and a non-empty range holds only spaces or tabs.
+// 6. The empty ranges of §7.3: a document that holds no block has the empty range at line 1, column 1, and no other
+//    document has an empty range; a table cell stands either directly after a `|` that another `|` follows, or at the
+//    end of its row's line. A table cell with no children and a non-empty range holds only spaces or tabs.
 //
 // It cannot check:
 // - That a range starts at the node's first character and ends after its last: which characters are a node's needs
@@ -75,7 +75,6 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
     position.column >= 1 && position.column <= lines[position.line - 1]!.length + 1;
   const characterAt = (position: Position): string | undefined => lines[position.line - 1]?.[position.column - 1];
   const faults: string[] = [];
-  const emptyText = lines.length === 1 && lines[0]!.length === 0;
 
   const stack: { node: Node; parent: { node: Node; range: Range } | undefined; path: string }[] = [
     { node: result.document, parent: undefined, path: 'document' },
@@ -111,10 +110,9 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
     }
 
     // 6. The empty ranges.
-    if (node.type === 'document' && empty !== emptyText) {
-      fault(`${show(range)}: only the document of the empty text has an empty range`);
-    } else if (node.type === 'document' && empty && !same(range.start, { line: 1, column: 1 })) {
-      fault(`the empty document at ${show(range)}, not at 1:1`);
+    if (node.type === 'document') {
+      if (empty !== (childrenOf(node).length === 0)) fault(`${show(range)}: a document has an empty range when it holds no block`);
+      else if (empty && !same(range.start, { line: 1, column: 1 })) fault(`a document without blocks at ${show(range)}, not at 1:1`);
     } else if (node.type === 'tableCell' && empty) {
       const afterEmptyCell = characterAt({ line: range.start.line, column: range.start.column - 1 }) === '|' &&
         characterAt(range.start) === '|';
@@ -123,7 +121,7 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
       if (!afterEmptyCell && !atRowEnd) fault(`an empty table cell at ${show(range)}, neither between two | nor at its row's end`);
     } else if (node.type === 'tableCell' && childrenOf(node).length === 0 && !/^[ \t]+$/u.test(source)) {
       fault(`a table cell without children spans ${JSON.stringify(source)}, not only spaces or tabs`);
-    } else if (empty && node.type !== 'document' && node.type !== 'tableCell') {
+    } else if (empty && node.type !== 'tableCell') {
       fault(`an empty range ${show(range)}`);
     }
 
@@ -199,7 +197,8 @@ test('each property finds a range that breaks it', () => {
     'document 0:paragraph 0:text: an empty range 1:1-1:1',
   ]);
   assert.deepEqual(faultsWith(source, [], '1:1-1:1').slice(0, 1),
-    ['document: 1:1-1:1: only the document of the empty text has an empty range']);
+    ['document: 1:1-1:1: a document has an empty range when it holds no block']);
+  assert.deepEqual(faultsWith('\n\n', [], '1:1-2:1'), ['document: 1:1-2:1: a document has an empty range when it holds no block']);
   assert.deepEqual(faultsWith('', [], '1:1-1:2'), ['document: 1:1-1:2 is no range of the text']);
   // The nodes made of the texts of two footnote references without a definition share them.
   const shared = new TextEncoder().encode('[^a@b.co] x [^c@d.ef]');

@@ -18,8 +18,8 @@ function assertOutline(source: string | Uint8Array, expected: string): void {
   assert.deepEqual(outline(source), expected.trim().split('\n').map((line) => line.replace(/^ {4}/, '')));
 }
 
-test('the empty document has the position 1:1 (§7.3 rule 1)', () => {
-  assertOutline('', 'document 1:1-1:1');
+test('a document that holds no block has the position 1:1 (§7.3 rule 1)', () => {
+  for (const source of ['', '\n', '\r\n', '\n\n', '   ', ' \n\t\n']) assertOutline(source, 'document 1:1-1:1');
 });
 
 test('an added cell sits at the end of its row, an empty cell after the first `|`, a cell of spaces spans them (§7.3 rules 2 and 3)', () => {

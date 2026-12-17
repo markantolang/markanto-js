@@ -1057,7 +1057,6 @@ export class BlockParser {
   /** Turn the blocks into the tree of §7.1, parsing inlines and recording ranges, without recursion. */
   private buildTree(document: BlockNode): Document {
     const tree: Document = { type: 'document', children: [] };
-    this.reading.setSpan(tree, document.start, document.end);
     const stack: { blocks: BlockNode[]; index: number; into: (Block | ListItem)[] }[] = [
       { blocks: document.children, index: 0, into: tree.children },
     ];
@@ -1077,6 +1076,8 @@ export class BlockParser {
         stack.push({ blocks: block.children, index: 0, into: node.children as (Block | ListItem)[] });
       }
     }
+    // A document that holds no block has the empty range at line 1, column 1 (spec §7.3).
+    this.reading.setSpan(tree, document.start, tree.children.length === 0 ? document.start : document.end);
     return tree;
   }
 
