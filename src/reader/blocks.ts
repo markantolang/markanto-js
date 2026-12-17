@@ -191,13 +191,14 @@ function peek(ln: string, pos: number): number {
   return pos < ln.length ? ln.charCodeAt(pos) : -1;
 }
 
-/** commonmark.js's `isBlank`: only spaces, tabs, form feeds, vertical tabs and line endings from `from` on. */
+/**
+ * Only spaces, tabs and line endings from `from` on. A blank line holds only spaces and tabs (CommonMark §2.1), so a
+ * vertical tab or a form feed is text, where commonmark.js's `isBlank` counts them as blank.
+ */
 function isBlankFrom(s: string, from: number): boolean {
   for (let i = from; i < s.length; i += 1) {
     const c = s.charCodeAt(i);
-    if (c !== C_SPACE && c !== C_TAB && c !== C_NEWLINE && c !== C_CARRIAGE_RETURN && c !== 11 && c !== 12) {
-      return false;
-    }
+    if (c !== C_SPACE && c !== C_TAB && c !== C_NEWLINE && c !== C_CARRIAGE_RETURN) return false;
   }
   return true;
 }

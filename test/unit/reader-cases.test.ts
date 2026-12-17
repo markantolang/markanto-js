@@ -136,6 +136,19 @@ test('a link inside the brackets of a footnote reference wins, also when another
   assert.deepEqual(blocksOf('[^a[b](u)]\n\n[^a]: A').slice(0, 1), [paragraph(text('[^a'), link('u', 'b'), text(']'))]);
 });
 
+test('a vertical tab or a form feed is no blank: a line that holds one is text (CommonMark §2.1)', () => {
+  // commonmark.js reads `- \v` as an empty item and trims U+000B from a paragraph; cmark drops it from one.
+  const list = (value: string) => ({
+    type: 'list', ordered: false, tight: true, children: [{ type: 'listItem', children: [paragraph(text(value))] }],
+  });
+  assert.deepEqual(blocksOf('p\n- \v\n'), [paragraph(text('p')), list('\v')]);
+  assert.deepEqual(blocksOf('p\n+ \f\n'), [paragraph(text('p')), list('\f')]);
+  const definition = { type: 'definition', label: 'a', url: '/u' };
+  assert.deepEqual(blocksOf('[a]: /u\n\v\n===\n'), [definition, { type: 'heading', level: 1, children: [text('\v')] }]);
+  assert.deepEqual(blocksOf('[a]: /u\n\f\n---\n'), [definition, { type: 'heading', level: 2, children: [text('\f')] }]);
+  assert.deepEqual(blocksOf('[a]: /u\n\v\n'), [definition, paragraph(text('\v'))]);
+});
+
 test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {
   const tightness = (source: string) => (blocksOf(source)[0] as { tight: boolean }).tight;
   assert.equal(tightness('- x\n  a|b\n  -|-'), true);
