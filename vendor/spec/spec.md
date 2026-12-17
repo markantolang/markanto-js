@@ -42,6 +42,7 @@ the reader's implementation limits, such as the longest backtick run it matches.
 | a table without body rows in a list item, followed by another block of the item or by the next item, with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item`, `baseline.table-then-block` |
 | a footnote definition in a list item with nothing after its label, followed by another line of the item | a tight list | a loose list: the reader takes the definition's line for a blank line | `baseline.footnote-empty-first-line` |
 | the brackets of a footnote reference that hold a link, with another `[` after the link | text around the link, as when no `[` follows (CommonMark §6.3) | a footnote reference without the link (`no_link_openers`, `inlines.c:1164`) | `baseline.footnote-around-link` |
+| a run of `*` or `_` beside a `~` | the `~` is the character beside the run, an ASCII punctuation character (CommonMark §6.2) | the reader looks past each `~` beside the run to the next character (`SKIP_CHARS`, `inlines.c:429`) | `baseline.emphasis-beside-tilde` |
 
 ```markanto-example
 baseline.task-later-x
@@ -222,6 +223,21 @@ written:
 \[^a[b](u)[c]]
 
 [^a]: A
+```
+
+```markanto-example
+baseline.emphasis-beside-tilde
+_a_~~b~~
+.
+document
+  paragraph
+    emphasis
+      text "a"
+    strikethrough
+      text "b"
+.
+written:
+*a*~~b~~
 ```
 
 ```markanto-example

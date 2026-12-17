@@ -22,6 +22,7 @@ export const rows = {
   'footnote-empty-first-line': '§1.1 a footnote definition in a list item with nothing after its label, followed by ' +
     'another line of the item',
   'footnote-around-link': '§1.1 the brackets of a footnote reference that hold a link, with another `[` after the link',
+  'emphasis-beside-tilde': '§1.1 a run of `*` or `_` beside a `~`',
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
@@ -83,6 +84,10 @@ export const deviations: readonly Deviation[] = [
   // A newer `[` clears cmark-gfm's `no_link_openers` (`inlines.c:564`), and the brackets form a footnote reference.
   { id: 'baseline.footnote-around-link', row: 'footnote-around-link',
     expected: { by: 'spec-example', example: 'baseline.footnote-around-link' } },
+  // cmark-gfm looks past the `~` to the next character (`SKIP_CHARS`, `inlines.c:429`), so the underscores stand
+  // between two letters.
+  { id: 'baseline.emphasis-beside-tilde', row: 'emphasis-beside-tilde',
+    expected: { by: 'spec-example', example: 'baseline.emphasis-beside-tilde' } },
   { id: 'definitions.footnote-unused', row: 'definitions-kept',
     expected: { by: 'spec-example', example: 'definitions.footnote-unused' } },
   { id: 'definitions.footnote-duplicate', row: 'definitions-kept',
