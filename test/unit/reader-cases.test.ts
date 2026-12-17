@@ -262,18 +262,99 @@ test('a container header takes its type, title, id and attributes in their order
   assert.deepEqual(blocksOf('Note {#a k=v}\n___\n___\n'), [{
     type: 'container', form: 'lined', containerType: 'Note', attrs: { k: 'v' }, id: 'a', children: [],
   }]);
+  // `attrs` keeps the order of its fields (header step 4), which an equality of objects does not see.
+  const keys = (source: string) => Object.keys((blocksOf(source)[0] as { attrs: object }).attrs);
+  assert.deepEqual(keys('::: t {a=1 b=2}\n:::\n'), ['a', 'b']);
+  assert.deepEqual(keys('::: t {b=2 a=1}\n:::\n'), ['b', 'a']);
 });
 
-test('a task list item marker is taken before the block ID of its paragraph, and from no term (spec §1.1, §3.1, §3.5)', () => {
+test('a block-ID line needs a line before it that is not blank after its quote markers (spec §3.1 step 1)', () => {
+  // A line `>` counts as blank, so that the line after the quote starts a paragraph.
+  assert.deepEqual(blocksOf('> a\n>\n{#b}\n'), [
+    { type: 'blockQuote', children: [paragraph(text('a'))] },
+    paragraph(text('{#b}')),
+  ]);
+  // A line with the marker of an empty list item is not blank.
+  assert.deepEqual(blocksOf('-\n{#a}\n'), [
+    { type: 'list', ordered: false, tight: true, children: [{ type: 'listItem', children: [] }], id: 'a' },
+  ]);
+});
+
+test('the ID braces of spec §3.1: the later of two that end together, and a rejected block-ID line', () => {
+  // Of two ID braces that end at the same place, the later one is the line-end ID, and the earlier one is text.
+  const both = parse('a {#b {#c}\n');
+  assert.ok(both.status === 'ok');
+  assert.deepEqual(JSON.parse(JSON.stringify(both.document.children)), [
+    { type: 'paragraph', id: 'c', children: [text('a {#b')] },
+  ]);
+  assert.deepEqual(both.warnings, []);
+  // A `{#` without a `}` after it on its line begins no ID brace, and its line is text.
+  assert.deepEqual(blocksOf('# A\n{#a b\n'), [
+    { type: 'heading', level: 1, children: [text('A')] },
+    paragraph(text('{#a b')),
+  ]);
+  // 15. A rejected block-ID line reads as a paragraph's inline content, which may hold a link.
+  const rejected = parse('# A\n{#[r]}\n\n[r]: /u\n');
+  assert.ok(rejected.status === 'ok');
+  assert.deepEqual(JSON.parse(JSON.stringify(rejected.document.children[1])), paragraph(
+    text('{#'),
+    { type: 'link', url: '/u', reference: { kind: 'shortcut', label: 'r' }, children: [text('r')] },
+    text('}'),
+  ));
+  assert.deepEqual(rejected.warnings.map((warning) => warning.code), ['block-id/malformed']);
+});
+
+test('the paragraph that an unclosed lined container leaves keeps its line-end ID (spec §3.3 step 6)', () => {
+  const result = parse('Note {#n}\n___\n');
+  assert.ok(result.status === 'ok');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.document.children)), [
+    { type: 'paragraph', id: 'n', children: [text('Note')] },
+    { type: 'thematicBreak' },
+  ]);
+  assert.deepEqual(result.warnings.map((warning) => warning.code), ['container/unclosed']);
+});
+
+test('a blank line between two blocks of a details, definitions among them, loosens its item (§3.5 step 15)', () => {
+  const tightOf = (source: string) => (blocksOf(source)[0] as { children: { tight: boolean }[] }).children[0]!.tight;
+  // The definition that step 5 takes is a block before the paragraph that the line starts.
+  assert.equal(tightOf('T\n: [r]: /u\n\n  : d\n'), false);
+  assert.equal(tightOf('T\n: # H\n  [r]: /u\n  : d\n'), true);
+  // A definition of more than one line ends on its last line.
+  assert.equal(tightOf('T\n: # H\n  [r]:\n  /u\n  : d\n'), true);
+});
+
+test('a task list item marker is taken before the block ID, and before a term (spec §1.1, §3.1, §3.5)', () => {
   const item = (source: string) => (blocksOf(source)[0] as { children: object[] }).children[0];
   assert.deepEqual(item('- [ ] a {#b}\n'), { type: 'listItem', checked: false, children: [
     { type: 'paragraph', id: 'b', children: [text('a')] },
   ] });
   // The marker leaves a paragraph of one block-ID line, which keeps it as text (§3.1 step 6).
   assert.deepEqual(item('- [ ] {#a}\n'), { type: 'listItem', checked: false, children: [paragraph(text('{#a}'))] });
-  // A term is no paragraph of the item: its first block is the definition list (§3.5 step 5).
-  assert.deepEqual(item('- [ ] a\n  : d\n'), { type: 'listItem', children: [{ type: 'definitionList', children: [{
-    type: 'definitionItem', tight: true, term: [text('[ ] a')],
-    children: [{ type: 'definitionDetails', children: [paragraph(text('d'))] }],
-  }] }] });
+  // §3.5 step 5 finalises the paragraph, open or closed, with every paragraph finalisation: the marker is taken, and
+  // what remains is the term.
+  const details = [{ type: 'definitionDetails', children: [paragraph(text('d'))] }];
+  assert.deepEqual(item('- [ ] a\n  : d\n'), { type: 'listItem', checked: false, children: [{ type: 'definitionList',
+    children: [{ type: 'definitionItem', tight: true, term: [text('a')], children: details }] }] });
+  assert.deepEqual(item('- [x] a\n\n  : d\n'), { type: 'listItem', checked: true, children: [{ type: 'definitionList',
+    children: [{ type: 'definitionItem', tight: false, term: [text('a')], children: details }] }] });
+  // 6. When nothing remains, the line starts a paragraph; a closed paragraph that nothing remains of is no last child
+  // (step 2), and the line reads as in the baseline, as on 15022ba.
+  assert.deepEqual(item('- [x]\n  : d\n'), { type: 'listItem', checked: true, children: [paragraph(text(': d'))] });
+  assert.deepEqual(item('- [x]\n\n  : d\n'), { type: 'listItem', checked: true, children: [paragraph(text(': d'))] });
+});
+
+test('blank lines in a row in nested items or details: a code or HTML block takes each (cmark 0.31.2)', () => {
+  // The descent of a second blank line stops at the outermost item or details, as cmark's stops at the outermost list
+  // (`blocks.c:912`).
+  const innermost = (source: string): unknown => {
+    let block = blocksOf(source)[0] as { children: unknown[] };
+    while (block.children !== undefined) block = block.children[block.children.length - 1] as { children: unknown[] };
+    return block;
+  };
+  assert.deepEqual(innermost('- a\n  - b\n\n        code\n\n\n        more\n'), {
+    type: 'codeBlock',
+    value: 'code\n\n\nmore\n',
+  });
+  assert.deepEqual(innermost('- a\n  - ```\n    x\n\n\n    y\n    ```\n'), { type: 'codeBlock', value: 'x\n\n\ny\n' });
+  assert.deepEqual(innermost('T\n: t\n  : <!--\n\n\n    -->\n'), { type: 'htmlBlock', value: '<!--\n\n\n-->\n' });
 });

@@ -2,10 +2,10 @@
 //
 // A colon fence is up to 3 spaces of indentation, 3 or more `:` and the rest of the line. One that is not bare opens a
 // container with the header its rest states; a bare one closes the innermost open fenced container that the line has
-// reached, when it is at least as long, or opens one without a header. A container continues on every line until it
-// closes, and may interrupt a paragraph. One that its holder closes, the document among them, warns
-// `container/unclosed` and ends there (fallback B). A malformed brace group of the header stays title text and warns
-// `container/attributes` (fallback B).
+// reached, when it is at least as long and the line opens no block quote or list item before it, or opens one without
+// a header. A container continues on every line until it closes, and may interrupt a paragraph. One that its holder
+// closes, the document among them, warns `container/unclosed` and ends there (fallback B). A malformed brace group of
+// the header stays title text and warns `container/attributes` (fallback B).
 
 import type { BlockNode, BlockParser } from '../blocks.ts';
 import { unescapeString } from '../common.ts';
@@ -202,7 +202,7 @@ function innermostFencedContainer(block: BlockNode): BlockNode | null {
   return null;
 }
 
-/** Steps 1 to 5: a colon fence opens a fenced container, or a bare one closes the innermost one it reaches. */
+/** Steps 1 to 4: a colon fence opens a fenced container, or a bare one closes the innermost one it reaches. */
 export const colonFenceStart: BlockStart = (parser, container) => {
   if (parser.indented) return 0;
   const line = parser.currentLine;
@@ -214,11 +214,11 @@ export const colonFenceStart: BlockStart = (parser, container) => {
   let restStart = fenceEnd;
   while (isSpaceOrTab(line.charCodeAt(restStart))) restStart += 1;
   const bare = restStart === line.length;
-  if (bare) {
-    // 2. The innermost open fenced container that the line has reached.
+  // 2. The innermost open fenced container that the line has reached, unless the line opens a block quote or a list
+  // item before the fence.
+  if (bare && !parser.openedQuoteOrItem) {
     const found = innermostFencedContainer(container);
-    // 3. Close it, and every block open inside it, when the fence is at least as long; 4. each fenced container
-    // among those warns as it closes.
+    // 3. Close it, and every block open inside it, when the fence is at least as long.
     if (found !== null && length >= found.fenceLength) {
       parser.closeUnmatchedBlocks();
       while (parser.tip !== found) parser.finalize(parser.tip);
@@ -229,7 +229,7 @@ export const colonFenceStart: BlockStart = (parser, container) => {
       return 2;
     }
   }
-  // 1. A fence that is not bare opens a container with its header; 5. a bare one that closed nothing, without.
+  // 1. A fence that is not bare opens a container with its header; 4. a bare one that closed nothing, without.
   parser.closeUnmatchedBlocks();
   const block = parser.addChild('fencedContainer', start);
   block.fenceLength = length;
@@ -239,7 +239,7 @@ export const colonFenceStart: BlockStart = (parser, container) => {
   return 2;
 };
 
-/** Step 6: a fenced container that its holder closes, the document among them, warns. */
+/** Step 5: a fenced container that its holder closes, the document among them, warns. */
 function warnUnclosed(parser: BlockParser, block: BlockNode): void {
   if (block.closedByFence) return;
   parser.reading.warnings.push({

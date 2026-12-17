@@ -112,14 +112,16 @@ test('container/attributes covers the brace group (§3.2 header step 5)', () => 
   assert.deepEqual(warningsOf('Note {.a}\n___\n___\n'), ['container/attributes 1:6-1:10']);
 });
 
-test('container/unclosed covers the colon fence, or the header line and fence (§3.2 step 6, §3.3 step 9)', () => {
-  // 6. At the end of the document, from the first `:` after the indentation, and where the owner closes.
+test('container/unclosed covers the colon fence, or the header line and fence (§3.2 step 5, §3.3 step 9)', () => {
+  // 5. At the end of the document, and where the owner closes. The range starts at the fence's first `:`, after the
+  // indentation (§7.3).
   assert.deepEqual(warningsOf('::: note\nx'), ['container/unclosed 1:1-1:9']);
   assert.deepEqual(warningsOf('  ::: a\nx'), ['container/unclosed 1:3-1:8']);
   assert.deepEqual(warningsOf('> ::: a\n> x\n\nb'), ['container/unclosed 1:3-1:8']);
   // A longer bare fence closes the innermost container it reaches; the outer one stays open.
   assert.deepEqual(warningsOf('::::\n:::\nx\n::::'), ['container/unclosed 1:1-1:5']);
-  // 9. A lined container, and one that a fenced container inside it keeps open.
+  // 9. A lined container, and one that a fenced container inside it keeps open. The range starts at the header
+  // line's first character other than a space or a tab (§7.3).
   assert.deepEqual(warningsOf('  Ab\n___\nx'), ['container/unclosed 1:3-2:4']);
   assert.deepEqual(warningsOf('Ab\n___\n::: x\ny\n___'), [
     'container/unclosed 1:1-2:4',

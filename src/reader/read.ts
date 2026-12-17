@@ -34,6 +34,14 @@ export interface ReadResource {
 
 export type ReadResult = ReadOk | ReadResource;
 
+/**
+ * The order of the warnings, the source order of where their spans start; the sort keeps the order of two that start
+ * together. Sorting m warnings is work of m·log m beside the reading's linear work (`test/unit/pathological.test.ts`).
+ */
+export function warningOrder(a: { readonly span: Span }, b: { readonly span: Span }): number {
+  return a.span.start - b.span.start;
+}
+
 export function read(source: string | Uint8Array, budget: ResourceBudget = {}): ReadResult {
   const limits = limitsOf(budget);
   try {
@@ -55,7 +63,7 @@ export function read(source: string | Uint8Array, budget: ResourceBudget = {}): 
       span: run,
     }));
     for (const warning of reading.warnings) found.push(warning);
-    found.sort((a, b) => a.span.start - b.span.start);
+    found.sort(warningOrder);
     const warnings: Warning[] = found.map((warning) => ({
       code: warning.code,
       message: warning.message,

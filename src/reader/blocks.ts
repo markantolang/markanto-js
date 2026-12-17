@@ -248,6 +248,15 @@ function isBlankFrom(s: string, from: number): boolean {
   return true;
 }
 
+/** The number of line feeds in [from, to) of `s`. */
+function newlinesIn(s: string, from: number, to: number): number {
+  let count = 0;
+  for (let i = from; i < to; i += 1) {
+    if (s.charCodeAt(i) === C_NEWLINE) count += 1;
+  }
+  return count;
+}
+
 /** The match of a sticky regex at `pos` of `s`, or null. */
 function matchAt(re: RegExp, s: string, pos: number): RegExpExecArray | null {
   re.lastIndex = pos;
@@ -307,15 +316,20 @@ function endsWithBlankLine(block: BlockNode, next: BlockNode | undefined): boole
 }
 
 /**
- * Whether a blank line stands between two of `blocks`, the children of a list item or a definition details. The
- * definitions that a setext heading took are no blocks for commonmark.js.
+ * Whether a blank line stands between two children of a list item, as commonmark.js decides: link reference
+ * definitions are no blocks for it, which removes them from the tree.
  */
-export function blankLineBetween(blocks: BlockNode[]): boolean {
-  const subitems = withoutDefinitions(blocks);
+function blankLineInItem(children: BlockNode[]): boolean {
+  const subitems = withoutDefinitions(children);
   for (let j = 0; j < subitems.length; j += 1) {
     if (endsWithBlankLine(subitems[j]!, subitems[j + 1])) return true;
   }
   return false;
+}
+
+/** Whether something remains of a paragraph once its finalisations have taken what they take. */
+export function paragraphRemains(paragraph: BlockNode): boolean {
+  return paragraph.contentStart === 0 || !isBlankFrom(paragraph.content, paragraph.contentStart);
 }
 
 // Parse a list marker and return data on the marker (type, start, delimiter, bullet character, padding) or null.
@@ -533,7 +547,7 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
         const item = items[i]!;
         // check for non-final list item ending with blank line, and recurse into children of list item, to see if
         // there are spaces between any of them.
-        if (endsWithBlankLine(item, items[i + 1]) || blankLineBetween(item.children)) {
+        if (endsWithBlankLine(item, items[i + 1]) || blankLineInItem(item.children)) {
           listData.tight = false;
           break;
         }
@@ -809,9 +823,23 @@ export class BlockParser {
   lineContentEnd = 0;
   /** Where the last scan for a thematic break stopped: on which line, for which marker, from where. */
   thematicBreakScan = { line: 0, marker: 0, from: 0, stop: 0 };
-  /** Whether a line stands before the current one and is not blank, as a block-ID line needs (spec §3.1 step 1). */
+  /**
+   * Whether a line stands before the current one and is not blank after its block quote markers, as a block-ID line
+   * needs (spec §3.1 step 1).
+   */
   afterTextLine = false;
-  private lineHasText = false;
+  /** Whether a block start of the current line has opened a block quote or a list item (spec §3.2 step 2). */
+  openedQuoteOrItem = false;
+  /**
+   * Whether a block start of the current line has opened a container block other than a block quote, whose marker
+   * makes the line not blank (spec §3.1 step 1).
+   */
+  private openedMarkedContainer = false;
+  /**
+   * The first list item or definition details where the descent of the last line found the rest of the line empty,
+   * or null. A blank line that passed it closed every block inside it that a blank line closes.
+   */
+  private emptyRestAt: BlockNode | null = null;
   readonly inlineParser: InlineParser;
   readonly syntax: Syntax;
   readonly reading: Reading;
@@ -999,6 +1027,13 @@ export class BlockParser {
   // Analyze a line of text and update the document appropriately. We parse markdown text by calling this on each line
   // of input, then finalizing the document.
   incorporateLine(ln: string, lineStart: number, lineContentEnd: number): void {
+    // The line before, if any, is not blank after its block quote markers when it left something at its offset, or
+    // opened a container block other than a block quote.
+    this.afterTextLine = this.lineNumber > 0 && (!this.blank || this.openedMarkedContainer);
+    this.openedQuoteOrItem = false;
+    this.openedMarkedContainer = false;
+    const emptyRestBefore = this.emptyRestAt;
+    this.emptyRestAt = null;
     let allMatched = true;
     let container = this.doc;
     this.oldtip = this.tip;
@@ -1011,8 +1046,6 @@ export class BlockParser {
     this.lineNumber += 1;
     this.lineStart = lineStart;
     this.lineContentEnd = lineContentEnd;
-    this.afterTextLine = this.lineHasText;
-    this.lineHasText = !isBlankFrom(ln, 0);
 
     // replace NUL characters for security
     this.currentLine = ln.includes('\0') ? ln.replaceAll('\0', '�') : ln;
@@ -1022,6 +1055,17 @@ export class BlockParser {
     // every line match without a call, and when every block matches, the last matching block is the tip.
     for (const block of this.conditionalBlocks) {
       this.findNextNonspace();
+      if (
+        this.blank && this.indent === 0 && this.emptyRestAt === null &&
+        (block.type === 'listItem' || block.type === 'definitionDetails')
+      ) {
+        this.emptyRestAt = block;
+        // When the line before was blank at this block too, this line changes nothing inside it: that line closed
+        // every block inside it that a blank line closes, and the others continue on a blank line. The descent stops
+        // here, so that only the code or HTML block at the tip, if any, takes the empty line (cmark 0.31.2,
+        // `blocks.c:912`).
+        if (block === emptyRestBefore) break;
+      }
       const result = this.blockTypes[block.type].continue!(this, block);
       if (result === 2) return; // we've hit end of line for fenced code close and can return
       if (result === 1) {
@@ -1053,7 +1097,12 @@ export class BlockParser {
         break;
       }
       container = this.tip;
-      if (res === 2) matchedLeaf = true;
+      if (res === 2) {
+        matchedLeaf = true;
+      } else {
+        if (container.type === 'blockQuote' || container.type === 'listItem') this.openedQuoteOrItem = true;
+        if (container.type !== 'blockQuote') this.openedMarkedContainer = true;
+      }
     }
 
     // What remains at the offset is a text line. Add the text to the appropriate container.
@@ -1105,13 +1154,17 @@ export class BlockParser {
 
   /**
    * Take the link reference definitions from the start of a paragraph's content, as `definition` blocks, and record
-   * them in the reading. The paragraph then starts after them.
+   * them in the reading. The paragraph then starts after them, and keeps its first line.
    */
   takeDefinitions(paragraph: BlockNode): BlockNode[] {
     const definitions: BlockNode[] = [];
     const content = paragraph.content;
     const map = paragraph.map!;
     let pos = paragraph.contentStart;
+    // Each line of the content is a line of the source, the paragraph's first one first: the line of content offset
+    // `counted`.
+    let line = paragraph.startLine;
+    let counted = 0;
     // Try parsing the beginning as link reference definitions; Note that link reference definitions must be the
     // beginning of a paragraph node since link reference definitions cannot interrupt paragraphs.
     for (;;) {
@@ -1120,7 +1173,11 @@ export class BlockParser {
       if (reference === null) break;
       const start = map.sourceAt(reference.labelStart);
       const end = reference.lineEnd > reference.labelStart ? map.sourceAfter(reference.lineEnd) : start;
-      const definition = newBlock('definition', start, paragraph.startLine, paragraph.depth);
+      line += newlinesIn(content, counted, reference.labelStart);
+      const definition = newBlock('definition', start, line, paragraph.depth);
+      line += newlinesIn(content, reference.labelStart, reference.lineEnd);
+      counted = reference.lineEnd;
+      definition.endLine = line;
       definition.open = false;
       definition.end = end;
       definition.label = reference.label;
@@ -1149,11 +1206,20 @@ export class BlockParser {
   }
 
   /**
+   * Run the paragraph finalisations of the syntax on `paragraph`, which push the blocks they take to `taken`. Whether
+   * something remains of the paragraph then, `paragraphRemains` tells.
+   */
+  finalizeParagraph(paragraph: BlockNode, taken: BlockNode[]): void {
+    for (const finalisation of this.syntax.paragraphFinalisations) {
+      for (const block of finalisation(this, paragraph)) taken.push(block);
+    }
+  }
+
+  /**
    * Run the paragraph finalisations on every paragraph of the document, in document order, placing the blocks they
    * take before their paragraph and dropping a paragraph that nothing remains of.
    */
   finalizeParagraphs(document: BlockNode): void {
-    const finalisations = this.syntax.paragraphFinalisations;
     // Each frame walks the children of a block, which keeps what remains of them once the walk is done.
     const stack: { children: BlockNode[]; index: number; kept: BlockNode[] }[] = [
       { children: document.children, index: 0, kept: [] },
@@ -1169,11 +1235,8 @@ export class BlockParser {
       }
       frame.index += 1;
       if (child.type === 'paragraph') {
-        for (const finalisation of finalisations) {
-          for (const block of finalisation(this, child)) frame.kept.push(block);
-        }
-        // A paragraph that definitions or a task list item marker were taken from goes when nothing else remains.
-        if (child.contentStart === 0 || !isBlankFrom(child.content, child.contentStart)) frame.kept.push(child);
+        this.finalizeParagraph(child, frame.kept);
+        if (paragraphRemains(child)) frame.kept.push(child);
       } else {
         frame.kept.push(child);
         if (child.children.length > 0) stack.push({ children: child.children, index: 0, kept: [] });

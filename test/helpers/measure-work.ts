@@ -14,7 +14,8 @@
  * - A regular expression counts what it covers: a sticky match its length, or 1 when it fails at its position; a
  *   search from `lastIndex` (global) or from the start the distance to the end of its match, or to the end of the
  *   string when it finds none.
- * - An array operation that visits the elements counts them, and so does iteration.
+ * - An array operation that visits the elements counts them, and so does iteration. A sort of n elements counts
+ *   n·⌈log₂(n + 1)⌉ + 1, and its comparator, when it is code of the source files, the block counts of its calls.
  *
  * What the count cannot see, so that work there escapes it:
  * - Code compiled before counting started: its blocks show no counts, and when other code shows counts, the
@@ -24,17 +25,35 @@
  * - The built-in operations it does not wrap, such as string concatenation, `Map` and `Set` access, `push` with many
  *   arguments, and the engine's own work, such as garbage collection.
  *
- * Linear work is promised for the named pathological cases that use it (`test/unit/pathological.test.ts`); a case
- * found later becomes one more of them.
+ * The promise for the named pathological cases that use it (`test/unit/pathological.test.ts`): work linear in the
+ * source, plus m·log m for sorting the m warnings of a reading. A measurement reports the charge of the sorts with a
+ * given comparator apart, so that a case checks its work without it; a case found later becomes one more of them.
  *
  * The hooks on the built-in operations last for one synchronous run and are restored even if it throws.
  */
 
 import { Session } from 'node:inspector/promises';
 
+/** A comparator that a sort of the source files is given. */
+export type Comparator = (a: never, b: never) => number;
+
+export interface Work<T> {
+  /** All the counted work of the run. */
+  readonly units: number;
+  /**
+   * The part of `units` that the sorts with the measurement's comparator charged: their built-in count, and the block
+   * counts of the comparator's calls, a function of one block.
+   */
+  readonly sorting: number;
+  readonly result: T;
+}
+
 export interface WorkCounter {
-  /** The work of `run`, which calls the source files only through code loaded after counting started. */
-  measure<T>(run: () => T): Promise<{ units: number; result: T }>;
+  /**
+   * The work of `run`, which calls the source files only through code loaded after counting started, with the charge
+   * of the sorts that `comparator` orders.
+   */
+  measure<T>(run: () => T, comparator?: Comparator): Promise<Work<T>>;
   stop(): Promise<void>;
 }
 
@@ -60,15 +79,15 @@ export async function startWorkCounting(directory: URL): Promise<WorkCounter> {
     return { count, blocks };
   };
   return {
-    async measure(run) {
+    async measure(run, comparator) {
       await blockCounts();
-      const { units, result } = countBuiltinWork(run);
+      const { units, sorting, result } = countBuiltinWork(run, comparator);
       const { count, blocks } = await blockCounts();
       if (!blocks) {
         throw new Error(`no block counts below ${directory.href}: the code that ran was compiled before work counting ` +
           'started; load it after startWorkCounting, in a process or global of its own (node --test, bun test --isolate)');
       }
-      return { units: units + count, result };
+      return { units: units + count, sorting, result };
     },
     async stop() {
       await session.post('Profiler.stopPreciseCoverage');
@@ -80,9 +99,13 @@ export async function startWorkCounting(directory: URL): Promise<WorkCounter> {
 
 type AnyFunction = (this: unknown, ...args: never[]) => unknown;
 
-/** The work of the built-in string, regular expression and array operations that `run` calls. */
-function countBuiltinWork<T>(run: () => T): { units: number; result: T } {
+/**
+ * The work of the built-in string, regular expression and array operations that `run` calls, and the charge of the
+ * sorts that `comparator` orders.
+ */
+function countBuiltinWork<T>(run: () => T, comparator?: Comparator): { units: number; sorting: number; result: T } {
   let units = 0;
+  let sorting = 0;
   const restore: (() => void)[] = [];
   // The cost of a call from its receiver, its arguments and its result, each typed as the wrapped method has them.
   function wrap(object: object, key: PropertyKey, cost: (self: any, args: any, result: any) => number): void {
@@ -131,12 +154,23 @@ function countBuiltinWork<T>(run: () => T): { units: number; result: T } {
       'find', 'findIndex', 'findLast', 'join', 'reverse', 'fill', 'concat', 'flat', 'reduce']) {
       wrap(arrays, key, (self: unknown[]) => length(self) + 1);
     }
-    wrap(arrays, 'sort', (self: unknown[]) => length(self) * Math.max(1, Math.ceil(Math.log2(length(self) + 1))) + 1);
+    const sort = arrays.sort;
+    restore.push(() => { arrays.sort = sort; });
+    arrays.sort = function (this: unknown[], compare?: (a: unknown, b: unknown) => number) {
+      const cost = length(this) * Math.max(1, Math.ceil(Math.log2(length(this) + 1))) + 1;
+      units += cost;
+      if (compare === undefined || compare !== comparator) return sort.call(this, compare);
+      sorting += cost;
+      return sort.call(this, (a, b) => {
+        sorting += 1;
+        return compare(a, b);
+      });
+    };
     const iterator = Object.getPrototypeOf([][Symbol.iterator]()) as object;
     wrap(iterator, 'next', () => 1);
 
     const result = run();
-    return { units, result };
+    return { units, sorting, result };
   } finally {
     for (const undo of restore.reverse()) undo();
   }

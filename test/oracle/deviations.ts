@@ -204,7 +204,7 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('fenced-container', [
     'fenced.anonymous', 'fenced.bracket-title', 'fenced.closer-outside-item', 'fenced.empty', 'fenced.id-line-after',
     'fenced.in-list-item', 'fenced.interrupts-paragraph', 'fenced.nested', 'fenced.nested-longer', 'fenced.no-space',
-    'fenced.title', 'fenced.title-escaped', 'fenced.typed', 'fenced.unclosed',
+    'fenced.opener-in-new-quote', 'fenced.title', 'fenced.title-escaped', 'fenced.typed', 'fenced.unclosed',
   ]),
   ...asTheirExamples('container-attributes', [
     'fenced.attributes', 'fenced.attributes-malformed', 'fenced.attributes-no-space', 'fenced.braces-first',

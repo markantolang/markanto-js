@@ -3,7 +3,8 @@
 // the same family, each family a review found, and the families of Markanto's own blocks (decision 7 of build 2a).
 // Each reads as commonmark.js or cmark-gfm reads it, in the HTML of the nodes it gives, or, for an own block, as the
 // tree it states, with its warnings; and a source that grows a number of times costs at most a bounded multiple of
-// that number of times the counted work (`test/helpers/measure-work.ts`).
+// that number of times the counted work (`test/helpers/measure-work.ts`). The promise is work linear in the source,
+// plus m·log m for sorting the m warnings, so that a case checks its work without the charge of that sort.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 
@@ -16,6 +17,7 @@ const workCounter = await startWorkCounting(new URL('../../src/', import.meta.ur
 after(() => workCounter.stop());
 const { parse } = await import('../../src/index.ts');
 const { semanticDocumentEquals } = await import('../../src/semantic-equality.ts');
+const { warningOrder } = await import('../../src/reader/read.ts');
 
 const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
@@ -96,6 +98,9 @@ function nested(depth: number, innermost: Block, wrap: (inner: Block) => Block):
   return block;
 }
 const fenced = (inner: Block): Block => ({ type: 'container', form: 'fenced', containerType: 'a', children: [inner] });
+/** A definition list of one tight item, the term `t`, whose one details holds `inner`. */
+const definitionListOf = (inner: Block): Block => ({ type: 'definitionList', children: [{ type: 'definitionItem',
+  tight: true, term: [text('t')], children: [{ type: 'definitionDetails', children: [inner] }] }] });
 
 const cases: readonly Case[] = [
   { name: 'nested strong emph', input: (x) => repeat('*a **a ', x) + 'b' + repeat(' a** a*', x),
@@ -209,6 +214,17 @@ const cases: readonly Case[] = [
   { name: 'lined containers in a row', input: (x) => repeat('Note\n___\nx\n___\n', x),
     expected: { tree: (x) => documentOf(times(x, () => ({ type: 'container', form: 'lined', containerType: 'Note',
       children: [paragraphOf('x')] }))), warnings: () => [] } },
+  // The families of build 2a's review: blank lines in a row after nested list items or definition details, as many
+  // as the square of the depth, which the descent would pass down to the innermost block (cmark 0.31.2,
+  // `blocks.c:912`).
+  { name: 'nested list items before blank lines', sizes: [100, 1000], budget: { maxFrames: 3000 },
+    input: (x) => times(x, (depth) => `${repeat('  ', depth)}- a\n`).join('') + repeat('\n', x * x) + 'x\n',
+    expected: (x) =>
+      `${repeat('<ul>\n<li>a\n', x - 1)}<ul>\n<li>a</li>\n</ul>\n${repeat('</li>\n</ul>\n', x - 1)}<p>x</p>\n` },
+  { name: 'nested definition details before blank lines', sizes: [100, 1000], budget: { maxFrames: 4000 },
+    input: (x) => 't\n' + times(x, (depth) => `${repeat('  ', depth)}: t\n`).join('') + repeat('\n', x * x) + 'x\n',
+    expected: { tree: (x) => documentOf([nested(x - 1, definitionListOf(paragraphOf('t')), definitionListOf),
+      paragraphOf('x')]), warnings: () => [] } },
 ];
 
 test('U+0000 in input', () => {
@@ -222,6 +238,31 @@ test('alternate line endings', () => {
     '<ul>\n<li>a</li>\n<li>b</li>\n<li>c</li>\n<li>d</li>\n</ul>\n');
 });
 
+test('a measurement charges the sort of the warnings apart from the other work', async () => {
+  const source = `# A\n${repeat('{#a}\n', 1000)}`;
+  const { units, sorting, result } = await workCounter.measure(() => parse(source), warningOrder);
+  assert.ok(result.status === 'ok' && result.warnings.length === 999);
+  // The built-in count of sorting 999 warnings, 999·⌈log₂ 1000⌉ + 1, and a block count for each call of the
+  // comparator: at least 998 calls, as each warning is compared, and at most as many as that count.
+  const builtin = 999 * 10 + 1;
+  assert.ok(sorting >= builtin + 998 && sorting <= 2 * builtin && sorting < units, `${sorting} of ${units}`);
+  // Measured without the comparator, nothing is charged apart.
+  assert.equal((await workCounter.measure(() => parse(source))).sorting, 0);
+});
+
+// Short paragraphs of plain text, where each paragraph and line costs work beside its characters: Markanto's own
+// blocks raised it from 178 counted units per character (15022ba) to 241 (f030dc8), and the first fix round of
+// build 2a brought it to 218 (219 under Node). A change that needs more states why, and raises the budget.
+const PLAIN_PARAGRAPHS_BUDGET = 225;
+
+test('short paragraphs of plain text stay within their budget of counted work per character', async () => {
+  const source = repeat('a\n\n', 2000);
+  const { units, sorting, result } = await workCounter.measure(() => parse(source), warningOrder);
+  assert.ok(result.status === 'ok');
+  const perCharacter = (units - sorting) / source.length;
+  assert.ok(perCharacter <= PLAIN_PARAGRAPHS_BUDGET, `${perCharacter.toFixed(1)} counted units per character`);
+});
+
 // A source n times as long may cost at most this multiple of n times the work.
 const LINEAR_SLACK = 1.5;
 
@@ -231,7 +272,7 @@ for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
     const lengths: number[] = [];
     for (const size of sizes) {
       const source = input(size);
-      const { units, result } = await workCounter.measure(() => parse(source, budget));
+      const { units, sorting, result } = await workCounter.measure(() => parse(source, budget), warningOrder);
       if (result.status !== 'ok') assert.fail(`size ${size}: ${result.status}`);
       if (typeof expected === 'function') {
         assert.equal(render(result.document.children), expected(size), `size ${size}`);
@@ -240,7 +281,7 @@ for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
         assert.deepEqual(equality, { status: 'ok', equal: true }, `size ${size}`);
         assert.deepEqual(result.warnings.map((warning) => warning.code), expected.warnings(size), `size ${size}`);
       }
-      work.push(units);
+      work.push(units - sorting);
       lengths.push(source.length);
     }
     for (let index = 1; index < work.length; index += 1) {

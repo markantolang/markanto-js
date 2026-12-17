@@ -1,5 +1,5 @@
 /**
- * A second reading of colon fences (spec §3.2 steps 1 to 6), for decision 6 of build 2a. It shares no code with src/.
+ * A second reading of colon fences (spec §3.2 steps 1 to 5), for decision 6 of build 2a. It shares no code with src/.
  *
  * It reads sources whose lines each hold container prefixes and one content: block quote markers `>` with their
  * optional space, bullet list markers `-` and a space, and indentation of at most 3 spaces in each container; then
@@ -17,6 +17,14 @@ export interface FenceReading {
   readonly nesting: readonly string[];
   /** The line of each `container/unclosed` warning, the line of the container's colon fence. */
   readonly unclosed: readonly number[];
+}
+
+/** What a reading met, so that a test can tell that its sources hold the cases it is meant for. */
+export interface FenceCounts {
+  /** Lazy continuation lines that keep open a fenced container they do not reach. */
+  lazyAroundFenced: number;
+  /** Bare colon fences after a block quote or list item that their line opens, with a fenced container reached. */
+  bareAfterOpened: number;
 }
 
 interface Open {
@@ -40,7 +48,7 @@ const spacesAt = (line: string, position: number) => {
   return count;
 };
 
-export function readColonFences(source: string): FenceReading {
+export function readColonFences(source: string, counts?: FenceCounts): FenceReading {
   const nesting: string[] = [];
   const unclosed: number[] = [];
   // The open containers below the document, outermost first; an open paragraph is the last block of the last.
@@ -48,7 +56,7 @@ export function readColonFences(source: string): FenceReading {
   let paragraph = false;
 
   const close = (count: number) => {
-    // Step 6: a fenced container that closes with its holder warns.
+    // Step 5: a fenced container that closes with its holder warns.
     while (open.length > count) {
       const container = open.pop()!;
       if (container.kind === 'fenced') unclosed.push(container.line);
@@ -114,23 +122,29 @@ export function readColonFences(source: string): FenceReading {
       paragraph = false;
       const width = fence[1]!.length;
       if (/^[ \t]*$/u.test(fence[2]!)) {
-        // 2. The innermost open fenced container the line has reached; 3. close it and every block inside it when the
-        // fence is at least as long, and 4. each fenced container among those warns.
+        // 2. The innermost open fenced container the line has reached, unless the line opened a block quote or a list
+        // item; 3. close it and every block inside it when the fence is at least as long.
         const found = innermostFenced(open);
-        if (found >= 0 && width >= open[found]!.width) {
+        if (opened && found >= 0 && counts !== undefined) counts.bareAfterOpened += 1;
+        if (!opened && found >= 0 && width >= open[found]!.width) {
           close(found + 1);
           open.pop();
           continue;
         }
       }
-      // 1. and 5.
+      // 1. and 4.
       openFenced(width, number);
       continue;
     }
 
     const blank = line.slice(position).trim() === '';
     // A lazy continuation line of the paragraph leaves the containers open.
-    if (!allMatched && !opened && !blank && paragraph) continue;
+    if (!allMatched && !opened && !blank && paragraph) {
+      if (counts !== undefined && open.slice(matched).some((container) => container.kind === 'fenced')) {
+        counts.lazyAroundFenced += 1;
+      }
+      continue;
+    }
     close(matched);
     paragraph = !blank;
   }

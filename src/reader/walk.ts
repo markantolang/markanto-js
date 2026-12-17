@@ -98,33 +98,40 @@ export function inlinesIn(node: Inline): Inline[] | undefined {
   }
 }
 
-/** Every block of the document, the document first, and every field of a block that holds inlines, in order. */
-function partsInOrder(document: Document): (BlockLike | Inline[])[] {
-  const parts: (BlockLike | Inline[])[] = [];
-  const stack: (BlockLike | Inline[])[] = [document];
-  while (stack.length > 0) {
-    const part = stack.pop()!;
-    parts.push(part);
-    if (Array.isArray(part)) continue;
-    const inner = partsOf(part);
-    for (let i = inner.length - 1; i >= 0; i -= 1) stack.push(inner[i]!);
-  }
-  return parts;
-}
-
-/** The lists of blocks of the document (`blockChildrenOf`), in document order. */
+/**
+ * The lists of blocks of the document (`blockChildrenOf`), in document order: each list before the lists inside it.
+ * The walk passes the blocks only.
+ */
 export function blockLists(document: Document): Block[][] {
   const lists: Block[][] = [];
-  for (const part of partsInOrder(document)) {
-    const children = Array.isArray(part) ? undefined : blockChildrenOf(part);
+  const stack: BlockLike[] = [document];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    const children = blockChildrenOf(node);
     if (children !== undefined) lists.push(children);
+    const parts = partsOf(node);
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      const part = parts[i]!;
+      if (!Array.isArray(part)) stack.push(part);
+    }
   }
   return lists;
 }
 
 /** The fields of the document's blocks that hold inlines, in document order. */
 export function inlineContents(document: Document): Inline[][] {
-  return partsInOrder(document).filter((part) => Array.isArray(part));
+  const contents: Inline[][] = [];
+  const stack: (BlockLike | Inline[])[] = [document];
+  while (stack.length > 0) {
+    const part = stack.pop()!;
+    if (Array.isArray(part)) {
+      contents.push(part);
+      continue;
+    }
+    const inner = partsOf(part);
+    for (let i = inner.length - 1; i >= 0; i -= 1) stack.push(inner[i]!);
+  }
+  return contents;
 }
 
 /** Every list of inlines of the document: the inline fields of its blocks, and the inlines its inlines hold. */

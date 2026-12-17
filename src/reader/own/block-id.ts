@@ -89,7 +89,10 @@ function lineEndIdBrace(text: string, lineStart: number, lineEnd: number): Span 
   return null;
 }
 
-/** Steps 1 and 2: a block-ID line after a line that is not blank, outside a paragraph, is an ID-line block. */
+/**
+ * Steps 1 and 2: a block-ID line outside a paragraph, after a line that is not blank after its block quote markers, is
+ * an ID-line block.
+ */
 export const blockIdLineStart: BlockStart = (parser, container) => {
   if (parser.indented || container.type === 'paragraph' || !parser.afterTextLine) return 0;
   const line = parser.currentLine;
@@ -112,6 +115,17 @@ export const blockIdLineStart: BlockStart = (parser, container) => {
 /** An ID-line block, which `blockIdLineStart` closes at the end of its line. */
 export const idLineBlock: BlockBehaviour = leafBlock;
 
+/**
+ * Whether `content` from `from` on ends with `}`, before spaces or tabs and the line feed that ends its last line, as
+ * a last line that ends with an ID brace does.
+ */
+function endsWithBrace(content: string, from: number): boolean {
+  let end = content.length;
+  if (end > from && content.charCodeAt(end - 1) === C_NEWLINE) end -= 1;
+  while (end > from && isSpaceOrTab(content.charCodeAt(end - 1))) end -= 1;
+  return end > from && content.charCodeAt(end - 1) === C_CLOSE_BRACE;
+}
+
 /** The last line [start, end) of `content` from `from` on, without the line feed that ends it. */
 function lastLine(content: string, from: number): { start: number; end: number } {
   let end = content.length;
@@ -131,9 +145,10 @@ function sourceOfBrace(block: BlockNode, brace: Span): Span {
  * Steps 3 to 11: a paragraph or heading reads the ID brace at the end of the last line of its inline content, the line
  * before the underline of a setext heading. A line of the content starts after its indentation.
  */
-export function readBlockId(parser: BlockParser, block: BlockNode): void {
+function readBlockId(parser: BlockParser, block: BlockNode): void {
   const content = block.content;
-  // 3. The last line of the block's inline content.
+  // 3. The last line of the block's inline content, which holds no ID brace at its end when it ends otherwise.
+  if (!endsWithBrace(content, block.contentStart)) return;
   const line = lastLine(content, block.contentStart);
   const idLine = blockIdLineBrace(content, line.start, line.end);
   let brace: Span;
@@ -284,7 +299,10 @@ function bindIdLine(paragraph: Paragraph, idLine: IdLine, sibling: Block | undef
  * paragraph it stands as. Each list of blocks is built anew once.
  */
 export const bindBlockIdLines: Postprocess = (document, reading) => {
-  // 12. In document order; 13. the previous sibling is the last block this walk keeps.
+  if (reading.idLines.size === 0) return;
+  // 12. The lists of sibling blocks one by one, each before the lists inside it, and the blocks of a list in document
+  // order. An ID-line block binds to its previous sibling only, so that the lists bind apart from each other, and the
+  // result is that of document order. 13. The previous sibling is the last block this walk keeps.
   for (const blocks of blockLists(document)) {
     let kept = 0;
     for (const block of blocks) {
