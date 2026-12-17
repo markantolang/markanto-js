@@ -540,8 +540,8 @@ written:
 ### 2.4 Character data
 
 Every character property this specification uses comes from Unicode 18.0.0: the general categories behind
-CommonMark's Unicode whitespace and punctuation characters (CommonMark §2.1), case folding (CommonMark §4.7), and the
-East Asian Width, Script and emoji data of §4.5.
+CommonMark's Unicode whitespace and punctuation characters (CommonMark §2.1), the general categories Cc of §3.2 and L
+of §3.3, case folding (CommonMark §4.7), and the East Asian Width, Script and emoji data of §4.5.
 
 ```markanto-example
 source-text.unicode-version
@@ -954,8 +954,8 @@ A **fenced container** is a `container` whose `form` is `"fenced"`. It holds blo
 is not bare, or at a bare colon fence that closes nothing, and it closes at a bare colon fence. It may stand wherever
 a block may stand, and it continues on every line until it closes.
 
-A **TYPE character** is any character other than whitespace, a control character, `<`, `>`, `[`, `]`, `{`, `}`,
-`|`, `\` and `` ` ``.
+A **TYPE character** is any character other than a Unicode whitespace character (CommonMark §2.1), a character of
+Unicode general category Cc, `<`, `>`, `[`, `]`, `{`, `}`, `|`, `\` and `` ` ``.
 
 A **brace group** is `{`, zero or more characters other than `{`, `}` and a line ending, and `}`. It is
 **well-formed** when it holds, after optional spaces or tabs, one or more fields separated by spaces or tabs, and
