@@ -1,6 +1,7 @@
 // Build 2a: the reader reads block IDs (spec §3.1 steps 1 to 17) as a second, independent reading does,
 // test/helpers/block-id-reference.ts, over every source of a few lines and over generated sources of paragraph lines,
-// block-ID lines, headings, thematic breaks, code fences and blank lines inside block quotes and list items.
+// block-ID lines, headings, thematic breaks, code fences and blank lines inside block quotes and list items, with LF,
+// CR LF and CR line endings and tabs. The reference refuses each line outside its domain, and a test shows it does.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
@@ -9,6 +10,7 @@ import { type Node, parse } from '../../src/index.ts';
 import { type BlockIdCounts, type BlockIdReading, readBlockIds } from '../helpers/block-id-reference.ts';
 import { generator } from '../helpers/generator.ts';
 import { writeReaderInlines } from '../helpers/reader-inlines.ts';
+import { everySource, generatedPrefixes, withLineEndings } from '../helpers/reference-sources.ts';
 
 const types = new Set(['blockQuote', 'list', 'listItem', 'paragraph', 'heading', 'thematicBreak', 'codeBlock']);
 
@@ -131,17 +133,6 @@ const enumerated = ['x', 'x {#0}', 'x\t{#b c}', 'x {#b {#c}', '{#a}', ' {#b_1}',
   '# h {#a}', '===', '---', '***', '```', '', '\tx', '>', '> x', '>\t{#a}', '> ***', '> - x', '-', '-\tx', '- {#a}',
   '  x', '  {#a}', '   {#b}', '- ```', '  ```'];
 
-/** Every source of 1 to `size` lines of `forms`, its lines ending in LF, CR LF and CR in turn, source by source. */
-function* everySource(forms: readonly string[], size: number): Generator<string> {
-  const endings = ['\n', '\r\n', '\r'];
-  let sources = [''];
-  let count = 0;
-  for (let length = 1; length <= size; length += 1) {
-    sources = sources.flatMap((prefix) => forms.map((form) => (length === 1 ? form : `${prefix}\n${form}`)));
-    for (const source of sources) yield source.replaceAll('\n', endings[(count += 1) % 3]!);
-  }
-}
-
 /** The counts that show the sources hold every case: each block type that an ID-line block names, and the rest. */
 function assertCases(tally: Tally, least: number): void {
   for (const type of ['heading', 'thematicBreak', 'list', 'codeBlock', 'blockQuote']) {
@@ -166,25 +157,6 @@ const contents = ['x', 'y z', 'x {#a}', 'x {#0}', 'x\t{#b}  ', 'x {#b c}', 'x {#
   '***', '* * *', '```', ''];
 
 /**
- * Up to 3 container prefixes, each line below 4 columns of indentation where its prefixes continue, or fail to
- * continue, those of the line before. So indentation comes first only of spaces; after `>` or `> ` only of spaces,
- * or with a tab right after a first `>` or `> `, a tab whose columns depend on where it stands. And `-\t` does not
- * come after `>`, whose optional space a continuation line's spaces would give 1 column.
- */
-function generatedPrefixes(next: () => number): string[] {
-  const tokens: string[] = [];
-  for (let count = next() % 4; count > 0; count -= 1) {
-    const token = prefixes[next() % prefixes.length]!;
-    const after = tokens[tokens.length - 1];
-    const afterQuote = after === '>' || after === '> ';
-    if (/^[ \t]/u.test(token) && !(token.includes('\t') ? afterQuote && tokens.length === 1 : after === undefined || afterQuote)) continue;
-    if (token === '-\t' && tokens.includes('>')) continue;
-    tokens.push(token);
-  }
-  return tokens;
-}
-
-/**
  * A source within the reference's domain, of lines that each hold up to 3 container prefixes and one content, and
  * end in LF, CR LF or CR. A line takes new prefixes; or those of the line before with its list markers as spaces, so
  * that it continues that line's list items; or fewer of them, so that it may be a lazy continuation line. Or three
@@ -197,7 +169,7 @@ function generatedSource(next: () => number): string {
   const continued = () => tokens.map((token) => token.replace('-', ' '));
   for (let count = 1 + (next() % 10); count > 0; count -= 1) {
     const kind = next() % 4;
-    if (kind === 0) tokens = generatedPrefixes(next);
+    if (kind === 0) tokens = generatedPrefixes(prefixes, next);
     if (kind === 1) tokens = continued();
     if (kind === 2) tokens = tokens.slice(0, next() % (tokens.length + 1));
     if (kind === 3) {
@@ -207,8 +179,7 @@ function generatedSource(next: () => number): string {
     }
     lines.push(tokens.join('') + contents[next() % contents.length]!);
   }
-  const endings = ['\n', '\r\n', '\r'];
-  return lines.map((line) => line + endings[next() % 3]!).join('').slice(0, next() % 2 === 0 ? undefined : -1);
+  return withLineEndings(lines, next);
 }
 
 test('the reader reads generated sources as the reference does', () => {
