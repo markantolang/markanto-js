@@ -596,7 +596,8 @@ cell carry none.
    3. a previous line exists and is not blank after its block quote markers, so that a line `>` counts as blank.
 2. Close the ID-line block at the end of its line.
 
-When a paragraph or heading is finalised, after link reference definitions are removed from a paragraph:
+When a paragraph or heading is finalised, after link reference definitions and a task list item marker (§1.1, item 3)
+are removed from a paragraph:
 
 3. Take the last line of the block's inline content. In a setext heading, it is the line before the underline.
 4. If the line is a block-ID line and the block has an earlier line, the candidate is the whole line.
@@ -872,6 +873,21 @@ document
       text "more"
 .
 canonical
+```
+
+```markanto-example
+block-id.after-task-marker
+- [x] {#a}
+.
+document
+  list ordered=false tight=true
+    listItem checked=true
+      paragraph
+        text "{#a}"
+.
+warning block-id/unattached
+written:
+- [x] \{#a}
 ```
 
 ```markanto-example

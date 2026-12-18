@@ -246,6 +246,12 @@
     "source": "> a\n>\n> {#b}\n> more\n"
   },
   {
+    "id": "block-id.after-task-marker",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:10\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-1:10\" type=\"bullet\" tight=\"true\">\n    <tasklist sourcepos=\"1:1-1:10\" completed=\"true\">\n      <paragraph sourcepos=\"1:7-1:10\">\n        <text sourcepos=\"1:7-1:10\" xml:space=\"preserve\">{#a}</text>\n      </paragraph>\n    </tasklist>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-1:10\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-1:10\">\n    <item sourcepos=\"1:1-1:10\">\n      <paragraph sourcepos=\"1:3-1:10\">\n        <text>[</text>\n        <text>x</text>\n        <text>]</text>\n        <text> {#a}</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [x] {#a}\n"
+  },
+  {
     "id": "block-id.second-line",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-3:4\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"2:1-3:4\">\n    <text sourcepos=\"2:1-2:4\" xml:space=\"preserve\">{#a}</text>\n    <softbreak />\n    <text sourcepos=\"3:1-3:4\" xml:space=\"preserve\">{#b}</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-3:4\">\n  <thematic_break sourcepos=\"1:1-1:3\" />\n  <paragraph sourcepos=\"2:1-3:4\">\n    <text>{#a}</text>\n    <softbreak />\n    <text>{#b}</text>\n  </paragraph>\n</document>\n",
