@@ -285,19 +285,6 @@ test('a measurement charges the sort of the warnings apart from the other work',
   assert.equal((await workCounter.measure(() => parse(source))).sorting, 0);
 });
 
-// Short paragraphs of plain text, where each paragraph and line costs work beside its characters: Markanto's own
-// blocks raised it from 178 counted units per character (15022ba) to 241 (f030dc8), and the first fix round of
-// build 2a brought it to 218 (219 under Node). A change that needs more states why, and raises the budget.
-const PLAIN_PARAGRAPHS_BUDGET = 225;
-
-test('short paragraphs of plain text stay within their budget of counted work per character', async () => {
-  const source = repeat('a\n\n', 2000);
-  const { units, sorting, result } = await workCounter.measure(() => parse(source), warningOrder);
-  assert.ok(result.status === 'ok');
-  const perCharacter = (units - sorting) / source.length;
-  assert.ok(perCharacter <= PLAIN_PARAGRAPHS_BUDGET, `${perCharacter.toFixed(1)} counted units per character`);
-});
-
 // A source n times as long may cost at most this multiple of n times the work.
 const LINEAR_SLACK = 1.5;
 

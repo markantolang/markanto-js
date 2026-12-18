@@ -280,6 +280,26 @@ test('a container header takes its type, title, id and attributes in their order
   assert.deepEqual(keys('::: t {b=2 a=1}\n:::\n'), ['b', 'a']);
 });
 
+test('a bare colon fence after a footnote or definition marker on its line closes the container (§3.2)', () => {
+  // Step 2 finds no container only when the line opens a block quote or a list item before the fence: the footnote
+  // definition or definition details that the line opens stays empty inside the container that the fence closes.
+  const reading = (source: string) => {
+    const result = parse(source);
+    if (result.status !== 'ok') throw new Error(`the reading gives ${result.status}`);
+    return [JSON.parse(JSON.stringify(result.document.children)), result.warnings.map((warning) => warning.code)];
+  };
+  const container = (...children: object[]) => ({ type: 'container', form: 'fenced', containerType: 'a', children });
+  assert.deepEqual(reading('::: a\n[^f]: :::\n'), [
+    [container({ type: 'footnoteDefinition', label: 'f', children: [] })],
+    ['footnote/unused'],
+  ]);
+  assert.deepEqual(reading('::: a\nT\n: :::\n'), [
+    [container({ type: 'definitionList', children: [{ type: 'definitionItem', tight: true, term: [text('T')],
+      children: [{ type: 'definitionDetails', children: [] }] }] })],
+    [],
+  ]);
+});
+
 test('a block-ID line needs a line before it that is not blank after its quote markers (spec §3.1 step 1)', () => {
   // A line `>` counts as blank, so that the line after the quote starts a paragraph.
   assert.deepEqual(blocksOf('> a\n>\n{#b}\n'), [
