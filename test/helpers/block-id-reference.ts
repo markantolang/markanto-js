@@ -173,7 +173,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
     for (let around: Block | null = block; around !== null; around = around.parent) around.last = number;
   };
 
-  for (const sourceLine of sourceLines(source)) {
+  for (const { text: sourceLine } of sourceLines(source)) {
     number += 1;
     let line = sourceLine;
     if (counts !== undefined && /^[ >-]*\t/u.test(line)) counts.tabIndented += 1;

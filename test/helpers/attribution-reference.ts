@@ -130,7 +130,7 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
   let previousBlank = true;
 
   const containerOf = (depth: number) => (depth === 0 ? document : open[depth - 1]!);
-  for (const [index, sourceLine] of sourceLines(source).entries()) {
+  for (const [index, { text: sourceLine }] of sourceLines(source).entries()) {
     const number = index + 1;
     // The block quote markers, each `>` with its optional space.
     let line = sourceLine;

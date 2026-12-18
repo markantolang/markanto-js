@@ -131,7 +131,7 @@ export function readLinedContainers(source: string, counts?: LinedCounts): Lined
     return block;
   };
 
-  for (const [index, sourceLine] of sourceLines(source).entries()) {
+  for (const [index, { text: sourceLine }] of sourceLines(source).entries()) {
     const number = index + 1;
     if (counts !== undefined && /^ *\t/u.test(sourceLine)) counts.tabIndented += 1;
     const line = expandTabs(sourceLine, 0);

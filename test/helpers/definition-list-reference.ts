@@ -215,7 +215,7 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
     open.length = depth;
   };
 
-  for (const sourceLine of sourceLines(source)) {
+  for (const { text: sourceLine } of sourceLines(source)) {
     number += 1;
     if (table && !isBlank(sourceLine)) throw outsideDomain(number, sourceLine, 'continues a table');
     table = false;
