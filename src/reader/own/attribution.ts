@@ -4,7 +4,7 @@
 // `--` and the spaces or tabs after it, as its `attribution`. A credit paragraph that stays a paragraph warns nothing.
 
 import type { BlockQuote, Paragraph, Text } from '../../ast.ts';
-import type { Postprocess } from '../extensions.ts';
+import type { ParagraphFinalisation, Postprocess } from '../extensions.ts';
 import type { Reading } from '../reading.ts';
 import { blockLists } from '../walk.ts';
 
@@ -86,8 +86,20 @@ function removeStart(paragraph: Paragraph, text: Text, count: number, reading: R
   else segments[0] = { ...first, length: first.length - count, start: first.start + count };
 }
 
+/**
+ * Note a paragraph in a block quote that starts with `--` once its link reference definitions are taken, so that
+ * `attributions` walks the tree only when a credit paragraph may stand in it.
+ */
+export const noteCreditStart: ParagraphFinalisation = (parser, paragraph) => {
+  if (paragraph.parent?.type === 'blockQuote' && paragraph.content.startsWith('--', paragraph.contentStart)) {
+    parser.reading.creditStart = true;
+  }
+  return [];
+};
+
 /** Spec §1.5 step 8: take the attribution of each block quote. */
 export const attributions: Postprocess = (document, reading) => {
+  if (!reading.creditStart) return;
   for (const blocks of blockLists(document)) {
     for (const block of blocks) {
       if (block.type === 'blockQuote') takeAttribution(block, reading);

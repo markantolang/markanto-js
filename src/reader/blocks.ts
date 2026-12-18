@@ -601,12 +601,13 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
       }
       return 0;
     },
-    finalize: (_parser, block) => {
+    finalize: (parser, block) => {
       if (block.isFenced) {
         // first line becomes info string
         const content = block.content;
         const newlinePos = content.indexOf('\n');
         block.info = unescapeString(trimSpacesAndTabs(content.slice(0, newlinePos)));
+        if (block.info.startsWith('math')) parser.reading.mathInfo = true;
         block.literal = content.slice(newlinePos + 1);
       } else {
         // Note that indented code block cannot be empty, so lines.length cannot be zero.

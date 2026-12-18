@@ -16,6 +16,7 @@ function isSpaceOrTab(code: number): boolean {
 
 /** Spec §1.5 step 5: turn each code block whose info string starts with the word `math` into a math block. */
 export const mathBlocks: Postprocess = (document, reading) => {
+  if (!reading.mathInfo) return;
   for (const blocks of blockLists(document)) {
     for (let index = 0; index < blocks.length; index += 1) {
       const block = blocks[index]!;

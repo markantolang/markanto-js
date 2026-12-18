@@ -72,6 +72,10 @@ export class Reading {
   readonly idLines = new Map<Paragraph, IdLine>();
   /** The ID brace that gave a paragraph its `id` (§3.1), the range of the warning of its attribution (§3.6). */
   readonly paragraphIdBraces = new Map<Paragraph, Span>();
+  /** Whether a fenced code block's info string starts with `math`: only then does postprocessing look for math blocks. */
+  mathInfo = false;
+  /** Whether a paragraph in a block quote starts with `--`: only then does postprocessing look for attributions. */
+  creditStart = false;
   readonly warnings: SpanWarning[] = [];
   private nodes = 0;
 

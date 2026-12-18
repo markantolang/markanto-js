@@ -47,7 +47,7 @@ import {
 import { strikethroughCharacter, strikethroughDelimiters } from './gfm/strikethrough.ts';
 import { tableBlock, tableStart } from './gfm/table.ts';
 import { taskListItemMarker } from './gfm/tasklist.ts';
-import { attributions } from './own/attribution.ts';
+import { attributions, noteCreditStart } from './own/attribution.ts';
 import { bindBlockIdLines, blockIdLineStart, headingBlock, idLineBlock, paragraphBlockId } from './own/block-id.ts';
 import {
   definitionDetailsBlock,
@@ -165,7 +165,7 @@ export const syntax: Syntax = {
   },
   // A task list item marker is read once the definitions are taken (spec §1.1, item 3), and a block ID once they are
   // removed (§3.1): from the paragraph that remains after the marker, whose inline content the marker is not part of.
-  paragraphFinalisations: [linkReferenceDefinitions, taskListItemMarker, paragraphBlockId],
+  paragraphFinalisations: [linkReferenceDefinitions, taskListItemMarker, paragraphBlockId, noteCreditStart],
   specialCharacters: [strikethroughCharacter, wwwCharacter, urlCharacter],
   delimiterProcessors: [strikethroughDelimiters],
   brackets: footnoteBrackets,
