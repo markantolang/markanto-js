@@ -1,19 +1,37 @@
 /**
  * A second reading of block IDs (spec §3.1 steps 1 to 17), for build 2a. It shares no code with src/.
  *
- * It reads sources whose lines each hold container prefixes and one content. The prefixes are block quote markers `>`
- * with their optional space, bullet list markers `-` with 1 to 4 spaces, or with none before an empty content, and
- * indentation. The content is paragraph text, a block-ID line, an ATX heading without a closing sequence, a line of
- * `=` or `-` (a setext underline), a thematic break of `*` or `-`, a fence of 3 backticks with no info string, or
- * nothing; a text holds no `_`, and nothing else that opens a block of CommonMark, GFM or Markanto. Of CommonMark it
- * reads what such lines open and continue: block quotes (§5.1), list items and their lists (§5.2, §5.3), paragraphs
- * and their lazy continuation lines (§4.8, §5.1), ATX and setext headings (§4.2, §4.3), thematic breaks (§4.1),
- * indented and fenced code blocks (§4.4, §4.5), and blank lines. A list item whose content starts with indented code is
- * outside its domain, as are other lines.
+ * It reads sources of lines that end in LF, CR LF or CR. Each line holds container prefixes and one content. The
+ * prefixes are block quote markers `>` with their optional space, bullet list markers `-` with spaces or tabs after
+ * them, and indentation of spaces and tabs, a tab up to the next multiple of 4 columns. The content is one of:
+ * - nothing;
+ * - an ATX heading `#` to `######`, alone or with spaces or tabs and text after it;
+ * - a fence of 3 backticks, or 3 or more to close one, with no info string;
+ * - a line of `=` or of `-`, a setext underline after a paragraph line;
+ * - a thematic break of 3 or more `*` or `-`, with spaces or tabs between them;
+ * - a block-ID line;
+ * - text: ASCII letters and digits, spaces, tabs, `-`, `}`, `{` only before `#` and `#` only after `{`, and `_`
+ *   only between two letters or digits; or a line of `=`.
+ * Of CommonMark it reads what such lines open and continue: block quotes (§5.1), list items and their lists (§5.2,
+ * §5.3), paragraphs and their lazy continuation lines (§4.8, §5.1), ATX and setext headings (§4.2, §4.3), thematic
+ * breaks (§4.1), indented and fenced code blocks (§4.4, §4.5), blank lines, and text with its line breaks (§6.7,
+ * §6.8). A line of a code block may hold anything. It refuses, naming the line, every other line, and a list item
+ * whose content starts with indented code.
  *
- * Its reading is the blocks, in the order of the source, each as its type in the tree, its first line, and ` #id` when
- * it has one; and the `block-id/*` warnings, each as its code and line, in the order of the lines.
+ * Its reading is the blocks, in the order of the source, each as its type in the tree, its first line, `#id` when it
+ * has one, and for a paragraph or heading its inlines; and the `block-id/*` warnings, each as its code and line, in
+ * the order of the lines.
  */
+
+import {
+  expandTabs,
+  isBlank,
+  lineInlines,
+  outsideDomain,
+  sourceLines,
+  spacesAt,
+  writeInlines,
+} from './reference-lines.ts';
 
 export interface BlockIdReading {
   readonly blocks: readonly string[];
@@ -29,12 +47,17 @@ export interface BlockIdCounts {
   fromIdLine: number;
   fromLineEnd: number;
   laterOfTwo: number;
+  /** Identifiers with a digit, `_` or `-`. */
+  identifiersBeyondLetters: number;
   /** ID-line blocks after a paragraph line, that would have been a lazy continuation line of it. */
   notLazy: number;
   /** Block-ID lines at a block start after a line of block quote markers only, which open no ID-line block; and
    * those after an empty list item, which open one. */
   afterQuoteMarkers: number;
   afterEmptyItem: number;
+  /** Lines indented with a tab, and indented code blocks. */
+  tabIndented: number;
+  indentedCode: number;
 }
 
 type Kind =
@@ -62,19 +85,15 @@ interface Block {
   readonly width: number;
 }
 
-const isBlank = (text: string) => /^[ \t]*$/u.test(text);
-const spacesAt = (line: string, position: number) => {
-  let count = 0;
-  while (line[position + count] === ' ') count += 1;
-  return count;
-};
-
 // An ID brace is `{#`, characters other than `}`, and `}`.
 const isBlockIdLine = (text: string) => /^ {0,3}\{#[^}]*\}[ \t]*$/u.test(text);
 /** The text before a line-end ID and the ID brace; of two that end at one place, the later, as `.*` takes the most. */
 const lineEndId = (text: string) => /^(.*[ \t])(\{#[^}]*\})[ \t]*$/u.exec(text);
 /** The identifier of a well-formed ID brace, or null. */
 const identifierOf = (brace: string) => /^\{#([A-Za-z0-9_-]+)\}$/u.exec(brace)?.[1] ?? null;
+/** Text of the domain, which no inline construct reads but line breaks. */
+const isText = (text: string) =>
+  /^(?:[A-Za-z0-9 \t}-]|\{#|(?<=[A-Za-z0-9])_(?=[A-Za-z0-9]))+$/u.test(text) || /^=+[ \t]*$/u.test(text);
 
 /** Steps 3 to 11, when a paragraph or heading is finalised. */
 function readBlockId(block: Block, warn: (code: string, line: number) => void, counts?: BlockIdCounts): void {
@@ -87,7 +106,7 @@ function readBlockId(block: Block, warn: (code: string, line: number) => void, c
   const end = lineEndId(line);
   if (isBlockIdLine(line) && lines.length > 1) {
     // 4.
-    brace = line.trim();
+    brace = line.replace(/[ \t]+$/u, '');
   } else if (end !== null) {
     // 5.
     brace = end[2]!;
@@ -107,6 +126,7 @@ function readBlockId(block: Block, warn: (code: string, line: number) => void, c
     if (before === null) counts.fromIdLine += 1;
     else counts.fromLineEnd += 1;
     if (before !== null && /[ \t]\{#[^}]*$/u.test(before)) counts.laterOfTwo += 1;
+    if (/[0-9_-]/u.test(identifier)) counts.identifiersBeyondLetters += 1;
   }
   // 9.
   if (before === null) lines.pop();
@@ -153,16 +173,20 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
     for (let around: Block | null = block; around !== null; around = around.parent) around.last = number;
   };
 
-  for (const line of source.split('\n')) {
+  for (const sourceLine of sourceLines(source)) {
     number += 1;
+    let line = sourceLine;
+    if (counts !== undefined && /^[ >-]*\t/u.test(line)) counts.tabIndented += 1;
     // Which open containers the line continues.
     let position = 0;
     let matched = 0;
     for (const container of open) {
+      line = expandTabs(line, position);
       const indent = spacesAt(line, position);
       if (container.kind === 'blockQuote') {
         if (indent > 3 || line[position + indent] !== '>') break;
         position += indent + 1;
+        line = expandTabs(line, position);
         if (line[position] === ' ') position += 1;
       } else if (isBlank(line.slice(position))) {
         // A blank line continues a list item that holds a block.
@@ -176,7 +200,8 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
     }
 
     // A line of an open code block: of a fenced one, up to its closing fence; of an indented one, a line indented 4
-    // spaces or a blank line.
+    // columns or a blank line.
+    line = expandTabs(line, position);
     const code = line.slice(position);
     if (leaf?.kind === 'codeBlock' && matched === open.length && (fenced || isBlank(code) || spacesAt(code, 0) > 3)) {
       extend(leaf);
@@ -190,12 +215,14 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
     let openedItem = false;
     let taken: Block | null = null;
     for (;;) {
+      line = expandTabs(line, position);
       const indent = spacesAt(line, position);
       const rest = line.slice(position + indent);
       const inParagraph = leaf?.kind === 'paragraph' && matched === open.length;
       if (indent > 3) {
         // Indented code, which cannot interrupt a paragraph, so that the line continues one open.
         if (leaf?.kind !== 'paragraph' && !isBlank(rest)) {
+          if (counts !== undefined) counts.indentedCode += 1;
           close(matched);
           taken = add('codeBlock');
           leaf = taken;
@@ -203,8 +230,6 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
         }
         break;
       }
-      const heading = /^#{1,6}(?:[ \t]+(.*?))?[ \t]*$/u.exec(rest);
-      const item = /^-( *)(.*)$/u.exec(rest);
       if (rest.startsWith('>')) {
         close(matched);
         const quote = add('blockQuote');
@@ -212,13 +237,19 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
         open.push(quote);
         matched = open.length;
         position += indent + 1;
+        line = expandTabs(line, position);
         if (line[position] === ' ') position += 1;
         continue;
       }
+      if (rest.startsWith('-')) line = expandTabs(line, position + indent + 1);
+      const item = /^-( *)(.*)$/u.exec(line.slice(position + indent));
+      const heading = /^#{1,6}(?:[ \t]+(.*?))?[ \t]*$/u.exec(rest);
       if (heading !== null) {
+        const title = heading[1] ?? '';
+        if (title !== '' && !isText(title)) throw outsideDomain(number, sourceLine, 'holds a heading');
         close(matched);
         taken = add('heading');
-        taken.lines.push(heading[1] ?? '');
+        taken.lines.push(title);
       } else if (/^```[ \t]*$/u.test(rest)) {
         close(matched);
         taken = add('codeBlock');
@@ -234,7 +265,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
         taken = add('thematicBreak');
       } else if (item !== null && (item[1] !== '' || item[2] === '')) {
         const spaces = item[1]!.length;
-        if (spaces > 4 && item[2] !== '') throw new Error(`line ${number} starts an item with indented code, outside the domain`);
+        if (spaces > 4 && item[2] !== '') throw outsideDomain(number, sourceLine, 'starts an item with indented code');
         close(matched);
         const listItem = add('listItem', indent + 1 + (item[2] === '' ? 1 : spaces));
         extend(listItem);
@@ -244,11 +275,12 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
         openedItem = true;
         continue;
       } else if (isBlockIdLine(rest) && !inParagraph) {
-        if (counts !== undefined && /^[ >]*>[ ]*$/u.test(previous)) counts.afterQuoteMarkers += 1;
+        if (!isText(rest)) throw outsideDomain(number, sourceLine, 'holds a block-ID line');
+        if (counts !== undefined && /^[ \t>]*>[ \t]*$/u.test(previous)) counts.afterQuoteMarkers += 1;
         if (afterText) {
           // 1. An ID-line block, which 2. closes at the end of its line.
           if (counts !== undefined && leaf?.kind === 'paragraph') counts.notLazy += 1;
-          if (counts !== undefined && /-[ ]*$/u.test(previous)) counts.afterEmptyItem += 1;
+          if (counts !== undefined && /-[ \t]*$/u.test(previous)) counts.afterEmptyItem += 1;
           close(matched);
           taken = add('idLine');
           taken.lines.push(rest);
@@ -256,12 +288,15 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
       }
       break;
     }
-    const text = line.slice(position).trimStart();
+    const text = line.slice(position).replace(/^[ \t]+/u, '');
     afterText = text !== '' || openedItem;
     previous = line;
     if (taken !== null) {
       extend(taken);
-    } else if (text === '') {
+      continue;
+    }
+    if (text !== '' && !isText(text)) throw outsideDomain(number, sourceLine, 'holds text');
+    if (text === '') {
       close(matched);
     } else if (leaf?.kind === 'paragraph') {
       // A continuation line of the paragraph, or a lazy one, which keeps open the containers it does not continue.
@@ -295,7 +330,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
       }
       // 13.
       const sibling = parent.children[index - 1];
-      const identifier = identifierOf(block.lines[0]!.trim());
+      const identifier = identifierOf(block.lines[0]!.replace(/[ \t]+$/u, ''));
       // 14.
       if (
         identifier !== null && sibling !== undefined && named.has(sibling.kind) && sibling.id === null &&
@@ -307,7 +342,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
         index -= 1;
         continue;
       }
-      // 15. to 17.
+      // 15. A paragraph whose inline content is the line; 16. and 17.
       block.kind = 'paragraph';
       warn(identifier === null ? 'block-id/malformed' : 'block-id/unattached', block.first);
     }
@@ -317,7 +352,10 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
   const blocks: string[] = [];
   const visit = (parent: Block) => {
     for (const block of parent.children) {
-      blocks.push(`${block.kind} ${block.first}${block.id === null ? '' : ` #${block.id}`}`);
+      const id = block.id === null ? '' : `#${block.id}`;
+      const hasInlines = block.kind === 'paragraph' || block.kind === 'heading';
+      const inlines = hasInlines ? writeInlines(lineInlines(block.lines)) : '';
+      blocks.push([block.kind, block.first, id, inlines].filter(Boolean).join(' '));
       visit(block);
     }
   };
