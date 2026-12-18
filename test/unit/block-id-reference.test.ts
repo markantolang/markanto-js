@@ -35,6 +35,9 @@ test('block ID comparison detects a moved ID, a dropped ID and a dropped warning
     ['T {#a.b}', (reading) => ({ ...reading, ids: [{ kind: 'paragraph', line: 1, id: 'a.b' }] })],
     ['a {#b{#c}', (reading) => ({ ...reading, ids: [{ kind: 'paragraph', line: 1, id: 'c' }] })],
     [' {#}\n\t{#}', (reading) => ({ ...reading, warnings: [] })],
+    ['Text\n    {#a {#b}', (reading) => ({ ...reading, ids: [{ kind: 'paragraph', line: 1, id: 'b' }] })],
+    ['[a]: /u\n    {#a}', (reading) => ({ ...reading, warnings: [] })],
+    ['***\n    {#a}', (reading) => ({ ...reading, ids: [{ kind: 'thematicBreak', line: 1, id: 'a' }] })],
   ];
   for (const [source, change] of cases) {
     const reading = readerIds(source);
@@ -69,6 +72,7 @@ test('block ID reference agrees on lines of text, IDs and block boundaries', () 
     'already named sibling': 100, 'ineligible sibling': 100, 'malformed ID-line block': 100,
     'list context': 100, 'quote context': 100, 'ID in code': 100, 'attached table': 100, 'attached codeBlock': 100,
     'deep whole-brace continuation': 100, 'period in malformed ID': 100, 'unseparated inner brace': 100,
+    'indented code with brace': 100,
   });
   const check = (source: string) => compare(source, readBlockIds(source, counts.met), readerIds(source));
   for (const source of enumerate(forms, 4)) check(source);
@@ -96,6 +100,9 @@ test('block ID reference agrees on lines of text, IDs and block boundaries', () 
       () => ['[a]: /u', `Title ${brace}`, '==='],
       () => [random.pick([`a {#${word}{#c}`, `T {#a.${word}}`])],
       () => [`Text ${word}`, random.pick(['    ', '\t']) + brace],
+      () => [`Text ${word}`, '    {#a {#b}'],
+      () => ['[a]: /u', `    {#${word}}`],
+      () => ['***', `    {#${word}}`],
     ])();
   });
   for (const source of sources) check(source);

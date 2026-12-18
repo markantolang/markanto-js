@@ -1,8 +1,9 @@
 /**
  * §3.3 over top-level plain paragraphs, ATX headings, underscore breaks, and colon fences with a plain type or
  * no header. Lined headers admit plain type and title text plus one terminal brace group with identifier and
- * unquoted plain attribute fields (including malformed groups). The reference promises readings for these
- * generated sources. Rejection elsewhere is a guard.
+ * unquoted plain attribute fields (including malformed groups). An underscore run indented four or more columns
+ * can continue an open paragraph. The reference promises readings for these generated sources.
+ * Rejection elsewhere is a guard.
  */
 import {
   type Line, type SourceText, type WarningLine, type Witness, OutsideDomain, contentColumn, identifier,

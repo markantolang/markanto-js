@@ -90,5 +90,20 @@ export function trailingId(text: string): { id: string; before: string } | undef
   return undefined;
 }
 
+type InlineId =
+  | { kind: 'whole'; id: string }
+  | { kind: 'trailing'; id: string; before: string }
+  | { kind: 'unattached' };
+
+/** §3.1 steps 4–7, on the last line of inline content after its indentation has been removed. */
+export function inlineId(text: string, hasEarlierLine: boolean): InlineId | undefined {
+  const whole = wholeId(text);
+  if (whole !== undefined && hasEarlierLine) return { kind: 'whole', id: whole };
+  const trailing = trailingId(text);
+  if (trailing !== undefined) return { kind: 'trailing', ...trailing };
+  if (whole !== undefined) return { kind: 'unattached' };
+  return undefined;
+}
+
 /** The one-line subset of CommonMark §4.7 used in block reference sources. */
 export const linkDefinition = /^\[[A-Za-z0-9]+\]: +\/[A-Za-z0-9.]+ *$/u;

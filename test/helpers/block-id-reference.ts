@@ -2,11 +2,12 @@
  * §3.1 over plain paragraphs, ATX and setext headings, thematic breaks, one-level quotes and bullets, and
  * one-line HTML comments and link definitions. Top-level bare backtick fences and one-column piped tables
  * are also read. The generator uses whole ID braces or one or more trailing braces after a space or tab,
- * including malformed and overlapping braces. An initial bullet task marker may precede text on the same line.
+ * including malformed and overlapping braces. A brace may stand after four or more columns of indentation,
+ * as a paragraph continuation or a line of indented code. A bullet task marker may precede text on its line.
  * The reference promises readings for these generated sources. Rejection elsewhere is a guard.
  */
 import {
-  type WarningLine, type Witness, OutsideDomain, contentColumn, horizontal, identifier, linkDefinition,
+  type WarningLine, type Witness, OutsideDomain, contentColumn, horizontal, identifier, inlineId, linkDefinition,
   orderedListMarker, plainText, sourceLines, trailingId, trimEnd, trimStart, warningLine, warningOrder, wholeId,
 } from './block-reference-source.ts';
 
@@ -55,12 +56,6 @@ function inlineText(text: string): boolean {
   }
 }
 
-function lineEndId(line: Content) {
-  // Step 4 uses the block-ID indentation limit. Deeper continuation indentation supplies
-  // the whitespace that step 5 needs before a brace at the start of the trimmed text.
-  return trailingId(line.indent > 3 ? ' ' + line.text : line.text);
-}
-
 export function readBlockIds(source: string, met: Witness = () => {}): BlockIdReading {
   const root: Scope = { blocks: [] };
   const warnings: WarningLine[] = [];
@@ -107,33 +102,31 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
       met('finalise after task marker');
     }
     const last = lines.at(-1)!;
-    const whole = last.indent <= 3 ? wholeId(last.text) : undefined;
-    const trailing = lineEndId(last);
-    const alone = whole !== undefined && lines.length > 1;
-    const candidate = alone ? whole : trailing?.id;
-    if (candidate === undefined) {
-      if (whole !== undefined) warn('block-id/unattached', last.line);
+    const candidate = inlineId(last.text, lines.length > 1);
+    if (candidate === undefined) return;
+    if (candidate.kind === 'unattached') {
+      warn('block-id/unattached', last.line);
       return;
     }
-    met(alone ? 'whole candidate' : 'line-end candidate');
-    if (trailing !== undefined && !alone) {
-      const earlier = trailing.before + '}';
+    met(candidate.kind === 'whole' ? 'whole candidate' : 'line-end candidate');
+    if (candidate.kind === 'whole') {
+      if (last.indent > 3) met('deep whole-brace continuation');
+    } else {
+      const earlier = candidate.before + '}';
       if (wholeId(earlier) !== undefined || trailingId(earlier) !== undefined) met('overlapping candidate');
       const lastOpener = last.text.lastIndexOf('{#');
       if (lastOpener > 0 && !horizontal.test(last.text[lastOpener - 1]!)) met('unseparated inner brace');
-      if (last.indent > 3 && trailing.before === '') met('deep whole-brace continuation');
     }
-    if (!identifier.test(candidate)) {
-      if (candidate.includes('.')) met('period in malformed ID');
+    if (!identifier.test(candidate.id)) {
+      if (candidate.id.includes('.')) met('period in malformed ID');
       warn('block-id/malformed', last.line);
       return;
     }
-    paragraph.id = candidate;
-    if (alone || trailing!.before === '') lines.pop();
-    else lines[lines.length - 1] = { ...last, text: trailing!.before };
+    paragraph.id = candidate.id;
+    if (candidate.kind === 'whole') lines.pop();
+    else lines[lines.length - 1] = { ...last, text: candidate.before };
     const exposed = lines.at(-1);
-    if (exposed !== undefined &&
-      ((exposed.indent <= 3 && wholeId(exposed.text) !== undefined) || lineEndId(exposed) !== undefined)) {
+    if (exposed !== undefined && inlineId(exposed.text, lines.length > 1) !== undefined) {
       warn('block-id/duplicate', exposed.line);
     }
   }
@@ -205,7 +198,7 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     if (orderedListMarker.test(text)) throw new OutsideDomain(line);
     const task = opensBullet ? /^\[[xX ]\][ \t]+(.+)$/u.exec(text)?.[1] : undefined;
     const entry = { line: line.number, text, indent, ...(task === undefined ? {} : { task }) };
-    const standalone = indent <= 3 ? wholeId(text) : undefined;
+    const brace = wholeId(text);
     const heading = /^(#{1,6})([ \t]+|$)(.*)$/u.exec(text);
     const setext = /^(=+|-+)[ \t]*$/u.test(text);
     const thematic = /^(\*{3,}|-{3,})[ \t]*$/u.test(text);
@@ -225,8 +218,10 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     if (text === '') {
       finish(scope);
     } else if (indent > 3 && scope.paragraph === undefined) {
-      throw new OutsideDomain(line);
-    } else if (indent <= 3 && standalone !== undefined && scope.paragraph === undefined && !previousBlank) {
+      if (brace === undefined) throw new OutsideDomain(line);
+      add('codeBlock');
+      met('indented code with brace');
+    } else if (indent <= 3 && brace !== undefined && scope.paragraph === undefined && !previousBlank) {
       add('idLine', [entry]);
       met('ID-line block');
     } else if (scope === root && indent <= 3 && backticks !== null) {
@@ -256,7 +251,7 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
       if (scope.paragraph === undefined) scope.paragraph = add('paragraph', []);
       scope.paragraph.inline!.push(entry);
       scope.paragraph.last = line.number;
-      if (standalone !== undefined && previousBlank) {
+      if (indent <= 3 && brace !== undefined && previousBlank) {
         met('ID after blank or start');
         if (quote) met('ID after quote blank');
       }
