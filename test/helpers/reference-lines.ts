@@ -83,34 +83,3 @@ export function expandTabs(line: string, position: number): string {
   }
   return line.slice(0, position) + spaces + line.slice(end);
 }
-
-/** An inline of a reference's reading: a text, a line break, or a link with its destination. */
-export type Inline = { readonly text: string } | 'softBreak' | 'hardBreak' | {
-  readonly url: string;
-  readonly children: readonly Inline[];
-};
-
-/**
- * The inlines of a paragraph's lines, each from its first character after its indentation, holding no inline
- * construct but line breaks: the spaces and tabs at the end of the last line go (CommonMark §4.8); before each other
- * line ending the spaces go, and 2 or more make a hard line break, fewer a soft one (§6.7, §6.8). No text is empty.
- */
-export function lineInlines(lines: readonly string[]): Inline[] {
-  const inlines: Inline[] = [];
-  for (const [index, line] of lines.entries()) {
-    const last = index === lines.length - 1;
-    const text = line.replace(last ? /[ \t]+$/u : / +$/u, '');
-    if (text !== '') inlines.push({ text });
-    if (!last) inlines.push(line.length - text.length >= 2 ? 'hardBreak' : 'softBreak');
-  }
-  return inlines;
-}
-
-/** Inlines as a reading writes them: a text as JSON, a break by its name, a link as `[children](url)`. */
-export function writeInlines(inlines: readonly Inline[]): string {
-  return inlines.map((inline) => {
-    if (typeof inline === 'string') return inline;
-    if ('text' in inline) return JSON.stringify(inline.text);
-    return `[${writeInlines(inline.children)}](${inline.url})`;
-  }).join(' ');
-}

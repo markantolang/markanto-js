@@ -7,43 +7,39 @@
  * end of the line; and indentation of spaces and tabs, a tab up to the next multiple of 4 columns. The content is one
  * of:
  * - nothing;
- * - a link reference definition: a label of ASCII letters and digits, spaces, and the escapes `\[` and `\]`, with a
- *   character other than a space, in brackets; `:`; spaces or tabs or none; a destination of `/` and ASCII letters;
- *   and spaces or tabs or none. It has no title;
- * - a table delimiter row `|-|`, as the last line or before an empty line, so that a table has no body (GFM §4.10);
- * - text: ASCII letters and digits, spaces, tabs, `:`, and `/` but not in `://`; brackets around a label as above,
- *   or around spaces only, not before `[`; and at the end a line-end ID `{#identifier}` of ASCII letters after a
- *   letter or digit and a space or a tab, or none. It does not start with `::`, nor with a label in brackets and
- *   `:` unless it is a link reference definition. Or the text `|-|`.
+ * - a link reference definition: a label of 1 to 999 letters, digits, spaces and `.` of the shared alphabet
+ *   (test/helpers/reference-lines.ts), with one that is not a space, in brackets; `:`; spaces or tabs or none; a
+ *   destination of `/` and ASCII letters; and spaces or tabs or none. It has no title;
+ * - text: a definition marker that steps 4 and 5 leave in the baseline, or none; a task list item marker `[ ]`, `[x]`
+ *   or `[X]` before a space, a tab or the end, or none; the shared alphabet; and a line-end ID `{#identifier}` after
+ *   some of it and a space or a tab, or none.
  * Of CommonMark it reads what such lines open and continue: block quotes (§5.1), list items and their lists (§5.2,
  * §5.3), paragraphs and their lazy continuation lines (§4.8, §5.1), link reference definitions (§4.7), indented
- * code blocks (§4.4), blank lines, and in text line breaks (§6.7, §6.8), the escapes (§2.4) and shortcut reference
- * links (§6.3), whose labels match without regard to case and to runs of spaces, the first definition of a label in
- * the source winning. A line of a code block may hold anything. It refuses, naming the line, every other line, and a
- * list item whose content starts with indented code.
+ * code blocks (§4.4) and blank lines. A line of a code block may hold anything. It refuses, naming the line, every
+ * other line, and a list item whose content starts with indented code.
  *
  * A list is loose when a blank line stands between two of its items, or between two blocks that one of its items holds
- * directly (CommonMark §5.3): when the last line that the one holds and the first line that the other holds are not
- * next to each other. A block holds a line that one of its characters stands on (spec §7.3): a block quote its lines
- * with a `>`, a list item and a definition details the line of its marker, and each block the lines of the blocks in
- * it. A link reference definition is a block (CommonMark §4.7, example 317). The tightness is that of the blocks
- * before a task item's paragraph that holds nothing but its marker goes (§1.1 item 3).
+ * directly (CommonMark §5.3); a definition item when one stands between two blocks of one of its details (step 15).
+ * A blank line stands between two such blocks when the line before the second holds nothing after the block quote
+ * markers of the block quotes around them. A link reference definition is a block (CommonMark §4.7, example 317).
+ * The tightness is that of the blocks before a task item's paragraph that holds nothing but its marker goes (§1.1
+ * item 3).
  *
- * Its reading is the blocks, in the order of the source, each as its type in the tree and the first line it holds:
- * a list with `tight` or `loose`, a task item with its marker, a link reference definition with its label and
- * destination, a paragraph with its `id` (§3.1 step 5) and its inlines, and a definition item with the lines of its
- * term, its `id`, `tight` or `loose`, and its term's inlines.
+ * Its reading is the blocks, in the order of the source, each as its type in the tree and its first line: a list
+ * with `tight` or `loose`, a task item with its marker, and a definition item with the lines of its term, its `id`,
+ * `tight` or `loose`, and its term's source text, from its first character to the end of its last line's text before
+ * its line-end ID (spec §7.3).
  */
 
 import {
   expandTabs,
-  type Inline,
   isBlank,
-  lineInlines,
+  isPlainText,
   outsideDomain,
   sourceLines,
+  sourceText,
   spacesAt,
-  writeInlines,
+  trimEnd,
 } from './reference-lines.ts';
 
 export interface DefinitionReading {
@@ -68,20 +64,19 @@ export interface DefinitionCounts {
   taskTerms: number;
   termIds: number;
   joined: number;
-  /** Link reference definitions whose label holds a capital letter, a digit, a space or an escape; links in terms. */
-  labelsBeyondLowercase: number;
-  termLinks: number;
   /** Task items whose paragraph starts after link reference definitions (§1.1 item 3). */
   tasksAfterDefinitions: number;
   /** Items made loose by a blank line between two blocks of a details (step 15). */
   looseDetails: number;
-  /** Lazy continuation lines of a paragraph in a definition details; tables in a definition details. */
+  /** Lazy continuation lines of a paragraph in a definition details. */
   lazyInDetails: number;
-  tablesInDetails: number;
   /** Lists that are loose and tight, and those that hold a definition list. */
   looseLists: number;
   tightLists: number;
   listsWithDefinitionLists: number;
+  /** Blocks after a line of more block quote markers than those around them and nothing else, which is no blank line
+   * between them and the block before. */
+  afterQuoteMarkers: number;
   /** Lines with a tab in their prefixes. */
   tabPrefixes: number;
 }
@@ -94,7 +89,6 @@ type Kind =
   | 'paragraph'
   | 'definition'
   | 'codeBlock'
-  | 'table'
   | 'definitionList'
   | 'definitionItem'
   | 'definitionDetails';
@@ -103,10 +97,13 @@ interface Block {
   readonly kind: Kind;
   readonly parent: Block | null;
   first: number;
-  last: number;
+  /** The number of block quotes around the block. */
+  readonly quotes: number;
   readonly children: Block[];
-  /** A paragraph's lines, or a definition item's term lines, each from its first character after its indentation. */
+  /** A paragraph's lines, or a definition item's term lines, each from its first character after its indentation, and
+   * where each starts in its source line. */
   lines: string[];
+  starts: number[];
   /** A list item's or definition details' content column, counted from its container's content. */
   readonly width: number;
   /** A definition item's `id`. */
@@ -115,58 +112,27 @@ interface Block {
   loose?: boolean;
   /** A paragraph's number of link reference definitions that it took when it closed. */
   took?: number;
-  /** A link reference definition's label, as written between its brackets, and destination. */
-  label?: string;
-  url?: string;
 }
 
-/** A label of the domain, as written between its brackets: it holds a character other than a space. */
-const labelPart = String.raw`(?:[A-Za-z0-9 ]|\\[[\]])`;
-const label = String.raw`${labelPart}*(?:[A-Za-z0-9]|\\[[\]])${labelPart}*`;
-const definitionLine = new RegExp(String.raw`^\[(${label})\]:[ \t]*(/[A-Za-z]*)[ \t]*$`, 'u');
-const definitionStart = new RegExp(String.raw`^\[${label}\]:`, 'u');
-/** Text of the domain, which inlines read as text, line breaks, escapes and shortcut reference links. */
-const text = new RegExp(String.raw`^(?!::)(?:[A-Za-z0-9 \t:/]|\[${labelPart}*\](?!\[))+` +
-  String.raw`(?:(?<=[A-Za-z0-9])[ \t]\{#[A-Za-z]+\}[ \t]*)?$`, 'u');
-const isText = (line: string) => line === '|-|' || (text.test(line) && !line.includes('://'));
+/** A link reference definition of the domain; its label has a character other than a space. */
+const definitionLine = /^\[([A-Za-zÜéß日0-9 .]{1,999})\]:[ \t]*\/[A-Za-z]*[ \t]*$/u;
+const isDefinitionLine = (line: string) => /[^ ]/u.test(definitionLine.exec(line)?.[1] ?? '');
 /** A line-end ID (§3.1 step 5) that the domain holds. */
-const lineEndId = /[ \t]\{#([A-Za-z]+)\}[ \t]*$/u;
-/** A label as definitions and links match it: without regard to case, to runs of spaces, and to those around it. */
-const normalized = (written: string) => written.replace(/[ \t]+/gu, ' ').trim().toLowerCase();
-
-/**
- * The inlines of a paragraph's or term's lines: their texts and line breaks, the escapes `\[` and `\]` as the
- * brackets, and a label in brackets that a link reference definition matches as a link to its destination.
- */
-function inlinesOf(lines: readonly string[], urls: ReadonlyMap<string, string>, counts?: DefinitionCounts): Inline[] {
-  const inlines: Inline[] = [];
-  const unescaped = (written: string) => written.replace(/\\([[\]])/gu, '$1');
-  const add = (piece: string) => {
-    const last = inlines[inlines.length - 1];
-    if (typeof last === 'object' && 'text' in last) inlines[inlines.length - 1] = { text: last.text + piece };
-    else inlines.push({ text: piece });
-  };
-  for (const inline of lineInlines(lines)) {
-    if (typeof inline === 'string' || !('text' in inline)) {
-      inlines.push(inline);
-      continue;
-    }
-    for (const [piece, written] of inline.text.matchAll(/[^[]+|\[((?:[^\]\\]|\\.)*)\]/gu)) {
-      const url = written !== undefined && /[^ ]/u.test(written) ? urls.get(normalized(written)) : undefined;
-      if (url === undefined) {
-        add(unescaped(piece));
-        continue;
-      }
-      inlines.push({ url, children: [{ text: unescaped(written!) }] });
-      if (counts !== undefined) counts.termLinks += 1;
-    }
-  }
-  return inlines;
+const lineEndId = /[ \t]\{#([A-Za-z0-9_-]+)\}[ \t]*$/u;
+/** Text of the domain. */
+function isText(content: string): boolean {
+  const id = lineEndId.exec(content);
+  const text = id === null ? content : content.slice(0, id.index);
+  const plain = text.replace(/^:(?:[ \t]+|$)/u, '').replace(/^\[[ xX]\](?:[ \t]+|$)/u, '');
+  return isPlainText(plain) && (id === null || trimEnd(plain) !== '');
 }
 
 export function readDefinitionLists(source: string, counts?: DefinitionCounts): DefinitionReading {
-  const make = (kind: Kind, parent: Block | null, first: number, width = 0): Block =>
-    ({ kind, parent, first, last: first, children: [], lines: [], width });
+  const lines = sourceLines(source);
+  const make = (kind: Kind, parent: Block | null, first: number, width = 0): Block => {
+    const quotes = parent === null ? 0 : parent.quotes + (parent.kind === 'blockQuote' ? 1 : 0);
+    return { kind, parent, first, quotes, children: [], lines: [], starts: [], width };
+  };
   const document = make('document', null, 0);
   // The open block quotes, list items and definition details, outermost first; the open paragraph or indented code
   // block, the last child of the innermost of them; and the line.
@@ -174,8 +140,6 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
   let paragraph: Block | null = null;
   let code: Block | null = null;
   let number = 0;
-  // Whether a table took the line before, which ends it.
-  let table = false;
 
   /** A new block on the line, the last child of the innermost open container; a list item, of the list there. */
   const add = (kind: Kind, width = 0): Block => {
@@ -188,21 +152,15 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
     parent.children.push(block);
     return block;
   };
-  /** The line holds some of `block`, and so of every block around it. */
-  const extend = (block: Block) => {
-    for (let around: Block | null = block; around !== null; around = around.parent) around.last = number;
-  };
   /** The link reference definitions that start a paragraph stand before it, and a paragraph of nothing else goes. */
   const takeDefinitions = (block: Block) => {
     const siblings = block.parent!.children;
     let count = 0;
-    while (count < block.lines.length && definitionLine.test(block.lines[count]!)) count += 1;
-    const definitions = block.lines.slice(0, count).map((line, index) => {
-      const [, written, url] = definitionLine.exec(line)!;
-      if (counts !== undefined && /[A-Z0-9 \\]/u.test(written!)) counts.labelsBeyondLowercase += 1;
-      return { ...make('definition', block.parent, block.first + index), label: written!, url: url! };
-    });
+    while (count < block.lines.length && isDefinitionLine(block.lines[count]!)) count += 1;
+    const definitions =
+      Array.from({ length: count }, (_, index) => make('definition', block.parent, block.first + index));
     block.lines.splice(0, count);
+    block.starts.splice(0, count);
     block.first += count;
     block.took = count;
     siblings.splice(siblings.indexOf(block), block.lines.length === 0 ? 1 : 0, ...definitions);
@@ -215,10 +173,8 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
     open.length = depth;
   };
 
-  for (const { text: sourceLine } of sourceLines(source)) {
+  for (const { text: sourceLine } of lines) {
     number += 1;
-    if (table && !isBlank(sourceLine)) throw outsideDomain(number, sourceLine, 'continues a table');
-    table = false;
     if (counts !== undefined && /^[ >:-]*\t/u.test(sourceLine)) counts.tabPrefixes += 1;
     let line = sourceLine;
     // Which open containers the line continues.
@@ -229,7 +185,6 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
       const indent = spacesAt(line, position);
       if (container.kind === 'blockQuote') {
         if (indent > 3 || line[position + indent] !== '>') break;
-        extend(container);
         position += indent + 1;
         line = expandTabs(line, position);
         if (line[position] === ' ') position += 1;
@@ -244,13 +199,10 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
       matched += 1;
     }
 
-    // A line of an open indented code block: a line indented 4 columns, or a blank line, which it does not hold.
+    // A line of an open indented code block: a line indented 4 columns, or a blank line.
     line = expandTabs(line, position);
     const remainder = line.slice(position);
-    if (code !== null && matched === open.length && (isBlank(remainder) || spacesAt(remainder, 0) > 3)) {
-      if (!isBlank(remainder)) extend(code);
-      continue;
-    }
+    if (code !== null && matched === open.length && (isBlank(remainder) || spacesAt(remainder, 0) > 3)) continue;
 
     // The blocks the line starts: containers, then a leaf block that takes the line.
     let taken = false;
@@ -264,16 +216,13 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
         if (paragraph === null && !isBlank(rest)) {
           close(matched);
           code = add('codeBlock');
-          extend(code);
           taken = true;
         }
         break;
       }
       if (rest.startsWith('>')) {
         close(matched);
-        const quote = add('blockQuote');
-        extend(quote);
-        open.push(quote);
+        open.push(add('blockQuote'));
         matched = open.length;
         position += indent + 1;
         line = expandTabs(line, position);
@@ -288,9 +237,7 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
         if (spaces > 4) throw outsideDomain(number, sourceLine, 'starts a list item with indented code');
         line = marked;
         close(matched);
-        const item = add('listItem', indent + 1 + spaces);
-        extend(item);
-        open.push(item);
+        open.push(add('listItem', indent + 1 + spaces));
         matched = open.length;
         position += indent + 1 + spaces;
         continue;
@@ -322,7 +269,6 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
           const item = last.children[last.children.length - 1]!;
           const details = make('definitionDetails', item, number, width);
           item.children.push(details);
-          extend(details);
           open.push(details);
           matched = open.length;
           position += width;
@@ -333,7 +279,7 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
           break;
         }
         // 5.
-        if (term.lines.every((termLine) => definitionLine.test(termLine))) {
+        if (term.lines.every(isDefinitionLine)) {
           if (counts !== undefined) counts.onlyDefinitions += 1;
           break;
         }
@@ -371,66 +317,57 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
         item.id = id?.[1];
         if (counts !== undefined && id !== null) counts.termIds += 1;
         item.lines = term.lines;
+        item.starts = term.starts;
         item.loose = loose;
         // 13.
         line = marked;
         const details = make('definitionDetails', item, number, width);
         item.children.push(details);
-        extend(details);
         open.push(details);
         matched = open.length;
         position += width;
         continue;
       }
-      if (/^\|-\|[ \t]*$/u.test(rest) && inParagraph) {
-        // A table whose header row is the paragraph's last line; the lines before it stay a paragraph.
-        // Its link reference definitions stay text, as the paragraph is closed without taking them.
-        const header = paragraph!;
-        paragraph = null;
-        header.took = 0;
-        if (counts !== undefined && header.parent!.kind === 'definitionDetails') counts.tablesInDetails += 1;
-        const block = make('table', header.parent, header.first + header.lines.length - 1);
-        header.lines.pop();
-        header.last = block.first - 1;
-        const siblings = header.parent!.children;
-        if (header.lines.length === 0) siblings.pop();
-        siblings.push(block);
-        extend(block);
-        table = true;
-        taken = true;
-      }
       break;
     }
     if (taken) continue;
     const content = line.slice(position).replace(/^[ \t]+/u, '');
-    if (content !== '' && (!isText(content) || (definitionStart.test(content) && !definitionLine.test(content)))) {
+    if (content !== '' && !isDefinitionLine(content) && !isText(content)) {
       throw outsideDomain(number, sourceLine, 'holds text');
     }
     if (content === '') {
       close(matched);
-    } else if (paragraph !== null) {
-      // A continuation line of the paragraph, or a lazy one, which keeps open the containers it does not continue.
-      if (counts !== undefined && matched < open.length && paragraph.parent!.kind === 'definitionDetails') {
-        counts.lazyInDetails += 1;
-      }
-      paragraph.lines.push(content);
-      extend(paragraph);
-    } else {
+      continue;
+    }
+    if (paragraph === null) {
       close(matched);
       paragraph = add('paragraph');
-      paragraph.lines.push(content);
-      extend(paragraph);
+    } else if (counts !== undefined && matched < open.length && paragraph.parent!.kind === 'definitionDetails') {
+      // A lazy continuation line, which keeps open the containers it does not continue.
+      counts.lazyInDetails += 1;
     }
+    paragraph.lines.push(content);
+    // The content is the end of its source line, as tabs are written as spaces only before it.
+    paragraph.starts.push(sourceLine.length - content.length);
   }
   close(0);
 
-  /** Whether a blank line stands between two of `blocks`. */
+  /** Whether line `at` holds nothing after the markers of `quotes` block quotes, so that it is a blank line there. */
+  const blankAt = (at: number, quotes: number) => {
+    let rest = lines[at - 1]!.text;
+    for (let count = 0; count < quotes; count += 1) {
+      const marker = /^[ \t]*>/u.exec(rest);
+      if (marker === null) return false;
+      rest = rest.slice(marker[0].length);
+    }
+    if (counts !== undefined && !isBlank(rest) && /^[ \t>]*$/u.test(rest)) counts.afterQuoteMarkers += 1;
+    return isBlank(rest);
+  };
+  /** Whether a blank line stands between two of `blocks`: on the line before one of them but the first. */
   const blankBetween = (blocks: readonly Block[]) =>
-    blocks.some((block, index) => index > 0 && blocks[index - 1]!.last + 1 !== block.first);
-  // The task items, whose paragraph loses its marker before its inlines are read (§1.1 item 3); then the
-  // destinations of the labels, the first definition of each in the order of the source.
-  const entries = new Map<Block, string>();
-  const urls = new Map<string, string>();
+    blocks.some((block, index) => index > 0 && blankAt(block.first - 1, block.quotes));
+
+  const blocks: string[] = [];
   const visit = (parent: Block) => {
     for (const block of parent.children) {
       let entry = `${block.kind} ${block.first}`;
@@ -447,54 +384,36 @@ export function readDefinitionLists(source: string, counts?: DefinitionCounts): 
       }
       if (block.kind === 'listItem') {
         // A task item: its first block is a paragraph whose source, after the link reference definitions it took,
-        // begins with a marker and a space, a tab, a line ending or its end; the marker and the spaces, tabs and
-        // line endings after it go.
+        // begins with a marker and a space, a tab, a line ending or its end. When the marker's line holds nothing
+        // else, the paragraph starts on the next line, or goes.
         const index = block.children.findIndex((child) => child.kind !== 'definition');
         const first = block.children[index];
         const firstBlock = first?.kind === 'paragraph' && first.took === index;
-        const task = firstBlock ? /^\[([ xX])\](?:[ \t]+|$)/u.exec(first.lines[0]!) : null;
+        const task = firstBlock ? /^\[([ xX])\](?:[ \t]|$)/u.exec(first.lines[0]!) : null;
         if (task !== null) {
           entry += task[1] === ' ' ? ' [ ]' : ' [x]';
           if (counts !== undefined && index > 0) counts.tasksAfterDefinitions += 1;
-          first!.lines[0] = first!.lines[0]!.slice(task[0].length);
-          if (first!.lines[0] === '') {
-            first!.lines.shift();
-            first!.first += 1;
+          if (isBlank(first!.lines[0]!.slice(3))) {
+            if (first!.lines.length === 1) block.children.splice(index, 1);
+            else first!.first += 1;
           }
-          if (first!.lines.length === 0) block.children.splice(index, 1);
         }
       }
-      if (block.kind === 'definition') {
-        const key = normalized(block.label!);
-        if (!urls.has(key)) urls.set(key, block.url!);
-        entry += ` ${JSON.stringify(block.label)} ${block.url}`;
+      if (block.kind === 'definitionItem') {
+        // 14. to 16.
+        const loose = block.loose! || block.children.some((details) => blankBetween(details.children));
+        if (counts !== undefined && !block.loose && loose) counts.looseDetails += 1;
+        const last = block.lines.length - 1;
+        const from = [block.first, block.starts[0]!] as const;
+        const to = [block.first + last, block.starts[last]! + trimEnd(block.lines[last]!).length] as const;
+        const term = JSON.stringify(sourceText(source, lines, from, to));
+        const id = block.id === undefined ? '' : `#${block.id}`;
+        entry = [`${block.kind} ${from[0]}-${to[0]}`, id, loose ? 'loose' : 'tight', term].filter(Boolean).join(' ');
       }
-      entries.set(block, entry);
+      blocks.push(entry);
       visit(block);
     }
   };
   visit(document);
-
-  const blocks: string[] = [];
-  for (const [block, entry] of entries) {
-    if (block.kind === 'paragraph') {
-      // §3.1 step 5.
-      const lines = [...block.lines];
-      const id = lineEndId.exec(lines[lines.length - 1]!);
-      if (id !== null) lines[lines.length - 1] = lines[lines.length - 1]!.slice(0, id.index);
-      const inlines = writeInlines(inlinesOf(lines, urls));
-      blocks.push([entry, id === null ? '' : `#${id[1]}`, inlines].filter(Boolean).join(' '));
-    } else if (block.kind === 'definitionItem') {
-      // 14. to 16.
-      const loose = block.loose! || block.children.some((details) => blankBetween(details.children));
-      if (counts !== undefined && !block.loose && loose) counts.looseDetails += 1;
-      const id = block.id === undefined ? '' : `#${block.id}`;
-      const term = writeInlines(inlinesOf(block.lines, urls, counts));
-      const lines = `${block.first}-${block.first + block.lines.length - 1}`;
-      blocks.push([block.kind, lines, id, loose ? 'loose' : 'tight', term].filter(Boolean).join(' '));
-    } else {
-      blocks.push(entry);
-    }
-  }
   return { blocks };
 }
