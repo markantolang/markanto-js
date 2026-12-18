@@ -624,6 +624,12 @@
     "source": "[a]: /u\n: A fruit.\n"
   },
   {
+    "id": "definition-list.reference-only-after-list",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-6:12\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text sourcepos=\"1:1-1:5\" xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n  <paragraph sourcepos=\"6:1-6:12\">\n    <text sourcepos=\"6:1-6:12\" xml:space=\"preserve\">: A company.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-6:12\">\n  <paragraph sourcepos=\"1:1-2:10\">\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n  <paragraph sourcepos=\"6:1-6:12\">\n    <text>: A company.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n: A fruit.\n\n[a]: /u\n\n: A company.\n"
+  },
+  {
     "id": "definition-list.task-marker-term",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-2:12\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <list sourcepos=\"1:1-2:12\" type=\"bullet\" tight=\"true\">\n    <tasklist sourcepos=\"1:1-2:12\" completed=\"true\">\n      <paragraph sourcepos=\"1:7-2:12\">\n        <text sourcepos=\"1:7-1:11\" xml:space=\"preserve\">Apple</text>\n        <softbreak />\n        <text sourcepos=\"2:7-2:16\" xml:space=\"preserve\">: A fruit.</text>\n      </paragraph>\n    </tasklist>\n  </list>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" sourcepos=\"1:1-2:12\">\n  <list type=\"bullet\" tight=\"true\" sourcepos=\"1:1-2:12\">\n    <item sourcepos=\"1:1-2:12\">\n      <paragraph sourcepos=\"1:3-2:12\">\n        <text>[</text>\n        <text>x</text>\n        <text>]</text>\n        <text> Apple</text>\n        <softbreak />\n        <text>: A fruit.</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",

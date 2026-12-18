@@ -1944,11 +1944,11 @@ block the line reaches:
 3. Otherwise, if the last child of C is a definition list, add a definition details at the marker to the last item of
    that list, and stop.
 4. Otherwise the line reads as in the baseline, and stop.
-5. If P is open, finalise it: this removes its link reference definitions and reads its block ID (§3.1). A closed P
-   was finalised when it closed; one that finalising removed is no last child, and step 2 does not find it. No step
-   reads a task list item marker from P: it stays in the term, and a list item whose first block is the definition
-   list is no task item (§1.1, item 3).
-6. If nothing remains of P, the line starts a paragraph, and stop.
+5. If nothing of P would remain once its link reference definitions are taken, the line reads as in the baseline,
+   and stop.
+6. Take the link reference definitions of P, which stay in its place, and read its block ID (§3.1). No step reads a
+   task list item marker from P: it stays in the term, and a list item whose first block is the definition list is
+   no task item (§1.1, item 3).
 7. Let S be the previous sibling of P.
 8. Remove P from C.
 9. If S is a definition list, add a definition item to it.
@@ -2237,6 +2237,31 @@ written:
 [a]: /u
 
 : A fruit.
+```
+
+```markanto-example
+definition-list.reference-only-after-list
+Apple
+: A fruit.
+
+[a]: /u
+
+: A company.
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+  definition label="a" url="/u"
+  paragraph
+    text ": A company."
+.
+warning definition/unused
+canonical
 ```
 
 ```markanto-example
