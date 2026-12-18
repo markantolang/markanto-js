@@ -1,6 +1,7 @@
 /**
- * What the independent references of build 2a share: the lines of a source, indentation with tabs, and the inlines of
- * plain text lines with their line breaks. It shares no code with src/; each reference reads its own constructs.
+ * What the independent references of build 2a share: the lines of a source, indentation with tabs, the inlines of
+ * plain text lines with their line breaks, and the refusal of a line outside a reference's domain. It shares no code
+ * with src/; each reference reads its own constructs.
  */
 
 /** The lines of a source: a line ending is LF, CR LF, or CR not followed by LF (spec §2, CommonMark §2.1). */
