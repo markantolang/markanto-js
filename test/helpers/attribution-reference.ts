@@ -1,12 +1,12 @@
 /**
  * §3.6 over plain paragraphs, blank lines, nested quote prefixes, and the credit marker (including a marker with
  * no space, which is ordinary text). The ID cases admit a valid line-end ID on a credit paragraph and a valid
- * block-ID line immediately after a top-level quote or at the end of an open credit paragraph. Other blocks,
- * escapes and other inline syntax are refused.
+ * block-ID line immediately after a top-level quote or at the end of an open credit paragraph.
+ * The reference promises readings for these generated sources. Rejection elsewhere is a guard.
  */
 import {
   type Line, type SourceText, type WarningLine, type Witness, OutsideDomain, contentColumn, identifier, plainText,
-  sourceLines, sourceText, trailingId, trimEnd, warningLine, warningOrder, wholeId,
+  orderedListMarker, sourceLines, sourceText, trailingId, trimEnd, warningLine, warningOrder, wholeId,
 } from './block-reference-source.ts';
 
 interface Part {
@@ -61,6 +61,7 @@ export function readAttributions(source: string, met: Witness = () => {}): Attri
     const first = contentColumn(line, column);
     const start = line.indices[first]!;
     const text = line.text.slice(start);
+    if (orderedListMarker.test(text)) throw new OutsideDomain(line);
     const id = wholeId(text);
     if (id !== undefined) {
       if (first - column > 3 || previousBlank || !identifier.test(id)) throw new OutsideDomain(line);
@@ -141,6 +142,9 @@ export function readAttributions(source: string, met: Witness = () => {}): Attri
       if (last?.kind === 'paragraph' && last.lines[0]!.text.startsWith('--')) met('marker without separator');
     } else if (quote.children.length === 1) {
       met('only credit');
+      if (id !== undefined && (last.idLine !== undefined || trailingId(last.lines.at(-1)!.text) !== undefined)) {
+        met('only credit with two IDs');
+      }
     } else {
       const lastPart = last.lines.at(-1)!;
       const suffix = trailingId(lastPart.text);

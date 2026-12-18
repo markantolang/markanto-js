@@ -1,11 +1,12 @@
 /**
  * §3.3 over top-level plain paragraphs, ATX headings, underscore breaks, and colon fences with a plain type or
  * no header. Lined headers admit plain type and title text plus one terminal brace group with identifier and
- * unquoted plain attribute fields (including malformed groups). Other blocks and inline syntax are refused.
+ * unquoted plain attribute fields (including malformed groups). The reference promises readings for these
+ * generated sources. Rejection elsewhere is a guard.
  */
 import {
-  type Line, type SourceText, type WarningLine, type Witness, OutsideDomain, contentColumn, identifier, plainText,
-  sourceLines, sourceText, trailingId, trimEnd, trimStart, warningLine, warningOrder,
+  type Line, type SourceText, type WarningLine, type Witness, OutsideDomain, contentColumn, identifier,
+  orderedListMarker, plainText, sourceLines, sourceText, trailingId, trimEnd, trimStart, warningLine, warningOrder,
 } from './block-reference-source.ts';
 
 type Shape =
@@ -64,6 +65,7 @@ export function readLinedContainers(source: string, met: Witness = () => {}): Li
     const startColumn = contentColumn(line);
     const start = line.indices[startColumn]!;
     const text = trimEnd(line.text.slice(start));
+    if (orderedListMarker.test(text)) throw new OutsideDomain(line);
     const number = line.number;
     const fenced = fences.at(-1);
     const parent = fenced?.block.children ?? lined?.block.children ?? blocks;
@@ -92,6 +94,7 @@ export function readLinedContainers(source: string, met: Witness = () => {}): Li
     if (linedFence(line) && lined !== undefined && fenced === undefined) {
       const { header, block } = lined;
       block.type = header.type;
+      if (header.type.includes('.')) met('period in type');
       let title = header.title;
       if (header.group !== undefined) {
         const fields = attributes(header.group);
@@ -100,6 +103,7 @@ export function readLinedContainers(source: string, met: Witness = () => {}): Li
           title = trimStart(raw);
           warnings.push(warningLine('container/attributes', header.line.number));
           met('malformed group kept');
+          if (/=[^ \t=]*=/u.test(header.group)) met('extra equals in attribute field');
         } else {
           Object.assign(block, fields);
           met('valid group removed');
@@ -136,7 +140,8 @@ export function readLinedContainers(source: string, met: Witness = () => {}): Li
         // One line of lookahead pairs the header with its opening fence.
         continue;
       }
-      if (!plainText.test(text)) throw new OutsideDomain(line);
+      if (startColumn > 3 && /^_{3,}$/u.test(text)) met('underscore run after four columns');
+      else if (!plainText.test(text)) throw new OutsideDomain(line);
       if (paragraph === undefined) {
         paragraph = { kind: 'paragraph', first: number, last: number };
         parent.push(paragraph);
@@ -161,6 +166,7 @@ export function readLinedContainers(source: string, met: Witness = () => {}): Li
       } else {
         warnings.push(warningLine('block-id/malformed', line));
         met('fallback malformed ID');
+        if (/[#=]/u.test(id.id)) met('fallback header fields in ID brace');
       }
     }
     blocks.splice(blocks.indexOf(block), 1, fallback, { kind: 'thematicBreak', first: fence, last: fence }, ...block.children);

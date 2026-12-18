@@ -1,16 +1,16 @@
 /**
  * §3.1 over plain paragraphs, ATX and setext headings, thematic breaks, one-level quotes and bullets, and
  * one-line HTML comments and link definitions. Top-level bare backtick fences and one-column piped tables
- * are also read. ID braces occur alone or at the end of paragraph/heading text. An initial bullet task marker
- * may precede text on the same line. Other blocks, nested prefixes, indented code, escapes and other inline
- * syntax are refused.
+ * are also read. The generator uses whole ID braces or one or more trailing braces after a space or tab,
+ * including malformed and overlapping braces. An initial bullet task marker may precede text on the same line.
+ * The reference promises readings for these generated sources. Rejection elsewhere is a guard.
  */
 import {
-  type WarningLine, type Witness, OutsideDomain, contentColumn, horizontal, identifier, linkDefinition, plainText,
-  sourceLines, trailingId, trimEnd, trimStart, warningLine, warningOrder, wholeId,
+  type WarningLine, type Witness, OutsideDomain, contentColumn, horizontal, identifier, linkDefinition,
+  orderedListMarker, plainText, sourceLines, trailingId, trimEnd, trimStart, warningLine, warningOrder, wholeId,
 } from './block-reference-source.ts';
 
-type Kind = 'paragraph' | 'heading' | 'thematicBreak' | 'list' | 'blockQuote' | 'htmlBlock' | 'definition' | 'codeBlock' | 'table' | 'idLine';
+type Kind = 'paragraph' | 'heading' | 'thematicBreak' | 'list' | 'blockQuote' | 'htmlBlock' | 'codeBlock' | 'table' | 'idLine';
 
 interface Content {
   readonly line: number;
@@ -55,6 +55,12 @@ function inlineText(text: string): boolean {
   }
 }
 
+function lineEndId(line: Content) {
+  // Step 4 uses the block-ID indentation limit. Deeper continuation indentation supplies
+  // the whitespace that step 5 needs before a brace at the start of the trimmed text.
+  return trailingId(line.indent > 3 ? ' ' + line.text : line.text);
+}
+
 export function readBlockIds(source: string, met: Witness = () => {}): BlockIdReading {
   const root: Scope = { blocks: [] };
   const warnings: WarningLine[] = [];
@@ -78,14 +84,13 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     while (definitions < lines.length && linkDefinition.test(lines[definitions]!.text)) definitions += 1;
     if (definitions === 0) return;
 
-    const kept = lines.splice(0, definitions).map(({ line }): Block => ({ kind: 'definition', first: line, last: line }));
-    const index = scope.blocks.indexOf(paragraph);
+    lines.splice(0, definitions);
+    // Definitions occupy intervening source lines, so the adjacency check cannot bind across them.
     if (lines.length === 0) {
-      scope.blocks.splice(index, 1, ...kept);
+      scope.blocks.splice(scope.blocks.indexOf(paragraph), 1);
       delete scope.paragraph;
     } else {
       paragraph.first = lines[0]!.line;
-      scope.blocks.splice(index, 0, ...kept);
       met('finalise after definitions');
     }
   }
@@ -103,7 +108,7 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     }
     const last = lines.at(-1)!;
     const whole = last.indent <= 3 ? wholeId(last.text) : undefined;
-    const trailing = trailingId(last.text);
+    const trailing = lineEndId(last);
     const alone = whole !== undefined && lines.length > 1;
     const candidate = alone ? whole : trailing?.id;
     if (candidate === undefined) {
@@ -114,16 +119,21 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     if (trailing !== undefined && !alone) {
       const earlier = trailing.before + '}';
       if (wholeId(earlier) !== undefined || trailingId(earlier) !== undefined) met('overlapping candidate');
+      const lastOpener = last.text.lastIndexOf('{#');
+      if (lastOpener > 0 && !horizontal.test(last.text[lastOpener - 1]!)) met('unseparated inner brace');
+      if (last.indent > 3 && trailing.before === '') met('deep whole-brace continuation');
     }
     if (!identifier.test(candidate)) {
+      if (candidate.includes('.')) met('period in malformed ID');
       warn('block-id/malformed', last.line);
       return;
     }
     paragraph.id = candidate;
-    if (alone) lines.pop();
+    if (alone || trailing!.before === '') lines.pop();
     else lines[lines.length - 1] = { ...last, text: trailing!.before };
-    const exposed = lines.at(-1)!;
-    if ((exposed.indent <= 3 && wholeId(exposed.text) !== undefined) || trailingId(exposed.text) !== undefined) {
+    const exposed = lines.at(-1);
+    if (exposed !== undefined &&
+      ((exposed.indent <= 3 && wholeId(exposed.text) !== undefined) || lineEndId(exposed) !== undefined)) {
       warn('block-id/duplicate', exposed.line);
     }
   }
@@ -192,6 +202,7 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     const start = contentColumn(line, column);
     const indent = start - column;
     const text = line.text.slice(line.indices[start]);
+    if (orderedListMarker.test(text)) throw new OutsideDomain(line);
     const task = opensBullet ? /^\[[xX ]\][ \t]+(.+)$/u.exec(text)?.[1] : undefined;
     const entry = { line: line.number, text, indent, ...(task === undefined ? {} : { task }) };
     const standalone = indent <= 3 ? wholeId(text) : undefined;
@@ -268,16 +279,15 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
         const content = block.inline![0]!;
         const id = wholeId(content.text)!;
         if (identifier.test(id) && sibling !== undefined && sibling.last === block.first - 1
-          && sibling.kind !== 'paragraph' && sibling.kind !== 'htmlBlock' && sibling.kind !== 'definition'
+          && sibling.kind !== 'paragraph' && sibling.kind !== 'htmlBlock'
           && sibling.id === undefined) {
           sibling.id = id;
-          sibling.last = block.last;
           met('attached sibling');
           if (sibling.kind === 'table' || sibling.kind === 'codeBlock') met(`attached ${sibling.kind}`);
           continue;
         }
         if (sibling?.id !== undefined) met('already named sibling');
-        if (sibling?.kind === 'definition' || sibling?.kind === 'htmlBlock') met('ineligible sibling');
+        if (sibling?.kind === 'htmlBlock') met('ineligible sibling');
         if (!identifier.test(id)) met('malformed ID-line block');
         warn(identifier.test(id) ? 'block-id/unattached' : 'block-id/malformed', block.first);
         block.kind = 'paragraph';

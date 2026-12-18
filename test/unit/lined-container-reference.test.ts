@@ -43,18 +43,30 @@ function readerLined(source: string): LinedReading {
 }
 
 test('lined comparison detects a premature close, a missing child and a dropped warning', () => {
-  const source = 'Note Header\n___\nBody.\n___\nOther\n___';
-  const expected = readLinedContainers(source);
-  const actual = readerLined(source);
-  compare(source, expected, actual);
-  const [first, ...rest] = actual.blocks;
-  assert.ok(first?.kind === 'lined');
-  for (const changed of [
-    { ...actual, blocks: [{ ...first, last: first.last - 1 }, ...rest] },
-    { ...actual, blocks: [{ ...first, children: [] }, ...rest] },
-    { ...actual, blocks: [{ ...first, title: 'Other' }, ...rest] },
-    { ...actual, warnings: [] },
-  ]) assert.throws(() => compare(source, expected, changed), { name: 'AssertionError' });
+  type LinedBlock = Extract<LinedReading['blocks'][number], { kind: 'lined' }>;
+  const closed: [string, (block: LinedBlock) => LinedBlock][] = [
+    ['Note\n___\nBody.\n___', (block) => ({ ...block, last: 3 })],
+    ['Note\n___\nBody.\n    ___\n___', (block) => ({ ...block, children: [] })],
+    ['N.x y\n___\n___', (block) => ({ ...block, type: 'N' })],
+    ['Note {x=y=z}\n___\n___', ({ title: _title, ...block }) => block],
+  ];
+  for (const [source, change] of closed) {
+    const expected = readLinedContainers(source);
+    const reading = readerLined(source);
+    compare(source, expected, reading);
+    const [first] = reading.blocks;
+    assert.ok(first?.kind === 'lined');
+    assert.throws(() => compare(source, expected, { ...reading, blocks: [change(first)] }), { name: 'AssertionError' });
+  }
+  for (const source of ['Note {#a x=y}\n___', 'Note {#a #b}\n___']) {
+    const reading = readerLined(source);
+    const expected = readLinedContainers(source);
+    compare(source, expected, reading);
+    const changed = { ...reading, warnings: reading.warnings.filter(({ code }) => code !== 'block-id/malformed') };
+    assert.throws(() => compare(source, expected, changed), { name: 'AssertionError' });
+  }
+  const indented = 'Note\n    ___';
+  compare(indented, readLinedContainers(indented), readerLined(indented));
 });
 
 test('lined reference reads its §3.3 examples', () => {
@@ -85,6 +97,8 @@ test('lined reference agrees on headers, fences and body lines', () => {
     'fence inside fenced': 100, 'fence without paragraph': 100, 'multiline before fence': 100,
     'nonletter before fence': 100, 'valid group removed': 100, 'malformed group kept': 100, 'fallback ID': 100,
     'fallback malformed ID': 100, 'fallback promotes children': 100, 'close over one-line paragraph': 100,
+    'period in type': 100, 'extra equals in attribute field': 100, 'fallback header fields in ID brace': 100,
+    'underscore run after four columns': 100,
   });
   const check = (source: string) => compare(source, readLinedContainers(source, counts.met), readerLined(source));
   for (const source of enumerate(forms, 4)) check(source);
@@ -105,6 +119,10 @@ test('lined reference agrees on headers, fences and body lines', () => {
       () => [header + ' {#bad id}  ', fence, 'Body.', ''],
       () => [header + random.pick(['{#joined}', ' {id=x}', ' {}']), fence, fence],
       () => [header, fence, ':::: tip', ':::', 'Nested.', '___', ':::', '::::', fence],
+      () => [`N.${word} y`, fence, fence],
+      () => [header + ' {x=y=z}', fence, fence],
+      () => [header + random.pick([' {#a x=y}', ' {#a #b}']), fence],
+      () => [`Note ${word}`, '    ___'],
     ])();
   });
   for (const source of sources) check(source);
@@ -115,4 +133,5 @@ test('lined reference refuses lines outside its domain', () => {
   for (const line of ['a *b*', '    text', '> quote', '- item', ': detail', 'a {#b}', '```', '[a]: /u', '_x_']) {
     assert.throws(() => readLinedContainers(`Note\n___\n${line}`), /line 3 is outside the domain/u, line);
   }
+  assert.throws(() => readLinedContainers('Note\n___\n1. a\n___'), /line 3 is outside the domain/u);
 });

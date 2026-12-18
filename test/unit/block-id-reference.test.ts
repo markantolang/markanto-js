@@ -29,16 +29,19 @@ function readerIds(source: string): BlockIdReading {
 }
 
 test('block ID comparison detects a moved ID, a dropped ID and a dropped warning', () => {
-  const source = '# Title {#a}\n***\n{#b}\n{#c}';
-  const reading = readerIds(source);
-  const expected = readBlockIds(source);
-  compare(source, expected, reading);
-  const [heading, breakId] = reading.ids;
-  for (const changed of [
-    { ...reading, ids: [{ ...heading!, line: 2 }, breakId!] },
-    { ...reading, ids: [heading!] },
-    { ...reading, warnings: [] },
-  ]) assert.throws(() => compare(source, expected, changed), { name: 'AssertionError' });
+  const cases: [string, (reading: BlockIdReading) => BlockIdReading][] = [
+    ['# Title {#a}\n***', (reading) => ({ ...reading, ids: [{ kind: 'thematicBreak', line: 2, id: 'a' }] })],
+    ['Text\n    {#a}', (reading) => ({ ...reading, ids: [] })],
+    ['T {#a.b}', (reading) => ({ ...reading, ids: [{ kind: 'paragraph', line: 1, id: 'a.b' }] })],
+    ['a {#b{#c}', (reading) => ({ ...reading, ids: [{ kind: 'paragraph', line: 1, id: 'c' }] })],
+    [' {#}\n\t{#}', (reading) => ({ ...reading, warnings: [] })],
+  ];
+  for (const [source, change] of cases) {
+    const reading = readerIds(source);
+    const expected = readBlockIds(source);
+    compare(source, expected, reading);
+    assert.throws(() => compare(source, expected, change(reading)), { name: 'AssertionError' }, JSON.stringify(source));
+  }
 });
 
 test('block ID reference reads its §3.1 examples', () => {
@@ -65,6 +68,7 @@ test('block ID reference agrees on lines of text, IDs and block boundaries', () 
     'finalise after definitions': 100, 'finalise after task marker': 100, 'overlapping candidate': 100,
     'already named sibling': 100, 'ineligible sibling': 100, 'malformed ID-line block': 100,
     'list context': 100, 'quote context': 100, 'ID in code': 100, 'attached table': 100, 'attached codeBlock': 100,
+    'deep whole-brace continuation': 100, 'period in malformed ID': 100, 'unseparated inner brace': 100,
   });
   const check = (source: string) => compare(source, readBlockIds(source, counts.met), readerIds(source));
   for (const source of enumerate(forms, 4)) check(source);
@@ -90,6 +94,8 @@ test('block ID reference agrees on lines of text, IDs and block boundaries', () 
       () => ['| T |', '| --- |', `| ${word} |`, '{#table}'],
       () => [random.pick(['- [x] ', '- [X] Text ', '- [ ] ']) + brace],
       () => ['[a]: /u', `Title ${brace}`, '==='],
+      () => [random.pick([`a {#${word}{#c}`, `T {#a.${word}}`])],
+      () => [`Text ${word}`, random.pick(['    ', '\t']) + brace],
     ])();
   });
   for (const source of sources) check(source);
@@ -102,4 +108,5 @@ test('block ID reference refuses lines outside its domain', () => {
   }
   assert.throws(() => readBlockIds('- First\n  - Nested'), /line 2 is outside the domain/u);
   assert.throws(() => readBlockIds('- First\n  > Nested'), /line 2 is outside the domain/u);
+  assert.throws(() => readBlockIds('1. a\n{#x}'), /line 1 is outside the domain/u);
 });

@@ -27,20 +27,22 @@ function readerAttributions(source: string): AttributionReading {
 }
 
 test('attribution comparison detects a lost credit, a retained paragraph and a lost warning', () => {
-  const source = '> Quote.\n>\n> -- A\n\n> Quote.\n>\n> -- B {#a}\n{#b}';
-  const expected = readAttributions(source);
-  const actual = readerAttributions(source);
-  compare(source, expected, actual);
   const creditSource = '> Quote.\r>\r\n> -- A\r\n>   B.  ';
   const credit = { first: 3, last: 4, text: 'A\r\n>   B.' };
   assert.deepEqual(readAttributions(creditSource).quotes[0]!.attribution, credit);
-  compare(creditSource, readAttributions(creditSource), readerAttributions(creditSource));
-  const [quoted, duplicate] = actual.quotes;
-  for (const changed of [
-    { ...actual, quotes: [{ ...quoted!, attribution: undefined }, duplicate!] },
-    { ...actual, quotes: [{ ...quoted!, paragraphs: [1, 3] }, duplicate!] },
-    { ...actual, warnings: [] },
-  ]) assert.throws(() => compare(source, expected, changed), { name: 'AssertionError' });
+  const cases: [string, (reading: AttributionReading) => void][] = [
+    [creditSource, (reading) => { reading.quotes[0]!.attribution = undefined; }],
+    ['> Quote.\n>\n> -- A', (reading) => { reading.quotes[0]!.paragraphs.push(3); }],
+    ['> Quote.\n>\n> -- B {#a}\n{#b}', (reading) => { reading.warnings.pop(); }],
+    ['> -- A {#a}\n{#b}', (reading) => { reading.warnings.push({ code: 'block-id/duplicate', first: 1, last: 1 }); }],
+  ];
+  for (const [source, change] of cases) {
+    const reading = readerAttributions(source);
+    const expected = readAttributions(source);
+    compare(source, expected, reading);
+    change(reading);
+    assert.throws(() => compare(source, expected, reading), { name: 'AssertionError' }, JSON.stringify(source));
+  }
 });
 
 test('attribution reference reads its §3.6 examples', () => {
@@ -67,6 +69,7 @@ test('attribution reference agrees on quote boundaries and credit spans', () => 
     'quote ID line': 100, 'credit ID line': 100, 'duplicate IDs keep credit': 100, 'empty attribution': 100,
     'marker without separator': 100, 'marker-only hard break': 100, 'marker-only soft break': 100,
     'take credit': 100, 'multiline credit': 100, 'tab in credit marker': 100, 'move credit ID': 100,
+    'only credit with two IDs': 100,
   });
   const check = (source: string) => compare(source, readAttributions(source, counts.met), readerAttributions(source));
   for (const source of enumerate(forms, 4)) check(source);
@@ -87,6 +90,7 @@ test('attribution reference agrees on quote boundaries and credit spans', () => 
       () => [quote, '>', '> -- ' + credit, '> {#a}'],
       () => [quote, '>', '> -- ' + credit, '> {#a}', '{#b}'],
       () => [quote, '>', random.pick(['>    -- ', '>\t-- ']) + credit, '>  Continued.  '],
+      () => ['> -- ' + credit + ' {#a}', '{#b}'],
     ])();
   });
   for (const source of sources) check(source);
@@ -97,4 +101,5 @@ test('attribution reference refuses lines outside its domain', () => {
   for (const line of ['> *emphasis*', '> \\-- Escaped', '> : detail', '> - item', '> ___', '>    \tcode', '> -- [a]', '{#bad id}']) {
     assert.throws(() => readAttributions(`> Quote.\r>\r${line}`), /line 3 is outside the domain/u, line);
   }
+  assert.throws(() => readAttributions('> 1. a\n>\n> -- B'), /line 1 is outside the domain/u);
 });

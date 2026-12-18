@@ -10,6 +10,7 @@ export interface Line {
 }
 
 export const plainText = /^[A-Za-z0-9 .éÉΩ字]*$/u;
+export const orderedListMarker = /^[0-9]{1,9}[.)](?:[ \t]|$)/u;
 export const horizontal = /^[ \t]*$/u;
 export const trimEnd = (text: string) => text.replace(/[ \t]+$/u, '');
 export const trimStart = (text: string) => text.replace(/^[ \t]+/u, '');
@@ -71,8 +72,8 @@ export function warningOrder(a: WarningLine, b: WarningLine): number {
 export type Witness = (name: string) => void;
 
 export const identifier = /^[A-Za-z0-9_-]+$/u;
-// Within ID braces the domain also permits blanks, malformed letters, and another opening brace.
-const idBrace = /\{#(?:[A-Za-z0-9 .éÉΩ字_\-\t]|\{#)*\}$/u;
+// Include malformed IDs made from the generated text, nested openers and lined header fields.
+const idBrace = /\{#(?:[A-Za-z0-9 .éÉΩ字_\-\t#=]|\{#)*\}$/u;
 
 export function wholeId(text: string): string | undefined {
   const brace = idBrace.exec(trimEnd(text));
@@ -90,4 +91,4 @@ export function trailingId(text: string): { id: string; before: string } | undef
 }
 
 /** The one-line subset of CommonMark §4.7 used in block reference sources. */
-export const linkDefinition = /^\[([A-Za-z0-9]+)\]: +\/[A-Za-z0-9.]+ *$/u;
+export const linkDefinition = /^\[[A-Za-z0-9]+\]: +\/[A-Za-z0-9.]+ *$/u;
