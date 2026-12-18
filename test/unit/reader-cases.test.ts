@@ -224,6 +224,18 @@ test('a blank line after a footnote definition in a list item makes the list loo
   assert.equal((blocksOf('- [^1]: a\n\n  b\n- c\n')[0] as { tight: boolean }).tight, false);
 });
 
+test('a footnote definition continues on a line of spaces or tabs, not on a quote\'s blank line (spec §3.4)', () => {
+  // cmark-gfm looks at the line itself (`blocks.c:929`): a `>` line, blank after its marker, closes the definition, and
+  // the indented line after it is a code block of the quote. A line of spaces continues it, as an empty line does.
+  const quote = (...children: object[]) => [{ type: 'blockQuote', children }];
+  const footnote = (...children: object[]) => ({ type: 'footnoteDefinition', label: 'f', children });
+  assert.deepEqual(blocksOf('> [^f]: a\n>\n>     b\n'),
+    quote(footnote(paragraph(text('a'))), { type: 'codeBlock', value: 'b\n' }));
+  assert.deepEqual(blocksOf('> [^f]: a\n> \t\n>     b\n'),
+    quote(footnote(paragraph(text('a'))), { type: 'codeBlock', value: 'b\n' }));
+  assert.deepEqual(blocksOf('[^f]: a\n \t \n    b\n'), [footnote(paragraph(text('a')), paragraph(text('b')))]);
+});
+
 test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {
   const tightness = (source: string) => (blocksOf(source)[0] as { tight: boolean }).tight;
   assert.equal(tightness('- x\n  a|b\n  -|-'), true);
@@ -362,9 +374,9 @@ test('a paragraph that its definitions make up is no term: it stays for the end 
   }] }]);
 });
 
-test('blank lines in a row in nested items or details: a code or HTML block takes each (cmark 0.31.2)', () => {
-  // The descent of a second blank line stops at the outermost item or details, as cmark's stops at the outermost list
-  // (`blocks.c:912`).
+test('blank lines in a row in nested items, details or footnotes: a code or HTML block takes each', () => {
+  // The descent of a second blank line stops at the outermost item, details or footnote definition once nothing of the
+  // line remains, as cmark 0.31.2's stops at the outermost list (`blocks.c:912`).
   const innermost = (source: string): unknown => {
     let block = blocksOf(source)[0] as { children: unknown[] };
     while (block.children !== undefined) block = block.children[block.children.length - 1] as { children: unknown[] };
@@ -376,4 +388,9 @@ test('blank lines in a row in nested items or details: a code or HTML block take
   });
   assert.deepEqual(innermost('- a\n  - ```\n    x\n\n\n    y\n    ```\n'), { type: 'codeBlock', value: 'x\n\n\ny\n' });
   assert.deepEqual(innermost('T\n: t\n  : <!--\n\n\n    -->\n'), { type: 'htmlBlock', value: '<!--\n\n\n-->\n' });
+  // A footnote definition takes 4 spaces of a line, and leaves the rest to the code block inside it.
+  assert.deepEqual(innermost('[^f]: x\n\n        code\n\n          \n        more\n'), {
+    type: 'codeBlock',
+    value: 'code\n\n  \nmore\n',
+  });
 });

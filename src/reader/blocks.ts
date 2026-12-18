@@ -830,11 +830,14 @@ export class BlockParser {
    * makes the line not blank (spec §3.1 step 1).
    */
   private openedMarkedContainer = false;
+  /** Whether the current line holds only spaces and tabs (CommonMark §2.1), whatever its containers take of it. */
+  blankLine = false;
   /**
-   * The first list item or definition details where the descent of the last line found the rest of the line empty,
-   * or null. A blank line that passed it closed every block inside it that a blank line closes.
+   * The first list item, definition details or footnote definition where the descent of the last line found the rest
+   * of the line blank, or null. A blank line that passed it settled every block inside it: it closed those that a
+   * blank line closes, and the others continue on a blank line, taking nothing but its spaces and tabs.
    */
-  private emptyRestAt: BlockNode | null = null;
+  private blankRestAt: BlockNode | null = null;
   readonly inlineParser: InlineParser;
   readonly syntax: Syntax;
   readonly reading: Reading;
@@ -1017,8 +1020,8 @@ export class BlockParser {
     this.afterTextLine = this.lineNumber > 0 && (!this.blank || this.openedMarkedContainer);
     this.openedQuoteOrItem = false;
     this.openedMarkedContainer = false;
-    const emptyRestBefore = this.emptyRestAt;
-    this.emptyRestAt = null;
+    const blankRestBefore = this.blankRestAt;
+    this.blankRestAt = null;
     let allMatched = true;
     let container = this.doc;
     this.oldtip = this.tip;
@@ -1034,22 +1037,21 @@ export class BlockParser {
 
     // replace NUL characters for security
     this.currentLine = ln.includes('\0') ? ln.replaceAll('\0', '�') : ln;
+    this.findNextNonspace();
+    this.blankLine = this.blank;
 
     // For each containing block, try to parse the associated line start. Bail out on failure: container will point
     // to the last matching block. Set all_matched to false if not all containers match. The blocks that continue on
     // every line match without a call, and when every block matches, the last matching block is the tip.
+    let settled = false;
     for (const block of this.conditionalBlocks) {
       this.findNextNonspace();
       if (
-        this.blank && this.indent === 0 && this.emptyRestAt === null &&
-        (block.type === 'listItem' || block.type === 'definitionDetails')
+        this.blank && this.blankRestAt === null &&
+        (block.type === 'listItem' || block.type === 'definitionDetails' || block.type === 'footnoteDefinition')
       ) {
-        this.emptyRestAt = block;
-        // When the line before was blank at this block too, this line changes nothing inside it: that line closed
-        // every block inside it that a blank line closes, and the others continue on a blank line. The descent stops
-        // here, so that only the code or HTML block at the tip, if any, takes the empty line (cmark 0.31.2,
-        // `blocks.c:912`).
-        if (block === emptyRestBefore) break;
+        this.blankRestAt = block;
+        settled = block === blankRestBefore;
       }
       const result = this.blockTypes[block.type].continue!(this, block);
       if (result === 2) return; // we've hit end of line for fenced code close and can return
@@ -1059,6 +1061,10 @@ export class BlockParser {
         container = block.parent!;
         break;
       }
+      // When the line before was blank from the same block on, this line changes nothing inside it but the line that
+      // a code or HTML block at the tip takes. The descent stops once nothing of the line remains, or at once when the
+      // tip takes no line, and every block matches (cmark 0.31.2, `blocks.c:912`).
+      if (settled && (this.offset >= this.currentLine.length || !this.blockTypes[this.tip.type].acceptsLines)) break;
     }
     if (allMatched) container = this.tip;
 

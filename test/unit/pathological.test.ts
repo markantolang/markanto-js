@@ -98,6 +98,17 @@ function nested(depth: number, innermost: Block, wrap: (inner: Block) => Block):
   return block;
 }
 const fenced = (inner: Block): Block => ({ type: 'container', form: 'fenced', containerType: 'a', children: [inner] });
+/** A tight list of one item that holds `inner`. */
+const listOf = (inner: Block): Block => ({ type: 'list', ordered: false, tight: true,
+  children: [{ type: 'listItem', children: [inner] }] });
+/** `depth` footnote definitions, labelled from 0 on, each the one block of the one before, around the paragraph `a`. */
+function nestedFootnotes(depth: number): Block {
+  let block = paragraphOf('a');
+  for (let label = depth - 1; label >= 0; label -= 1) {
+    block = { type: 'footnoteDefinition', label: String(label), children: [block] };
+  }
+  return block;
+}
 /** A definition list of one tight item, the term `t`, whose one details holds `inner`. */
 const definitionListOf = (inner: Block): Block => ({ type: 'definitionList', children: [{ type: 'definitionItem',
   tight: true, term: [text('t')], children: [{ type: 'definitionDetails', children: [inner] }] }] });
@@ -214,9 +225,9 @@ const cases: readonly Case[] = [
   { name: 'lined containers in a row', input: (x) => repeat('Note\n___\nx\n___\n', x),
     expected: { tree: (x) => documentOf(times(x, () => ({ type: 'container', form: 'lined', containerType: 'Note',
       children: [paragraphOf('x')] }))), warnings: () => [] } },
-  // The families of build 2a's review: blank lines in a row after nested list items or definition details, as many
-  // as the square of the depth, which the descent would pass down to the innermost block (cmark 0.31.2,
-  // `blocks.c:912`).
+  // The families of build 2a's reviews: blank lines in a row after nested list items, definition details or footnote
+  // definitions, empty or of spaces, which the descent would pass down to the innermost block (cmark 0.31.2,
+  // `blocks.c:912`), as many as the square of the depth where the depth makes the source grow as its square.
   { name: 'nested list items before blank lines', sizes: [100, 1000], budget: { maxFrames: 3000 },
     input: (x) => times(x, (depth) => `${repeat('  ', depth)}- a\n`).join('') + repeat('\n', x * x) + 'x\n',
     expected: (x) =>
@@ -225,6 +236,30 @@ const cases: readonly Case[] = [
     input: (x) => 't\n' + times(x, (depth) => `${repeat('  ', depth)}: t\n`).join('') + repeat('\n', x * x) + 'x\n',
     expected: { tree: (x) => documentOf([nested(x - 1, definitionListOf(paragraphOf('t')), definitionListOf),
       paragraphOf('x')]), warnings: () => [] } },
+  { name: 'nested list items before empty lines and lines of a space', sizes: [100, 1000], budget: { maxFrames: 3000 },
+    input: (x) => repeat('- ', x) + 'x\n' + repeat('\n \n', x),
+    expected: (x) => `${repeat('<ul>\n<li>\n', x - 1)}<ul>\n<li>x</li>\n</ul>\n${repeat('</li>\n</ul>\n', x - 1)}` },
+  // A fenced code block at the tip takes each line, which the outermost item leaves empty.
+  { name: 'nested list items around a fenced code block before empty lines and lines of a space', sizes: [100, 1000],
+    budget: { maxFrames: 3000 },
+    input: (x) => repeat('- ', x) + '```\n' + repeat('\n \n', x),
+    expected: { tree: (x) => documentOf([nested(x, { type: 'codeBlock', value: repeat('\n', 2 * x) }, listOf)]),
+      warnings: () => [] } },
+  { name: 'nested definition details before empty lines and lines of a space', sizes: [100, 1000],
+    budget: { maxFrames: 4000 },
+    input: (x) =>
+      't\n' + times(x, (depth) => `${repeat('  ', depth)}: t\n`).join('') + repeat('\n \n', x * x / 2) + 'x\n',
+    expected: { tree: (x) => documentOf([nested(x - 1, definitionListOf(paragraphOf('t')), definitionListOf),
+      paragraphOf('x')]), warnings: () => [] } },
+  { name: 'nested footnote definitions before empty lines and lines of a space', sizes: [100, 1000],
+    budget: { maxFrames: 3000 },
+    input: (x) => times(x, (depth) => `[^${depth}]: `).join('') + 'a\n' + repeat('\n \n', x),
+    expected: { tree: (x) => documentOf([nestedFootnotes(x)]), warnings: (x) => times(x, () => 'footnote/unused') } },
+  // Half of the definitions take 4 spaces each of the line; each of the others finds the rest of it blank.
+  { name: 'nested footnote definitions before a long line of spaces', sizes: [100, 1000], budget: { maxFrames: 3000 },
+    input: (x) => times(x, (depth) => `[^${depth}]: `).join('') + 'a\n' + repeat(' ', 2 * x) + '\nx\n',
+    expected: { tree: (x) => documentOf([nestedFootnotes(x), paragraphOf('x')]),
+      warnings: (x) => times(x, () => 'footnote/unused') } },
 ];
 
 test('U+0000 in input', () => {

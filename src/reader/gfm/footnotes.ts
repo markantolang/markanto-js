@@ -62,14 +62,6 @@ export const footnoteDefinitionStart: BlockStart = (parser) => {
   return 1;
 };
 
-function isSpacesAndTabs(line: string): boolean {
-  for (let i = 0; i < line.length; i += 1) {
-    const c = line.charCodeAt(i);
-    if (c !== 32 && c !== 9) return false;
-  }
-  return true;
-}
-
 export const footnoteDefinitionBlock: BlockBehaviour = {
   continue: (parser) => {
     if (parser.indent >= 4) {
@@ -77,7 +69,7 @@ export const footnoteDefinitionBlock: BlockBehaviour = {
       return 0;
     }
     // An empty line continues it (`blocks.c:929`), and so does a line of only spaces or tabs (spec §3.4).
-    return isSpacesAndTabs(parser.currentLine) ? 0 : 1;
+    return parser.blankLine ? 0 : 1;
   },
   finalize: () => {},
   acceptsLines: false,
