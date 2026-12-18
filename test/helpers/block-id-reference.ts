@@ -3,34 +3,35 @@
  *
  * It reads sources of lines that end in LF, CR LF or CR. Each line holds container prefixes and one content. The
  * prefixes are block quote markers `>` with their optional space, bullet list markers `-` with spaces or tabs after
- * them, and indentation of spaces and tabs, a tab up to the next multiple of 4 columns. The content is one of:
+ * them, and indentation of spaces and tabs, a tab up to the next multiple of 4 columns. The content is one of the
+ * blocks that §3.1 names:
  * - nothing;
  * - an ATX heading `#` to `######`, alone or with spaces or tabs and text after it;
  * - a fence of 3 backticks, or 3 or more to close one, with no info string;
  * - a line of `=` or of `-`, a setext underline after a paragraph line;
  * - a thematic break of 3 or more `*` or `-`, with spaces or tabs between them;
  * - a block-ID line;
- * - text: ASCII letters and digits, spaces, tabs, `-`, `}`, `{` only before `#` and `#` only after `{`, and `_`
- *   only between two letters or digits; or a line of `=`.
+ * - text: the shared alphabet (test/helpers/reference-lines.ts), and ID braces anywhere whose characters are of it,
+ *   `_`, `-`, `{` or `#`; or a line of `=`.
  * Of CommonMark it reads what such lines open and continue: block quotes (§5.1), list items and their lists (§5.2,
  * §5.3), paragraphs and their lazy continuation lines (§4.8, §5.1), ATX and setext headings (§4.2, §4.3), thematic
- * breaks (§4.1), indented and fenced code blocks (§4.4, §4.5), blank lines, and text with its line breaks (§6.7,
- * §6.8). A line of a code block may hold anything. It refuses, naming the line, every other line, and a list item
- * whose content starts with indented code.
+ * breaks (§4.1), indented and fenced code blocks (§4.4, §4.5), and blank lines. A line of a code block may hold
+ * anything. It refuses, naming the line, every other line, so a credit line of §3.6 too, and a list item whose content
+ * starts with indented code.
  *
  * Its reading is the blocks, in the order of the source, each as its type in the tree, its first line, `#id` when it
- * has one, and for a paragraph or heading its inlines; and the `block-id/*` warnings, each as its code and line, in
- * the order of the lines.
+ * has one, and for a paragraph its source text, from its first character to the end of its last line (spec §7.3); and
+ * the `block-id/*` warnings, each as its code and line, in the order of the lines.
  */
 
 import {
   expandTabs,
   isBlank,
-  lineInlines,
+  isPlainText,
   outsideDomain,
   sourceLines,
+  sourceText,
   spacesAt,
-  writeInlines,
 } from './reference-lines.ts';
 
 export interface BlockIdReading {
@@ -80,6 +81,8 @@ interface Block {
   readonly children: Block[];
   /** A paragraph's or heading's lines of inline content, each without its indentation; an ID-line block's line. */
   readonly lines: string[];
+  /** Where a paragraph's or ID-line block's first line of content starts in its source line. */
+  start: number;
   id: string | null;
   /** A list item's content column, counted from its container's content. */
   readonly width: number;
@@ -91,9 +94,9 @@ const isBlockIdLine = (text: string) => /^ {0,3}\{#[^}]*\}[ \t]*$/u.test(text);
 const lineEndId = (text: string) => /^(.*[ \t])(\{#[^}]*\})[ \t]*$/u.exec(text);
 /** The identifier of a well-formed ID brace, or null. */
 const identifierOf = (brace: string) => /^\{#([A-Za-z0-9_-]+)\}$/u.exec(brace)?.[1] ?? null;
-/** Text of the domain, which no inline construct reads but line breaks. */
+/** Text of the domain: plain text and ID braces of plain text, `_`, `-`, `{` and `#`; or a line of `=`. */
 const isText = (text: string) =>
-  /^(?:[A-Za-z0-9 \t}-]|\{#|(?<=[A-Za-z0-9])_(?=[A-Za-z0-9]))+$/u.test(text) || /^=+[ \t]*$/u.test(text);
+  isPlainText(text.replace(/\{#[A-Za-zÜéß日0-9 \t._{#-]*\}/gu, '')) || /^=+[ \t]*$/u.test(text);
 
 /** Steps 3 to 11, when a paragraph or heading is finalised. */
 function readBlockId(block: Block, warn: (code: string, line: number) => void, counts?: BlockIdCounts): void {
@@ -140,7 +143,8 @@ function readBlockId(block: Block, warn: (code: string, line: number) => void, c
 
 export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdReading {
   const document: Block =
-    { kind: 'document', parent: null, first: 0, last: 0, children: [], lines: [], id: null, width: 0 };
+    { kind: 'document', parent: null, first: 0, last: 0, children: [], lines: [], start: 0, id: null, width: 0 };
+  const lines = sourceLines(source);
   const warnings: { code: string; line: number }[] = [];
   const warn = (code: string, line: number) => warnings.push({ code, line });
   // The open block quotes and list items, outermost first; the open paragraph or code block, the last child of the
@@ -164,7 +168,8 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
       const list = parent.children[parent.children.length - 1];
       parent = list?.kind === 'list' ? list : add('list');
     }
-    const block: Block = { kind, parent, first: number, last: number, children: [], lines: [], id: null, width };
+    const block: Block =
+      { kind, parent, first: number, last: number, children: [], lines: [], start: 0, id: null, width };
     parent.children.push(block);
     return block;
   };
@@ -173,7 +178,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
     for (let around: Block | null = block; around !== null; around = around.parent) around.last = number;
   };
 
-  for (const { text: sourceLine } of sourceLines(source)) {
+  for (const { text: sourceLine } of lines) {
     number += 1;
     let line = sourceLine;
     if (counts !== undefined && /^[ >-]*\t/u.test(line)) counts.tabIndented += 1;
@@ -284,6 +289,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
           close(matched);
           taken = add('idLine');
           taken.lines.push(rest);
+          taken.start = sourceLine.length - rest.length;
         }
       }
       break;
@@ -306,6 +312,7 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
       close(matched);
       leaf = add('paragraph');
       leaf.lines.push(text);
+      leaf.start = sourceLine.length - text.length;
       extend(leaf);
     }
   }
@@ -353,9 +360,10 @@ export function readBlockIds(source: string, counts?: BlockIdCounts): BlockIdRea
   const visit = (parent: Block) => {
     for (const block of parent.children) {
       const id = block.id === null ? '' : `#${block.id}`;
-      const hasInlines = block.kind === 'paragraph' || block.kind === 'heading';
-      const inlines = hasInlines ? writeInlines(lineInlines(block.lines)) : '';
-      blocks.push([block.kind, block.first, id, inlines].filter(Boolean).join(' '));
+      // A paragraph's source text: from its first character to the end of its last line.
+      const span = [[block.first, block.start], [block.last, lines[block.last - 1]!.text.length]] as const;
+      const text = block.kind === 'paragraph' ? JSON.stringify(sourceText(source, lines, ...span)) : '';
+      blocks.push([block.kind, block.first, id, text].filter(Boolean).join(' '));
       visit(block);
     }
   };
