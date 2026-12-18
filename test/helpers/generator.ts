@@ -2,7 +2,9 @@
 export function generator(seed: number): () => number {
   let state = seed;
   return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
+    // The low 31 bits of the product, exact: a product of two numbers would lose them past 2^53, and the numbers
+    // would soon repeat.
+    state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
     return state;
   };
 }
