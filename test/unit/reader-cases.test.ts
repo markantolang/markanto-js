@@ -323,24 +323,43 @@ test('a blank line between two blocks of a details, definitions among them, loos
   assert.equal(tightOf('T\n: # H\n  [r]:\n  /u\n  : d\n'), true);
 });
 
-test('a task list item marker is taken before the block ID, and before a term (spec §1.1, §3.1, §3.5)', () => {
+test('a task list item marker is taken before the block ID, and stays in a term (spec §1.1, §3.1, §3.5)', () => {
   const item = (source: string) => (blocksOf(source)[0] as { children: object[] }).children[0];
   assert.deepEqual(item('- [ ] a {#b}\n'), { type: 'listItem', checked: false, children: [
     { type: 'paragraph', id: 'b', children: [text('a')] },
   ] });
   // The marker leaves a paragraph of one block-ID line, which keeps it as text (§3.1 step 6).
   assert.deepEqual(item('- [ ] {#a}\n'), { type: 'listItem', checked: false, children: [paragraph(text('{#a}'))] });
-  // §3.5 step 5 finalises the paragraph, open or closed, with every paragraph finalisation: the marker is taken, and
-  // what remains is the term.
+  // §3.5 step 5 takes the definitions and reads the block ID; no step reads the marker, which stays in the term, and
+  // the item, whose first block is the definition list, is no task item.
+  const list = (tight: boolean, ...children: object[]) =>
+    [{ type: 'list', ordered: false, tight, children: [{ type: 'listItem', children }] }];
   const details = [{ type: 'definitionDetails', children: [paragraph(text('d'))] }];
-  assert.deepEqual(item('- [ ] a\n  : d\n'), { type: 'listItem', checked: false, children: [{ type: 'definitionList',
-    children: [{ type: 'definitionItem', tight: true, term: [text('a')], children: details }] }] });
-  assert.deepEqual(item('- [x] a\n\n  : d\n'), { type: 'listItem', checked: true, children: [{ type: 'definitionList',
-    children: [{ type: 'definitionItem', tight: false, term: [text('a')], children: details }] }] });
-  // 6. When nothing remains, the line starts a paragraph; a closed paragraph that nothing remains of is no last child
-  // (step 2), and the line reads as in the baseline, as on 15022ba.
-  assert.deepEqual(item('- [x]\n  : d\n'), { type: 'listItem', checked: true, children: [paragraph(text(': d'))] });
-  assert.deepEqual(item('- [x]\n\n  : d\n'), { type: 'listItem', checked: true, children: [paragraph(text(': d'))] });
+  const definitionList = (tight: boolean, term: string) =>
+    ({ type: 'definitionList', children: [{ type: 'definitionItem', tight, term: [text(term)], children: details }] });
+  assert.deepEqual(blocksOf('- [ ] a\n  : d\n'), list(true, definitionList(true, '[ ] a')));
+  assert.deepEqual(blocksOf('- [x]\n\n  : d\n'), list(true, definitionList(false, '[x]')));
+  assert.deepEqual(blocksOf('- [x] [a]: /u\n\n  : d\n'), list(true, definitionList(false, '[x] [a]: /u')));
+  assert.deepEqual(blocksOf('- [x] [a]: /u {#i}\n\n  : d\n'), list(true, {
+    type: 'definitionList',
+    children: [{ type: 'definitionItem', tight: false, id: 'i', term: [text('[x] [a]: /u')], children: details }],
+  }));
+});
+
+test('a paragraph that its definitions make up is no term: it stays for the end of the block phase (§3.5)', () => {
+  // Closed, it leaves its definitions as the last child, and the line reads as in the baseline (step 4): a blank line
+  // stands between the item's two blocks, as on 15022ba.
+  const definition = { type: 'definition', label: 'a', url: '/u' };
+  const list = (tight: boolean, ...children: object[]) =>
+    [{ type: 'list', ordered: false, tight, children: [{ type: 'listItem', children }] }];
+  assert.deepEqual(blocksOf('- [a]: /u\n\n  : d\n'), list(false, definition, paragraph(text(': d'))));
+  // Open, it takes the line, the first line of a paragraph once the definitions are taken (step 6), which a later
+  // definition marker makes a term.
+  assert.deepEqual(blocksOf('- [a]: /u\n  : d\n'), list(true, definition, paragraph(text(': d'))));
+  assert.deepEqual(blocksOf('[a]: /u\n: d\n: e\n'), [definition, { type: 'definitionList', children: [{
+    type: 'definitionItem', tight: true, term: [text(': d')],
+    children: [{ type: 'definitionDetails', children: [paragraph(text('e'))] }],
+  }] }]);
 });
 
 test('blank lines in a row in nested items or details: a code or HTML block takes each (cmark 0.31.2)', () => {

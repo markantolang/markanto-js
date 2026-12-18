@@ -13,9 +13,10 @@ import {
   type BlockParser,
   continuesAtColumn,
   innermostContainerBlock,
-  paragraphRemains,
+  linkReferenceDefinitions,
 } from '../blocks.ts';
 import type { BlockBehaviour, BlockStart } from '../extensions.ts';
+import { paragraphBlockId } from './block-id.ts';
 
 const C_TAB = 9;
 const C_SPACE = 32;
@@ -51,25 +52,20 @@ export const definitionMarkerStart: BlockStart = (parser, container) => {
   }
   // 4. Without a paragraph above, the line reads as in the baseline.
   if (last?.type !== 'paragraph') return 0;
-  // 1. An open paragraph makes a tight item, 2. a closed one a loose item.
+  // 1. An open paragraph makes a tight item, 2. a closed one a loose item. The spec finalises a closed paragraph when
+  // it closes, and this reader every paragraph once the block phase ends (`finalizeParagraphs`). A paragraph that its
+  // definitions make up is no candidate, and stays for that: a closed one leaves them as the last child, and the line
+  // reads as in the baseline (step 4); an open one takes the line, which starts a paragraph once they go (step 6).
   const paragraph = last;
+  if (!parser.remainsAfterDefinitions(paragraph)) return 0;
   const tight = paragraph.open;
   parser.closeUnmatchedBlocks();
-  // 5. Finalise the paragraph with the syntax's paragraph finalisations while it still stands in its container, where
-  // a task list item marker is read; the blocks they take stay in its place. The spec finalises a closed paragraph
-  // when it closes, and this reader once the block phase ends (`finalizeParagraphs`), so that a closed one finalises
-  // here. When nothing remains of a closed one, the spec's step 2 does not find it, and the line reads as in the
-  // baseline: it starts a paragraph, as step 6 does.
-  const taken: BlockNode[] = [];
-  parser.finalizeParagraph(paragraph, taken);
   if (paragraph.open) parser.removeTip();
   else innermost.children.pop();
-  for (const block of taken) innermost.children.push(block);
-  // 6. When nothing remains of the paragraph, the line starts one, which takes the line as a paragraph's first line.
-  if (!paragraphRemains(paragraph)) {
-    parser.openParagraph();
-    return 2;
-  }
+  // 5. Finalise the paragraph: its link reference definitions stay in its place, and it reads its block ID. A task
+  // list item marker stays in the term.
+  for (const definition of linkReferenceDefinitions(parser, paragraph)) innermost.children.push(definition);
+  paragraphBlockId(parser, paragraph);
   // 7. and 8. The paragraph is out of its container; the block before it is its previous sibling.
   const previous = innermost.children[innermost.children.length - 1];
   let list: BlockNode;

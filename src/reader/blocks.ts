@@ -74,7 +74,7 @@ import { ResourceExceeded } from '../shared/resource.ts';
 import { ContentMap } from './content-map.ts';
 import { CLOSETAG, OPENTAG, normalizeLabel, unescapeString } from './common.ts';
 import type { BlockBehaviour, BlockStart, BlockStartResult, Syntax } from './extensions.ts';
-import { InlineParser } from './inlines.ts';
+import { InlineParser, type ReferenceMatch } from './inlines.ts';
 import type { ContainerHeader } from './own/fenced-containers.ts';
 import type { Reading, Span } from './reading.ts';
 
@@ -325,11 +325,6 @@ function blankLineInItem(children: BlockNode[]): boolean {
     if (endsWithBlankLine(subitems[j]!, subitems[j + 1])) return true;
   }
   return false;
-}
-
-/** Whether something remains of a paragraph once its finalisations have taken what they take. */
-export function paragraphRemains(paragraph: BlockNode): boolean {
-  return paragraph.contentStart === 0 || !isBlankFrom(paragraph.content, paragraph.contentStart);
 }
 
 // Parse a list marker and return data on the marker (type, start, delimiter, bullet character, padding) or null.
@@ -912,16 +907,6 @@ export class BlockParser {
   }
 
   /**
-   * Open a paragraph at the line's first character other than a space or a tab, for the rest of the line, which the
-   * caller adds or leaves to the end of `incorporateLine`.
-   */
-  openParagraph(): void {
-    const paragraph = this.addChild('paragraph', this.nextNonspace);
-    paragraph.map = this.newContentMap(paragraph);
-    this.advanceNextNonspace();
-  }
-
-  /**
    * Open again `block`, a closed block that is the last child of the tip, as the tip: a definition list that takes
    * another item (spec §3.5 step 9). Only a block that continues on every line opens again.
    */
@@ -1129,7 +1114,9 @@ export class BlockParser {
       }
     } else if (this.offset < ln.length && !this.blank) {
       // create paragraph container for line
-      this.openParagraph();
+      const paragraph = this.addChild('paragraph', this.nextNonspace);
+      paragraph.map = this.newContentMap(paragraph);
+      this.advanceNextNonspace();
       this.addLine();
     }
   }
@@ -1152,6 +1139,28 @@ export class BlockParser {
     this.tip = above!;
   }
 
+  /** The link reference definition at `pos` of `content`, or null. */
+  private referenceAt(content: string, pos: number): ReferenceMatch | null {
+    return content.charCodeAt(pos) === C_OPEN_BRACKET ? this.inlineParser.parseReference(content, pos) : null;
+  }
+
+  /**
+   * Whether something of `paragraph` remains once its link reference definitions are taken, told without taking them:
+   * whether a definition marker under it makes it a term (spec §3.5 steps 2 and 6).
+   */
+  remainsAfterDefinitions(paragraph: BlockNode): boolean {
+    const content = paragraph.content;
+    let pos = paragraph.contentStart;
+    if (!paragraph.noDefinitions) {
+      let reference = this.referenceAt(content, pos);
+      while (reference !== null) {
+        pos = reference.end;
+        reference = this.referenceAt(content, pos);
+      }
+    }
+    return !isBlankFrom(content, pos);
+  }
+
   /**
    * Take the link reference definitions from the start of a paragraph's content, as `definition` blocks, and record
    * them in the reading. The paragraph then starts after them, and keeps its first line.
@@ -1168,8 +1177,7 @@ export class BlockParser {
     // Try parsing the beginning as link reference definitions; Note that link reference definitions must be the
     // beginning of a paragraph node since link reference definitions cannot interrupt paragraphs.
     for (;;) {
-      if (content.charCodeAt(pos) !== C_OPEN_BRACKET) break;
-      const reference = this.inlineParser.parseReference(content, pos);
+      const reference = this.referenceAt(content, pos);
       if (reference === null) break;
       const start = map.sourceAt(reference.labelStart);
       const end = reference.lineEnd > reference.labelStart ? map.sourceAfter(reference.lineEnd) : start;
@@ -1206,20 +1214,11 @@ export class BlockParser {
   }
 
   /**
-   * Run the paragraph finalisations of the syntax on `paragraph`, which push the blocks they take to `taken`. Whether
-   * something remains of the paragraph then, `paragraphRemains` tells.
-   */
-  finalizeParagraph(paragraph: BlockNode, taken: BlockNode[]): void {
-    for (const finalisation of this.syntax.paragraphFinalisations) {
-      for (const block of finalisation(this, paragraph)) taken.push(block);
-    }
-  }
-
-  /**
    * Run the paragraph finalisations on every paragraph of the document, in document order, placing the blocks they
    * take before their paragraph and dropping a paragraph that nothing remains of.
    */
   finalizeParagraphs(document: BlockNode): void {
+    const finalisations = this.syntax.paragraphFinalisations;
     // Each frame walks the children of a block, which keeps what remains of them once the walk is done.
     const stack: { children: BlockNode[]; index: number; kept: BlockNode[] }[] = [
       { children: document.children, index: 0, kept: [] },
@@ -1235,8 +1234,11 @@ export class BlockParser {
       }
       frame.index += 1;
       if (child.type === 'paragraph') {
-        this.finalizeParagraph(child, frame.kept);
-        if (paragraphRemains(child)) frame.kept.push(child);
+        for (const finalisation of finalisations) {
+          for (const block of finalisation(this, child)) frame.kept.push(block);
+        }
+        // A paragraph that definitions or a task list item marker were taken from goes when nothing else remains.
+        if (child.contentStart === 0 || !isBlankFrom(child.content, child.contentStart)) frame.kept.push(child);
       } else {
         frame.kept.push(child);
         if (child.children.length > 0) stack.push({ children: child.children, index: 0, kept: [] });

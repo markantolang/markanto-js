@@ -217,8 +217,8 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('definition-list', [
     'definition-list.blocks', 'definition-list.empty-details', 'definition-list.item-id', 'definition-list.lazy',
     'definition-list.list-id', 'definition-list.loose', 'definition-list.several-details',
-    'definition-list.several-items', 'definition-list.term-lines', 'definition-list.term-reference-later',
-    'definition-list.tight',
+    'definition-list.several-items', 'definition-list.task-marker-loose-term', 'definition-list.task-marker-term',
+    'definition-list.term-lines', 'definition-list.term-reference-later', 'definition-list.tight',
   ]),
   ...asTheirExamples('attribution', [
     'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-duplicate', 'attribution.id',
