@@ -33,3 +33,20 @@ export const corpusOwnBlocks: Readonly<Record<string, readonly string[]>> = {
   // Heading IDs and a math block.
   'wissenschaftlicher-artikel.md': [],
 };
+
+/**
+ * The files above whose only own block is a heading's line-end ID. Each comes back into the comparison once more, as
+ * its source without those IDs (`withoutHeadingIds`), so that cmark-gfm checks the rest of its reading.
+ */
+export const headingIdsOnly: readonly string[] = [
+  'aenderungsprotokoll.md',
+  'handbuch-mehrseitig-teil-2.md',
+  'referenzlinks-und-fussnoten.md',
+  'rezept-mit-medien.md',
+  'technische-doku.md',
+];
+
+/** A source without the line-end IDs of its ATX headings: `## Title {#id}` becomes `## Title`. */
+export function withoutHeadingIds(source: string): string {
+  return source.replace(/^(#{1,6} .*?) \{#[\w-]+\}$/gm, '$1');
+}

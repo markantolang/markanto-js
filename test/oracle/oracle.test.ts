@@ -1,7 +1,8 @@
 // The oracle comparison of decisions 1 and 5: every recorded input reads as cmark-gfm reads it, in the comparable
 // form, except for the closed list of test/oracle/deviations.ts, whose entries each say how their expected tree is
 // checked, and for the corpus files of test/oracle/corpus-own-blocks.ts, which read with Markanto's own blocks and
-// leave the comparison. Ranges are checked by test/spec/range-properties.test.ts, not against the oracles' sourcepos.
+// leave the comparison; those whose only own block is a heading ID come back without it, as inputs of their own.
+// Ranges are checked by test/spec/range-properties.test.ts, not against the oracles' sourcepos.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ import { oracleForm, readerForm } from '../helpers/comparable.ts';
 import { parseOracleXml } from '../helpers/oracle-xml.ts';
 import { bytesOf, type Recording, readRecordings, recordedInputs, recordingSets } from '../helpers/recordings.ts';
 import { extractExamples, readTree } from '../helpers/spec-examples.ts';
-import { corpusOwnBlocks } from './corpus-own-blocks.ts';
+import { corpusOwnBlocks, headingIdsOnly, withoutHeadingIds } from './corpus-own-blocks.ts';
 import { deviations, rows } from './deviations.ts';
 
 const examples = new Map(extractExamples(readFileSync(join(import.meta.dirname, '../../vendor/spec/spec.md'), 'utf8'))
@@ -118,6 +119,15 @@ test('every deviation entry names a recorded input and a row in scope', () => {
 test('every corpus file that leaves the comparison is a recorded one', () => {
   const recorded = new Set(readRecordings('corpus-realistic').map((recording) => recording.id));
   assert.deepEqual(Object.keys(corpusOwnBlocks).filter((id) => !recorded.has(id)), []);
+});
+
+test('a corpus file that comes back without heading IDs leaves the comparison, and loses an ID', () => {
+  const directory = join(import.meta.dirname, '../corpus-realistic');
+  for (const name of headingIdsOnly) {
+    assert.ok(Object.hasOwn(corpusOwnBlocks, name), `${name} is not in test/oracle/corpus-own-blocks.ts`);
+    const source = readFileSync(join(directory, name), 'utf8');
+    assert.notEqual(withoutHeadingIds(source), source, `${name} has no heading ID to take`);
+  }
 });
 
 test('each recorded set holds the inputs of the files it comes from, in their order', () => {

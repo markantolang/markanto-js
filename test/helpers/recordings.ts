@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { headingIdsOnly, withoutHeadingIds } from '../oracle/corpus-own-blocks.ts';
 import { extractExamples } from './spec-examples.ts';
 
 export interface Recording {
@@ -60,8 +61,13 @@ export function recordedInputs(set: RecordingSet): RecordedInput[] {
         .map((example) => ({ id: example.id, bytes: example.source }));
     case 'corpus-realistic': {
       const directory = join(root, 'test/corpus-realistic');
-      return readdirSync(directory).filter((name) => name.endsWith('.md') && name !== 'README.md').sort()
+      const files = readdirSync(directory).filter((name) => name.endsWith('.md') && name !== 'README.md').sort()
         .map((name) => ({ id: name, bytes: new Uint8Array(readFileSync(join(directory, name))) }));
+      const stripped = headingIdsOnly.map((name) => ({
+        id: `${name} without heading IDs`,
+        bytes: new TextEncoder().encode(withoutHeadingIds(readFileSync(join(directory, name), 'utf8'))),
+      }));
+      return [...files, ...stripped];
     }
   }
 }
