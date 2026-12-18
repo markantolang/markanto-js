@@ -52,18 +52,17 @@ export const definitionMarkerStart: BlockStart = (parser, container) => {
   }
   // 4. Without a paragraph above, the line reads as in the baseline.
   if (last?.type !== 'paragraph') return 0;
-  // 1. An open paragraph makes a tight item, 2. a closed one a loose item. The spec finalises a closed paragraph when
-  // it closes, and this reader every paragraph once the block phase ends (`finalizeParagraphs`). A paragraph that its
-  // definitions make up is no candidate, and stays for that: a closed one leaves them as the last child, and the line
-  // reads as in the baseline (step 4); an open one takes the line, which starts a paragraph once they go (step 6).
+  // 1. An open paragraph makes a tight item, 2. a closed one a loose item.
   const paragraph = last;
+  // 5. When its link reference definitions make up the paragraph, the line reads as in the baseline; the paragraph
+  // stays for the end of the block phase, which takes them (`finalizeParagraphs`).
   if (!parser.remainsAfterDefinitions(paragraph)) return 0;
   const tight = paragraph.open;
   parser.closeUnmatchedBlocks();
   if (paragraph.open) parser.removeTip();
   else innermost.children.pop();
-  // 5. Finalise the paragraph: its link reference definitions stay in its place, and it reads its block ID. A task
-  // list item marker stays in the term.
+  // 6. Its link reference definitions stay in its place, and it reads its block ID. A task list item marker stays in
+  // the term.
   for (const definition of linkReferenceDefinitions(parser, paragraph)) innermost.children.push(definition);
   paragraphBlockId(parser, paragraph);
   // 7. and 8. The paragraph is out of its container; the block before it is its previous sibling.

@@ -348,7 +348,7 @@ test('the paragraph that an unclosed lined container leaves keeps its line-end I
 
 test('a blank line between two blocks of a details, definitions among them, loosens its item (§3.5 step 15)', () => {
   const tightOf = (source: string) => (blocksOf(source)[0] as { children: { tight: boolean }[] }).children[0]!.tight;
-  // The definition that step 5 takes is a block before the paragraph that the line starts.
+  // The definition that step 6 takes is a block before the paragraph that the line starts.
   assert.equal(tightOf('T\n: [r]: /u\n\n  : d\n'), false);
   assert.equal(tightOf('T\n: # H\n  [r]: /u\n  : d\n'), true);
   // A definition of more than one line ends on its last line.
@@ -362,7 +362,7 @@ test('a task list item marker is taken before the block ID, and stays in a term 
   ] });
   // The marker leaves a paragraph of one block-ID line, which keeps it as text (§3.1 step 6).
   assert.deepEqual(item('- [ ] {#a}\n'), { type: 'listItem', checked: false, children: [paragraph(text('{#a}'))] });
-  // §3.5 step 5 takes the definitions and reads the block ID; no step reads the marker, which stays in the term, and
+  // §3.5 step 6 takes the definitions and reads the block ID; no step reads the marker, which stays in the term, and
   // the item, whose first block is the definition list, is no task item.
   const list = (tight: boolean, ...children: object[]) =>
     [{ type: 'list', ordered: false, tight, children: [{ type: 'listItem', children }] }];
@@ -378,16 +378,17 @@ test('a task list item marker is taken before the block ID, and stays in a term 
   }));
 });
 
-test('a paragraph that its definitions make up is no term: it stays for the end of the block phase (§3.5)', () => {
-  // Closed, it leaves its definitions as the last child, and the line reads as in the baseline (step 4): a blank line
-  // stands between the item's two blocks, as on 15022ba.
+test('a paragraph that its definitions make up is no term: the line reads as in the baseline (§3.5 step 5)', () => {
+  // Closed, the paragraph leaves a blank line between the item's two blocks, as on 15022ba.
   const definition = { type: 'definition', label: 'a', url: '/u' };
   const list = (tight: boolean, ...children: object[]) =>
     [{ type: 'list', ordered: false, tight, children: [{ type: 'listItem', children }] }];
   assert.deepEqual(blocksOf('- [a]: /u\n\n  : d\n'), list(false, definition, paragraph(text(': d'))));
-  // Open, it takes the line, the first line of a paragraph once the definitions are taken (step 6), which a later
-  // definition marker makes a term.
+  // Open, it takes the line, the first line of a paragraph once the definitions are taken, which a later definition
+  // marker makes a term. Every definition counts, not only the first.
   assert.deepEqual(blocksOf('- [a]: /u\n  : d\n'), list(true, definition, paragraph(text(': d'))));
+  assert.deepEqual(blocksOf('[a]: /u\n[b]: /v\n: d\n'),
+    [definition, { type: 'definition', label: 'b', url: '/v' }, paragraph(text(': d'))]);
   assert.deepEqual(blocksOf('[a]: /u\n: d\n: e\n'), [definition, { type: 'definitionList', children: [{
     type: 'definitionItem', tight: true, term: [text(': d')],
     children: [{ type: 'definitionDetails', children: [paragraph(text('e'))] }],
