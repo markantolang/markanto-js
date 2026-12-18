@@ -2,22 +2,24 @@
  * A second reading of attributions (spec §3.6 steps 1 to 11), for build 2a. It shares no code with src/.
  *
  * It reads sources of lines that end in LF, CR LF or CR. Each line holds block quote markers, `>` after up to 3
- * columns of indentation and with its optional space, a tab up to the next multiple of 4 columns; then up to 3 columns
- * of indentation and one content:
+ * columns of indentation and with its optional space, a tab up to the next multiple of 4 columns; then indentation
+ * and one content:
  * - nothing;
- * - a block-ID line `{#identifier}` with a well-formed identifier, and spaces or tabs or none;
+ * - after up to 3 columns, a block-ID line `{#identifier}` with a well-formed identifier, and spaces or tabs or none;
  * - text: ASCII letters, spaces, tabs, U+00A0, `.`, `,`, `-` and the escape `\-`, and at the end a well-formed
  *   line-end ID after a space or a tab, or none; it starts neither with `-` and a space, a tab or its end, nor with
- *   `---`, nor with a `{`.
+ *   `---`, nor with a `{`;
+ * - after 4 columns or more, a line of indented code, which may hold anything; or text that continues a paragraph.
  * Of CommonMark it reads what such lines open and continue: block quotes (§5.1), paragraphs and their lazy
- * continuation lines, setext headings whose underline is `--` (§4.3), blank lines, and in text line breaks (§6.7,
- * §6.8) and the escape `\-` (§2.4); of §3.1, the IDs of paragraphs and headings (steps 3 to 11) and ID-line blocks
- * (steps 1, 2 and 12 to 15). It refuses, naming the line, every other line.
+ * continuation lines, setext headings whose underline is `--` (§4.3), indented code blocks (§4.4), blank lines, and
+ * in text line breaks (§6.7, §6.8) and the escape `\-` (§2.4); of §3.1, the IDs of paragraphs and headings (steps 3
+ * to 11) and ID-line blocks (steps 1, 2 and 12 to 15). It refuses, naming the line, every other line.
  *
  * Its reading is the blocks, in the order of the source, each indented two spaces deeper than the block quote that
  * holds it: a block quote as `blockQuote`, its first line, `#id` when it has one, and `@[...]` around the inlines of
- * its attribution when it has one; a paragraph or heading as its type, its first line, `#id` when it has one, and its
- * inlines. Then the lines of the `block-id/duplicate` warnings, in the order of the source.
+ * its attribution when it has one; a paragraph, heading or code block as its type, its first line, `#id` when it has
+ * one, and the inlines of a paragraph or heading. Then the lines of the `block-id/duplicate` warnings, in the order of
+ * the source.
  */
 
 import {
@@ -51,12 +53,13 @@ export interface AttributionCounts {
   endInNoBreakSpace: number;
   /** Block quotes that a block-ID line after them gives an `id` (§3.1 step 14). */
   quoteIdLines: number;
-  /** Lines with a tab among their block quote markers. */
+  /** Lines with a tab among their block quote markers, and indented code blocks. */
   tabMarkers: number;
+  indentedCode: number;
 }
 
 interface Text {
-  kind: 'paragraph' | 'heading' | 'idLine';
+  kind: 'paragraph' | 'heading' | 'idLine' | 'codeBlock';
   /** The content of each line, from its first character after its indentation; the first as it stands in the source. */
   readonly lines: string[];
   readonly firstContent: string;
@@ -119,9 +122,11 @@ function inlinesOf(lines: readonly string[]): Inline[] {
 export function readAttributions(source: string, counts?: AttributionCounts): AttributionReading {
   const document: Quote = { kind: 'quote', first: 0, last: 0, children: [], id: null, attribution: null };
   const duplicates: number[] = [];
-  // The open block quotes, outermost first, and the open paragraph, the last child of the innermost of them.
+  // The open block quotes, outermost first, and the open paragraph or indented code block, the last child of the
+  // innermost of them.
   const open: Quote[] = [];
   let paragraph: Text | null = null;
+  let code: Text | null = null;
   let previousBlank = true;
 
   const containerOf = (depth: number) => (depth === 0 ? document : open[depth - 1]!);
@@ -141,11 +146,16 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
       line = expandTabs(line, position);
       if (line[position] === ' ') position += 1;
     }
-    if (spacesAt(line, position) > 3) throw outsideDomain(number, sourceLine, 'is indented 4 columns');
-    const content = line.slice(position).replace(/^ +/u, '');
+    const indent = spacesAt(line, position);
+    const content = line.slice(position + indent);
     const blank = isBlank(content);
-    const idLine = blockIdLine(content);
-    if (!blank && idLine === null && !isText(content)) throw outsideDomain(number, sourceLine, 'holds text');
+    // After 4 columns of indentation, a line of indented code, or of the paragraph open.
+    const indented = indent > 3 && !blank;
+    const isCode = indented && (paragraph === null || markers > open.length);
+    const idLine = indented ? null : blockIdLine(content);
+    if (!blank && !isCode && blockIdLine(content) === null && !isText(content)) {
+      throw outsideDomain(number, sourceLine, 'holds text');
+    }
     const matched = Math.min(markers, open.length);
     const allMatched = matched === open.length && markers === open.length;
 
@@ -158,7 +168,10 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
       continue;
     }
     // The line closes the block quotes it does not reach, and opens one for each of its other markers.
-    if (open.length > matched || markers > matched) paragraph = null;
+    if (open.length > matched || markers > matched) {
+      paragraph = null;
+      code = null;
+    }
     open.length = matched;
     while (open.length < markers) {
       const quote: Quote = { kind: 'quote', first: number, last: number, children: [], id: null, attribution: null };
@@ -170,7 +183,16 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
 
     if (blank) {
       paragraph = null;
-    } else if (paragraph !== null && allMatched && /^--[ \t]*$/u.test(content)) {
+    } else if (isCode) {
+      // Indented code, which cannot interrupt a paragraph.
+      if (code === null) {
+        code = { kind: 'codeBlock', lines: [], firstContent: '', first: number, last: number, id: null, idLine: 0,
+          identifier: null };
+        container.children.push(code);
+        if (counts !== undefined) counts.indentedCode += 1;
+      }
+      code.last = number;
+    } else if (paragraph !== null && allMatched && !indented && /^--[ \t]*$/u.test(content)) {
       // A setext underline: the paragraph becomes a heading.
       paragraph.kind = 'heading';
       paragraph.last = number;
@@ -183,10 +205,12 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
       container.children.push({ kind: 'idLine', lines: [content], firstContent: content, first: number, last: number,
         id: null, idLine: 0, identifier: idLine });
       paragraph = null;
+      code = null;
     } else {
       paragraph = { kind: 'paragraph', lines: [content], firstContent: content, first: number, last: number, id: null,
         idLine: 0, identifier: null };
       container.children.push(paragraph);
+      code = null;
     }
     previousBlank = blank;
   }
@@ -198,7 +222,7 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
       if (block.kind === 'quote') {
         quotes.push(block);
         visit(block);
-      } else if (block.kind !== 'idLine') {
+      } else if (block.kind === 'paragraph' || block.kind === 'heading') {
         readBlockId(block, duplicates);
       }
     }

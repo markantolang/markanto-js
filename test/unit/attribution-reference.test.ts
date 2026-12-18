@@ -29,9 +29,9 @@ function readerAttributions(source: string): AttributionReading {
         const attribution = child.attribution === undefined ? '' : `@[${writeReaderInlines(child.attribution)}]`;
         blocks.push('  '.repeat(depth) + ['blockQuote', line, id, attribution].filter(Boolean).join(' '));
         write(child.children, depth + 1);
-      } else if (child.type === 'paragraph' || child.type === 'heading') {
-        blocks.push('  '.repeat(depth) + [child.type, line, id, writeReaderInlines(child.children)].filter(Boolean)
-          .join(' '));
+      } else if (child.type === 'paragraph' || child.type === 'heading' || child.type === 'codeBlock') {
+        const inlines = child.type === 'codeBlock' ? '' : writeReaderInlines(child.children);
+        blocks.push('  '.repeat(depth) + [child.type, line, id, inlines].filter(Boolean).join(' '));
       } else {
         throw new Error(`a ${child.type} stands outside the reference's domain`);
       }
@@ -67,6 +67,7 @@ const noCounts = (): AttributionCounts => ({
   endInNoBreakSpace: 0,
   quoteIdLines: 0,
   tabMarkers: 0,
+  indentedCode: 0,
 });
 
 test('the reference reads the spec examples of attributions as they state', () => {
@@ -105,7 +106,7 @@ test('the reference reads the spec examples of attributions as they state', () =
 });
 
 test('the reference refuses what lies outside its domain, naming the line', () => {
-  for (const source of ['> q\n> - A', '> q\n> # A', '> q\n> *A*', '> q\n>     A', '> q\n> 1 A', '> q\n> ---',
+  for (const source of ['> q\n> - A', '> q\n> # A', '> q\n> *A*', '> q\n> <a>', '> q\n> 1 A', '> q\n> ---',
     '> q\n> ===', '> q\n> [a]', '> q\n> A\\', '> q\n> Ü', '> q\n> {#a b}']) {
     assert.throws(() => readAttributions(source), /^Error: line 2 /u, JSON.stringify(source));
   }
@@ -113,9 +114,9 @@ test('the reference refuses what lies outside its domain, naming the line', () =
 
 // Quote lines, blank ones among them; credit lines with an ID, with a tab, with U+00A0 at the end, and with only the
 // marker before a hard break; a nested quote with its credit; block-ID lines inside a quote and after it; a lazy
-// credit line; and a blank line.
+// credit line; a line of indented code after a tab, or of a paragraph; and a blank line.
 const enumerated = ['> Quote.', '>', '> -- A\u00a0', '>\t--\tB {#c}', '> --  ', '> > x', '> > -- D', '> {#q}', '{#q}',
-  '-- E', '> -- {#c}', '', '> x {#p}', '> --'];
+  '-- E', '> -- {#c}', '', '> x {#p}', '> --', '>\t  x'];
 
 test('the reader reads every source of up to 4 lines as the reference does', () => {
   const counts = noCounts();
@@ -123,7 +124,7 @@ test('the reader reads every source of up to 4 lines as the reference does', () 
   for (const [name, count] of Object.entries(counts)) assert.ok(count > 40, `${name}: ${JSON.stringify(counts)}`);
 });
 
-const prefixes = ['> ', '>', '> > ', '>> ', '> > > ', '', '>\t', '> >\t', ' > ', '>  '];
+const prefixes = ['> ', '>', '> > ', '>> ', '> > > ', '', '>\t', '> >\t', ' > ', '>  ', '>\t ', '>     '];
 const texts = ['Quote.', 'x {#p}', 'B', 'and C  ', 'A\u00a0B', '{#q}', '-- A'];
 const credits = ['-- A', '--\tA', ' -- A', '-- A {#c}', '-- {#c}', '-- A  ', '--  ', '-- ', '--', '--A', '\\-- A',
   '-- A\u00a0', '--\u00a0A', '-- A\t', '--\t\tA'];
