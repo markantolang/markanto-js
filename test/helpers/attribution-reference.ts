@@ -1,21 +1,38 @@
 /**
  * A second reading of attributions (spec §3.6 steps 1 to 11), for build 2a. It shares no code with src/.
  *
- * It reads sources whose lines each hold block quote markers, `>` with its optional space, and one content: nothing,
- * paragraph text, or a block-ID line `{#identifier}`. Paragraph text holds no character that inline reading reads
- * otherwise, but `\` before `-`; it may start with `--`, and end with a well-formed line-end ID or with spaces. Of
- * CommonMark it reads what such lines open and continue: block quotes (§5.1), paragraphs and their lazy continuation
- * lines, setext headings whose underline is `--` (§4.3), and blank lines; of §3.1, the IDs of paragraphs and headings
- * (steps 3 to 11, well-formed IDs only) and ID-line blocks (steps 1, 2 and 12 to 15). Other lines are outside its
- * domain.
+ * It reads sources of lines that end in LF, CR LF or CR. Each line holds block quote markers, `>` after up to 3
+ * columns of indentation and with its optional space, a tab up to the next multiple of 4 columns; then up to 3 columns
+ * of indentation and one content:
+ * - nothing;
+ * - a block-ID line `{#identifier}` with a well-formed identifier, and spaces or tabs or none;
+ * - text: ASCII letters, spaces, tabs, U+00A0, `.`, `,`, `-` and the escape `\-`, and at the end a well-formed
+ *   line-end ID after a space or a tab, or none; it starts neither with `-` and a space, a tab or its end, nor with
+ *   `---`, nor with a `{`.
+ * Of CommonMark it reads what such lines open and continue: block quotes (§5.1), paragraphs and their lazy
+ * continuation lines, setext headings whose underline is `--` (§4.3), blank lines, and in text line breaks (§6.7,
+ * §6.8) and the escape `\-` (§2.4); of §3.1, the IDs of paragraphs and headings (steps 3 to 11) and ID-line blocks
+ * (steps 1, 2 and 12 to 15). It refuses, naming the line, every other line.
  *
- * Its reading is the block quotes, in the order of the source, each as `quote L`, its first line, then ` #id` when it
- * has one, and ` @` and its attribution when it has one: the attribution's texts, a soft break as a line feed and a
- * hard break as `\` and a line feed; and the lines of the `block-id/duplicate` warnings, in the order of the source.
+ * Its reading is the blocks, in the order of the source, each indented two spaces deeper than the block quote that
+ * holds it: a block quote as `blockQuote`, its first line, `#id` when it has one, and `@[...]` around the inlines of
+ * its attribution when it has one; a paragraph or heading as its type, its first line, `#id` when it has one, and its
+ * inlines. Then the lines of the `block-id/duplicate` warnings, in the order of the source.
  */
 
+import {
+  expandTabs,
+  type Inline,
+  isBlank,
+  lineInlines,
+  outsideDomain,
+  sourceLines,
+  spacesAt,
+  writeInlines,
+} from './reference-lines.ts';
+
 export interface AttributionReading {
-  readonly quotes: readonly string[];
+  readonly blocks: readonly string[];
   readonly duplicates: readonly number[];
 }
 
@@ -27,10 +44,15 @@ export interface AttributionCounts {
   /** Credit paragraphs that stay paragraphs: the quote's only child (step 3), or both with an `id` (step 4). */
   onlyChild: number;
   bothIds: number;
-  /** Attributions whose first line holds only the credit marker (steps 8 and 9). */
+  /** Attributions whose first line holds only the credit marker (steps 8 and 9), and empty attributions. */
   markerAlone: number;
+  empty: number;
+  /** Attributions that end in U+00A0, which no step removes. */
+  endInNoBreakSpace: number;
   /** Block quotes that a block-ID line after them gives an `id` (§3.1 step 14). */
   quoteIdLines: number;
+  /** Lines with a tab among their block quote markers. */
+  tabMarkers: number;
 }
 
 interface Text {
@@ -51,15 +73,17 @@ interface Quote {
   last: number;
   readonly children: Block[];
   id: string | null;
-  attribution: string | null;
+  attribution: Inline[] | null;
 }
 type Block = Text | Quote;
 
-const isBlank = (text: string) => /^[ \t]*$/u.test(text);
 /** A block-ID line of this domain: a well-formed ID brace and optional spaces or tabs (§3.1). */
 const blockIdLine = (text: string) => /^\{#([A-Za-z0-9_-]+)\}[ \t]*$/u.exec(text)?.[1] ?? null;
 /** A line-end ID of this domain: a well-formed ID brace after a space or a tab, and optional spaces or tabs. */
 const lineEndId = (text: string) => /[ \t]\{#([A-Za-z0-9_-]+)\}[ \t]*$/u.exec(text);
+/** Text of this domain. */
+const isText = (text: string) =>
+  /^(?!-(?:[ \t]|$)|---|\{)(?:[A-Za-z \t\u00a0.,-]|\\-)+(?:[ \t]\{#[A-Za-z0-9_-]+\}[ \t]*)?$/u.test(text);
 
 /** Steps 3 to 11 of §3.1 for a paragraph or heading, with the lines of the duplicate warnings it gives. */
 function readBlockId(block: Text, duplicates: number[]): void {
@@ -85,21 +109,11 @@ function readBlockId(block: Text, duplicates: number[]): void {
   if (blockIdLine(now) !== null || lineEndId(now) !== null) duplicates.push(block.first + block.lines.length - 1);
 }
 
-/**
- * The inlines of a paragraph's lines, as the reading writes an attribution: the text of each line, without the
- * backslash of an escaped `-`, and a hard break after 2 spaces or more at its end, or a soft break.
- */
-function inlinesOf(lines: readonly string[]): string[] {
-  const inlines: string[] = [];
-  for (const [index, line] of lines.entries()) {
-    const text = line.replaceAll('\\-', '-');
-    if (index === lines.length - 1) {
-      inlines.push(text.trimEnd());
-      break;
-    }
-    inlines.push(text.replace(/ +$/u, ''), / {2,}$/u.test(text) ? '\\\n' : '\n');
-  }
-  return inlines;
+/** The inlines of a paragraph's or heading's lines: their texts, without the backslash of `\-`, and line breaks. */
+function inlinesOf(lines: readonly string[]): Inline[] {
+  return lineInlines(lines).map((inline) =>
+    typeof inline === 'object' && 'text' in inline ? { text: inline.text.replaceAll('\\-', '-') } : inline
+  );
 }
 
 export function readAttributions(source: string, counts?: AttributionCounts): AttributionReading {
@@ -111,25 +125,31 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
   let previousBlank = true;
 
   const containerOf = (depth: number) => (depth === 0 ? document : open[depth - 1]!);
-  const lines = source.split('\n');
-  for (const [index, line] of lines.entries()) {
+  for (const [index, sourceLine] of sourceLines(source).entries()) {
     const number = index + 1;
     // The block quote markers, each `>` with its optional space.
+    let line = sourceLine;
     let position = 0;
     let markers = 0;
-    while (line[position] === '>') {
+    for (;;) {
+      line = expandTabs(line, position);
+      const indent = spacesAt(line, position);
+      if (indent > 3 || line[position + indent] !== '>') break;
       markers += 1;
-      position += line[position + 1] === ' ' ? 2 : 1;
+      position += indent + 1;
+      if (counts !== undefined && line[position] === '\t') counts.tabMarkers += 1;
+      line = expandTabs(line, position);
+      if (line[position] === ' ') position += 1;
     }
-    const rest = line.slice(position);
-    if (/^ {4}/u.test(rest)) throw new Error(`line ${number} is indented code, outside the domain`);
-    const content = rest.trimStart();
-    const matched = Math.min(markers, open.length);
+    if (spacesAt(line, position) > 3) throw outsideDomain(number, sourceLine, 'is indented 4 columns');
+    const content = line.slice(position).replace(/^ +/u, '');
     const blank = isBlank(content);
+    const idLine = blockIdLine(content);
+    if (!blank && idLine === null && !isText(content)) throw outsideDomain(number, sourceLine, 'holds text');
+    const matched = Math.min(markers, open.length);
     const allMatched = matched === open.length && markers === open.length;
 
     // A lazy continuation line of the paragraph, which no block start reads: it leaves the block quotes open.
-    const idLine = blockIdLine(content);
     if (markers < open.length && paragraph !== null && !blank && idLine === null) {
       paragraph.lines.push(content);
       paragraph.last = number;
@@ -231,29 +251,42 @@ export function readAttributions(source: string, counts?: AttributionCounts): At
       if (counts !== undefined) counts.creditIds += 1;
       quote.id = credit.id;
     }
-    // 6. to 8. The first text holds the marker's characters but the spaces or tabs that end its line.
-    const inlines = inlinesOf(credit.lines);
+    // 6. The first text holds the marker's characters but the spaces or tabs that end its line; 7. they go.
+    const [first, ...rest] = inlinesOf(credit.lines) as [{ text: string }, ...Inline[]];
     let held = 0;
-    while (held < marker.length && inlines[0]![held] === marker[held]) held += 1;
-    inlines[0] = inlines[0]!.slice(held);
-    if (inlines[0] === '') {
+    while (held < marker.length && first.text[held] === marker[held]) held += 1;
+    let inlines = [{ text: first.text.slice(held) }, ...rest];
+    // 8.
+    if (first.text.length === held) {
       if (counts !== undefined) counts.markerAlone += 1;
-      inlines.shift();
       // 9.
-      const next: string | undefined = inlines[0];
-      if (next === '\n' || next === '\\\n') inlines.shift();
+      inlines = rest[0] === 'softBreak' || rest[0] === 'hardBreak' ? rest.slice(1) : rest;
     }
     // 10. and 11.
-    quote.attribution = inlines.join('');
+    quote.attribution = inlines;
     quote.children.pop();
-    if (counts !== undefined) counts.attributions += 1;
+    if (counts !== undefined) {
+      counts.attributions += 1;
+      if (inlines.length === 0) counts.empty += 1;
+      const last = inlines[inlines.length - 1];
+      if (typeof last === 'object' && 'text' in last && last.text.endsWith('\u00a0')) counts.endInNoBreakSpace += 1;
+    }
   }
 
-  return {
-    quotes: quotes.map((quote) =>
-      `quote ${quote.first}${quote.id === null ? '' : ` #${quote.id}`}` +
-      `${quote.attribution === null ? '' : ` @${JSON.stringify(quote.attribution)}`}`
-    ),
-    duplicates: duplicates.sort((a, b) => a - b),
+  const blocks: string[] = [];
+  const write = (quote: Quote, depth: number) => {
+    for (const block of quote.children) {
+      const id = block.id === null ? '' : `#${block.id}`;
+      if (block.kind === 'quote') {
+        const attribution = block.attribution === null ? '' : `@[${writeInlines(block.attribution)}]`;
+        blocks.push('  '.repeat(depth) + ['blockQuote', block.first, id, attribution].filter(Boolean).join(' '));
+        write(block, depth + 1);
+      } else {
+        const inlines = writeInlines(inlinesOf(block.lines));
+        blocks.push('  '.repeat(depth) + [block.kind, block.first, id, inlines].filter(Boolean).join(' '));
+      }
+    }
   };
+  write(document, 0);
+  return { blocks, duplicates: duplicates.sort((a, b) => a - b) };
 }

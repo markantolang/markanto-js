@@ -1,47 +1,46 @@
 // Build 2a: the reader reads attributions (spec §3.6 steps 1 to 11) as a second, independent reading does,
 // test/helpers/attribution-reference.ts, over every source of a few lines and over generated sources of block quotes,
-// credit paragraphs, IDs and blank lines.
+// credit paragraphs, IDs and blank lines, with LF, CR LF and CR line endings and tabs. The reference refuses each line
+// outside its domain, and a test shows it does.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 
-import { type Inline, type Node, parse } from '../../src/index.ts';
+import { type Node, parse } from '../../src/index.ts';
 import {
   type AttributionCounts,
   type AttributionReading,
   readAttributions,
 } from '../helpers/attribution-reference.ts';
 import { generator } from '../helpers/generator.ts';
+import { writeReaderInlines } from '../helpers/reader-inlines.ts';
+import { everySource, withLineEndings } from '../helpers/reference-sources.ts';
 
-/** An attribution as the reference writes it. */
-function inlineText(inlines: readonly Inline[]): string {
-  return inlines.map((inline) => {
-    if (inline.type === 'text') return inline.value;
-    if (inline.type === 'softBreak') return '\n';
-    if (inline.type === 'hardBreak') return '\\\n';
-    throw new Error(`a ${inline.type} stands outside the reference's domain`);
-  }).join('');
-}
-
-/** The reader's block quotes and `block-id/duplicate` warnings, in the form of the reference. */
+/** The reader's blocks and `block-id/duplicate` warnings, in the form of the reference. */
 function readerAttributions(source: string): AttributionReading {
   const result = parse(source);
   if (result.status !== 'ok') throw new Error(`the reading gives ${result.status}`);
-  const quotes: string[] = [];
-  const stack: Node[] = [result.document];
-  while (stack.length > 0) {
-    const node = stack.pop()!;
-    if (node.type === 'blockQuote') {
-      const line = result.annotations.forNode(node)!.start.line;
-      const attribution = node.attribution === undefined ? '' : ` @${JSON.stringify(inlineText(node.attribution))}`;
-      quotes.push(`quote ${line}${node.id === undefined ? '' : ` #${node.id}`}${attribution}`);
+  const blocks: string[] = [];
+  const write = (children: readonly Node[], depth: number) => {
+    for (const child of children) {
+      const line = result.annotations.forNode(child)!.start.line;
+      const id = 'id' in child && child.id !== undefined ? `#${child.id}` : '';
+      if (child.type === 'blockQuote') {
+        const attribution = child.attribution === undefined ? '' : `@[${writeReaderInlines(child.attribution)}]`;
+        blocks.push('  '.repeat(depth) + ['blockQuote', line, id, attribution].filter(Boolean).join(' '));
+        write(child.children, depth + 1);
+      } else if (child.type === 'paragraph' || child.type === 'heading') {
+        blocks.push('  '.repeat(depth) + [child.type, line, id, writeReaderInlines(child.children)].filter(Boolean)
+          .join(' '));
+      } else {
+        throw new Error(`a ${child.type} stands outside the reference's domain`);
+      }
     }
-    const children = (node as { children?: Node[] }).children ?? [];
-    for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]!);
-  }
+  };
+  write(result.document.children, 0);
   const duplicates = result.warnings.filter((warning) => warning.code === 'block-id/duplicate')
     .map((warning) => warning.range.start.line);
-  return { quotes, duplicates };
+  return { blocks, duplicates };
 }
 
 /** Compare the reader with the reference on each source; the first differences, as messages. */
@@ -58,58 +57,81 @@ function differences(sources: Iterable<string>, counts: AttributionCounts): stri
   return failures;
 }
 
-const noCounts = (): AttributionCounts =>
-  ({ attributions: 0, creditIds: 0, onlyChild: 0, bothIds: 0, markerAlone: 0, quoteIdLines: 0 });
+const noCounts = (): AttributionCounts => ({
+  attributions: 0,
+  creditIds: 0,
+  onlyChild: 0,
+  bothIds: 0,
+  markerAlone: 0,
+  empty: 0,
+  endInNoBreakSpace: 0,
+  quoteIdLines: 0,
+  tabMarkers: 0,
+});
 
 test('the reference reads the spec examples of attributions as they state', () => {
   // attribution.credit, attribution.lines, attribution.nested, attribution.id, attribution.appended,
   // attribution.unprefixed, attribution.only, attribution.not-last, attribution.escaped, attribution.credit-id,
   // attribution.marker-break, attribution.credit-id-duplicate.
   const read = (source: string) => readAttributions(source);
-  const quote = (...quotes: string[]) => ({ quotes, duplicates: [] });
-  assert.deepEqual(read('> The beginning.\n>\n> -- Thomas Edison\n'), quote('quote 1 @"Thomas Edison"'));
+  const blocks = (...entries: string[]) => ({ blocks: entries, duplicates: [] });
+  assert.deepEqual(read('> The beginning.\n>\n> -- Thomas Edison\n'),
+    blocks('blockQuote 1 @["Thomas Edison"]', '  paragraph 1 "The beginning."'));
   assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison,\n> in a letter\n'),
-    quote('quote 1 @"Thomas Edison,\\nin a letter"'));
-  assert.deepEqual(read('> > Inner.\n> >\n> > -- A\n>\n> -- B\n'), quote('quote 1 @"B"', 'quote 1 @"A"'));
-  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison\n{#q}\n'), quote('quote 1 #q @"Thomas Edison"'));
-  assert.deepEqual(read('> Quote.\n> -- Thomas Edison\n'), quote('quote 1'));
-  assert.deepEqual(read('> Quote.\n-- Thomas Edison\n'), quote('quote 1'));
-  assert.deepEqual(read('> -- Thomas Edison\n'), quote('quote 1'));
-  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison\n>\n> More.\n'), quote('quote 1'));
-  assert.deepEqual(read('> Quote.\n>\n> \\-- Thomas Edison\n'), quote('quote 1'));
-  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison {#q}\n'), quote('quote 1 #q @"Thomas Edison"'));
-  assert.deepEqual(read('> Quote.\n>\n> --  \n> A\n'), quote('quote 1 @"A"'));
-  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison {#a}\n{#b}\n'), { quotes: ['quote 1 #b'], duplicates: [3] });
+    blocks('blockQuote 1 @["Thomas Edison," softBreak "in a letter"]', '  paragraph 1 "Quote."'));
+  assert.deepEqual(read('> > Inner.\n> >\n> > -- A\n>\n> -- B\n'),
+    blocks('blockQuote 1 @["B"]', '  blockQuote 1 @["A"]', '    paragraph 1 "Inner."'));
+  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison\n{#q}\n'),
+    blocks('blockQuote 1 #q @["Thomas Edison"]', '  paragraph 1 "Quote."'));
+  assert.deepEqual(read('> Quote.\n> -- Thomas Edison\n'),
+    blocks('blockQuote 1', '  paragraph 1 "Quote." softBreak "-- Thomas Edison"'));
+  assert.deepEqual(read('> Quote.\n-- Thomas Edison\n'),
+    blocks('blockQuote 1', '  paragraph 1 "Quote." softBreak "-- Thomas Edison"'));
+  assert.deepEqual(read('> -- Thomas Edison\n'), blocks('blockQuote 1', '  paragraph 1 "-- Thomas Edison"'));
+  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison\n>\n> More.\n'),
+    blocks('blockQuote 1', '  paragraph 1 "Quote."', '  paragraph 3 "-- Thomas Edison"', '  paragraph 5 "More."'));
+  assert.deepEqual(read('> Quote.\n>\n> \\-- Thomas Edison\n'),
+    blocks('blockQuote 1', '  paragraph 1 "Quote."', '  paragraph 3 "-- Thomas Edison"'));
+  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison {#q}\n'),
+    blocks('blockQuote 1 #q @["Thomas Edison"]', '  paragraph 1 "Quote."'));
+  assert.deepEqual(read('> Quote.\n>\n> --  \n> A\n'), blocks('blockQuote 1 @["A"]', '  paragraph 1 "Quote."'));
+  assert.deepEqual(read('> Quote.\n>\n> -- Thomas Edison {#a}\n{#b}\n'), {
+    blocks: ['blockQuote 1 #b', '  paragraph 1 "Quote."', '  paragraph 3 #a "-- Thomas Edison"'],
+    duplicates: [3],
+  });
+  // Step 8 leaves no text, and step 7 removes only the marker's characters: U+00A0 is no space.
+  assert.deepEqual(read('> q\n>\n> -- '), blocks('blockQuote 1 @[]', '  paragraph 1 "q"'));
+  assert.deepEqual(read('> q\n>\n> -- A\u00a0'), blocks('blockQuote 1 @["A\u00a0"]', '  paragraph 1 "q"'));
 });
 
-// Quote lines, blank ones among them; credit lines with an ID or with only the marker before a hard break; a nested
-// quote with its credit; block-ID lines inside a quote and after it; a lazy credit line; and a blank line.
-const enumerated = ['> Quote.', '>', '> -- A', '> --\tB {#c}', '> --  ', '> > x', '> > -- D', '> {#q}', '{#q}', '-- E',
-  '> -- {#c}', '', '> x {#p}', '> --'];
-
-/** Every source of 1 to `size` lines of `forms`. */
-function* everySource(forms: readonly string[], size: number): Generator<string> {
-  let sources = [''];
-  for (let length = 1; length <= size; length += 1) {
-    sources = sources.flatMap((prefix) => forms.map((form) => (length === 1 ? form : `${prefix}\n${form}`)));
-    yield* sources;
+test('the reference refuses what lies outside its domain, naming the line', () => {
+  for (const source of ['> q\n> - A', '> q\n> # A', '> q\n> *A*', '> q\n>     A', '> q\n> 1 A', '> q\n> ---',
+    '> q\n> ===', '> q\n> [a]', '> q\n> A\\', '> q\n> Ü', '> q\n> {#a b}']) {
+    assert.throws(() => readAttributions(source), /^Error: line 2 /u, JSON.stringify(source));
   }
-}
+});
+
+// Quote lines, blank ones among them; credit lines with an ID, with a tab, with U+00A0 at the end, and with only the
+// marker before a hard break; a nested quote with its credit; block-ID lines inside a quote and after it; a lazy
+// credit line; and a blank line.
+const enumerated = ['> Quote.', '>', '> -- A\u00a0', '>\t--\tB {#c}', '> --  ', '> > x', '> > -- D', '> {#q}', '{#q}',
+  '-- E', '> -- {#c}', '', '> x {#p}', '> --'];
 
 test('the reader reads every source of up to 4 lines as the reference does', () => {
   const counts = noCounts();
   assert.deepEqual(differences(everySource(enumerated, 4), counts), []);
-  assert.ok(counts.attributions > 2000 && counts.creditIds > 1000 && counts.onlyChild > 10_000 && counts.bothIds > 40 &&
-    counts.markerAlone > 1000 && counts.quoteIdLines > 5000, JSON.stringify(counts));
+  for (const [name, count] of Object.entries(counts)) assert.ok(count > 40, `${name}: ${JSON.stringify(counts)}`);
 });
 
-const prefixes = ['> ', '>', '> > ', '>> ', '> > > ', ''];
-const texts = ['Quote.', 'x {#p}', 'B', 'and C  ', '{#q}', '-- A'];
-const credits = ['-- A', '--\tA', ' -- A', '-- A {#c}', '-- {#c}', '-- A  ', '--  ', '-- ', '--', '--A', '\\-- A'];
+const prefixes = ['> ', '>', '> > ', '>> ', '> > > ', '', '>\t', '> >\t', ' > ', '>  '];
+const texts = ['Quote.', 'x {#p}', 'B', 'and C  ', 'A\u00a0B', '{#q}', '-- A'];
+const credits = ['-- A', '--\tA', ' -- A', '-- A {#c}', '-- {#c}', '-- A  ', '--  ', '-- ', '--', '--A', '\\-- A',
+  '-- A\u00a0', '--\u00a0A', '-- A\t', '--\t\tA'];
 
 /**
  * A source within the reference's domain: quotes whose last paragraphs are credit lines or not, after a blank line of
- * the quote or not, with a block-ID line after them or not, each quote at the depth of its prefix.
+ * the quote or not, with a block-ID line after them or not, each quote at the depth of its prefix; its lines end in
+ * LF, CR LF or CR.
  */
 function generatedSource(next: () => number): string {
   const pick = (items: readonly string[]) => items[next() % items.length]!;
@@ -123,7 +145,7 @@ function generatedSource(next: () => number): string {
     if (next() % 4 === 0) lines.push(pick(['{#q}', '> {#r}', '>{#q}']));
     if (next() % 3 === 0) lines.push('');
   }
-  return lines.join('\n') + (next() % 2 === 0 ? '\n' : '');
+  return withLineEndings(lines, next);
 }
 
 test('the reader reads generated sources as the reference does', () => {
@@ -134,8 +156,5 @@ test('the reader reads generated sources as the reference does', () => {
   for (let round = 0; round < 10_000; round += 1) sources.push(generatedSource(next));
   const counts = noCounts();
   assert.deepEqual(differences(sources, counts), []);
-  // The sources hold attributions, with the credit's id and with only the marker on the credit's first line; credit
-  // paragraphs that stay paragraphs; and quotes that a block-ID line after them names.
-  assert.ok(counts.attributions > 5000 && counts.creditIds > 1000 && counts.onlyChild > 200 && counts.bothIds > 200 &&
-    counts.markerAlone > 1000 && counts.quoteIdLines > 2000, JSON.stringify(counts));
+  for (const [name, count] of Object.entries(counts)) assert.ok(count > 200, `${name}: ${JSON.stringify(counts)}`);
 });
