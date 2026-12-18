@@ -833,9 +833,11 @@ export class BlockParser {
   /** Whether the current line holds only spaces and tabs (CommonMark §2.1), whatever its containers take of it. */
   blankLine = false;
   /**
-   * The first list item, definition details or footnote definition where the descent of the last line found the rest
-   * of the line blank, or null. A blank line that passed it settled every block inside it: it closed those that a
-   * blank line closes, and the others continue on a blank line, taking nothing but its spaces and tabs.
+   * The first list item or definition details where the descent of the last line found the rest of the line blank, or
+   * null. Either takes all that remains of a blank line (`continuesAtColumn`), so that a blank line that passed it
+   * settled every block inside it: it closed those that a blank line closes, and the others continue on a blank line
+   * with nothing left of it. A footnote definition takes 4 columns of a line, and leaves the blocks inside it what
+   * depends on how the line is spelled, so that the descent passes it on every line, as cmark-gfm's does.
    */
   private blankRestAt: BlockNode | null = null;
   readonly inlineParser: InlineParser;
@@ -1043,12 +1045,11 @@ export class BlockParser {
     // For each containing block, try to parse the associated line start. Bail out on failure: container will point
     // to the last matching block. Set all_matched to false if not all containers match. The blocks that continue on
     // every line match without a call, and when every block matches, the last matching block is the tip.
-    let settled = false;
     for (const block of this.conditionalBlocks) {
       this.findNextNonspace();
+      let settled = false;
       if (
-        this.blank && this.blankRestAt === null &&
-        (block.type === 'listItem' || block.type === 'definitionDetails' || block.type === 'footnoteDefinition')
+        this.blank && this.blankRestAt === null && (block.type === 'listItem' || block.type === 'definitionDetails')
       ) {
         this.blankRestAt = block;
         settled = block === blankRestBefore;
@@ -1061,10 +1062,10 @@ export class BlockParser {
         container = block.parent!;
         break;
       }
-      // When the line before was blank from the same block on, this line changes nothing inside it but the line that
-      // a code or HTML block at the tip takes. The descent stops once nothing of the line remains, or at once when the
-      // tip takes no line, and every block matches (cmark 0.31.2, `blocks.c:912`).
-      if (settled && (this.offset >= this.currentLine.length || !this.blockTypes[this.tip.type].acceptsLines)) break;
+      // When the line before was blank from the same block on, this line changes nothing inside it: the block took
+      // all of it, every block inside it matches, and a code or HTML block at the tip takes an empty line. The descent
+      // stops here (cmark 0.31.2, `blocks.c:912`).
+      if (settled) break;
     }
     if (allMatched) container = this.tip;
 

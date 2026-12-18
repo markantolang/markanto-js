@@ -28,6 +28,8 @@
  * The promise for the named pathological cases that use it (`test/unit/pathological.test.ts`): work linear in the
  * source, plus m·log m for sorting the m warnings of a reading. A measurement reports the charge of the sorts with a
  * given comparator apart, so that a case checks its work without it; a case found later becomes one more of them.
+ * Nested footnote definitions under blank lines are not covered: the reader passes each of them on every line, as
+ * cmark-gfm does, since what one leaves of a blank line depends on how the line is spelled (the cases say more).
  *
  * The hooks on the built-in operations last for one synchronous run and are restored even if it throws.
  */

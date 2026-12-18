@@ -395,9 +395,9 @@ test('a paragraph that its definitions make up is no term: the line reads as in 
   }] }]);
 });
 
-test('blank lines in a row in nested items, details or footnotes: a code or HTML block takes each', () => {
-  // The descent of a second blank line stops at the outermost item, details or footnote definition once nothing of the
-  // line remains, as cmark 0.31.2's stops at the outermost list (`blocks.c:912`).
+test('blank lines in a row in nested items or details: a code or HTML block takes each (cmark 0.31.2)', () => {
+  // The descent of a second blank line stops at the outermost item or details, which takes all of the line, as cmark's
+  // stops at the outermost list (`blocks.c:912`).
   const innermost = (source: string): unknown => {
     let block = blocksOf(source)[0] as { children: unknown[] };
     while (block.children !== undefined) block = block.children[block.children.length - 1] as { children: unknown[] };
@@ -409,9 +409,28 @@ test('blank lines in a row in nested items, details or footnotes: a code or HTML
   });
   assert.deepEqual(innermost('- a\n  - ```\n    x\n\n\n    y\n    ```\n'), { type: 'codeBlock', value: 'x\n\n\ny\n' });
   assert.deepEqual(innermost('T\n: t\n  : <!--\n\n\n    -->\n'), { type: 'htmlBlock', value: '<!--\n\n\n-->\n' });
-  // A footnote definition takes 4 spaces of a line, and leaves the rest to the code block inside it.
-  assert.deepEqual(innermost('[^f]: x\n\n        code\n\n          \n        more\n'), {
-    type: 'codeBlock',
-    value: 'code\n\n  \nmore\n',
-  });
+  // Only where the line before was blank from the same item on: the `>` line is blank from the inner item on, the
+  // empty line from the outer one, whose descent closes the quote inside it, so that `> y` opens another.
+  const tightList = (...children: object[]) => ({ type: 'list', ordered: false, tight: true, children });
+  assert.deepEqual(blocksOf('- > - x\n  >\n\n  > y\n'), [{ type: 'list', ordered: false, tight: false, children: [{
+    type: 'listItem',
+    children: [
+      { type: 'blockQuote', children: [tightList({ type: 'listItem', children: [paragraph(text('x'))] })] },
+      { type: 'blockQuote', children: [paragraph(text('y'))] },
+    ],
+  }] }]);
+});
+
+test('a footnote definition takes 4 columns of each blank line, and the blocks inside it take the rest', () => {
+  // The descent passes a footnote definition on every line, as cmark-gfm's does: what it leaves depends on how the
+  // line is spelled.
+  const footnote = (label: string, ...children: object[]) => ({ type: 'footnoteDefinition', label, children });
+  assert.deepEqual(blocksOf('[^f]: x\n\n        code\n\n          \n        more\n'), [
+    footnote('f', paragraph(text('x')), { type: 'codeBlock', value: 'code\n\n  \nmore\n' }),
+  ]);
+  // A quote line of 5 spaces leaves `b` no 4 columns, which the one of 9 before it did: `b` closes, and `y` is a code
+  // block of `a`, as on 15022ba.
+  assert.deepEqual(blocksOf('> [^a]: [^b]: x\n>         \n>     \n>         y\n'), [{ type: 'blockQuote', children: [
+    footnote('a', footnote('b', paragraph(text('x'))), { type: 'codeBlock', value: 'y\n' }),
+  ] }]);
 });
