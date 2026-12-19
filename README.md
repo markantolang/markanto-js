@@ -1,5 +1,8 @@
 # @markantolang/parser
 
+> **This branch is the work toward 0.6.** This README still describes release 0.5.1 (Markanto 0.3.2) and is rewritten
+> before the 0.6.0 release. `bun run soak` returns with the writer.
+
 *Markdown stays nice, and becomes reliable.*
 
 The reference implementation of **Markanto 0.3.2** — a parser, a semantic-AST
