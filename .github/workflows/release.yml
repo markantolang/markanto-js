@@ -1,18 +1,21 @@
-# A release, started by pushing the tag v<version>, the version of package.json; any other tag stops it. The job version
-# takes only a string <major>.<minor>.<patch> or <major>.<minor>.<patch>-<prerelease>: a number has no leading zero and
-# at most 15 digits, which npm reads exactly, and <prerelease> is identifiers of letters, digits and hyphens with dots
-# between them, one of digits alone being such a number. Build metadata, which npm drops, is no part of it, so the
-# GitHub release and the package on npm carry the same version.
+# A release, started by pushing a tag v…, which must be v<version>, the version of package.json; any other such tag
+# stops it in its first job, and a tag without the v starts no run. The job version takes only a string
+# <major>.<minor>.<patch> or <major>.<minor>.<patch>-<prerelease>: a number has no leading zero and at most 15 digits,
+# which npm reads exactly, and <prerelease> is identifiers of letters, digits and hyphens with dots between them, one of
+# digits alone being such a number. Build metadata, which npm drops, is no part of it, so the GitHub release and the
+# package on npm carry the same version.
 # The gate runs on three systems (check.yml); then one Linux job builds the package without any write permission (npm
-# run build, then npm pack) and writes its SHA256SUMS. The job attest checks the archive against them and makes the build
-# provenance attestation of the archive. Two jobs publish, each in the environment release, which waits for the human's
-# approval: the job github makes the GitHub release of the tag, with the archive and its SHA256SUMS, and the job npm
-# stages the package on npm by trusted publishing (OIDC, no token), which needs npm 11.15 and Node.js 22.14.0 or later.
-# The pinned Node.js brings both. npm adds its own provenance and publishes the package when a maintainer approves it
-# with 2FA.
-# Both publishing jobs need attest, so nothing is staged on npm when the attestation fails. The build job hands on the
-# ID of the artifact it uploaded, and every later job downloads that ID and checks the files against their SHA256SUMS:
-# an artifact that was deleted, or replaced by another of its name, stops the release.
+# run build, then npm pack) and writes its SHA256SUMS. The job attest checks the archive against them and makes the
+# build provenance attestation of the archive. Two jobs publish, each in the environment release, whose protection
+# rules make it wait for the approval of its reviewer (CONTRIBUTING.md): the job github makes the GitHub release of the
+# tag, with the archive and its SHA256SUMS, and the job npm stages the package on npm by trusted publishing (OIDC, no
+# token), which needs npm 11.15 and Node.js 22.14.0 or later. The pinned Node.js brings both. npm adds its own
+# provenance and publishes the package when a maintainer approves it with 2FA.
+# Both publishing jobs need attest, so nothing is staged on npm when the attestation fails; once attest has passed,
+# each of them publishes on its own. The build job hands on the ID of the artifact it uploaded, and every later job
+# checks that it received a decimal ID, downloads that ID and checks the files against their SHA256SUMS: an artifact
+# that was deleted, or replaced by another of its name, stops each job that has not downloaded it yet. Without an ID,
+# the download would take every artifact of the run, and GitHub drops a job output that matches a masked value.
 # Each job holds only the permissions its work needs: version, check, build and npm read the repository (contents:
 # read), and github writes the release (contents: write). Two jobs may ask for an OIDC token (id-token: write): npm,
 # which stages the package with it, and attest, which signs the attestation with it and stores the attestation
@@ -128,6 +131,13 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - run: |
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            printf 'expected one decimal ID of the artifact package from the job build, found %q\n' "$ARTIFACT_ID" >&2
+            exit 1
+          fi
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
@@ -149,6 +159,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - run: |
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            printf 'expected one decimal ID of the artifact package from the job build, found %q\n' "$ARTIFACT_ID" >&2
+            exit 1
+          fi
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
@@ -187,6 +204,13 @@ jobs:
         timeout-minutes: 10
         with:
           version: 2026.8.5
+      - run: |
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            printf 'expected one decimal ID of the artifact package from the job build, found %q\n' "$ARTIFACT_ID" >&2
+            exit 1
+          fi
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
