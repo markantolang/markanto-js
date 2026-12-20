@@ -1,9 +1,9 @@
-# A release, started by pushing a tag v…, which must be v<version>, the version of package.json; any other such tag
-# stops it in its first job, and a tag without the v starts no run. The job version takes only a string
-# <major>.<minor>.<patch> or <major>.<minor>.<patch>-<prerelease>: a number has no leading zero and at most 15 digits,
-# which npm reads exactly, and <prerelease> is identifiers of letters, digits and hyphens with dots between them, one of
-# digits alone being such a number. Build metadata, which npm drops, is no part of it, so the GitHub release and the
-# package on npm carry the same version.
+# A release, started by pushing a tag that matches v* (a * matches no /), which must be v<version>, the version of
+# package.json; any other such tag stops it in its first job, and any other tag starts no run. The job version takes
+# only a string <major>.<minor>.<patch> or <major>.<minor>.<patch>-<prerelease>: a number has no leading zero and at
+# most 15 digits, which npm reads exactly, and <prerelease> is identifiers of letters, digits and hyphens with dots
+# between them, one of digits alone being such a number. Build metadata, which npm drops, is no part of it, so the
+# GitHub release and the package on npm carry the same version.
 # The gate runs on three systems (check.yml); then one Linux job builds the package without any write permission (npm
 # run build, then npm pack) and writes its SHA256SUMS. The job attest checks the archive against them and makes the
 # build provenance attestation of the archive. Two jobs publish, each in the environment release, whose protection
