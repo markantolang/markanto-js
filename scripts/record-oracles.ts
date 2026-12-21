@@ -1,15 +1,24 @@
-// Records what the two oracles read for every input the oracle comparison uses, so that the tests need neither
-// oracle. Run it on a machine with `cmark-gfm` 0.29.0.gfm.14 and commonmark.js 0.31.2 (`commonmark`) on the PATH:
+// Records what the oracles read for every input the oracle comparison uses, so that the tests need no oracle. Run it on
+// a machine with `cmark-gfm` 0.29.0.gfm.14, commonmark.js 0.31.2 (`commonmark`) and comrak 1.2.0 on the PATH:
 //
 //   bun scripts/record-oracles.ts
 //
-// It writes `test/oracle/recordings/<set>.json`, one file per input set, and `test/oracle/recordings/meta.json`.
-// The inputs of each set come from `recordedInputs` (test/helpers/recordings.ts), which the gate checks the recordings
-// against. The gate never runs this script; it reads the recordings.
+// It writes `test/oracle/recordings/<set>.json`, one file per input set, `comrak-delimiters.json` and
+// `test/oracle/recordings/meta.json`. The inputs of each set come from `recordedInputs`, those of comrak from
+// `comrakInputs` (test/helpers/recordings.ts), which the gate checks the recordings against. The gate never runs this
+// script; it reads the recordings.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { type RecordedInput, recordedInputs, recordingSets } from '../test/helpers/recordings.ts';
+import {
+  type ComrakInput,
+  type ComrakProfile,
+  type ComrakRecording,
+  comrakInputs,
+  type RecordedInput,
+  recordedInputs,
+  recordingSets,
+} from '../test/helpers/recordings.ts';
 
 const root = join(import.meta.dir, '..');
 const outputDirectory = join(root, 'test/oracle/recordings');
@@ -17,6 +26,11 @@ const outputDirectory = join(root, 'test/oracle/recordings');
 const cmarkGfm = ['cmark-gfm', '--sourcepos', '-t', 'xml', '-e', 'table', '-e', 'strikethrough', '-e', 'autolink',
   '-e', 'tasklist', '-e', 'footnotes'];
 const commonmarkJs = ['commonmark', '--sourcepos', '-t', 'xml'];
+// The profiles of `comrakProfiles` (test/helpers/recordings.ts).
+const comrak: Readonly<Record<ComrakProfile, readonly string[]>> = {
+  cjk: ['comrak', '-t', 'xml', '-e', 'strikethrough', '-e', 'cjk-friendly-emphasis'],
+  highlight: ['comrak', '-t', 'xml', '-e', 'strikethrough', '-e', 'highlight', '-e', 'insert'],
+};
 
 interface Recording {
   id: string;
@@ -62,7 +76,20 @@ for (const [name, inputs] of Object.entries(sets)) {
   writeFileSync(join(outputDirectory, `${name}.json`), JSON.stringify(recordings, null, 2) + '\n');
   console.log(`${name}: ${recordings.length}`);
 }
+
+function recordComrak(input: ComrakInput): ComrakRecording {
+  return { ...input, comrak: run([...comrak[input.profile]], new TextEncoder().encode(input.source)) };
+}
+
+const comrakRecordings = comrakInputs().map(recordComrak);
+writeFileSync(join(outputDirectory, 'comrak-delimiters.json'), JSON.stringify(comrakRecordings, null, 2) + '\n');
+console.log(`comrak-delimiters: ${comrakRecordings.length}`);
+
 writeFileSync(join(outputDirectory, 'meta.json'), JSON.stringify({
   cmarkGfm: { version: version('cmark-gfm'), arguments: cmarkGfm.slice(1) },
   commonmarkJs: { version: version('commonmark'), arguments: commonmarkJs.slice(1) },
+  comrak: {
+    version: version('comrak'),
+    arguments: Object.fromEntries(Object.entries(comrak).map(([profile, command]) => [profile, command.slice(1)])),
+  },
 }, null, 2) + '\n');

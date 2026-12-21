@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { headingIdsOnly, withoutHeadingIds } from '../oracle/corpus-own-blocks.ts';
+import { generator } from './generator.ts';
 import { extractExamples } from './spec-examples.ts';
 
 export interface Recording {
@@ -70,4 +71,92 @@ export function recordedInputs(set: RecordingSet): RecordedInput[] {
       return [...files, ...stripped];
     }
   }
+}
+
+/**
+ * The profiles in which comrak 1.2.0, a reader of the same rules by another hand, reads the inline delimiters of spec
+ * chapter 4. comrak reads a run of 1 `~` as Pandoc's subscript, not as §4.3 does, and applies the CJK-friendly
+ * flanking of §4.5 to `==` and `++` as well, which §4.2 does not. So no input holds a run of 1 `~`; the profile `cjk`
+ * (`*`, `_` and `~~` with CJK-friendly flanking) holds no `=` and no `+`, and the profile `highlight` (`==`, `++`,
+ * `*` and `~~` with CommonMark's flanking) no character beyond U+00FF.
+ */
+export const comrakProfiles = ['cjk', 'highlight'] as const;
+
+export type ComrakProfile = (typeof comrakProfiles)[number];
+
+export interface ComrakInput {
+  readonly id: string;
+  readonly profile: ComrakProfile;
+  readonly source: string;
+}
+
+export interface ComrakRecording extends ComrakInput {
+  /** comrak's XML of the input. */
+  readonly comrak: string;
+}
+
+export function readComrakRecordings(): ComrakRecording[] {
+  const path = join(import.meta.dirname, '../oracle/recordings/comrak-delimiters.json');
+  return JSON.parse(readFileSync(path, 'utf8')) as ComrakRecording[];
+}
+
+const singleTilde = /(?:^|[^~])~(?:[^~]|$)/u;
+
+/** Whether a source stays inside a profile's alphabet. */
+export function fitsComrakProfile(source: string, profile: ComrakProfile): boolean {
+  if (singleTilde.test(source)) return false;
+  if (profile === 'cjk') return !/[=+]/u.test(source);
+  return [...source].every((character) => character.codePointAt(0)! <= 0xff);
+}
+
+// The text around and between delimiter runs. The text variation selector U+FE0E and the ideographic variation
+// selector U+E0100 follow what stands before them; U+2018 U+FE01 is a CJK ambiguous punctuation sequence; U+1F600 is
+// wide but an emoji presentation character.
+const comrakText: Readonly<Record<ComrakProfile, readonly string[]>> = {
+  cjk: ['a', 'b', '本', '한', '正', ' ', '(', ')', '.', '!', '，', '「', '」', '。', '\u{FE0E}', '\u{2018}\u{FE01}',
+    '\u{E0100}', '\u{1F600}', '\nb'],
+  highlight: ['a', 'b', 'C', '4', ' ', '(', ')', '.', '!', ',', '\nb'],
+};
+
+// A run of 1 `~` cannot arise: `~` comes only in pairs. `=`, `===`, `+` and `+++` are runs that stay text (§4.2);
+// `==` and `++` come twice as often as the others.
+const comrakDelimiters: Readonly<Record<ComrakProfile, readonly string[]>> = {
+  cjk: ['*', '**', '***', '_', '__', '~~'],
+  highlight: ['==', '==', '++', '++', '*', '**', '~~', '=', '===', '+', '+++'],
+};
+
+const comrakSeeds: Readonly<Record<ComrakProfile, number>> = { cjk: 20261221, highlight: 20261222 };
+
+const generatedPerProfile = 1000;
+
+// A line is a letter, so that no line opens a block, then pieces. A piece is text, or a pair: an opening run, pieces
+// and a closing run, the same run three times in four and another one else, so that pairs match, nest and cross. The
+// text beside each run varies, so that each flanking case comes up.
+function generatedLines(profile: ComrakProfile): string[] {
+  const next = generator(comrakSeeds[profile]);
+  const pick = (choices: readonly string[]) => choices[next() % choices.length]!;
+  const text = () => pick(comrakText[profile]) + (next() % 2 === 0 ? pick(comrakText[profile]) : '');
+  const piece = (depth: number): string => {
+    if (depth === 0 || next() % 3 === 0) return text();
+    const opening = pick(comrakDelimiters[profile]);
+    const closing = next() % 4 === 0 ? pick(comrakDelimiters[profile]) : opening;
+    const inner = Array.from({ length: 1 + (next() % 2) }, () => piece(depth - 1)).join('');
+    return `${opening}${inner}${closing}`;
+  };
+  return Array.from({ length: generatedPerProfile }, () => {
+    const pieces = Array.from({ length: 1 + (next() % 3) }, () => `${text()}${piece(2)}`).join('');
+    return `a${pieces}${text()}\n`;
+  });
+}
+
+/** The examples of §4.1, §4.2 and §4.5 that fit a profile, then the generated lines of each profile, in order. */
+export function comrakInputs(): ComrakInput[] {
+  const examples = extractExamples(readFileSync(join(root, 'vendor/spec/spec.md'), 'utf8'))
+    .filter((example) => ['4.1', '4.2', '4.5'].includes(example.section))
+    .map((example) => ({ id: example.id, source: new TextDecoder().decode(example.source) }));
+  return comrakProfiles.flatMap((profile) => [
+    ...examples.filter((example) => fitsComrakProfile(example.source, profile))
+      .map((example) => ({ id: `${profile}/${example.id}`, profile, source: example.source })),
+    ...generatedLines(profile).map((source, index) => ({ id: `${profile}/generated-${index + 1}`, profile, source })),
+  ]);
 }

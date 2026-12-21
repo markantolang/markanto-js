@@ -12,7 +12,16 @@ import { isDeepStrictEqual } from 'node:util';
 import { type Node, parse, type ParseOk } from '../../src/index.ts';
 import { oracleForm, readerForm } from '../helpers/comparable.ts';
 import { parseOracleXml } from '../helpers/oracle-xml.ts';
-import { bytesOf, type Recording, readRecordings, recordedInputs, recordingSets } from '../helpers/recordings.ts';
+import {
+  bytesOf,
+  comrakInputs,
+  fitsComrakProfile,
+  type Recording,
+  readComrakRecordings,
+  readRecordings,
+  recordedInputs,
+  recordingSets,
+} from '../helpers/recordings.ts';
 import { extractExamples, readTree } from '../helpers/spec-examples.ts';
 import { corpusOwnBlocks, headingIdsOnly, withoutHeadingIds } from './corpus-own-blocks.ts';
 import { deviations, rows } from './deviations.ts';
@@ -136,4 +145,21 @@ test('each recorded set holds the inputs of the files it comes from, in their or
     const recorded = readRecordings(set).map((recording) => asText({ id: recording.id, bytes: bytesOf(recording) }));
     assert.deepEqual(recorded, recordedInputs(set).map(asText), `the recordings of ${set}`);
   }
+});
+
+// comrak's readings are compared once the reader has the inlines of spec chapter 4; until then the gate keeps them
+// true to their inputs.
+test('the comrak recordings hold the inputs of comrakInputs, in their order, each inside its profile', () => {
+  const inputs = comrakInputs();
+  const recorded = readComrakRecordings().map(({ id, profile, source }) => ({ id, profile, source }));
+  assert.deepEqual(recorded, inputs);
+  assert.deepEqual(inputs.filter((input) => !fitsComrakProfile(input.source, input.profile)).map((input) => input.id), []);
+});
+
+test('a source outside its comrak profile is told apart', () => {
+  assert.equal(fitsComrakProfile('a ~b~ c\n', 'highlight'), false);
+  assert.equal(fitsComrakProfile('a ~~b~~ c\n', 'highlight'), true);
+  assert.equal(fitsComrakProfile('a ==b== c\n', 'cjk'), false);
+  assert.equal(fitsComrakProfile('a **本** c\n', 'cjk'), true);
+  assert.equal(fitsComrakProfile('a **本** c\n', 'highlight'), false);
 });

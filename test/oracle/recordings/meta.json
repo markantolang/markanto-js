@@ -24,5 +24,28 @@
       "-t",
       "xml"
     ]
+  },
+  "comrak": {
+    "version": "comrak 1.2.0",
+    "arguments": {
+      "cjk": [
+        "-t",
+        "xml",
+        "-e",
+        "strikethrough",
+        "-e",
+        "cjk-friendly-emphasis"
+      ],
+      "highlight": [
+        "-t",
+        "xml",
+        "-e",
+        "strikethrough",
+        "-e",
+        "highlight",
+        "-e",
+        "insert"
+      ]
+    }
   }
 }
