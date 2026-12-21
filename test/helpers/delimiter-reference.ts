@@ -1,6 +1,6 @@
 /**
  * CommonMark §6.2 and its "process emphasis" appendix, with Markanto §4.1, §4.2 and §4.5.
- * Only paragraphs in the alphabet below are modelled. Runs keep their array slots throughout each matching pass.
+ * Only paragraphs in the alphabet below are modelled. Runs keep their array slots throughout the matching pass.
  */
 
 type Delimiter = '*' | '_' | '~' | '=' | '+';
@@ -19,11 +19,7 @@ interface Run {
   active: boolean;
 }
 
-type Piece = Literal | Group | Run;
-interface Group {
-  type: Wrapper;
-  children: Piece[];
-}
+type Piece = DelimiterInline | Run;
 type Witness = (rule: string) => void;
 
 export class DelimiterDomainError extends Error {}
@@ -81,14 +77,25 @@ function flanking(character: Delimiter, prior: string, before: string, after: st
   };
 }
 
+function paragraphContent(line: string, lineNumber: number): string {
+  const content = line.replace(/^ */u, '');
+  const reason = line.length - content.length >= 4 ? 'four or more spaces of indentation'
+    : content === '' ? 'blank line'
+    : /^(?:\* *){3,}$/u.test(content) || /^(?:_ *){3,}$/u.test(content) ? 'thematic break'
+    : /^[*+](?: |$)/u.test(content) ? 'list item'
+    : lineNumber > 1 && /^=+ *$/u.test(content) ? 'setext underline'
+    : undefined;
+  if (reason !== undefined) {
+    throw new DelimiterDomainError(`line ${lineNumber}: ${reason} outside a paragraph: ${JSON.stringify(line)}`);
+  }
+  return content;
+}
+
 function scan(source: string, witness?: Witness): Piece[] {
   const lines = source.replace(/\r\n?/gu, '\n').replace(/\n$/u, '').split('\n');
   const pieces: Piece[] = [];
   for (const [lineNumber, line] of lines.entries()) {
-    if (!/^[A-Za-z]/u.test(line)) {
-      throw new DelimiterDomainError(`line ${lineNumber + 1} must begin with a letter: ${JSON.stringify(line)}`);
-    }
-    const characters = [...line];
+    const characters = [...paragraphContent(line, lineNumber + 1)];
     let end = characters.length;
     while (characters[end - 1] === ' ') end -= 1;
     for (let at = 0; at < end;) {
@@ -128,7 +135,7 @@ function takeInlines(pieces: readonly (Piece | undefined)[]): DelimiterInline[] 
   for (const piece of pieces) {
     if (piece === undefined) continue;
     if (piece.type !== 'run' && piece.type !== 'text') {
-      children.push('children' in piece ? { type: piece.type, children: takeInlines(piece.children) } : piece);
+      children.push(piece);
       continue;
     }
     const value = piece.type === 'run' ? piece.character.repeat(piece.remaining) : piece.value;
@@ -157,9 +164,9 @@ function matches(opener: Run, closer: Run, witness?: Witness): boolean {
   return true;
 }
 
-function processEmphasis(input: Piece[], takes: (run: Run) => boolean, witness?: Witness): Piece[] {
+function processEmphasis(input: Piece[], witness?: Witness): DelimiterInline[] {
   const pieces: (Piece | undefined)[] = input.slice();
-  const runs = input.flatMap((run, at) => run.type === 'run' && takes(run) ? [{ run, at }] : []);
+  const runs = input.flatMap((run, at) => run.type === 'run' ? [{ run, at }] : []);
   const bottoms = new Map<string, number>();
   for (const [index, { run: closer, at: end }] of runs.entries()) {
     if (!closer.active || !closer.closes) continue;
@@ -191,26 +198,20 @@ function processEmphasis(input: Piece[], takes: (run: Run) => boolean, witness?:
         : closer.character === '+' ? 'insert' : length === 2 ? 'strong' : 'emphasis';
       witness?.(`formed ${type}`);
 
-      const children = pieces.slice(start + 1, end).filter((piece) => piece !== undefined);
-      for (const piece of children) if (piece.type === 'run' && takes(piece)) piece.active = false;
+      const between = pieces.slice(start + 1, end);
+      for (const piece of between) if (piece?.type === 'run') piece.active = false;
       pieces.fill(undefined, start + 1, end);
-      pieces[start + 1] = { type, children };
+      pieces[start + 1] = { type, children: takeInlines(between) };
       opener.remaining -= length;
       closer.remaining -= length;
       if (opener.remaining === 0) opener.active = false;
       if (closer.remaining === 0) closer.active = false;
     }
   }
-  return pieces.filter((piece) => piece !== undefined);
-}
-
-function processStrikethrough(pieces: Piece[], witness?: Witness): Piece[] {
-  for (const piece of pieces) if ('children' in piece) piece.children = processStrikethrough(piece.children, witness);
-  return processEmphasis(pieces, (run) => run.character === '~', witness);
+  return takeInlines(pieces);
 }
 
 export function readDelimiters(source: string, witness?: Witness): DelimiterInline[] {
-  const pieces = scan(source, witness);
-  // §4.2 puts marks and insertions in process emphasis. Under §1.1, strikethrough uses the tildes left in each list.
-  return takeInlines(processStrikethrough(processEmphasis(pieces, (run) => run.character !== '~', witness), witness));
+  // §4.1 and §4.2 add their runs to the same process-emphasis pass.
+  return processEmphasis(scan(source, witness), witness);
 }

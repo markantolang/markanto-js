@@ -57,7 +57,7 @@ const wrap = (type: 'emphasis' | 'strong' | 'strikethrough' | 'mark' | 'insert',
 
 function procedureExamples(): [string, DelimiterInline[]][] {
   return [
-    // The specification examples starting with a marker are outside the domain. These controls start with a letter.
+    // Controls for the flanking branches, run lengths and crossings.
     ['a ~~(b)~~本', [text('a '), wrap('strikethrough', text('(b)')), text('本')]],
     ['a ==(b)==本', [text('a ==(b)==本')]],
     ['a ++(b)++本', [text('a ++(b)++本')]],
@@ -75,13 +75,19 @@ function procedureExamples(): [string, DelimiterInline[]][] {
     ['a ++b== and ==b++', [text('a '), wrap('insert', text('b== and ==b'))]],
     ['a ==*b==*', [text('a '), wrap('mark', text('*b')), text('*')]],
     ['a _a_~~b~~', [text('a '), wrap('emphasis', text('a')), wrap('strikethrough', text('b'))]],
-    ['a ~~a *b~~ c*', [text('a ~~a '), wrap('emphasis', text('b~~ c'))]],
+    ['a ~~a *b~~ c*', [text('a '), wrap('strikethrough', text('a *b')), text(' c*')]],
+    ['a *b ~~c* d~~', [text('a '), wrap('emphasis', text('b ~~c')), text(' d~~')]],
+    ['a()~~(.***b~~.*** a', [text('a()'), wrap('strikethrough', text('(.***b')), text('.*** a')]],
     // CommonMark's original run lengths and independent opener bottoms.
     ['a*a**', [text('a*a**')]],
     ['a *_*', [text('a '), wrap('emphasis', text('_'))]],
     ['a*a**!*', [text('a'), wrap('emphasis', text('a**!'))]],
     ['a *_**_**', [text('a '), wrap('emphasis', wrap('emphasis', text('**'))), text('*')]],
     ['a  \r\nb \rc\n', [text('a'), { type: 'hardBreak' }, text('b'), { type: 'softBreak' }, text('c')]],
+    ['   *a*  \n  _b_', [wrap('emphasis', text('a')), { type: 'hardBreak' }, wrap('emphasis', text('b'))]],
+    ['   === \n!b', [text('==='), { type: 'softBreak' }, text('!b')]],
+    ['**', [text('**')]],
+    ['_ _', [text('_ _')]],
   ];
 }
 
@@ -97,7 +103,10 @@ test('the delimiter reference reads the Markanto examples in its alphabet', () =
     assert.deepEqual({ type: 'document', children: [{ type: 'paragraph', children }] }, example.tree, example.id);
     assert.deepEqual(example.warnings, [], example.id);
   }
-  assert.deepEqual(covered, ['insertion.not-flanking', 'cjk.ambiguous-punctuation', 'cjk.not-cjk']);
+  assert.deepEqual(covered, [
+    'strikethrough.double', 'highlight.basic', 'highlight.soft-break', 'highlight.run-three',
+    'insertion.basic', 'insertion.not-flanking', 'cjk.ambiguous-punctuation', 'cjk.not-cjk',
+  ]);
   for (const [source, expected] of procedureExamples()) assert.deepEqual(readDelimiters(source), expected, source);
 });
 
@@ -117,7 +126,7 @@ test('the delimiter reference reads CommonMark emphasis examples as recorded', (
     assert.deepEqual(reading, recordedInlines(recording.commonmarkJs), id);
     covered += 1;
   }
-  assert.equal(covered, 15);
+  assert.equal(covered, 100);
 });
 
 // Each exception is tied to a recording. A change to this list calls for checking both readings against the rule.
@@ -130,25 +139,24 @@ function listedDifferences(): Map<string, string> {
   add('§1.1 baseline.emphasis-beside-tilde', [
     4, 16, 20, 43, 47, 51, 52, 64, 67, 71, 75, 77, 88, 132, 150, 158,
     168, 194, 198, 203, 204, 210, 232, 240, 269, 272, 291, 295, 300, 306, 314, 316,
-    341, 354, 360, 362, 370, 388, 442, 456, 478, 485, 491, 494, 495, 526, 528, 529,
-    534, 551, 557, 561, 578, 588, 594, 596, 636, 648, 661, 673, 687, 701, 708, 732,
-    742, 776, 777, 783, 785, 815, 818, 825, 830, 844, 864, 866, 875, 901, 908, 928,
-    936, 948, 959, 964, 968, 971, 981, 985, 999,
-  ], [61, 117, 195, 200, 349, 821, 911, 913, 914, 935, 1000]);
-  add('§1.1 shared core takes precedence over crossing strikethrough', [44, 80, 173, 208, 270, 283, 340, 359, 417, 480, 734, 764, 910, 991], []);
-  add('§1.1 tilde neighbours and shared-core precedence', [424, 606, 834, 899, 961], []);
-  add('§4.1, §4.2 and §4.5 keep the adjacent punctuation of extension markers', [], [
+    341, 354, 360, 362, 370, 388, 424, 442, 456, 478, 485, 491, 494, 495, 526, 528,
+    529, 534, 551, 557, 561, 578, 588, 594, 596, 606, 636, 648, 661, 673, 687, 701,
+    708, 732, 742, 776, 777, 783, 785, 815, 818, 825, 830, 834, 844, 864, 866, 875,
+    899, 901, 908, 928, 936, 948, 959, 961, 964, 968, 971, 981, 985, 999,
+  ], [61, 117, 195, 200, 349, 821, 913, 914, 935, 1000]);
+  add('§4.2 and CommonMark §6.2 keep the immediate neighbours of all delimiters', [], [
     7, 9, 12, 19, 24, 25, 38, 43, 51, 52, 63, 66, 74, 76, 79, 80,
     81, 85, 98, 101, 107, 114, 116, 127, 138, 146, 148, 149, 171, 172, 176, 177,
-    207, 208, 222, 227, 230, 238, 240, 242, 246, 253, 260, 264, 274, 282, 286, 296, 297,
-    298, 300, 305, 332, 334, 336, 338, 344, 348, 355, 359, 361, 370, 386, 387, 391, 395,
-    415, 418, 430, 437, 447, 456, 458, 477, 479, 492, 502, 510, 515, 535, 536, 542,
-    564, 568, 569, 582, 586, 587, 594, 608, 619, 621, 644, 654, 667, 673, 674, 675,
-    696, 699, 705, 714, 718, 724, 732, 734, 745, 767, 768, 773, 778, 783, 784, 794,
-    807, 808, 809, 817, 818, 825, 830, 864, 871, 884, 885, 891, 894, 898, 901, 907,
-    908, 916, 921, 927, 928, 929, 930, 940, 943, 944, 954, 962, 965, 973, 986, 993,
+    207, 208, 222, 227, 230, 238, 240, 242, 246, 253, 260, 264, 274, 282, 286, 296,
+    297, 298, 300, 305, 332, 334, 336, 338, 344, 348, 355, 359, 361, 370, 386, 387,
+    391, 395, 415, 418, 430, 437, 447, 456, 458, 477, 479, 492, 502, 510, 515, 535,
+    536, 542, 564, 568, 569, 582, 586, 587, 594, 608, 619, 621, 654, 667, 673, 674,
+    675, 696, 699, 705, 714, 718, 724, 732, 734, 745, 767, 768, 773, 778, 783, 784,
+    794, 807, 809, 817, 818, 825, 830, 849, 864, 871, 884, 885, 891, 898, 901, 907,
+    908, 916, 921, 927, 928, 929, 930, 940, 943, 944, 954, 962, 965, 986, 993,
   ]);
-  add('§4.1, §4.2 and §4.5 adjacent punctuation, and §1.1 shared-core precedence', [], [849]);
+  add('§1.1 tilde neighbours and §4.2 immediate neighbours', [], [644, 808, 894, 973]);
+  add('either §1.1 tilde neighbours or §4.2 immediate neighbours', [], [911]);
   return differences;
 }
 
@@ -172,7 +180,7 @@ test('the delimiter reference agrees with the comrak recordings apart from the l
   assert.deepEqual([...differences.keys()].filter((id) => !comrakDifferences.has(id))
     .map((id) => [id, differences.get(id)]), []);
   assert.deepEqual([...comrakDifferences].filter(([id]) => !differences.has(id)), []);
-  assert.equal(outside, 10);
+  assert.equal(outside, 4);
 });
 
 function* enumerate(alphabet: readonly string[], remaining: number, prefix = 'a'): Iterable<string> {
@@ -181,7 +189,9 @@ function* enumerate(alphabet: readonly string[], remaining: number, prefix = 'a'
 }
 
 const generatedDelimiters = ['*', '**', '***', '****', '_', '__', '___', '____', '~~', '~~~~'];
-const generatedText = ['a', 'b', '4', ' ', '  ', '(', ')', '.', '!', '\nb', '  \nb'];
+const generatedText = ['a', 'b', '4', ' ', '  ', '(', ')', '.', '!', '\n', '  \n'];
+// Use a complete prefix so later tokens cannot make a block marker such as 4. or a tilde fence.
+const lineStarts = ['a', '4b', '(', '*a', '_a', '~~a', '  a'];
 const ownDelimiters = ['=', '==', '===', '+', '++', '+++'];
 const cjkText = ['本', '한', '正', '，', '「', '」', '。', '本\uFE0E', '.\uFE0E', '\u2018\uFE01', '本\u{E0100}', '😀'];
 
@@ -194,10 +204,15 @@ function* randomSources(): Iterable<string> {
     if (round % 100 === 0) yield `a${round} *_**_**`;
     const runs = round % 2 === 0 ? generatedDelimiters : [...generatedDelimiters, ...ownDelimiters];
     const words = round % 2 === 0 ? generatedText : [...generatedText, ...cjkText];
-    const text = () => pick(words) + (count(3) === 0 ? pick(words) : '');
+    const starts = round % 2 === 0 ? lineStarts : [...lineStarts, '本', '，', '😀', '==a', '++a'];
+    const piece = () => {
+      const word = pick(words);
+      return word.endsWith('\n') ? word + pick(starts) : word;
+    };
+    const text = () => piece() + (count(3) === 0 ? piece() : '');
     const first = pick(runs);
     const second = count(3) === 0 ? first : pick(runs);
-    const prefix = 'a' + text();
+    const prefix = pick(starts) + text();
     switch (count(4)) {
       case 0: yield prefix + first + text() + first + text(); break;
       case 1: yield prefix + first + text() + second + text() + second + text() + first + text(); break;
@@ -212,21 +227,6 @@ function awaitsBuild2b(source: string): boolean {
   return /[=+]/u.test(source) || [...source].some((character) => character.codePointAt(0)! > 0x7f);
 }
 
-// Each known mismatch must still give the recorded failure until the reader is corrected.
-const crossingRule = 'vendor/spec/spec.md:35 (§1.1 shared core), CommonMark §6.2 rule 15 and process emphasis';
-const expectedReaderFailures = new Map<string, DelimiterInline[]>([
-  ['a(.~~)__4~~)\nb__!', [text('a(.'), wrap('strikethrough', text(')__4')), text(')'), { type: 'softBreak' }, text('b__!')]],
-  ['a)  ~~a.**.~~\nb**.', [text('a)  '), wrap('strikethrough', text('a.**.')), { type: 'softBreak' }, text('b**.')]],
-  ['a  \nb~~b***b\nb~~(***  \nb', [text('a'), { type: 'hardBreak' }, text('b'),
-    wrap('strikethrough', text('b***b'), { type: 'softBreak' }, text('b')), text('(***'), { type: 'hardBreak' }, text('b')]],
-  ['ab  \nb~~a.**(~~  \nb)**  \nb', [text('ab'), { type: 'hardBreak' }, text('b'),
-    wrap('strikethrough', text('a.**(')), { type: 'hardBreak' }, text('b)**'), { type: 'hardBreak' }, text('b')]],
-  ['a    **** (~~!**a~~)(**\nb****!', [text('a    **** ('), wrap('strikethrough', text('!**a')), text(')(**'),
-    { type: 'softBreak' }, text('b****!')]],
-  ['a()~~(.***b~~.*** a', [text('a()'), wrap('strikethrough', text('(.***b')), text('.*** a')]],
-  ['a(~~(__!~~  4__  \nb', [text('a('), wrap('strikethrough', text('(__!')), text('  4__'), { type: 'hardBreak' }, text('b')]],
-]);
-
 const floors: Record<string, number> = {
   'left: ordinary following': 100, 'left: preceding whitespace': 25, 'left: preceding punctuation': 25,
   'left: preceding CJK': 25, 'left: preceding ambiguous punctuation': 10, 'left: preceding ideographic selector': 10,
@@ -237,6 +237,8 @@ const floors: Record<string, number> = {
   'separate bottoms: closer also opens': 25, 'different delimiters: = to +': 10, 'different delimiters: + to =': 10,
   'literal = single run': 25, 'literal = long run': 25, 'literal + single run': 25, 'literal + long run': 25,
   'literal ~ long run': 25, 'double tilde before longer run': 10, 'double tilde after longer run': 10,
+  'line starts with *': 100, 'line starts with _': 100, 'line starts with ~': 100,
+  'line starts with =': 100, 'line starts with +': 100, 'line starts with other text': 100,
   'formed emphasis': 100, 'formed strong': 100, 'formed strikethrough': 100, 'formed mark': 25, 'formed insert': 25,
 };
 
@@ -250,13 +252,18 @@ test('the reader and delimiter reference agree on enumerated and seeded sources'
   const counts = new Map<string, number>();
   const witness = (rule: string) => counts.set(rule, (counts.get(rule) ?? 0) + 1);
   const failures = new Map<string, unknown>();
-  const seenFailures = new Set<string>();
   let skipped = 0;
+  let agreed = 0;
   function check(sources: Iterable<string>): number {
     let count = 0;
     for (const source of sources) {
       count += 1;
       const expected = readDelimiters(source, witness);
+      for (const line of source.split('\n')) {
+        const first = line.replace(/^ */u, '')[0]!;
+        if ('*_~=+'.includes(first)) witness(`line starts with ${first}`);
+        else if (!/^[A-Za-z]$/u.test(first)) witness('line starts with other text');
+      }
       if (/[^~]~~[A-Za-z0-9]+~{4,}(?:[^~]|$)/u.test(source)) witness('double tilde before longer run');
       if (/[^~]~{4,}[A-Za-z0-9]+~~(?:[^~]|$)/u.test(source)) witness('double tilde after longer run');
       if (awaitsBuild2b(source)) {
@@ -269,14 +276,8 @@ test('the reader and delimiter reference agree on enumerated and seeded sources'
       const [block] = result.document.children;
       assert.equal(result.document.children.length, 1, JSON.stringify(source));
       assert.equal(block?.type, 'paragraph', JSON.stringify(source));
-      const known = expectedReaderFailures.get(source);
-      if (known !== undefined) {
-        seenFailures.add(source);
-        assert.deepEqual(block.children, known, `${crossingRule}: ${JSON.stringify(source)}`);
-        assert.notDeepEqual(block.children, expected, `${crossingRule}: ${JSON.stringify(source)}`);
-      } else if (!isDeepStrictEqual(block.children, expected)) {
-        failures.set(source, { reference: expected, reader: block.children });
-      }
+      if (isDeepStrictEqual(block.children, expected)) agreed += 1;
+      else failures.set(source, { reference: expected, reader: block.children });
     }
     return count;
   }
@@ -287,11 +288,10 @@ test('the reader and delimiter reference agree on enumerated and seeded sources'
     if (seeded.size === 10_000) break;
   }
   const random = check(seeded);
-  context.diagnostic(`${enumeration} enumerated, ${random} seeded, ${skipped} skipped for build 2b, ${seenFailures.size} known reader mismatches`);
+  context.diagnostic(`${enumeration} enumerated, ${random} seeded, ${agreed} agreed, ${skipped} skipped for build 2b`);
   context.diagnostic(JSON.stringify(Object.fromEntries(counts)));
   assert.equal(enumeration, 11_111);
   assert.equal(random, 10_000);
-  assert.deepEqual([...seenFailures].sort(), [...expectedReaderFailures.keys()].sort());
   if (failures.size > 0) {
     assert.fail(`${failures.size} mismatches: ${JSON.stringify([...failures].slice(0, 10))}`);
   }
@@ -300,7 +300,11 @@ test('the reader and delimiter reference agree on enumerated and seeded sources'
 
 test('the delimiter reference refuses sources outside its paragraph alphabet', () => {
   for (const [source, reason] of [
-    ['', 'begin with a letter'], ['a\n~~b', 'line 2'], ['a\n\nb', 'line 2'], ['a\t', '\\t'],
+    ['', 'blank line'], ['a\n\nb', 'line 2: blank line'], ['a\t', '\\t'],
+    ['*', 'list item'], ['   + word', 'list item'], ['a\n * word', 'line 2: list item'],
+    [' *** ', 'thematic break'], ['_ _ _ ', 'thematic break'], ['a\n * * *', 'line 2: thematic break'],
+    ['a\n  === ', 'line 2: setext underline'], ['    !b', 'spaces of indentation'],
+    ['a\n    b', 'line 2: four or more spaces of indentation'],
     ['a <m>', '<'], ['a ~b', 'single "~"'], ['a /', '/'], ['a ✨', '✨'], ['a \u2028', '\u2028'],
   ] as const) {
     assert.throws(() => readDelimiters(source), (error) =>
