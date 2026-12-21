@@ -23,9 +23,10 @@ import {
 const root = join(import.meta.dir, '..');
 const outputDirectory = join(root, 'test/oracle/recordings');
 
-const cmarkGfm = ['cmark-gfm', '--sourcepos', '-t', 'xml', '-e', 'table', '-e', 'strikethrough', '-e', 'autolink',
-  '-e', 'tasklist', '-e', 'footnotes'];
-const commonmarkJs = ['commonmark', '--sourcepos', '-t', 'xml'];
+// No `--sourcepos`: ranges are checked by test/spec/range-properties.test.ts, not against the oracles.
+const cmarkGfm = ['cmark-gfm', '-t', 'xml', '-e', 'table', '-e', 'strikethrough', '-e', 'autolink', '-e', 'tasklist',
+  '-e', 'footnotes'];
+const commonmarkJs = ['commonmark', '-t', 'xml'];
 // The profiles of `comrakProfiles` (test/helpers/recordings.ts).
 const comrak: Readonly<Record<ComrakProfile, readonly string[]>> = {
   cjk: ['comrak', '-t', 'xml', '-e', 'strikethrough', '-e', 'cjk-friendly-emphasis'],
