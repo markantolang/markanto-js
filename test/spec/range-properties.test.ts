@@ -56,7 +56,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { type Node, parse, type ParseOk, type Range } from '../../src/index.ts';
-import { generator } from '../helpers/generator.ts';
+import { childrenOf } from '../helpers/children.ts';
+import { pieceSources } from '../helpers/piece-sources.ts';
 import { recordedInputs, recordingSets } from '../helpers/recordings.ts';
 
 /** The lines of the decoded text, each as its characters, without its line ending. */
@@ -82,17 +83,6 @@ function sourceBetween(lines: readonly string[][], start: Position, end: Positio
   for (let line = start.line + 1; line < end.line; line += 1) parts.push(lines[line - 1]!.join(''));
   parts.push(lines[end.line - 1]!.slice(0, end.column - 1).join(''));
   return parts.join('\n');
-}
-
-/** The children of a node, in order, read from the fields of §7.1 that hold nodes. */
-function childrenOf(node: Node): Node[] {
-  const fields = node as {
-    children?: Node[]; alt?: Node[]; head?: Node; body?: Node[]; term?: Node[]; attribution?: Node[];
-  };
-  if (node.type === 'table') return [fields.head!, ...fields.body!];
-  if (node.type === 'definitionItem') return [...fields.term!, ...fields.children!];
-  if (node.type === 'blockQuote') return [...fields.children!, ...(fields.attribution ?? [])];
-  return fields.children ?? fields.alt ?? [];
 }
 
 /** A footnote reference from `[` or `![` to `]`: its label starts with `^`, written plain, escaped or as a reference. */
@@ -262,20 +252,9 @@ for (const set of recordingSets) {
   });
 }
 
-// Pieces of syntax, with the spaces, tabs, U+000B, U+000C and line endings that decide where lines and blocks end.
-const pieces = ['- ', '* ', '1. ', '> ', '#', '# ', ' #', '    ', '  ', ' ', '\t', '\v', '\f', '\n', '\n', '\r\n', '\r', 'a',
-  'b ', '*', '_', '`', '```', '~~~', '|', '|-|', '-|-', '---', '===', '[a]: /u', '[a]', '[^1]: ', '[^1]', '<div>',
-  '<!--', '-->', '\\', '&amp;', '[ ] ', '[x] ', 'www.a.bc', 'a@b.co', ':::', '::: ', '::::', ': ', '___', '{#a}',
-  ' {#a}', ' {x=1}', '-- ', '```math', 'Ab', 'Ab\n___\n', '\n>\n> -- '];
-
 test('sources made of pieces of syntax read with the properties of spec §7.3', () => {
-  // The high bits, as the low bits of the generator repeat after a few numbers.
-  const random = generator(11);
-  const next = () => random() >>> 16;
   const failures: string[] = [];
-  for (let round = 0; round < 3000; round += 1) {
-    let source = '';
-    for (let count = 3 + (next() % 20); count > 0; count -= 1) source += pieces[next() % pieces.length];
+  for (const source of pieceSources()) {
     const bytes = new TextEncoder().encode(source);
     failures.push(...rangeFaults(bytes, read(bytes)).map((fault) => `${JSON.stringify(source)}: ${fault}`));
   }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Block } from '../../src/index.ts';
-import { compare, enumerate, examples, reader, seeded, witnesses } from '../helpers/block-reference-check.ts';
+import { compare, examples, reader, witnesses } from '../helpers/block-reference-check.ts';
+import { definitionListSources } from '../helpers/block-reference-sources.ts';
 import { type DefinitionReading, readDefinitionLists } from '../helpers/definition-list-reference.ts';
 import type { TreeNode } from '../helpers/spec-examples.ts';
 
@@ -102,8 +103,6 @@ test('definition list reference reads its §3.5 examples', () => {
   assert.equal(covered.length, 15, covered.join(', '));
 });
 
-const forms = ['', 'Term', 'é 1.', ':', ': A.', '  : B', '  text', ':\tWide', '# Heading'];
-
 test('definition list reference agrees on terms, markers and tightness', () => {
   const counts = witnesses({
     'open term': 100, 'closed term': 100, 'extra details after blank': 100, 'extra details without blank': 100,
@@ -119,42 +118,7 @@ test('definition list reference agrees on terms, markers and tightness', () => {
     'ID line after term': 100, 'malformed paragraph ID': 100,
   });
   const check = (source: string) => compare(source, readDefinitionLists(source, counts.met), readerDefinitions(source));
-  for (const source of enumerate(forms, 4)) check(source);
-  const random = seeded(3505);
-  const sources = random.sources(10_000, () => {
-    const term = random.pick(['Apple', 'Pear.', 'Ω2', 'Red apple']) + ' ' + random.word();
-    const definition = random.pick(['[a]: /u', '[b]: /v', '[Q]: /z']) + random.word();
-    const detail = random.pick([': Detail', ':  Detail', ':\tDetail']);
-    return random.pick([
-      () => Array.from({ length: random.count(9) }, () => random.pick(forms)),
-      () => [term, ': A', '', random.pick(['  Second.', '\tSecond.']), ': B'],
-      () => [term, ':     Code', '', '      More code'],
-      () => [term, ': A', '', 'Pear', detail],
-      () => [definition, '', random.pick(['', term]), detail],
-      () => [definition, term, detail],
-      () => ['- [x] ' + term, random.pick(['  ' + detail, '']), '  ' + detail],
-      () => ['- ' + term, '', '  # Heading', '', '- Next', '  ' + detail],
-      () => [term, ':', '', '  Text'],
-      () => [term, ': A.', 'lazy text.', '  : B.'],
-      () => [term, ': Inner', '  : B.', '    \tContinuation', ': End.'],
-      () => [definition, definition, term, detail],
-      () => ['- ' + term, '  : D', '', '    Part.', '- Next', '  : E'],
-      () => [term + '  ', '   Ω   ', detail],
-      () => ['- ' + term, ': Lazy.', '  ' + detail],
-      () => [term, ': Inner', '  : X', '', '  Other', '  : Y'],
-      () => ['- ' + term, '  : X', '', '  Other', '  : Y', '- Next'],
-      () => [term, ': A', '', definition, 'Pear', ': B'],
-      () => [term, ': A', '  # H'],
-      () => [term, ':A', detail],
-      () => [term, '    : A', detail],
-      () => [`${term} {#a}`, detail],
-      () => [`${term} {#a.b}`, detail],
-      () => [term, '   : A'],
-      () => [term, '{#a}', detail],
-      () => [`${term} {#a.b}`],
-    ])();
-  });
-  for (const source of sources) check(source);
+  for (const source of definitionListSources()) check(source);
   counts.check();
 });
 

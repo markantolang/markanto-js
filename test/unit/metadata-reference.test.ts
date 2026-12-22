@@ -4,7 +4,9 @@ import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 
 import { parse } from '../../src/index.ts';
-import { generator } from '../helpers/generator.ts';
+import {
+  audio, close, download, hardCaption, image, lang, link, metadataSources, plainCaption, video,
+} from '../helpers/inline-reference-sources.ts';
 import { MetadataDomainError, type MetadataReading, readMetadata } from '../helpers/metadata-reference.ts';
 import { extractExamples } from '../helpers/spec-examples.ts';
 
@@ -45,15 +47,6 @@ test('the metadata reference reads the Markanto resource examples in its domain'
   ]);
 });
 
-const link = '[Talk](talk.mp)';
-const image = '![Cat](cat.jpg)';
-const close = '</m>';
-const lang = '<m lang=fr>';
-const download = '<m download>';
-const video = '<m video>';
-const audio = '<m audio>';
-const plainCaption = '\n*Caption*';
-const hardCaption = '\\\n*Caption*';
 const paragraph = (...children: unknown[]) => ({ type: 'paragraph', children });
 const text = (value: string) => ({ type: 'text', value });
 const html = (value: string) => ({ type: 'htmlInline', value });
@@ -280,70 +273,14 @@ test('metadata pairing, fallback and resource promotion preserve content and war
   }
 });
 
-function* enumerate(alphabet: readonly string[], remaining: number, prefix = 'a'): Iterable<string> {
-  yield prefix;
-  if (remaining > 0) for (const token of alphabet) yield* enumerate(alphabet, remaining - 1, prefix + token);
-}
-
-const tags = [lang, '<m group=Set data-x.0_=tom>', '<m data-z="&amp;&quot;&#65;" group=One lang=EN>',
-  '<m data-label=\'Tom "T"\'>', '<m>', '<m data-=yes>', '<m data-UPPER=yes>', '<m lnag=fr>', '<m group>',
-  '<m lang=fr lang=de>', '<m video=no>', '<m video audio>', '<m video>', '<m audio>', '<m embed>', download,
-  '<m preview=a.jpg>', '<m download preview=a.jpg>', '<m video preview=a.jpg>', '<m audio preview=a.jpg>',
-  '<m embed preview=a.jpg>'];
-
-function* randomSources(): Iterable<string> {
-  const random = generator(5203);
-  const count = (limit: number) => (random() >>> 12) % limit;
-  const pick = (choices: readonly string[]) => choices[count(choices.length)]!;
-  const nonCaptions = [' *Caption*', `${plainCaption} word`];
-  for (let round = 0; round < 20_000; round += 1) {
-    const tag = pick(tags);
-    const kind = pick([video, audio, '<m embed>', download]);
-    const word = Array.from({ length: 5 }, () => String.fromCharCode(97 + count(26))).join('');
-    const picture = `![Cat](${word}-2.jpg)`;
-    const caption = pick([plainCaption, hardCaption]);
-    const target = pick([`[Our talk](${word}-2.mp4)`, `[Talk](${word}-2.mp4 "A talk")`, `[${picture}](cat-2)`]);
-    const id = pick(['', ` {#${word}}`, ` {#${word}-id}`]);
-    const surround = (value: string) => pick([value, `Before ${value}`, `${value} After`]);
-    switch (count(18)) {
-      case 0: yield tag + target + close + id; break;
-      case 1: yield surround(kind + target + pick(['', caption]) + close) + id; break;
-      case 2: yield kind + target + pick(['', caption]) + close + id; break;
-      case 3: yield kind + pick([picture, word, target + ' ' + word, target + '\n' + word]) + close + id; break;
-      case 4: yield lang + picture + pick(['', caption]) + close + id; break;
-      case 5: yield picture + pick(['', caption, '\n' + word]) + id; break;
-      case 6: yield `[${picture}](cat)${id}`; break;
-      case 7: yield `${tag}${word} ${pick(tags)}${word}${close}${close}${id}`; break;
-      case 8: yield `*${lang}${word}*${close}${id}`; break;
-      case 9: yield `${lang}*${word}${close}*${id}`; break;
-      case 10: yield `${word}. ${word}\n${tag}${word}.${id}`; break;
-      case 11: yield `${word}\n${close}${word} <m lang=fr />${id}`; break;
-      case 12: yield `<M lang=fr>${word}</M>${id}`; break;
-      case 13: yield `a${Array.from({ length: 1 + count(8) }, () =>
-        pick([' ' + word, lang, close, '<m />', ' *word* ', target, ' \n' + word])).join('')}${id}`; break;
-      case 14: yield count(2) === 0 ? lang + word + ' ' + target + close + id : `*${kind}${target}${close}*${id}`; break;
-      case 15: yield `<m lnag=fr>${word}\n${word}${close}${id}`; break;
-      case 16: yield picture + pick(nonCaptions) + id; break;
-      case 17: yield video + target + pick(nonCaptions) + close + id; break;
-    }
-  }
-}
-
-const enumerated = [...enumerate([' word ', lang, close, '<m />', '<m video>', download, link, image,
-  ' *word* ', '\nword'], 4)];
-const seeded = new Set<string>();
-for (const source of randomSources()) {
-  seeded.add(source);
-  if (seeded.size === 10_000) break;
-}
-const sources = [...enumerated, ...seeded];
+const { enumerated, seeded } = metadataSources();
 
 test('the generated metadata sources witness pairing, validation and promotion rules', (context) => {
   const counts = new Map<string, number>();
-  for (const source of sources) readMetadata(source, (rule) => counts.set(rule, (counts.get(rule) ?? 0) + 1));
+  for (const source of [...enumerated, ...seeded]) readMetadata(source, (rule) => counts.set(rule, (counts.get(rule) ?? 0) + 1));
   assert.equal(enumerated.length, 11_111);
-  assert.equal(seeded.size, 10_000);
-  context.diagnostic(`${enumerated.length} enumerated, ${seeded.size} seeded`);
+  assert.equal(seeded.length, 10_000);
+  context.diagnostic(`${enumerated.length} enumerated, ${seeded.length} seeded`);
   context.diagnostic(JSON.stringify(Object.fromEntries(counts)));
   const floors: Record<string, number> = {
     push: 100, 'empty stack': 100, pop: 100, 'pop nested': 100, 'malformed attributes': 100,
@@ -369,7 +306,7 @@ test('the generated metadata sources witness pairing, validation and promotion r
 // Build 2b turns this flag off when the reader implements chapter 5.
 const awaitsBuild2bMetadata = true;
 test('the metadata comparison checks the cases and all enumerated and seeded sources', (context) => {
-  const compared = [...procedureCases().map(({ source }) => source), ...sources];
+  const compared = [...procedureCases().map(({ source }) => source), ...enumerated, ...seeded];
   let differences = 0;
   for (const source of compared) {
     const expected = readMetadata(source);

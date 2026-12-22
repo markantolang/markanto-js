@@ -3,7 +3,8 @@ import test from 'node:test';
 
 import type { Block } from '../../src/index.ts';
 import { type AttributionReading, readAttributions } from '../helpers/attribution-reference.ts';
-import { compare, enumerate, examples, reader, seeded, witnesses } from '../helpers/block-reference-check.ts';
+import { compare, examples, reader, witnesses } from '../helpers/block-reference-check.ts';
+import { attributionSources } from '../helpers/block-reference-sources.ts';
 import type { TreeNode } from '../helpers/spec-examples.ts';
 
 function readerAttributions(source: string): AttributionReading {
@@ -60,8 +61,6 @@ test('attribution reference reads its §3.6 examples', () => {
   assert.equal(covered.length, 10, covered.join(', '));
 });
 
-const forms = ['', 'Plain.', '> Quote.', '>', '> -- A', '> --No', '> > Inner.', '> >', '> > -- B'];
-
 test('attribution reference agrees on quote boundaries and credit spans', () => {
   const counts = witnesses({
     'lazy paragraph line': 100, 'nested quote': 100, 'blank in quote': 100, 'credit marker in continuation': 100,
@@ -72,28 +71,7 @@ test('attribution reference agrees on quote boundaries and credit spans', () => 
     'only credit with two IDs': 100,
   });
   const check = (source: string) => compare(source, readAttributions(source, counts.met), readerAttributions(source));
-  for (const source of enumerate(forms, 4)) check(source);
-  const random = seeded(3606);
-  const sources = random.sources(10_000, () => {
-    const word = random.word();
-    const quote = '> Quote ' + word;
-    const credit = random.pick(['A', 'B 2.', 'Ω', 'é']) + ' ' + word;
-    return random.pick([
-      () => Array.from({ length: random.count(10) }, () => random.pick(forms)),
-      () => [quote, '>', '> --\t' + credit, 'lazy continuation.'],
-      () => [quote, '>', '> -- ' + credit + ' {#a}', '{#b}'],
-      () => [quote, '>', '> -- ' + credit + ' {#a}'],
-      () => [quote, '>', random.pick(['> -- ', '> --  ']), '> ' + credit],
-      () => [quote, '>', '> -- '],
-      () => ['> > Inner.', '> >', '> > -- ' + credit, '>', '> -- A'],
-      () => [quote, '>', '> -- {#a}'],
-      () => [quote, '>', '> -- ' + credit, '> {#a}'],
-      () => [quote, '>', '> -- ' + credit, '> {#a}', '{#b}'],
-      () => [quote, '>', random.pick(['>    -- ', '>\t-- ']) + credit, '>  Continued.  '],
-      () => ['> -- ' + credit + ' {#a}', '{#b}'],
-    ])();
-  });
-  for (const source of sources) check(source);
+  for (const source of attributionSources()) check(source);
   counts.check();
 });
 

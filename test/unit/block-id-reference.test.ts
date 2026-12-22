@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Block } from '../../src/index.ts';
-import { compare, enumerate, examples, reader, seeded, witnesses } from '../helpers/block-reference-check.ts';
+import { compare, examples, reader, witnesses } from '../helpers/block-reference-check.ts';
+import { blockIdSources } from '../helpers/block-reference-sources.ts';
 import { type BlockIdReading, readBlockIds } from '../helpers/block-id-reference.ts';
 import { wholeId } from '../helpers/block-reference-source.ts';
 import type { TreeNode } from '../helpers/spec-examples.ts';
@@ -61,8 +62,6 @@ test('block ID reference reads its §3.1 examples', () => {
   assert.equal(covered.length, 22, covered.join(', '));
 });
 
-const forms = ['', 'Text', 'é 1.', '{#a}', '{#bad id}', 'Text {#a}', '# T {#h}', '##', '***', '---'];
-
 test('block ID reference agrees on lines of text, IDs and block boundaries', () => {
   const counts = witnesses({
     'whole candidate': 100, 'line-end candidate': 100, 'block-id/unattached': 100, 'block-id/malformed': 100,
@@ -75,37 +74,7 @@ test('block ID reference agrees on lines of text, IDs and block boundaries', () 
     'indented code with brace': 100,
   });
   const check = (source: string) => compare(source, readBlockIds(source, counts.met), readerIds(source));
-  for (const source of enumerate(forms, 4)) check(source);
-  const random = seeded(3101);
-  const sources = random.sources(10_000, () => {
-    const word = random.word();
-    const brace = random.pick([`{#${word}-1}`, `{#_${word}}`, `{#bad ${word}}`, `{#é${word}}`, '{#}', `{#${word}}`, `{#${word}}  `]);
-    return random.pick([
-      () => Array.from({ length: random.count(9) }, () => random.pick(forms)),
-      () => [random.pick(['> T', '- T']), `Lazy ${word}.`, brace],
-      () => [random.pick(['> T', '- T']), random.pick(['', 'More.']), brace],
-      () => [random.pick(['# T', '***', '<!-- note -->', '[a]: /u']), ' '.repeat(random.count(3)) + brace],
-      () => ['- Text', random.pick(['  ', '\t']) + brace],
-      () => [`> ${word}`, '>', '> ' + brace, '> More.'],
-      () => ['T', ' ' + brace, '==='],
-      () => [`T {#first ${brace}`],
-      () => [`# T\t{#old} ${brace} ###`],
-      () => [`# ${brace}`],
-      () => ['> ### T', '> ' + brace],
-      () => ['- T', '- A', '  ' + brace],
-      () => ['- # T', '- ' + brace],
-      () => ['```', '{#literal}', '```', `{#${word}}`],
-      () => ['| T |', '| --- |', `| ${word} |`, '{#table}'],
-      () => [random.pick(['- [x] ', '- [X] Text ', '- [ ] ']) + brace],
-      () => ['[a]: /u', `Title ${brace}`, '==='],
-      () => [random.pick([`a {#${word}{#c}`, `T {#a.${word}}`])],
-      () => [`Text ${word}`, random.pick(['    ', '\t']) + brace],
-      () => [`Text ${word}`, '    {#a {#b}'],
-      () => ['[a]: /u', `    {#${word}}`],
-      () => ['***', `    {#${word}}`],
-    ])();
-  });
-  for (const source of sources) check(source);
+  for (const source of blockIdSources()) check(source);
   counts.check();
 });
 

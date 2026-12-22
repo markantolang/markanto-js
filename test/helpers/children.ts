@@ -1,0 +1,28 @@
+/** The nodes that a node holds, read from the fields of spec §7.1 apart from the walk of the reader. */
+
+import type { Node } from '../../src/ast.ts';
+
+// In the order of the source: a term before its details, an attribution and a caption last. A `label` that is a string
+// holds no nodes.
+const nodeFields = ['head', 'body', 'term', 'alt', 'label', 'children', 'attribution', 'caption'];
+
+export function childrenOf(node: Node): Node[] {
+  const fields = node as unknown as Record<string, unknown>;
+  return nodeFields.flatMap((name) => {
+    const value = fields[name];
+    if (Array.isArray(value)) return value as Node[];
+    return typeof value === 'object' ? [value as Node] : [];
+  });
+}
+
+/** Every node of a tree, in the order of the source, a node before those it holds. */
+export function nodesOf(root: Node): Node[] {
+  const nodes: Node[] = [];
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    nodes.push(node);
+    stack.push(...childrenOf(node).reverse());
+  }
+  return nodes;
+}

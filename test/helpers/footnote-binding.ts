@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 import type { Document, FootnoteDefinition, FootnoteReference, Node } from '../../src/ast.ts';
 import type { Annotations } from '../../src/index.ts';
+import { nodesOf } from './children.ts';
 
 // Full case folding, the statuses C and F of CaseFolding.txt.
 const folding = new Map<number, string>();
@@ -26,22 +27,6 @@ export function footnoteKey(label: string): string {
   let key = '';
   for (const character of collapsed) key += folding.get(character.codePointAt(0)!) ?? character;
   return key;
-}
-
-function* nodesOf(document: Document): Generator<Node> {
-  const stack: Node[] = [document];
-  while (stack.length > 0) {
-    const node = stack.pop()!;
-    yield node;
-    const fields = node as unknown as Record<string, unknown>;
-    const children: Node[] = [];
-    for (const key of ['head', 'body', 'alt', 'children']) {
-      const value = fields[key];
-      if (Array.isArray(value)) children.push(...(value as Node[]));
-      else if (value !== undefined && typeof value === 'object') children.push(value as Node);
-    }
-    stack.push(...children.reverse());
-  }
 }
 
 export interface FootnoteBinding {

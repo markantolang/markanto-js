@@ -4,7 +4,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { type Node, type Range, parse } from '../../src/index.ts';
 import { OutsideDomain, type SourceText, sourceLines, warningLine, warningOrder } from './block-reference-source.ts';
-import { generator } from './generator.ts';
 import { type SpecExample, extractExamples } from './spec-examples.ts';
 
 export function reader(source: string) {
@@ -34,48 +33,6 @@ export function reader(source: string) {
 
 export function compare<T>(source: string, reference: T, actual: T): void {
   if (!isDeepStrictEqual(actual, reference)) assert.deepEqual(actual, reference, JSON.stringify(source));
-}
-
-export function* enumerate(forms: readonly string[], maximum: number): Iterable<string> {
-  function* sequences(left: number, lines: string[]): Iterable<string> {
-    if (left === 0) {
-      yield lines.join('\n') + '\n';
-      return;
-    }
-    for (const form of forms) yield* sequences(left - 1, [...lines, form]);
-  }
-  yield '';
-  for (let length = 1; length <= maximum; length += 1) yield* sequences(length, []);
-}
-
-export function seeded(seed: number) {
-  const next = generator(seed);
-  const pick = <T>(forms: readonly T[]): T => forms[(next() >>> 12) % forms.length]!;
-  function source(lines: readonly string[]): string {
-    const endings = ['\n', '\r\n', '\r'];
-    let source = '';
-    for (const [index, line] of lines.entries()) {
-      // An empty line after CR cannot start with LF without turning that CR into CRLF.
-      const usable = line === '' && source.endsWith('\r') ? endings.slice(1) : endings;
-      source += line + pick(index === lines.length - 1 ? ['', ...usable] : usable);
-    }
-    return source;
-  }
-  return {
-    pick,
-    count: (maximum: number) => 1 + (next() >>> 12) % maximum,
-    word: () => `W${next() >>> 5}`,
-    *sources(count: number, build: () => readonly string[]): Iterable<string> {
-      const seen = new Set<string>();
-      for (let attempt = 0; attempt < count * 4 && seen.size < count; attempt += 1) {
-        const sample = source(build());
-        if (seen.has(sample)) continue;
-        seen.add(sample);
-        yield sample;
-      }
-      assert.equal(seen.size, count, `distinct sources from seed ${seed}`);
-    },
-  };
 }
 
 export function witnesses(floors: Record<string, number>) {

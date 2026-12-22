@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Block } from '../../src/index.ts';
-import { compare, enumerate, examples, reader, seeded, witnesses } from '../helpers/block-reference-check.ts';
+import { compare, examples, reader, witnesses } from '../helpers/block-reference-check.ts';
+import { linedContainerSources } from '../helpers/block-reference-sources.ts';
 import { type LinedReading, readLinedContainers } from '../helpers/lined-container-reference.ts';
 import { trimStart } from '../helpers/block-reference-source.ts';
 import type { TreeNode } from '../helpers/spec-examples.ts';
@@ -88,8 +89,6 @@ test('lined reference reads its §3.3 examples', () => {
   assert.equal(covered.length, 10, covered.join(', '));
 });
 
-const forms = ['', 'Note', '1 note', 'Élan', '___', ' ___ ', '____', '# Heading', '::: tip'];
-
 test('lined reference agrees on headers, fences and body lines', () => {
   const counts = witnesses({
     open: 100, 'unclosed fallback': 100, 'empty close': 100, 'close with children': 100,
@@ -101,31 +100,7 @@ test('lined reference agrees on headers, fences and body lines', () => {
     'underscore run after four columns': 100,
   });
   const check = (source: string) => compare(source, readLinedContainers(source, counts.met), readerLined(source));
-  for (const source of enumerate(forms, 4)) check(source);
-  const random = seeded(3303);
-  const type = ['Note', 'Élan', 'Ω2', '字'];
-  const groups = ['', ' {#a}', ' {x=y}', ' {#a x=y}', ' {bad}', ' {#a #b}', ' {x=y x=z}'];
-  const sources = random.sources(10_000, () => {
-    const word = random.word();
-    const header = ' '.repeat(random.count(4) - 1) + random.pick(type) + word + random.pick(['', ' Read this', '\tTitle']);
-    const fence = random.pick(['___', ' ___\t', '   ___  ']);
-    return random.pick([
-      () => Array.from({ length: random.count(9) }, () => random.pick(forms)),
-      () => [header + random.pick(groups), fence, 'Body.', fence],
-      () => [header + ' {#a}', fence, 'Body.', '', '# More'],
-      () => [header, fence, 'Child', '::: tip', 'Text.', '___', ':::', fence],
-      () => ['::: tip', 'Note', fence, ':::', header, fence, fence],
-      () => [header, fence, '::: tip', 'Text.', fence],
-      () => [header + ' {#bad id}  ', fence, 'Body.', ''],
-      () => [header + random.pick(['{#joined}', ' {id=x}', ' {}']), fence, fence],
-      () => [header, fence, ':::: tip', ':::', 'Nested.', '___', ':::', '::::', fence],
-      () => [`N.${word} y`, fence, fence],
-      () => [header + ' {x=y=z}', fence, fence],
-      () => [header + random.pick([' {#a x=y}', ' {#a #b}']), fence],
-      () => [`Note ${word}`, '    ___'],
-    ])();
-  });
-  for (const source of sources) check(source);
+  for (const source of linedContainerSources()) check(source);
   counts.check();
 });
 

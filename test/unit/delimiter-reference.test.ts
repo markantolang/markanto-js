@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { parse } from '../../src/index.ts';
 import { DelimiterDomainError, type DelimiterInline, readDelimiters } from '../helpers/delimiter-reference.ts';
-import { generator } from '../helpers/generator.ts';
+import { delimiterSources } from '../helpers/inline-reference-sources.ts';
 import { parseOracleXml, type XmlElement } from '../helpers/oracle-xml.ts';
 import { bytesOf, readComrakRecordings, readRecordings } from '../helpers/recordings.ts';
 import { extractExamples } from '../helpers/spec-examples.ts';
@@ -199,46 +199,6 @@ test('the delimiter reference agrees with the comrak recordings apart from the l
   assert.equal(outside, 4);
 });
 
-function* enumerate(alphabet: readonly string[], remaining: number, prefix = 'a'): Iterable<string> {
-  yield prefix;
-  if (remaining > 0) for (const token of alphabet) yield* enumerate(alphabet, remaining - 1, prefix + token);
-}
-
-const generatedDelimiters = ['*', '**', '***', '****', '_', '__', '___', '____', '~~', '~~~~'];
-const generatedText = ['a', 'b', '4', ' ', '  ', '(', ')', '.', '!', '\n', '  \n'];
-// Use a complete prefix so later tokens cannot make a block marker such as 4. or a tilde fence.
-const lineStarts = ['a', '4b', '(', '*a', '_a', '~~a', '  a'];
-const ownDelimiters = ['=', '==', '===', '+', '++', '+++'];
-const cjkText = ['本', '한', '正', '，', '「', '」', '。', '本\uFE0E', '.\uFE0E', '\u2018', '\u2018\uFE0E',
-  '\u2018\uFE01', '本\u{E0100}', '😀'];
-
-function* randomSources(): Iterable<string> {
-  const random = generator(4502);
-  const count = (limit: number) => (random() >>> 12) % limit;
-  const pick = (choices: readonly string[]) => choices[count(choices.length)]!;
-  for (let round = 0; round < 20_000; round += 1) {
-    // A failed */2/both search must leave the later */2/close-only search free to reach its opener.
-    if (round % 100 === 0) yield `a${round} *_**_**`;
-    const runs = round % 2 === 0 ? generatedDelimiters : [...generatedDelimiters, ...ownDelimiters];
-    const words = round % 2 === 0 ? generatedText : [...generatedText, ...cjkText];
-    const starts = round % 2 === 0 ? lineStarts : [...lineStarts, '本', '，', '😀', '==a', '++a'];
-    const piece = () => {
-      const word = pick(words);
-      return word.endsWith('\n') ? word + pick(starts) : word;
-    };
-    const text = () => piece() + (count(3) === 0 ? piece() : '');
-    const first = pick(runs);
-    const second = count(3) === 0 ? first : pick(runs);
-    const prefix = pick(starts) + text();
-    switch (count(4)) {
-      case 0: yield prefix + first + text() + first + text(); break;
-      case 1: yield prefix + first + text() + second + text() + second + text() + first + text(); break;
-      case 2: yield prefix + first + text() + second + text() + first + text() + second + text(); break;
-      case 3: yield prefix + Array.from({ length: 1 + count(8) }, () => pick(runs) + text()).join(''); break;
-    }
-  }
-}
-
 // Build 2b removes this predicate and requires agreement on all generated sources.
 function awaitsBuild2b(source: string): boolean {
   return /[=+]/u.test(source) || [...source].some((character) => character.codePointAt(0)! > 0x7f);
@@ -298,12 +258,8 @@ test('the delimiter comparison checks normal and pending sources', (context) => 
     return count;
   }
   check(procedureExamples().map(([source]) => source));
-  const enumeration = check(enumerate(['a', ' ', '!', '本', '\na', '*', '_', '~~', '==', '++'], 4));
-  const seeded = new Set<string>();
-  for (const source of randomSources()) {
-    seeded.add(source);
-    if (seeded.size === 10_000) break;
-  }
+  const { enumerated, seeded } = delimiterSources();
+  const enumeration = check(enumerated);
   const random = check(seeded);
   context.diagnostic(`${enumeration} enumerated, ${random} seeded, ${agreed} agreed outside build 2b, ` +
     `${pendingDifferences} of ${pending} pending sources differ`);
