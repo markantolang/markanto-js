@@ -1,9 +1,9 @@
 /**
- * The tree (spec §7.1): the nodes CommonMark and GFM give, and those of Markanto's own blocks of chapter 3, as plain
- * records.
+ * The tree (spec §7.1): the nodes CommonMark and GFM give, and those of Markanto's own constructs of chapters 3 to 5,
+ * as plain records.
  *
  * A node's fields are the ones §7.1 lists for it, in that order. Ranges and warnings are not part of the tree; a
- * reading gives them beside it (§7.3). The own constructs of chapters 4 and 5 add nodes and fields in a later build.
+ * reading gives them beside it (§7.3).
  */
 
 export interface Document {
@@ -24,7 +24,9 @@ export type Block =
   | FootnoteDefinition
   | Container
   | DefinitionList
-  | MathBlock;
+  | MathBlock
+  | ImageBlock
+  | ResourceBlock;
 
 export interface Paragraph {
   type: 'paragraph';
@@ -166,6 +168,35 @@ export interface MathBlock {
   value: string;
 }
 
+/** An image alone in a paragraph (§5.1), or in a metadata span alone in one (§5.3). */
+export interface ImageBlock {
+  type: 'imageBlock';
+  url: string;
+  title?: string;
+  reference?: Reference;
+  /** The attributes of the metadata span around the image, in their order. */
+  attrs?: Record<string, string>;
+  id?: string;
+  alt: Inline[];
+  caption?: Inline[];
+}
+
+/** What a resource is (§5.2). */
+export type ResourceKind = 'video' | 'audio' | 'embed' | 'download';
+
+/** A link to a resource alone in a paragraph (§5.3). */
+export interface ResourceBlock {
+  type: `${ResourceKind}Block`;
+  url: string;
+  title?: string;
+  reference?: Reference;
+  attrs?: Record<string, string>;
+  id?: string;
+  /** The children of the link. */
+  label: Inline[];
+  caption?: Inline[];
+}
+
 export type Inline =
   | Text
   | SoftBreak
@@ -174,10 +205,16 @@ export type Inline =
   | Emphasis
   | Strong
   | Strikethrough
+  | Mark
+  | Insert
+  | Superscript
+  | Subscript
+  | InlineMath
   | Link
   | Image
   | HtmlInline
-  | FootnoteReference;
+  | FootnoteReference
+  | MetadataSpan;
 
 export interface Text {
   type: 'text';
@@ -210,6 +247,34 @@ export interface Strong {
 export interface Strikethrough {
   type: 'strikethrough';
   children: Inline[];
+}
+
+/** A highlight (§4.2). */
+export interface Mark {
+  type: 'mark';
+  children: Inline[];
+}
+
+/** An insertion (§4.2). */
+export interface Insert {
+  type: 'insert';
+  children: Inline[];
+}
+
+export interface Superscript {
+  type: 'superscript';
+  value: string;
+}
+
+export interface Subscript {
+  type: 'subscript';
+  value: string;
+}
+
+/** An inline formula (§4.4). */
+export interface InlineMath {
+  type: 'inlineMath';
+  value: string;
 }
 
 /** How a reference link names its definition: `[text][label]`, `[label][]` or `[label]`. */
@@ -246,6 +311,15 @@ export interface FootnoteReference {
   label: string;
 }
 
+/** The inlines between `<m …>` and `</m>` (§5.2). */
+export interface MetadataSpan {
+  type: 'metadataSpan';
+  kind?: ResourceKind;
+  /** The attributes other than the kind: names to values, in their order. */
+  attrs?: Record<string, string>;
+  children: Inline[];
+}
+
 export type Node = Document | Block | ListItem | TableRow | TableCell | DefinitionItem | DefinitionDetails | Inline;
 
 /**
@@ -254,8 +328,8 @@ export type Node = Document | Block | ListItem | TableRow | TableCell | Definiti
  */
 export interface ResourceBudget {
   /**
-   * The most nodes a reading may make besides the document: the nodes of the tree, and the texts of delimiter runs
-   * that later pair into emphasis or strikethrough. No limit by default.
+   * The most nodes a reading may make besides the document: the nodes of the tree, the texts of delimiter runs that
+   * later pair, and the nodes that postprocessing replaces. No limit by default.
    */
   maxNodes?: number;
   /**

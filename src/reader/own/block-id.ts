@@ -227,6 +227,11 @@ function isNamedByLine(block: Block): block is NamedByLine {
     case 'container':
     case 'definitionList':
     case 'mathBlock':
+    case 'imageBlock':
+    case 'videoBlock':
+    case 'audioBlock':
+    case 'embedBlock':
+    case 'downloadBlock':
       return true;
     case 'paragraph':
     case 'htmlBlock':

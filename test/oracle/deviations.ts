@@ -1,12 +1,13 @@
 /**
  * The closed list of recorded inputs whose tree differs from cmark-gfm's in the comparable form (decision 1).
  *
- * Each entry names the row it follows, a row of the §1.1 table or one of the §1.3 rows in this build's scope, and how
- * its expected tree is checked: by commonmark.js's recording when the input holds no GFM construct; otherwise by the
- * spec example of the same source, or by a tree stated here in the lines of §1.4, which the oracle test checks. An
- * input that differs without an entry fails the gate, and so does an entry that no longer differs.
+ * Each entry names the row it follows, a row of the §1.1 table or of §1.3, and how its expected tree is checked: by
+ * commonmark.js's recording when the input holds no GFM construct; by cmark-gfm's own recording, with each paragraph of
+ * one image alone as an image block, when the input differs by §5.1 alone; otherwise by the spec example of the same
+ * source, or by a tree stated here in the lines of §1.4, which the oracle test checks. An input that differs without an
+ * entry fails the gate, and so does an entry that no longer differs.
  *
- * The files of test/corpus-realistic/ that read with one of Markanto's own blocks stand in
+ * The files of test/corpus-realistic/ that read with one of Markanto's own constructs stand in
  * test/oracle/corpus-own-blocks.ts instead: they leave the comparison.
  */
 
@@ -26,6 +27,7 @@ export const rows = {
     'another line of the item',
   'footnote-around-link': '§1.1 the brackets of a footnote reference that hold a link, with another `[` after the link',
   'emphasis-beside-tilde': '§1.1 a run of `*` or `_` beside a `~`',
+  'autolink-in-link': '§1.1 a link whose text holds an angle autolink',
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
@@ -36,12 +38,23 @@ export const rows = {
   'definition-list': '§1.3 definition-list: a definition list keeps a term with its definitions',
   'attribution': '§1.3 attribution: an attribution keeps the source with its quotation',
   'math-block': '§1.3 math-block: a math block holds a formula as its own node',
+  'highlight': '§1.3 highlight: `==` marks a passage',
+  'insertion': '§1.3 insertion: `++` marks added wording',
+  'superscript': '§1.3 superscript: `^` raises an exponent in plain text',
+  'subscript': '§1.3 subscript: a run of 1 `~` lowers an index in plain text, and is no strikethrough delimiter',
+  'inline-math': '§1.3 inline-math: a formula inside a sentence',
+  'cjk-flanking': '§1.3 cjk-flanking: emphasis beside CJK punctuation without spaces',
+  'image-block': '§1.3 image-block: an image as a block of its own',
+  'caption': '§1.3 caption: a caption keeps a description with its image',
+  'metadata-span': '§1.3 metadata-span: a span states the language or data of a passage',
+  'resource-block': '§1.3 resource-block: a video, audio, embed or download as a block of its own',
 } as const;
 
 export type Row = keyof typeof rows;
 
 export type ExpectedBy =
   | { readonly by: 'commonmark.js' }
+  | { readonly by: 'cmark-gfm-with-image-blocks' }
   | { readonly by: 'spec-example'; readonly example: string }
   | { readonly by: 'stated-tree'; readonly tree: readonly string[] };
 
@@ -55,6 +68,13 @@ export interface Deviation {
 /** Entries for recorded spec examples that each read as their own example states. */
 function asTheirExamples(row: Row, ids: readonly string[]): Deviation[] {
   return ids.map((id) => ({ id, row, expected: { by: 'spec-example', example: id } }));
+}
+
+/** Entries for suite inputs that differ only in their paragraphs of one image alone (§5.1). */
+function withImageAlone(prefix: string, numbers: readonly number[]): Deviation[] {
+  return numbers.map((number) => ({
+    id: `${prefix}-${number}`, row: 'image-block', expected: { by: 'cmark-gfm-with-image-blocks' },
+  }));
 }
 
 export const deviations: readonly Deviation[] = [
@@ -228,58 +248,103 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('math-block', [
     'math.block', 'math.empty', 'math.id', 'math.info', 'math.tilde',
   ]),
-  // Examples of chapter 5 whose image block or resource a later build reads: until then the paragraph reads as in
-  // the baseline, with the block ID that §3.1 takes from its last line.
+  // Markanto's own inlines and resources of spec chapters 4 and 5.
+  ...asTheirExamples('highlight', ['highlight.basic', 'highlight.soft-break']),
+  ...asTheirExamples('insertion', ['insertion.basic']),
+  ...asTheirExamples('superscript', ['superscript.basic', 'superscript.escaped-space', 'superscript.literal']),
+  ...asTheirExamples('subscript', [
+    'strikethrough.subscript-inside', 'strikethrough.text-tildes', 'subscript.basic', 'subscript.space',
+  ]),
+  ...asTheirExamples('inline-math', [
+    'inline-math.code', 'inline-math.digit-after', 'inline-math.dollars', 'inline-math.escaped-dollar',
+  ]),
+  ...asTheirExamples('cjk-flanking', [
+    'cjk.ambiguous-punctuation', 'cjk.chinese-strong', 'cjk.korean-strong', 'cjk.strikethrough',
+    'cjk.variation-selector',
+  ]),
+  ...asTheirExamples('autolink-in-link', ['link.autolink-inside']),
+  ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id']),
+  ...asTheirExamples('caption', ['image-block.caption', 'image-block.caption-id', 'image-block.caption-soft-break']),
+  ...asTheirExamples('metadata-span', [
+    'metadata.as-written', 'metadata.lines', 'metadata.nested', 'metadata.reference', 'metadata.single-quotes',
+    'metadata.span', 'metadata.warns-once', 'resource.download-inline',
+  ]),
+  ...asTheirExamples('resource-block', [
+    'resource.caption', 'resource.download-block', 'resource.image', 'resource.video',
+  ]),
+  // The images of the suites, and the image between the extended autolinks of `gfm-extensions-19`.
+  ...withImageAlone('cm', [520, 572, 573, 574, 575, 576, 577, 578, 580, 581, 582, 583, 584, 585, 586, 588, 589, 591]),
+  ...withImageAlone('gfm', [528, 580, 581, 582, 583, 584, 585, 586, 588, 589, 590, 591, 592, 593, 594, 596, 597, 599]),
+  ...withImageAlone('gfm-extensions', [19]),
+  // cmark-gfm reads a run of 1 `~` as a strikethrough delimiter.
   {
-    id: 'image-block.id',
-    row: 'block-id',
+    id: 'gfm-extensions-17',
+    row: 'subscript',
     expected: {
       by: 'stated-tree',
       tree: [
         'document',
-        '  paragraph id="cat"',
-        '    image url="cat.jpg"',
-        '      alt:',
-        '        text "Cat"',
+        '  paragraph',
+        '    text "A proper "',
+        '    subscript "strikethrough"',
+        '    text "."',
+      ],
+    },
+  },
+  // A space ends the scan of the first marker of `~is ~ legit~`, of the second, and of the third.
+  {
+    id: 'gfm-extensions-18',
+    row: 'subscript',
+    expected: {
+      by: 'stated-tree',
+      tree: [
+        'document',
+        '  paragraph',
+        '    text "These are ~not strikethroughs."',
+        '  paragraph',
+        '    text "No, they are not~"',
+        '  paragraph',
+        '    text "This ~is ~ legit~ isn\'t ~ legit."',
+        '  paragraph',
+        '    text "This is not ~~~~~one~~~~~ huge strikethrough."',
+        '  paragraph',
+        '    subscript "one"',
+        '    text " "',
+        '    strikethrough',
+        '      text "two"',
+        '    text " ~~~three~~~"',
+        '  paragraph',
+        '    text "No ~mismatch~~"',
       ],
     },
   },
   {
-    id: 'image-block.caption-id',
-    row: 'block-id',
+    id: 'gfm-regression-10',
+    row: 'subscript',
     expected: {
       by: 'stated-tree',
       tree: [
         'document',
-        '  paragraph id="mia"',
-        '    image url="cat.jpg" title="Mia"',
-        '      alt:',
-        '        text "Cat"',
-        '    hardBreak',
-        '    emphasis',
-        '      text "Our cat, "',
-        '      strong',
-        '        text "Mia"',
+        '  paragraph',
+        '    subscript "Hi"',
+        '    text " Hello, world!"',
       ],
     },
   },
   {
-    id: 'resource.caption',
-    row: 'block-id',
+    id: 'gfm-regression-11',
+    row: 'subscript',
     expected: {
       by: 'stated-tree',
       tree: [
         'document',
-        '  paragraph id="song"',
-        '    htmlInline "<m audio>"',
-        '    link url="song.mp3"',
-        '      text "Song"',
-        '    hardBreak',
-        '    emphasis',
-        '      text "Recorded in "',
-        '      strong',
-        '        text "2026"',
-        '    htmlInline "</m>"',
+        '  paragraph',
+        '    text "This "',
+        '    subscript "text"',
+        '    text " "',
+        '    strikethrough',
+        '      text "is"',
+        '    text " ~~~curious~~~."',
       ],
     },
   },

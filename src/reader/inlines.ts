@@ -35,8 +35,7 @@
 //   the inner link, against CommonMark; it reads `[^a[b](u)[c]]` as a footnote reference, against spec §1.1.)
 // - The lower bound of the search for an opener is the position of the closer that found none, as cmark keeps it
 //   (`inlines.c:752`), not the delimiter before that closer: emphasis that forms later can remove that delimiter from
-//   the stack, and searches that pass it again and again cost quadratic work in total and let a `~` closer reach a
-//   `~~` opener below the bound, which drops the opener.
+//   the stack, and searches that pass it again and again cost quadratic work in total.
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
 //   destination ends.
@@ -57,14 +56,14 @@
 //   only.
 // - A link reference definition is returned to the block parser instead of entering a reference map; the reading
 //   binds definitions by their start (spec §3.4). A link records how it names its definition (`reference`).
-// - The GFM extensions attach at the points that `extensions.ts` names: inline special characters, delimiter
-//   processing and brackets that form no link.
+// - The GFM extensions and Markanto's own inlines attach at the points that `extensions.ts` names: inline special
+//   characters, the flanking of delimiter runs, delimiter processing and brackets that form no link.
 
 import type { CodeSpan, Emphasis, HtmlInline, Image, Inline, Link, Reference, Strong, Text } from '../ast.ts';
 import { codePointCount } from '../source/position.ts';
 import type { ContentMap } from './content-map.ts';
 import { CLOSETAG, ENTITY, ESCAPABLE, OPENTAG, decodeEntity, normalizeLabel, unescapeString } from './common.ts';
-import type { InlineSyntax } from './extensions.ts';
+import type { FlankingRule, InlineSyntax } from './extensions.ts';
 import type { Reading, TextSegment } from './reading.ts';
 import { isUnicodePunctuation, isUnicodeWhitespace } from './unicode.ts';
 
@@ -194,6 +193,32 @@ export interface ReferenceMatch {
   /** The content offset after the last character before the line ending. */
   readonly lineEnd: number;
 }
+
+/** The character directly before `offset` of the subject, as a code point; the start counts as a line ending. */
+export function characterBefore(subject: string, offset: number): number {
+  return offset === 0 ? C_NEWLINE : subject.codePointAt(previousCharacterStart(subject, offset))!;
+}
+
+/** The character at `offset` of the subject, as a code point; the end counts as a line ending. */
+export function characterAt(subject: string, offset: number): number {
+  return subject.codePointAt(offset) ?? C_NEWLINE;
+}
+
+/** The flanking of CommonMark §6.2. */
+export const commonMarkFlanking: FlankingRule = (subject, start, end) => {
+  const before = characterBefore(subject, start);
+  const after = characterAt(subject, end);
+  const afterIsWhitespace = isUnicodeWhitespace(after);
+  const afterIsPunctuation = isUnicodePunctuation(after);
+  const beforeIsWhitespace = isUnicodeWhitespace(before);
+  const beforeIsPunctuation = isUnicodePunctuation(before);
+  return {
+    left: !afterIsWhitespace && (!afterIsPunctuation || beforeIsWhitespace || beforeIsPunctuation),
+    right: !beforeIsWhitespace && (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation),
+    beforeIsPunctuation,
+    afterIsPunctuation,
+  };
+};
 
 function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
   return {
@@ -328,32 +353,50 @@ export class InlineParser {
   // All of the parsers below try to match something at the current position in the subject. If they succeed in
   // matching anything, they return the inline matched, advancing the subject.
 
+  /** The length of the run of one character that starts at `start`. */
+  runLength(start: number): number {
+    const c = this.subject.charCodeAt(start);
+    let end = start + 1;
+    while (this.subject.charCodeAt(end) === c) end += 1;
+    return end - start;
+  }
+
+  /** Add the next `length` characters as they are; the inline that a run which starts nothing leaves. */
+  parseLiteral(length: number): true {
+    const start = this.pos;
+    this.pos += length;
+    this.appendText(this.subject.slice(start, this.pos), start, this.pos, true);
+    return true;
+  }
+
   // Attempt to parse backticks, adding either a backtick code span or a literal sequence of backticks.
   parseBackticks(): boolean {
     const start = this.pos;
-    while (this.peek() === C_BACKTICK) this.pos += 1;
-    const ticks = this.pos - start;
-    const afterOpenTicks = this.pos;
-    const closer = this.scanToClosingBackticks(ticks);
-    if (closer === -1) {
-      // If we got here, we didn't match a closing backtick sequence.
-      this.pos = afterOpenTicks;
-      this.appendText(this.subject.slice(start, afterOpenTicks), start, afterOpenTicks, true);
-      return true;
-    }
-    this.pos = closer + ticks;
+    const span = this.scanCodeSpan(start);
+    // If we got here without a span, we didn't match a closing backtick sequence.
+    if (span === null) return this.parseLiteral(this.runLength(start));
+    this.pos = span.end;
+    this.appendNode({ type: 'codeSpan', value: span.contents } satisfies CodeSpan, start, this.pos);
+    return true;
+  }
+
+  /** The contents and the end of the code span that the backtick run at `start` opens (CommonMark §6.1), or null. */
+  scanCodeSpan(start: number): { contents: string; end: number } | null {
+    const ticks = this.runLength(start);
+    const afterOpenTicks = start + ticks;
+    const closer = this.scanToClosingBackticks(ticks, afterOpenTicks);
+    if (closer === -1) return null;
     let contents = this.subject.slice(afterOpenTicks, closer).replaceAll('\n', ' ');
     if (contents.length > 0 && /[^ ]/.test(contents) && contents.startsWith(' ') && contents.endsWith(' ')) {
       contents = contents.slice(1, contents.length - 1);
     }
-    this.appendNode({ type: 'codeSpan', value: contents } satisfies CodeSpan, start, this.pos);
-    return true;
+    return { contents, end: closer + ticks };
   }
 
-  /** The position of the next run of exactly `length` backticks, or -1; leaves `pos` unchanged. */
-  private scanToClosingBackticks(length: number): number {
-    if (this.scannedForBackticks && (this.backtickRuns.get(length) ?? -1) < this.pos) return -1;
-    let i = this.pos;
+  /** The position of the next run of exactly `length` backticks from `from` on, or -1. */
+  private scanToClosingBackticks(length: number, from: number): number {
+    if (this.scannedForBackticks && (this.backtickRuns.get(length) ?? -1) < from) return -1;
+    let i = from;
     const subject = this.subject;
     for (;;) {
       while (i < subject.length && subject.charCodeAt(i) !== C_BACKTICK) i += 1;
@@ -399,6 +442,8 @@ export class InlineParser {
       if (m === null) return false;
       destination = m.slice(1, m.length - 1);
     }
+    // The one link that a link around it can hold: its brackets stay active (spec §4.6).
+    if (this.brackets !== null) this.reading.autolinkInBrackets = true;
     const label = m.slice(1, m.length - 1);
     const link = this.appendNode({ type: 'link', url: destination, children: [] } satisfies Link, start, this.pos);
     const text = this.createPiece({ type: 'text', value: label }, start + 1, this.pos - 1);
@@ -413,7 +458,9 @@ export class InlineParser {
     const end = this.scanHtmlTag(start);
     if (end === -1) return false;
     this.pos = end;
-    this.appendNode({ type: 'htmlInline', value: this.subject.slice(start, end) } satisfies HtmlInline, start, end);
+    const value = this.subject.slice(start, end);
+    if (value.startsWith('<m') || value.startsWith('</m')) this.reading.metadataTag = true;
+    this.appendNode({ type: 'htmlInline', value } satisfies HtmlInline, start, end);
     return true;
   }
 
@@ -454,43 +501,20 @@ export class InlineParser {
   // Scan a sequence of characters with code cc, and return information about the number of delimiters and whether
   // they are positioned such that they can open and/or close emphasis or strong emphasis. A utility function for
   // strong/emph parsing.
-  /**
-   * The delimiter run of `cc` at the cursor, and whether it can open or close. `isPunctuation` is CommonMark's Unicode
-   * punctuation for emphasis; an extension passes the punctuation of its reference.
-   */
-  scanDelims(cc: number, isPunctuation: (codePoint: number) => boolean = isUnicodePunctuation): DelimiterRun {
-    let numdelims = 0;
-    const startpos = this.pos;
-    while (this.peek() === cc) {
-      numdelims += 1;
-      this.pos += 1;
-    }
-    const before = startpos === 0 ? C_NEWLINE : this.subject.codePointAt(previousCharacterStart(this.subject, startpos))!;
-    const after = this.pos >= this.subject.length ? C_NEWLINE : this.subject.codePointAt(this.pos)!;
-
-    const afterIsWhitespace = isUnicodeWhitespace(after);
-    const afterIsPunctuation = isPunctuation(after);
-    const beforeIsWhitespace = isUnicodeWhitespace(before);
-    const beforeIsPunctuation = isPunctuation(before);
-
-    const leftFlanking = !afterIsWhitespace && (!afterIsPunctuation || beforeIsWhitespace || beforeIsPunctuation);
-    const rightFlanking = !beforeIsWhitespace && (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation);
-    let canOpen: boolean;
-    let canClose: boolean;
-    if (cc === C_UNDERSCORE) {
-      canOpen = leftFlanking && (!rightFlanking || beforeIsPunctuation);
-      canClose = rightFlanking && (!leftFlanking || afterIsPunctuation);
-    } else {
-      canOpen = leftFlanking;
-      canClose = rightFlanking;
-    }
-    this.pos = startpos;
-    return { numdelims, canOpen, canClose };
+  private scanDelims(cc: number, flankingOf: FlankingRule): DelimiterRun {
+    const numdelims = this.runLength(this.pos);
+    const flanking = flankingOf(this.subject, this.pos, this.pos + numdelims);
+    if (cc !== C_UNDERSCORE) return { numdelims, canOpen: flanking.left, canClose: flanking.right };
+    return {
+      numdelims,
+      canOpen: flanking.left && (!flanking.right || flanking.beforeIsPunctuation),
+      canClose: flanking.right && (!flanking.left || flanking.afterIsPunctuation),
+    };
   }
 
-  // Handle a delimiter marker for emphasis.
-  handleDelim(cc: number): boolean {
-    const res = this.scanDelims(cc);
+  // Handle a delimiter marker for emphasis, or for an extension that pairs like it.
+  handleDelim(cc: number, flankingOf: FlankingRule): boolean {
+    const res = this.scanDelims(cc, flankingOf);
     const startpos = this.pos;
     this.pos += res.numdelims;
     const piece = this.appendText(this.subject.slice(startpos, this.pos), startpos, this.pos, true);
@@ -499,7 +523,7 @@ export class InlineParser {
     return true;
   }
 
-  pushDelimiter(cc: number, numdelims: number, piece: Piece & { node: Text }, canOpen: boolean, canClose: boolean): void {
+  private pushDelimiter(cc: number, numdelims: number, piece: Piece & { node: Text }, canOpen: boolean, canClose: boolean): void {
     const delimiter: Delimiter = {
       cc,
       numdelims,
@@ -527,7 +551,8 @@ export class InlineParser {
 
   processEmphasis(stackBottom: Delimiter | null): void {
     // The lowest position of an opener worth a look, per kind of closer: cc, whether it can open, and its length
-    // modulo 3 for `*` and `_`; cc and length modulo 3 for an extension's delimiter, as cmark keys it.
+    // modulo 3 for `*` and `_`; an extension's runs of one character are all of one length, which matches (spec §4.1,
+    // §4.2), and one kind.
     const openersBottom = new Map<number, number>();
     // find first closer above stack_bottom:
     let closer = this.delimiters;
@@ -966,7 +991,7 @@ export class InlineParser {
         break;
       case C_ASTERISK:
       case C_UNDERSCORE:
-        res = this.handleDelim(c);
+        res = this.handleDelim(c, this.syntax.flanking);
         break;
       case C_OPEN_BRACKET:
         res = this.parseOpenBracket();

@@ -5,8 +5,8 @@
 //                 return
 //   punctuation   CommonMark §2.1 Unicode punctuation: general category P or S
 //   cmarkGfmPunctuation
-//                 the punctuation that cmark-gfm's extensions test (`cmark_utf8proc_is_punctuation`, the definition of
-//                 CommonMark 0.29): ASCII punctuation, and general category P
+//                 the punctuation that cmark-gfm's extended autolinks test in a host (`cmark_utf8proc_is_punctuation`,
+//                 the definition of CommonMark 0.29): ASCII punctuation, and general category P
 //   cjk           the CJK characters of spec §4.5: East Asian Width W, F or H (EastAsianWidth.txt) without the emoji
 //                 presentation characters (`Emoji_Presentation`, emoji-data.txt), and Script Hangul (Scripts.txt)
 //   control       general category Cc, which a TYPE character of a container header is not (spec §3.2)

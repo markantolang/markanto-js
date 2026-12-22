@@ -133,11 +133,6 @@ export function readTree(lines: readonly string[]): TreeNode {
   return root as TreeNode;
 }
 
-/** The numbers of the specification's numbered sections, as its headings give them. */
-export function sectionNumbers(specification: string): Set<string> {
-  return new Set(specification.split('\n').flatMap((line) => sectionHeading.exec(line)?.[1] ?? []));
-}
-
 export function extractExamples(specification: string): SpecExample[] {
   const lines = specification.split('\n');
   const examples = new Map<string, SpecExample>();
@@ -182,4 +177,13 @@ export function extractExamples(specification: string): SpecExample[] {
     }
   }
   return [...examples.values()];
+}
+
+/**
+ * A tree as JSON, which leaves out absent optional fields, as the tree lines of §1.4 do, with the entries of each
+ * `attrs` as a list, since their order counts and an equality of objects does not see it.
+ */
+export function orderedAttrs(tree: unknown): unknown {
+  return JSON.parse(JSON.stringify(tree, (key, value: unknown) =>
+    key === 'attrs' && typeof value === 'object' && value !== null ? Object.entries(value) : value));
 }

@@ -1,8 +1,8 @@
 // The pathological cases that linear work is promised for: commonmark.js's (test/test.js of commonmark.js 0.31.2, from
 // line 175), cmark-gfm's (test/pathological_tests.py of cmark-gfm 0.29.0.gfm.14) where commonmark.js has no case of
-// the same family, each family a review found, and the families of Markanto's own blocks (decision 7 of build 2a).
-// Each reads as commonmark.js or cmark-gfm reads it, in the HTML of the nodes it gives, or, for an own block, as the
-// tree it states, with its warnings; and a source that grows a number of times costs at most a bounded multiple of
+// the same family, each family a review found, and the families of Markanto's own blocks, inlines and resources.
+// Each reads as commonmark.js or cmark-gfm reads it, in the HTML of the nodes it gives, or, for an own construct, as
+// the tree it states, with its warnings; and a source that grows a number of times costs at most a bounded multiple of
 // that number of times the counted work (`test/helpers/measure-work.ts`). The promise is work linear in the source,
 // plus m·log m for sorting the m warnings, so that a case checks its work without the charge of that sort.
 //
@@ -85,7 +85,7 @@ function render(blocks: readonly Block[]): string {
 interface Case {
   readonly name: string;
   readonly input: (size: number) => string;
-  /** The HTML of the reading, or the tree and the codes of the warnings, in order, of one with an own block. */
+  /** The HTML of the reading, or the tree and the codes of the warnings, in order, of one with an own construct. */
   readonly expected: ((size: number) => string) | { tree: (size: number) => Document; warnings: (size: number) => string[] };
   readonly sizes?: readonly number[];
   readonly budget?: ResourceBudget;
@@ -94,16 +94,31 @@ interface Case {
 const repeat = (text: string, times: number) => text.repeat(times);
 const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index));
 
-// The nodes of the trees that the own blocks' cases state.
+// The nodes of the trees that the cases of own constructs state.
 const text = (value: string) => ({ type: 'text', value }) as const;
 const paragraphOf = (value: string): Block => ({ type: 'paragraph', children: [text(value)] });
 const documentOf = (children: Block[]): Document => ({ type: 'document', children });
-/** `depth` blocks that `wrap` makes, each around the next, around `innermost`. */
-function nested(depth: number, innermost: Block, wrap: (inner: Block) => Block): Block {
-  let block = innermost;
-  for (let level = 0; level < depth; level += 1) block = wrap(block);
-  return block;
+/** `depth` nodes that `wrap` makes, each around the next, around `innermost`. */
+function nested<T>(depth: number, innermost: T, wrap: (inner: T) => T): T {
+  let node = innermost;
+  for (let level = 0; level < depth; level += 1) node = wrap(node);
+  return node;
 }
+/** The document of one paragraph that holds `children`. */
+const inlinesOf = (children: Inline[]): Document => documentOf([{ type: 'paragraph', children }]);
+const html = (value: string): Inline => ({ type: 'htmlInline', value });
+/** The one paragraph that a source reads as when all of it stays text, without a warning. */
+const asText = (input: (size: number) => string) =>
+  ({ tree: (size: number) => inlinesOf([text(input(size).trimEnd())]), warnings: () => [] });
+/** The case of a text that `unit` repeated makes, with a space after each, which stays text. */
+const staysText = (name: string, unit: string): Case => {
+  const input = (size: number) => repeat(`${unit} `, size);
+  return { name, input, expected: asText(input) };
+};
+/** `~~a ==b ++…++ b== a~~` around `inner`. */
+const threeWrappers = (inner: Inline[]): Inline => ({ type: 'strikethrough', children: [text('a '),
+  { type: 'mark', children: [text('b '), { type: 'insert', children: inner }, text(' b')] }, text(' a')] });
+const unclosedBackticks = (size: number) => times(size, (run) => '$' + repeat('`', run + 1)).join('');
 const fenced = (inner: Block): Block => ({ type: 'container', form: 'fenced', containerType: 'a', children: [inner] });
 /** A tight list of one item that holds `inner`. */
 const listOf = (inner: Block): Block => ({ type: 'list', ordered: false, tight: true,
@@ -264,6 +279,58 @@ const cases: readonly Case[] = [
     input: (x) => times(x, (depth) => `[^${depth}]: `).join('') + 'a\n' + repeat(' ', 2 * x) + '\nx\n',
     expected: { tree: (x) => documentOf([nestedFootnotes(x), paragraphOf('x')]),
       warnings: (x) => times(x, () => 'footnote/unused') } },
+  // Markanto's own inlines (spec chapter 4). The delimiters of `==` and `++` pair in the pass of emphasis.
+  staysText('highlight openers with no closers', '==a'),
+  staysText('insertion closers with no openers', 'a++'),
+  staysText('highlight openers and insertion closers', '==a++'),
+  { name: 'nested strikethrough, highlight and insertion',
+    input: (x) => repeat('~~a ==b ++c ', x) + 'd' + repeat(' c++ b== a~~', x),
+    expected: { tree: (x) => inlinesOf([nested(x - 1, threeWrappers([text('c d c')]),
+      (inner) => threeWrappers([text('c '), inner, text(' c')]))]), warnings: () => [] } },
+  // A scan from a marker or a `$` ends at the next one.
+  staysText('superscript markers with no closers', '^a'),
+  staysText('subscript markers with no closers', '~a'),
+  staysText('superscript and subscript markers with no closers', '^a~'),
+  staysText('dollars with no closers', '$a'),
+  { name: 'superscripts across subscripts', input: (x) => repeat('^a~', 3 * x),
+    expected: { tree: (x) => inlinesOf(times(x, (): Inline[] =>
+      [{ type: 'superscript', value: 'a~' }, text('a'), { type: 'subscript', value: '^a' }]).flat()), warnings: () => [] } },
+  { name: 'dollars before backtick runs of each length', input: unclosedBackticks, sizes: [100, 1000],
+    expected: asText(unclosedBackticks) },
+  // The code span is read for the formula, and once more as a code span.
+  { name: 'dollars before closed code spans', input: (x) => repeat('$`a`b', x),
+    expected: { tree: (x) => inlinesOf([...times(x, (index): Inline[] =>
+      [text(index === 0 ? '$' : 'b$'), { type: 'codeSpan', value: 'a' }]).flat(), text('b')]), warnings: () => [] } },
+  { name: 'a link that holds angle autolinks', input: (x) => `[${repeat('<ab:c>', x)}](d)`,
+    expected: { tree: (x) => inlinesOf([{ type: 'link', url: 'd', children: [text(repeat('ab:c', x))] }]),
+      warnings: () => [] } },
+  // Markanto's own resources (spec chapter 5). The tags of a list of siblings pair over one stack, in one visit.
+  { name: 'metadata openers with no closers', input: (x) => repeat('<m lang=a>', x),
+    expected: { tree: (x) => inlinesOf(times(x, () => html('<m lang=a>'))),
+      warnings: (x) => times(x, () => 'metadata/unpaired') } },
+  { name: 'metadata closers with no openers', input: (x) => repeat('</m>', x),
+    expected: { tree: (x) => inlinesOf(times(x, () => html('</m>'))),
+      warnings: (x) => times(x, () => 'metadata/unpaired') } },
+  { name: 'nested metadata spans', input: (x) => repeat('<m lang=a>', x) + 'b' + repeat('</m>', x),
+    expected: { tree: (x) => inlinesOf([nested(x, text('b') as Inline,
+      (inner) => ({ type: 'metadataSpan', attrs: { lang: 'a' }, children: [inner] }))]), warnings: () => [] } },
+  { name: 'nested metadata pairs without attributes', input: (x) => repeat('<m>', x) + 'b' + repeat('</m>', x),
+    expected: { tree: (x) => inlinesOf([...times(x, () => html('<m>')), text('b'), ...times(x, () => html('</m>'))]),
+      warnings: (x) => times(x, () => 'metadata/attributes') } },
+  { name: 'nested metadata pairs that do not fit their kind',
+    input: (x) => repeat('<m video>', x) + 'b' + repeat('</m>', x),
+    expected: { tree: (x) => inlinesOf([...times(x, () => html('<m video>')), text('b'), ...times(x, () => html('</m>'))]),
+      warnings: (x) => times(x, () => 'resource/content') } },
+  { name: 'metadata spans in a row', input: (x) => repeat('<m lang=a>b</m>', x),
+    expected: { tree: (x) => inlinesOf(times(x, () =>
+      ({ type: 'metadataSpan', attrs: { lang: 'a' }, children: [text('b')] }))), warnings: () => [] } },
+  { name: 'a metadata span of many attributes',
+    input: (x) => `<m${times(x, (index) => ` data-${index}=a`).join('')}>b</m>`,
+    expected: { tree: (x) => inlinesOf([{ type: 'metadataSpan', children: [text('b')],
+      attrs: Object.fromEntries(times(x, (index) => [`data-${index}`, 'a'])) }]), warnings: () => [] } },
+  { name: 'image blocks in a row', input: (x) => repeat('![a](b)\n\n', x),
+    expected: { tree: (x) => documentOf(times(x, () => ({ type: 'imageBlock', url: 'b', alt: [text('a')] }))),
+      warnings: () => [] } },
 ];
 
 test('U+0000 in input', () => {

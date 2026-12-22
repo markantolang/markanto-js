@@ -1,6 +1,6 @@
 /**
- * Markanto 0.6, build 2a: the reader of shared syntax, CommonMark 0.31.2 with the GFM extensions (spec §1.1), and of
- * Markanto's own blocks (spec chapter 3).
+ * Markanto 0.6, build 2b: the reader of the whole language, CommonMark 0.31.2 with the GFM extensions (spec §1.1) and
+ * Markanto's own blocks, inlines and resources (spec chapters 3 to 5).
  */
 
 export type * from './ast.ts';

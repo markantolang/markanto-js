@@ -1,15 +1,15 @@
-// The strikethrough extension, after cmark-gfm 0.29.0.gfm.14, extensions/strikethrough.c.
+// The strikethrough extension, after cmark-gfm 0.29.0.gfm.14, extensions/strikethrough.c, and the delimiters that pair
+// like it.
 //
 // Copyright (c) 2014, John MacFarlane. BSD-2-Clause; the full notice stands in THIRD_PARTY_NOTICES.md.
 //
-// A run of 1 or 2 `~` that is left- or right-flanking is a delimiter run (spec §4.1, `strikethrough.c:30`). Flanking
-// takes cmark-gfm's punctuation, ASCII punctuation and general category P (`inlines.c:1715`), not CommonMark 0.31.2's,
-// which adds the symbols: spec §1.1 item 2 has strikethrough read as the reference reader reads it. An opener matches
-// only a closer of its own length (`strikethrough.c:49`). cmark-gfm's limit of 100 tildes per run is an implementation
-// limit and is left out (spec §1.1).
+// A run of 2 `~` is a delimiter run (spec §4.1), as a run of 2 `=` or `+` is (§4.2, `own/highlight-insertion.ts`).
+// cmark-gfm's run of 1 `~` is a subscript marker (`own/superscript-subscript.ts`), and its limit of 100 tildes per run
+// is an implementation limit and is left out (spec §1.1). A run pairs whole, so that an opener and a closer of one
+// character are of one length, and one processor serves the three characters.
 
-import type { Strikethrough } from '../../ast.ts';
-import type { DelimiterProcessor, InlineSpecialCharacter } from '../extensions.ts';
+import type { Insert, Mark, Strikethrough } from '../../ast.ts';
+import type { DelimiterProcessor, FlankingRule, InlineSpecialCharacter } from '../extensions.ts';
 import {
   type Delimiter,
   type InlineParser,
@@ -17,42 +17,41 @@ import {
   moveSiblingsInto,
   unlinkPiece,
 } from '../inlines.ts';
-import { isCmarkGfmPunctuation } from '../unicode.ts';
+import { parseSubscript } from '../own/superscript-subscript.ts';
 
 const C_TILDE = 126;
 
-function parseTildes(parser: InlineParser): boolean {
-  const run = parser.scanDelims(C_TILDE, isCmarkGfmPunctuation);
-  const start = parser.pos;
-  parser.pos += run.numdelims;
-  const piece = parser.appendText('~'.repeat(run.numdelims), start, parser.pos, true);
-  if ((run.canOpen || run.canClose) && (run.numdelims === 1 || run.numdelims === 2)) {
-    parser.pushDelimiter(C_TILDE, run.numdelims, piece, run.canOpen, run.canClose);
-  }
-  return true;
+/** Read a run of `length` characters `cc`: a run of 2 as a delimiter run of `*` reads, any other as text. */
+export function parseDoubleRun(parser: InlineParser, cc: number, length: number, flankingOf: FlankingRule): boolean {
+  return length === 2 ? parser.handleDelim(cc, flankingOf) : parser.parseLiteral(length);
 }
 
-function insertStrikethrough(parser: InlineParser, opener: Delimiter, closer: Delimiter): Delimiter | null {
-  const next = closer.next;
-  if (opener.piece.node.value.length === closer.piece.node.value.length) {
-    const node: Strikethrough = { type: 'strikethrough', children: [] };
-    const piece = parser.createPiece(node, opener.piece.start, closer.piece.end);
-    moveSiblingsInto(opener.piece, closer.piece, piece);
-    insertPieceAfter(opener.piece, piece);
-    unlinkPiece(opener.piece);
-    unlinkPiece(closer.piece);
-  }
-  // Either way, the delimiters from the closer down to the opener go.
-  let delimiter: Delimiter | null = closer;
-  while (delimiter !== null && delimiter !== opener) {
-    const previous: Delimiter | null = delimiter.previous;
-    parser.removeDelimiter(delimiter);
-    delimiter = previous;
-  }
-  parser.removeDelimiter(opener);
-  return next;
+/** Spec §4.1. */
+function parseTildes(parser: InlineParser): boolean {
+  const length = parser.runLength(parser.pos);
+  // 1.
+  if (length === 1) return parseSubscript(parser);
+  // 2. and 3.
+  return parseDoubleRun(parser, C_TILDE, length, parser.syntax.flanking);
 }
 
 export const strikethroughCharacter: InlineSpecialCharacter = { character: '~', parse: parseTildes };
 
-export const strikethroughDelimiters: DelimiterProcessor = { character: '~', insert: insertStrikethrough };
+/** The processor of a character whose runs of 2 make a node of `type` around the inlines between them. */
+export function wrapperDelimiters(character: string, type: (Strikethrough | Mark | Insert)['type']): DelimiterProcessor {
+  const insert = (parser: InlineParser, opener: Delimiter, closer: Delimiter): Delimiter | null => {
+    const piece = parser.createPiece({ type, children: [] }, opener.piece.start, closer.piece.end);
+    moveSiblingsInto(opener.piece, closer.piece, piece);
+    insertPieceAfter(opener.piece, piece);
+    unlinkPiece(opener.piece);
+    unlinkPiece(closer.piece);
+    // The delimiters between the two go, as those inside an emphasis do, and then the two.
+    opener.next = closer;
+    closer.previous = opener;
+    const next = closer.next;
+    parser.removeDelimiter(closer);
+    parser.removeDelimiter(opener);
+    return next;
+  };
+  return { character, insert };
+}

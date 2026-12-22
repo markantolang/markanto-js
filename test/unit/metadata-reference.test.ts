@@ -8,12 +8,7 @@ import {
   audio, close, download, hardCaption, image, lang, link, metadataSources, plainCaption, video,
 } from '../helpers/inline-reference-sources.ts';
 import { MetadataDomainError, type MetadataReading, readMetadata } from '../helpers/metadata-reference.ts';
-import { extractExamples } from '../helpers/spec-examples.ts';
-
-function orderedAttrs(tree: unknown): unknown {
-  return JSON.parse(JSON.stringify(tree, (key, value: unknown) =>
-    key === 'attrs' && typeof value === 'object' && value !== null ? Object.entries(value) : value));
-}
+import { extractExamples, orderedAttrs } from '../helpers/spec-examples.ts';
 
 function warningsInOrder(warnings: readonly { code: string; line: number }[]) {
   return warnings.slice().sort((first, second) => first.line - second.line || first.code.localeCompare(second.code));
@@ -303,11 +298,8 @@ test('the generated metadata sources witness pairing, validation and promotion r
   for (const [rule, floor] of Object.entries(floors)) assert.ok((counts.get(rule) ?? 0) >= floor, rule);
 });
 
-// Build 2b turns this flag off when the reader implements chapter 5.
-const awaitsBuild2bMetadata = true;
-test('the metadata comparison checks the cases and all enumerated and seeded sources', (context) => {
+test('the reader agrees with the metadata reference on the cases and all enumerated and seeded sources', () => {
   const compared = [...procedureCases().map(({ source }) => source), ...enumerated, ...seeded];
-  let differences = 0;
   for (const source of compared) {
     const expected = readMetadata(source);
     const result = parse(source);
@@ -321,14 +313,7 @@ test('the metadata comparison checks the cases and all enumerated and seeded sou
       warnings: warningsInOrder(expected.warnings),
     };
     if (isDeepStrictEqual(actual, reference)) continue;
-    differences += 1;
-    if (!awaitsBuild2bMetadata) {
-      assert.fail(`${JSON.stringify(source)}\nreference: ${JSON.stringify(reference)}\nreader: ${JSON.stringify(actual)}`);
-    }
-  }
-  context.diagnostic(`${differences} of ${compared.length} metadata sources differ from the reader`);
-  if (awaitsBuild2bMetadata) {
-    assert.ok(differences > 0, 'All metadata comparisons agree. Turn off awaitsBuild2bMetadata.');
+    assert.fail(`${JSON.stringify(source)}\nreference: ${JSON.stringify(reference)}\nreader: ${JSON.stringify(actual)}`);
   }
 });
 

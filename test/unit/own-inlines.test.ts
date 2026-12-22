@@ -1,0 +1,254 @@
+// The boundary cases of Markanto's own inlines and resources (spec chapters 4 and 5) that no example of the
+// specification holds and that lie outside the domains of the delimiter and the metadata reference, and the cases where
+// two constructs cross. Each expected reading follows from the step of the specification that its test names.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { parse } from '../../src/index.ts';
+
+/** The blocks of a reading as plain objects, and its warnings as `code line:column-line:column`. */
+function read(source: string): { blocks: unknown[]; warnings: string[] } {
+  const result = parse(source);
+  assert.ok(result.status === 'ok');
+  return {
+    blocks: JSON.parse(JSON.stringify(result.document.children)) as unknown[],
+    warnings: result.warnings.map(({ code, range: { start, end } }) =>
+      `${code} ${start.line}:${start.column}-${end.line}:${end.column}`),
+  };
+}
+
+const text = (value: string) => ({ type: 'text', value });
+const node = (type: string) => (...children: object[]) => ({ type, children });
+const paragraph = node('paragraph');
+const emphasis = node('emphasis');
+const strikethrough = node('strikethrough');
+const mark = node('mark');
+const insert = node('insert');
+const superscript = (value: string) => ({ type: 'superscript', value });
+const subscript = (value: string) => ({ type: 'subscript', value });
+const math = (value: string) => ({ type: 'inlineMath', value });
+const code = (value: string) => ({ type: 'codeSpan', value });
+const html = (value: string) => ({ type: 'htmlInline', value });
+const link = (url: string, ...children: object[]) => ({ type: 'link', url, children });
+const image = (url: string, ...alt: object[]) => ({ type: 'image', url, alt });
+const imageBlock = (url: string, ...alt: object[]) => ({ type: 'imageBlock', url, alt });
+const span = (attrs: object, ...children: object[]) => ({ type: 'metadataSpan', attrs, children });
+const softBreak = { type: 'softBreak' };
+const hardBreak = { type: 'hardBreak' };
+
+/** Each source reads as one paragraph of `children`, without a warning. */
+function checkParagraphs(cases: readonly (readonly [source: string, ...children: object[]])[]): void {
+  for (const [source, ...children] of cases) {
+    assert.deepEqual(read(source), { blocks: [paragraph(...children)], warnings: [] }, JSON.stringify(source));
+  }
+}
+
+test('a run of 1 `~` is a subscript marker and no delimiter, and only a run of 2 is one (§4.1 steps 1 and 2)', () => {
+  checkParagraphs([
+    // cmark-gfm pairs `~a … g~` and `~b~` as strikethroughs, and bounds the search of a later `~~` by a lone `~`.
+    ['~~a *bc~de* f~ g~~', strikethrough(text('a '), emphasis(text('bc~de')), text(' f~ g'))],
+    ['~a *bc~~de* f~~ g~', text('~a '), emphasis(text('bc~~de')), text(' f~~ g~')],
+    ['~~a~b~ c~ d~~', strikethrough(text('a'), subscript('b'), text(' c~ d'))],
+    ['a~~~b~~~ c ~~d~~~~ e', text('a~~~b~~~ c ~~d~~~~ e')],
+  ]);
+});
+
+test('strikethrough takes the punctuation of emphasis, symbols among it (§4.5)', () => {
+  // `😀` is general category So, and no CJK character as an emoji presentation character. cmark-gfm counts it as no
+  // punctuation, and reads `.~~a~~😀b` alike.
+  checkParagraphs([
+    ['😀~~.a~~', text('😀'), strikethrough(text('.a'))],
+    ['.~~a~~😀b', text('.'), strikethrough(text('a')), text('😀b')],
+  ]);
+});
+
+test('highlight and insertion take runs of 2, over lines and across other constructs (§4.2)', () => {
+  checkParagraphs([
+    ['a ===b=== =c= +++d+++ +e+', text('a ===b=== =c= +++d+++ +e+')],
+    ['==a==\n==b\nc==', mark(text('a')), softBreak, mark(text('b'), softBreak, text('c'))],
+    ['a==b==c ++d++e', text('a'), mark(text('b')), text('c '), insert(text('d')), text('e')],
+    // A run inside a link, a code span or a tag pairs with none outside it.
+    ['==[a==](b)', text('=='), link('b', text('a=='))],
+    ['==`a==`', text('=='), code('a==')],
+    ['==<b c="==">d==', mark(html('<b c="==">'), text('d'))],
+    // The first closer takes the delimiters between its opener and itself off the stack.
+    ['*==a*==', emphasis(text('==a')), text('==')],
+  ]);
+});
+
+test('superscript and subscript scan to the next run of their character (§4.3 steps 1 and 3 to 8)', () => {
+  checkParagraphs([
+    ['a^b\\^c\\ d^', text('a'), superscript('b^c d')],
+    ['a~b\\~\\ \\\\c~ d~e f~', text('a'), subscript('b~ \\c'), text(' d~e f~')],
+    ['a^b c^', text('a^b c^')],
+    ['a^b\tc^', text('a^b\tc^')],
+    ['a^b\nc^', text('a^b'), softBreak, text('c^')],
+    ['a^b\\\n c^', text('a^b'), hardBreak, text('c^')],
+    ['a^b\\', text('a^b\\')],
+    ['a^^b^^ c^d^^ e^', text('a^^b^^ c^d^^ e^')],
+  ]);
+});
+
+test('an inline formula in dollars and as a code span (§4.4)', () => {
+  checkParagraphs([
+    ['$a\\$b$ $c\\ d$', math('a\\$b'), text(' '), math('c\\ d')],
+    ['$ a$ $a $ $a\t$', text('$ a$ $a $ $a\t$')],
+    ['$a\nb$ $c\\\nd$', text('$a'), softBreak, text('b$ $c'), hardBreak, text('d$')],
+    ['$a$1 $b$c', text('$a$1 '), math('b'), text('c')],
+    ['$$a$$ $b$$', text('$$a$$ '), math('b'), text('$')],
+    ['a $', text('a $')],
+    ['$a\\', text('$a\\')],
+    ['$`a`$ $``b`c``$ $` d `$', math('a'), text(' '), math('b`c'), text(' '), math('d')],
+    // No code span starts at the backtick, or no `$` follows it.
+    ['$`a`b$ $`c$', text('$'), code('a'), text('b$ $`c$')],
+    // A backtick ends the scan of the dollar form.
+    ['$a`b$`c`', text('$a'), code('b$'), text('c`')],
+    ['$a^b^==c==$', math('a^b^==c==')],
+  ]);
+});
+
+test('`[^` starts a footnote reference, and an escaped `[` before `^` blocks no superscript (§4.3 step 2)', () => {
+  checkParagraphs([
+    ['a^2^[^3^]', text('a'), superscript('2'), text('[^3^]')],
+    ['![^a^](b)', text('!'), link('b', text('^a^'))],
+    ['a\\[^2^]', text('a['), superscript('2'), text(']')],
+  ]);
+  assert.deepEqual(read('a[^b^]\n\n[^b^]: c\n'), {
+    blocks: [
+      paragraph(text('a'), { type: 'footnoteReference', label: 'b^' }),
+      { type: 'footnoteDefinition', label: 'b^', children: [paragraph(text('c'))] },
+    ],
+    warnings: [],
+  });
+});
+
+test('an extended autolink takes `=`, `+`, `^`, `$` and `~` as the baseline does', () => {
+  checkParagraphs(['https://a.de/x=1+2^3$4^5$', 'https://a.de/~b~c==d++e'].map((url) =>
+    [`${url} f`, link(url, text(url)), text(' f')]));
+  checkParagraphs([
+    ['www.a.de/~b~c==d++e^f^$g$h', link('http://www.a.de/~b~c==d++e^f^$g$h', text('www.a.de/~b~c==d++e^f^$g$h'))],
+  ]);
+});
+
+test('an e-mail autolink sees a text that the runs of delimiters cut as one text', () => {
+  const address = (value: string) => link(`mailto:${value}`, text(value));
+  checkParagraphs([
+    ['a+b@c.de', address('a+b@c.de')],
+    ['a_b@c.de', address('a_b@c.de')],
+    ['a++b@c.de', address('a++b@c.de')],
+    // It forms inside the own inlines that hold inlines, and not inside literal text.
+    ['==a@b.de== <m lang=a>c@d.ef</m>', mark(address('a@b.de')), text(' '), span({ lang: 'a' }, address('c@d.ef'))],
+    ['x^a@b.de^ $a@b.de$', text('x'), superscript('a@b.de'), text(' '), math('a@b.de')],
+  ]);
+});
+
+test('no link holds a link, at any depth: the inner one is its text (§4.6)', () => {
+  checkParagraphs([
+    ['[a <b@c.de> **<https:d>**](e) <https:f>',
+      link('e', text('a b@c.de '), { type: 'strong', children: [text('https:d')] }), text(' '), link('https:f', text('https:f'))],
+    ['[a <https:b> ![c <https:d>](e)](f)', link('f', text('a https:b '), image('e', text('c https:d')))],
+    // An e-mail address after the autolink.
+    ['[<https:a> b@c.de](d)', link('d', text('https:a b@c.de'))],
+    // An image is no link.
+    ['![a <https:b>](c) d', image('c', text('a '), link('https:b', text('https:b'))), text(' d')],
+    ['[a <https:b>]', text('[a '), link('https:b', text('https:b')), text(']')],
+  ]);
+});
+
+test('an image block and a resource block keep their reference, a use of the definition', () => {
+  const reference = { kind: 'full', label: 'r' };
+  const definition = (label: string) => ({ type: 'definition', label, url: `/${label}` });
+  assert.deepEqual(read('![a][r]\n\n[r]: /r\n'), {
+    blocks: [{ ...imageBlock('/r', text('a')), reference }, definition('r')],
+    warnings: [],
+  });
+  // So does a link in a caption; a definition without a use still warns.
+  assert.deepEqual(read('<m video>[a][r]\n*[b][s]*</m>\n\n[r]: /r\n[s]: /s\n[t]: /t\n'), {
+    blocks: [
+      { type: 'videoBlock', url: '/r', reference, label: [text('a')],
+        caption: [{ ...link('/s', text('b')), reference: { kind: 'full', label: 's' } }] },
+      definition('r'), definition('s'), definition('t'),
+    ],
+    warnings: ['definition/unused 6:1-6:4'],
+  });
+});
+
+test('a block-ID line after an image block or a resource block names it, and no other paragraph (§3.1)', () => {
+  assert.deepEqual(read('![a](b)\n{#x}\n'), { blocks: [{ ...imageBlock('b', text('a')), id: 'x' }], warnings: [] });
+  assert.deepEqual(read('![a](b)\n*c*\n{#x}\n'),
+    { blocks: [{ ...imageBlock('b', text('a')), id: 'x', caption: [text('c')] }], warnings: [] });
+  assert.deepEqual(read('<m audio>[a](b)</m>\n{#x}\n'),
+    { blocks: [{ type: 'audioBlock', url: 'b', id: 'x', label: [text('a')] }], warnings: [] });
+  // After a paragraph that a blank line ends, the line is a paragraph of its own.
+  assert.deepEqual(read('![a](b) c\n\n{#x}\n'), {
+    blocks: [paragraph(image('b', text('a')), text(' c')), paragraph(text('{#x}'))],
+    warnings: ['block-id/unattached 3:1-3:5'],
+  });
+});
+
+test('an image alone in a term, a heading, a table cell or a credit stays an image: only paragraphs are visited', () => {
+  const picture = image('b', text('a'));
+  assert.deepEqual(read('# ![a](b)\n').blocks, [{ type: 'heading', level: 1, children: [picture] }]);
+  assert.deepEqual(read('![a](b)\n: ![a](b)\n').blocks, [{ type: 'definitionList', children: [{
+    type: 'definitionItem', tight: true, term: [picture],
+    children: [{ type: 'definitionDetails', children: [imageBlock('b', text('a'))] }],
+  }] }]);
+  const cell = (...children: object[]) => ({ type: 'tableRow', children: [{ type: 'tableCell', children }] });
+  assert.deepEqual(read('|![a](b)|\n|-|\n|<m lang=c>![a](b)</m>|\n').blocks, [
+    { type: 'table', align: ['none'], head: cell(picture), body: [cell(span({ lang: 'c' }, picture))] },
+  ]);
+  assert.deepEqual(read('> q\n>\n> -- ![a](b)\n').blocks,
+    [{ type: 'blockQuote', children: [paragraph(text('q'))], attribution: [picture] }]);
+  // A resource needs a paragraph too, but a download.
+  assert.deepEqual(read('# <m video>[a](b)</m>\n').warnings, ['resource/content 1:3-1:12']);
+  assert.deepEqual(read('# <m download>[a](b)</m>\n'), {
+    blocks: [{ type: 'heading', level: 1, children: [{ type: 'metadataSpan', kind: 'download', children: [link('b', text('a'))] }] }],
+    warnings: [],
+  });
+});
+
+test('a caption tail follows the spaces that a line break takes from the end of its line (§5.1, §5.3)', () => {
+  // The space leaves an empty text, which goes before the spans and the blocks form (§1.5 step 3).
+  const caption = [text('c')];
+  assert.deepEqual(read('![a](b) \n*c*\n'), { blocks: [{ ...imageBlock('b', text('a')), caption }], warnings: [] });
+  assert.deepEqual(read('<m video>[a](b) \n*c*</m>\n'),
+    { blocks: [{ type: 'videoBlock', url: 'b', label: [text('a')], caption }], warnings: [] });
+});
+
+test('an image block starts after the definitions and the task marker of its paragraph', () => {
+  assert.deepEqual(read('[r]: /r\n![a][r]\n').blocks, [
+    { type: 'definition', label: 'r', url: '/r' },
+    { ...imageBlock('/r', text('a')), reference: { kind: 'full', label: 'r' } },
+  ]);
+  assert.deepEqual(read('- [x] <m lang=c>![a](b)</m>\n').blocks, [{ type: 'list', ordered: false, tight: true, children: [
+    { type: 'listItem', checked: true, children: [{ ...imageBlock('b', text('a')), attrs: { lang: 'c' } }] },
+  ] }]);
+});
+
+test('a tag that stays keeps its text as written and warns once, also inside a span around it (§5.2)', () => {
+  assert.deepEqual(read('<m lang=a>x <m  VIDEO="1" >b</m > y</m>'), {
+    blocks: [paragraph(span({ lang: 'a' }, text('x '), html('<m  VIDEO="1" >'), text('b'), html('</m >'), text(' y')))],
+    warnings: ['metadata/attributes 1:13-1:28'],
+  });
+  assert.deepEqual(read('<m lang=a><m video>b</m></m>'), {
+    blocks: [paragraph(span({ lang: 'a' }, html('<m video>'), text('b'), html('</m>')))],
+    warnings: ['resource/content 1:11-1:20'],
+  });
+  assert.deepEqual(read('<m lang=a>b<m\n/></m> <m lang=c>'), {
+    blocks: [paragraph(span({ lang: 'a' }, text('b'), html('<m\n/>')), text(' '), html('<m lang=c>'))],
+    warnings: ['metadata/unpaired 1:12-2:3', 'metadata/unpaired 2:8-2:18'],
+  });
+  // Tags of other names, one that only starts with `m` among them, are no m tags.
+  assert.deepEqual(read('<mm lang=a>b</mm> <M lang=a>c</M>').warnings, []);
+});
+
+test('`attrs` keeps the order of its attributes, and stands without an attribute only where no kind does (§5.2)', () => {
+  const attrsOf = (source: string) => {
+    const [only] = (read(source).blocks[0] as { children: { attrs?: object }[] }).children;
+    return Object.entries(only!.attrs!);
+  };
+  assert.deepEqual(attrsOf('<m lang=a data-b="c d">e</m>'), [['lang', 'a'], ['data-b', 'c d']]);
+  assert.deepEqual(attrsOf('<m data-b="c d" lang=a>e</m>'), [['data-b', 'c d'], ['lang', 'a']]);
+  assert.deepEqual(read('<m embed lang=a>[b](c)</m>').blocks,
+    [{ type: 'embedBlock', url: 'c', attrs: { lang: 'a' }, label: [text('b')] }]);
+});

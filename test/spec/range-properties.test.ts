@@ -18,13 +18,14 @@
 //    tab when the indentation takes part of it (CommonMark §2.2). A `table` starts where its header row starts, and a
 //    `tableRow` at `|` or where its first cell starts. A fenced `container` and a `definitionDetails` start at `:`, a
 //    lined `container` at the letter that starts its header line (§3.3), and a `definitionList` and a
-//    `definitionItem` where the item's term starts. A `mathBlock` starts at a fence character. No such block but a
-//    `codeBlock` starts at a space or tab. Table cells hold the whitespace between their `|`, and the first character
+//    `definitionItem` where the item's term starts. A `mathBlock` starts at a fence character. An `imageBlock` starts
+//    at the `!` of its image or the `<` of the span around it, and the block of a video, an audio, an embed or a
+//    download at the `<` of its span. No such block but a `codeBlock` starts at a space or tab. Table cells hold the whitespace between their `|`, and the first character
 //    rule leaves them out.
 // 5. A `text` whose source holds no backslash, `&`, line ending, U+0000 or `[^` equals that source. A line ending
 //    stands before each container prefix, so such a source holds none; a backslash or `&` may start an escape or a
 //    character reference, U+0000 reads as U+FFFD (CommonMark §2.3), and every text made of a footnote reference spans
-//    its `[^`.
+//    its `[^`. In a link, an angle autolink of the source stands as its text (§4.6).
 // 6. The empty ranges of §7.3: a document that holds no block has the empty range at line 1, column 1, and no other
 //    document has an empty range; an empty table cell stands either directly after a `|` that another `|` follows,
 //    or at the end of its row's line; no other node has an empty range. A table cell with no children and a
@@ -34,9 +35,12 @@
 //    block or an `htmlBlock` that ends there, the block itself or the last of the blocks it ends with. The document
 //    ends where its last block ends. A block with an `id` holds the `#` and the identifier it takes it from (§3.1): a
 //    block-ID line that names it is one of its lines.
+// 8. A highlight, an insertion, a superscript, a subscript, a formula and a metadata span each start with their opener
+//    and end with their closer (§7.3).
 //
-// The inline fields `term` and `attribution` count as children, in the order of the source: a term before the
-// details of its item, an attribution after the blocks of its quote.
+// The inline fields `alt`, `label`, `term`, `attribution` and `caption` count as children, in the order of the source:
+// a term before the details of its item, an attribution after the blocks of its quote, a caption after the text of its
+// image or link.
 //
 // It cannot check:
 // - That a range starts at the node's first character and ends after its last: which characters are a node's needs
@@ -56,7 +60,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { type Node, parse, type ParseOk, type Range } from '../../src/index.ts';
-import { childrenOf } from '../helpers/children.ts';
+import { childrenOf, nodesOf } from '../helpers/children.ts';
 import { pieceSources } from '../helpers/piece-sources.ts';
 import { recordedInputs, recordingSets } from '../helpers/recordings.ts';
 
@@ -94,7 +98,20 @@ const cellWhitespace = /^[ \t\v\f]+$/u;
 /** The blocks of §7.1 but the document and the table cell. */
 const lineBlocks = new Set(['blockQuote', 'codeBlock', 'container', 'definition', 'definitionDetails', 'definitionItem',
   'definitionList', 'footnoteDefinition', 'heading', 'htmlBlock', 'list', 'listItem', 'mathBlock', 'paragraph', 'table',
-  'tableRow', 'thematicBreak']);
+  'tableRow', 'thematicBreak', 'imageBlock', 'videoBlock', 'audioBlock', 'embedBlock', 'downloadBlock']);
+
+/** The inlines of chapters 4 and 5 that stand between an opener and a closer, each as its whole source. */
+const delimited: Partial<Record<Node['type'], RegExp>> = {
+  mark: /^==[\s\S]+==$/u,
+  insert: /^\+\+[\s\S]+\+\+$/u,
+  superscript: /^\^[\s\S]+\^$/u,
+  subscript: /^~[\s\S]+~$/u,
+  inlineMath: /^\$[\s\S]+\$$/u,
+  metadataSpan: /^<m[ \t\n][\s\S]*>[\s\S]*<\/m[ \t\n]*>$/u,
+};
+
+/** An angle autolink (CommonMark §6.5), with its text. */
+const angleAutolink = /<([A-Za-z][A-Za-z0-9+.-]+:[^\s<>]*|[^\s<>]+@[^\s<>]+)>/gu;
 
 /** A letter, general category L (§2.4), as the runtime knows it: the inputs hold no letter newer than its data. */
 const letter = /^\p{L}$/u;
@@ -124,6 +141,8 @@ function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: N
     case 'definitionDetails': return first === ':';
     case 'definitionList': case 'definitionItem': return atFirstChild;
     case 'mathBlock': return first === '`' || first === '~';
+    case 'imageBlock': return first === '!' || first === '<';
+    case 'videoBlock': case 'audioBlock': case 'embedBlock': case 'downloadBlock': return first === '<';
     default: return undefined;
   }
 }
@@ -183,7 +202,8 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
     }
 
     // 5. A text equals its source where nothing but the characters themselves can make it.
-    if (node.type === 'text' && !/[\\&\n\0]|\[\^/u.test(source) && node.value !== source) {
+    if (node.type === 'text' && !/[\\&\n\0]|\[\^/u.test(source) && node.value !== source &&
+      node.value !== source.replace(angleAutolink, '$1')) {
       fault(`the text ${JSON.stringify(node.value)} differs from its source ${JSON.stringify(source)}`);
     }
 
@@ -217,6 +237,11 @@ function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
     }
     const id = (node as { id?: string }).id;
     if (id !== undefined && !source.includes(`#${id}`)) fault(`${show(range)} does not hold the #${id} that names it`);
+
+    // 8. An own inline starts with its opener and ends with its closer.
+    if (delimited[node.type]?.test(source) === false) {
+      fault(`the ${node.type} spans ${JSON.stringify(source)}, not from its opener to its closer`);
+    }
 
     // 3. Siblings in order, without overlap but for a footnote reference they share.
     let previous: { range: Range; index: number } | undefined;
@@ -254,11 +279,17 @@ for (const set of recordingSets) {
 
 test('sources made of pieces of syntax read with the properties of spec §7.3', () => {
   const failures: string[] = [];
+  const counts = new Map<string, number>();
   for (const source of pieceSources()) {
     const bytes = new TextEncoder().encode(source);
-    failures.push(...rangeFaults(bytes, read(bytes)).map((fault) => `${JSON.stringify(source)}: ${fault}`));
+    const result = read(bytes);
+    failures.push(...rangeFaults(bytes, result).map((fault) => `${JSON.stringify(source)}: ${fault}`));
+    for (const { type } of nodesOf(result.document)) counts.set(type, (counts.get(type) ?? 0) + 1);
   }
   assert.deepEqual(failures, []);
+  for (const type of [...Object.keys(delimited), 'imageBlock', 'videoBlock']) {
+    assert.ok((counts.get(type) ?? 0) >= 10, `${type}: ${counts.get(type)}`);
+  }
 });
 
 /** The faults of a reading of `source` whose ranges `change` alters. */
@@ -379,6 +410,37 @@ test('each property finds a range that breaks it', () => {
   assert.deepEqual(faultsWith('# a\n\n', [], '1:1-2:1'), ['document: 1:1-2:1 ends where its last block does not']);
   assert.deepEqual(faultsWith('::: a\nb\n:::\n\nc', [0], '1:1-3:2'),
     ['document 0:container: 1:1-3:2 ends before the end of its line']);
+  // The own constructs of chapters 4 and 5: 2, 3, 4, 7 and 8.
+  assert.deepEqual(faultsWith('==a==b', [0, 0, 0], '1:3-1:7'),
+    ['document 0:paragraph 0:mark 0:text: 1:3-1:7 lies outside its parent\'s 1:1-1:6',
+      'document 0:paragraph 0:mark 0:text: the text "a" differs from its source "a==b"']);
+  assert.deepEqual(faultsWith('![a](b)\n*c*', [0, 0], '1:3-2:3'), [
+    'document 0:imageBlock: children 0 1:3-2:3 and 1 2:2-2:3 overlap',
+  ]);
+  assert.deepEqual(faultsWith('![a](b)', [0], '1:2-1:8'),
+    ['document 0:imageBlock: 1:2-1:8 starts at "[", where no imageBlock starts']);
+  assert.deepEqual(faultsWith('<m video>[a](b)</m>', [0], '1:10-1:20'),
+    ['document 0:videoBlock: 1:10-1:20 starts at "[", where no videoBlock starts']);
+  assert.deepEqual(faultsWith('<m video>[a](b)</m> {#c}\n\nd', [0], '1:1-1:20'), [
+    'document 0:videoBlock: 1:1-1:20 ends before the end of its line',
+    'document 0:videoBlock: 1:1-1:20 does not hold the #c that names it',
+  ]);
+  for (const [source, type] of [['==a==', 'mark'], ['++a++', 'insert'], ['x^a^', 'superscript'], ['x~a~', 'subscript'],
+    ['x$a$', 'inlineMath'], ['<m lang=a>b</m>', 'metadataSpan']] as const) {
+    const { document, annotations } = read(new TextEncoder().encode(source));
+    const paragraph = childrenOf(childrenOf(document)[0]!);
+    const at = paragraph.findIndex((node) => node.type === type);
+    const { start, end } = annotations.forNode(paragraph[at]!)!;
+    for (const [first, last] of [[start.column + 1, end.column], [start.column, end.column - 1]]) {
+      assert.ok(faultsWith(source, [0, at], `1:${first}-1:${last}`)
+        .some((fault) => fault.endsWith('not from its opener to its closer')), `${source} ${first}-${last}`);
+    }
+  }
+  // An angle autolink in a link counts as its text, and as nothing else.
+  assert.deepEqual(faultsOf('[a <ab:c> d](e)'), []);
+  assert.deepEqual(faultsWith('[a <ab:c> d](e)', [0, 0, 0], '1:2-1:11'), [
+    'document 0:paragraph 0:link 0:text: the text "a ab:c d" differs from its source "a <ab:c> "',
+  ]);
   // A block that leaves out the block-ID line that names it.
   assert.deepEqual(faultsWith('a\n{#b}\n\nc', [0], '1:1-1:2'),
     ['document 0:paragraph: 1:1-1:2 does not hold the #b that names it']);

@@ -199,11 +199,6 @@ test('the delimiter reference agrees with the comrak recordings apart from the l
   assert.equal(outside, 4);
 });
 
-// Build 2b removes this predicate and requires agreement on all generated sources.
-function awaitsBuild2b(source: string): boolean {
-  return /[=+]/u.test(source) || [...source].some((character) => character.codePointAt(0)! > 0x7f);
-}
-
 const floors: Record<string, number> = {
   'left: ordinary following': 100, 'left: preceding whitespace': 25, 'left: preceding punctuation': 25,
   'left: preceding CJK': 25, 'left: preceding ambiguous punctuation': 10, 'left: preceding ideographic selector': 10,
@@ -225,13 +220,10 @@ for (const delimiter of ['*', '_', '~', '=', '+']) {
   }
 }
 
-test('the delimiter comparison checks normal and pending sources', (context) => {
+test('the reader agrees with the delimiter reference on every source', (context) => {
   const counts = new Map<string, number>();
   const witness = (rule: string) => counts.set(rule, (counts.get(rule) ?? 0) + 1);
   const failures = new Map<string, unknown>();
-  let pending = 0;
-  let pendingDifferences = 0;
-  let agreed = 0;
   function check(sources: Iterable<string>): number {
     let count = 0;
     for (const source of sources) {
@@ -248,29 +240,23 @@ test('the delimiter comparison checks normal and pending sources', (context) => 
       assert.equal(result.status, 'ok', JSON.stringify(source));
       const reference = { children: [{ type: 'paragraph', children: expected }], warnings: [] };
       const reader = { children: result.document.children, warnings: result.warnings };
-      const matches = isDeepStrictEqual(reader, reference);
-      if (awaitsBuild2b(source)) {
-        pending += 1;
-        if (!matches) pendingDifferences += 1;
-      } else if (matches) agreed += 1;
-      else failures.set(source, { reference, reader });
+      if (!isDeepStrictEqual(reader, reference)) failures.set(source, { reference, reader });
     }
     return count;
   }
   check(procedureExamples().map(([source]) => source));
+  const recorded = check(readComrakRecordings().map(({ source }) => source).filter((source) => inDomain(source)));
   const { enumerated, seeded } = delimiterSources();
   const enumeration = check(enumerated);
   const random = check(seeded);
-  context.diagnostic(`${enumeration} enumerated, ${random} seeded, ${agreed} agreed outside build 2b, ` +
-    `${pendingDifferences} of ${pending} pending sources differ`);
+  context.diagnostic(`${recorded} recorded, ${enumeration} enumerated, ${random} seeded`);
   context.diagnostic(JSON.stringify(Object.fromEntries(counts)));
+  assert.equal(recorded, 2_010);
   assert.equal(enumeration, 11_111);
   assert.equal(random, 10_000);
   if (failures.size > 0) {
     assert.fail(`${failures.size} mismatches: ${JSON.stringify([...failures].slice(0, 10))}`);
   }
-  assert.ok(pendingDifferences > 0,
-    'All pending delimiter comparisons agree. Remove awaitsBuild2b and its pending check.');
   for (const [rule, floor] of Object.entries(floors)) assert.ok((counts.get(rule) ?? 0) >= floor, rule);
 });
 

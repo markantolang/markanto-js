@@ -1,7 +1,7 @@
 // The oracle comparison of decisions 1 and 5: every recorded input reads as cmark-gfm reads it, in the comparable
 // form, except for the closed list of test/oracle/deviations.ts, whose entries each say how their expected tree is
-// checked, and for the corpus files of test/oracle/corpus-own-blocks.ts, which read with Markanto's own blocks and
-// leave the comparison; those whose only own block is a heading ID come back without it, as inputs of their own.
+// checked, and for the corpus files of test/oracle/corpus-own-blocks.ts, which read with Markanto's own constructs and
+// leave the comparison; some come back without their heading IDs, as inputs of their own.
 // Ranges are checked by test/spec/range-properties.test.ts, not against the oracles' sourcepos.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 
 import { type Node, parse, type ParseOk } from '../../src/index.ts';
-import { oracleForm, readerForm } from '../helpers/comparable.ts';
+import { oracleForm, readerForm, withImageBlocks } from '../helpers/comparable.ts';
 import { parseOracleXml } from '../helpers/oracle-xml.ts';
 import {
   bytesOf,
@@ -35,21 +35,22 @@ function asJson(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
 }
 
-// The nodes of Markanto's own blocks of spec chapter 3, and the fields they give the blocks of the baseline (§7.1).
-const ownBlockTypes = new Set(['container', 'definitionList', 'definitionItem', 'definitionDetails', 'mathBlock']);
-const ownBlockFields = ['id', 'attribution'];
+// The nodes of Markanto's own constructs of spec chapters 3 to 5, and the fields they give the blocks of the baseline
+// (§7.1).
+const ownTypes = new Set(['container', 'definitionList', 'definitionItem', 'definitionDetails', 'mathBlock',
+  'imageBlock', 'videoBlock', 'audioBlock', 'embedBlock', 'downloadBlock', 'mark', 'insert', 'superscript', 'subscript',
+  'inlineMath', 'metadataSpan']);
+const ownFields = ['id', 'attribution'];
 
-/** Whether a tree holds a node or a field of Markanto's own blocks, found through every field of every node. */
-function holdsOwnBlock(document: Node): boolean {
+/** Whether a tree holds a node or a field of Markanto's own constructs, found through every field of every node. */
+function holdsOwnConstruct(document: Node): boolean {
   const pending: unknown[] = [document];
   while (pending.length > 0) {
     const value = pending.pop();
     if (Array.isArray(value)) pending.push(...value);
     else if (typeof value === 'object' && value !== null) {
       const node = value as Record<string, unknown>;
-      if (ownBlockTypes.has(node['type'] as string) || ownBlockFields.some((field) => node[field] !== undefined)) {
-        return true;
-      }
+      if (ownTypes.has(node['type'] as string) || ownFields.some((field) => node[field] !== undefined)) return true;
       pending.push(...Object.values(node));
     }
   }
@@ -57,9 +58,9 @@ function holdsOwnBlock(document: Node): boolean {
 }
 
 /** Why a corpus file that leaves the comparison does not read as its entry says, or undefined. */
-function checkOwnBlocks(id: string, result: ParseOk, differs: boolean): string | undefined {
+function checkOwnConstructs(id: string, result: ParseOk, differs: boolean): string | undefined {
   if (!differs) return 'reads as cmark-gfm; remove it from test/oracle/corpus-own-blocks.ts';
-  if (!holdsOwnBlock(result.document)) return 'differs from cmark-gfm without an own block of chapter 3';
+  if (!holdsOwnConstruct(result.document)) return 'differs from cmark-gfm without an own construct';
   const warnings = result.warnings.map((warning) => `${warning.code} ${warning.range.start.line}`);
   return isDeepStrictEqual(warnings, corpusOwnBlocks[id]) ? undefined :
     `reads with the warnings ${JSON.stringify(warnings)}, not ${JSON.stringify(corpusOwnBlocks[id])}`;
@@ -74,6 +75,12 @@ function checkDeviation(id: string, bytes: Uint8Array, recording: Recording, res
     const theirs = oracleForm(parseOracleXml(recording.commonmarkJs));
     return isDeepStrictEqual(mine, theirs) ? undefined :
       `differs from commonmark.js\n  reader        ${JSON.stringify(mine)}\n  commonmark.js ${JSON.stringify(theirs)}`;
+  }
+  if (expected.by === 'cmark-gfm-with-image-blocks') {
+    const mine = readerForm(result.document, result.annotations, { encodeUrls: false });
+    const theirs = withImageBlocks(oracleForm(parseOracleXml(recording.cmarkGfm)));
+    return isDeepStrictEqual(mine, theirs) ? undefined : `differs from cmark-gfm by more than its image blocks\n` +
+      `  reader    ${JSON.stringify(mine)}\n  cmark-gfm ${JSON.stringify(theirs)}`;
   }
   if (expected.by === 'spec-example') {
     const example = examples.get(expected.example);
@@ -104,7 +111,7 @@ for (const set of recordingSets) {
       const theirs = oracleForm(parseOracleXml(recording.cmarkGfm));
       const differs = !isDeepStrictEqual(mine, theirs);
       if (set === 'corpus-realistic' && Object.hasOwn(corpusOwnBlocks, recording.id)) {
-        const problem = checkOwnBlocks(recording.id, result, differs);
+        const problem = checkOwnConstructs(recording.id, result, differs);
         if (problem !== undefined) failures.push(`${recording.id}: ${problem}`);
       } else if (deviationOf.has(recording.id)) {
         if (!differs) failures.push(`${recording.id}: reads as cmark-gfm; remove its deviation entry`);
@@ -147,8 +154,8 @@ test('each recorded set holds the inputs of the files it comes from, in their or
   }
 });
 
-// comrak's readings are compared once the reader has the inlines of spec chapter 4; until then the gate keeps them
-// true to their inputs.
+// comrak's readings are compared with the delimiter reference, and the reference with the reader, in
+// test/unit/delimiter-reference.test.ts; this keeps the recordings true to their inputs.
 test('the comrak recordings hold the inputs of comrakInputs, in their order, each inside its profile', () => {
   const inputs = comrakInputs();
   const recorded = readComrakRecordings().map(({ id, profile, source }) => ({ id, profile, source }));

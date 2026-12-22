@@ -40,6 +40,11 @@ function blockChildrenOf(node: BlockLike): Block[] | undefined {
     case 'definitionList':
     case 'definitionItem':
     case 'mathBlock':
+    case 'imageBlock':
+    case 'videoBlock':
+    case 'audioBlock':
+    case 'embedBlock':
+    case 'downloadBlock':
     case 'tableRow':
     case 'tableCell':
       return undefined;
@@ -69,6 +74,13 @@ function partsOf(node: BlockLike): readonly (BlockLike | Inline[])[] {
       return node.children;
     case 'table':
       return [node.head, ...node.body];
+    case 'imageBlock':
+      return node.caption === undefined ? [node.alt] : [node.alt, node.caption];
+    case 'videoBlock':
+    case 'audioBlock':
+    case 'embedBlock':
+    case 'downloadBlock':
+      return node.caption === undefined ? [node.label] : [node.label, node.caption];
     case 'thematicBreak':
     case 'codeBlock':
     case 'htmlBlock':
@@ -84,7 +96,10 @@ export function inlinesIn(node: Inline): Inline[] | undefined {
     case 'emphasis':
     case 'strong':
     case 'strikethrough':
+    case 'mark':
+    case 'insert':
     case 'link':
+    case 'metadataSpan':
       return node.children;
     case 'image':
       return node.alt;
@@ -92,6 +107,9 @@ export function inlinesIn(node: Inline): Inline[] | undefined {
     case 'softBreak':
     case 'hardBreak':
     case 'codeSpan':
+    case 'superscript':
+    case 'subscript':
+    case 'inlineMath':
     case 'htmlInline':
     case 'footnoteReference':
       return undefined;

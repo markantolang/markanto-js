@@ -78,32 +78,6 @@ test('an e-mail autolink starts again after a second `@`', () => {
   ]);
 });
 
-test('strikethrough flanking takes cmark-gfm\'s punctuation, which leaves out the symbols', () => {
-  // `😀` is a symbol (So): CommonMark 0.31.2 counts it as punctuation, cmark-gfm does not (`inlines.c:1715`).
-  assert.deepEqual(blocksOf('😀~~.a~~'), [paragraph(text('😀~~.a~~'))]);
-  assert.deepEqual(blocksOf('.~~a~~😀b'), [
-    paragraph(text('.'), { type: 'strikethrough', children: [text('a')] }, text('😀b')),
-  ]);
-  // Emphasis is shared syntax: there the symbol is punctuation, so `**` both opens and closes, and the rule of 3
-  // (CommonMark §6.2, rule 9) keeps it from closing the `*`.
-  assert.deepEqual(blocksOf('*a😀**+'), [paragraph(text('*a😀**+'))]);
-});
-
-test('a closer that found no opener bounds later searches by its position, as in cmark-gfm', () => {
-  // The `~` in `bc~de` finds no opener: the rule of 3 keeps it from `~~`. Later `~` closers look no lower than it,
-  // even after the emphasis around it took the `*` before it off the stack, so `f~` leaves `~~` to the last closer.
-  const emphasis = (value: string) => ({ type: 'emphasis', children: [text(value)] });
-  const strikethrough = (...children: object[]) => ({ type: 'strikethrough', children });
-  assert.deepEqual(blocksOf('~~a *bc~de* f~ g~~'),
-    [paragraph(strikethrough(text('a '), emphasis('bc~de'), text(' f~ g')))]);
-  assert.deepEqual(blocksOf('~a *bc~~de* f~~ g~'),
-    [paragraph(strikethrough(text('a '), emphasis('bc~~de'), text(' f~~ g')))]);
-  // The bound is the closer's own position, not that of the delimiter before it: `c~` looks no lower than `~b~`'s
-  // closer, so it leaves `~~a` to `d~~`.
-  assert.deepEqual(blocksOf('~~a~b~ c~ d~~'),
-    [paragraph(strikethrough(text('a'), strikethrough(text('b')), text(' c~ d')))]);
-});
-
 test('emphasis keeps the bounds of closers that can open apart from those that cannot, as CommonMark 0.31.2 does', () => {
   // Spec §1.1, shared core: cmark-gfm keeps one bound for both and leaves `**a … e*` as text. The `*` in `c*d` can
   // open and finds no opener; `e*` cannot open, so it still reaches `**`.

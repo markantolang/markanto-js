@@ -41,6 +41,9 @@ const UNQUOTEDVALUE = "[^\"'=<>`\\x00-\\x20]+";
 const SINGLEQUOTEDVALUE = "'[^']*'";
 const DOUBLEQUOTEDVALUE = '"[^"]*"';
 const ATTRIBUTEVALUE = '(?:' + UNQUOTEDVALUE + '|' + SINGLEQUOTEDVALUE + '|' + DOUBLEQUOTEDVALUE + ')';
+/** An attribute with two groups: its name, and its value as written, with its quotes, if it has one. */
+export const ATTRIBUTE_PARTS = WHITESPACE + '+(' + ATTRIBUTENAME + ')(?:' + WHITESPACE + '*=' + WHITESPACE + '*(' +
+  ATTRIBUTEVALUE + '))?';
 const ATTRIBUTEVALUESPEC = '(?:' + WHITESPACE + '*=' + WHITESPACE + '*' + ATTRIBUTEVALUE + ')';
 const ATTRIBUTE = '(?:' + WHITESPACE + '+' + ATTRIBUTENAME + ATTRIBUTEVALUESPEC + '?)';
 export const OPENTAG = '<' + TAGNAME + ATTRIBUTE + '*' + WHITESPACE + '*/?>';
@@ -51,6 +54,8 @@ const reBackslashOrAmp = /[\\&]/;
 export const ESCAPABLE = '[!"#$%&\'()*+,./:;<=>?@[\\\\\\]^_`{|}~-]';
 
 const reEntityOrEscapedChar = new RegExp('\\\\' + ESCAPABLE + '|' + ENTITY, 'gi');
+
+const reEntity = new RegExp(ENTITY, 'gi');
 
 const namedReferences: Readonly<Record<string, string>> = names;
 
@@ -72,6 +77,11 @@ function unescapeChar(s: string): string {
 /** Replace entities and backslash escapes with literal characters. */
 export function unescapeString(s: string): string {
   return reBackslashOrAmp.test(s) ? s.replace(reEntityOrEscapedChar, unescapeChar) : s;
+}
+
+/** Replace entities with the characters they stand for; a backslash stays, as in the value of an HTML attribute. */
+export function decodeReferences(s: string): string {
+  return s.replace(reEntity, decodeEntity);
 }
 
 const reLabelSpace = /[ \t\r\n]+/g;

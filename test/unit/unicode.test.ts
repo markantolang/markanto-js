@@ -2,11 +2,17 @@
 // kind that the definitions tell apart, and the ends of the ranges they name. No ASCII character needs a table.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
-import {
+import { startWorkCounting } from '../helpers/measure-work.ts';
+
+// The code loads after work counting starts, so that its blocks are counted.
+const workCounter = await startWorkCounting(new URL('../../src/', import.meta.url));
+after(() => workCounter.stop());
+const {
   isCjkCharacter, isIdeographicVariationSelector, isTextVariationSelector, isUnicodePunctuation, isUnicodeWhitespace,
-} from '../../src/reader/unicode.ts';
+} = await import('../../src/reader/unicode.ts');
+const { cjkFriendlyFlanking } = await import('../../src/reader/own/flanking.ts');
 
 test('a CJK character is of East Asian Width W, F or H and no emoji presentation character, or Hangul', () => {
   const cjk = {
@@ -59,4 +65,15 @@ test('the CJK ranges hold a character exactly when the files of the Unicode Char
     if (isCjkCharacter(codePoint) !== expected) different.push(codePoint.toString(16));
   }
   assert.deepEqual(different, []);
+});
+
+test('the flanking of a run beside ASCII characters searches no table', async () => {
+  const workOf = async (subject: string) =>
+    (await workCounter.measure(() => cjkFriendlyFlanking(subject, 1, 2))).units;
+  // One search of the ranges alone costs more than the whole of the flanking beside ASCII.
+  const beyond = await workOf('a*é');
+  for (const subject of ['a*b', ' *b', 'a*\n', '.*(', '$*a', '~*_']) {
+    const work = await workOf(subject);
+    assert.ok(work * 3 < beyond, `${JSON.stringify(subject)}: ${work} against ${beyond}`);
+  }
 });

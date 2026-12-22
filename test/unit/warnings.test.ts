@@ -1,4 +1,4 @@
-// The warning codes of this build, each with the range of spec §7.3, driven through the step that decides it.
+// The warning codes, each with the range of spec §7.3, driven through the step that decides it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -127,4 +127,19 @@ test('container/unclosed covers the colon fence, or the header line and fence (�
     'container/unclosed 1:1-2:4',
     'container/unclosed 3:1-3:6',
   ]);
+});
+
+test('metadata/unpaired covers the tag: an opener, a closer and a `/>` tag (§5.2)', () => {
+  assert.deepEqual(warningsOf('a <m lang=b> c\n'), ['metadata/unpaired 1:3-1:13']);
+  assert.deepEqual(warningsOf('é😀 b</m > c\n'), ['metadata/unpaired 1:5-1:10']);
+  assert.deepEqual(warningsOf('a\n> b <m /> c\n'), ['metadata/unpaired 2:5-2:10']);
+  // A tag may span lines, whose container prefixes its range holds.
+  assert.deepEqual(warningsOf('> a <m\n> lang=b> c\n'), ['metadata/unpaired 1:5-2:10']);
+});
+
+test('metadata/attributes and resource/content cover the opener, with the closer on a later line (§5.2, §5.3)', () => {
+  assert.deepEqual(warningsOf('a <m lnag=b>c\nd</m> e\n'), ['metadata/attributes 1:3-1:13']);
+  assert.deepEqual(warningsOf('> a <m\n> lnag=b>c\n> d</m>\n'), ['metadata/attributes 1:5-2:10']);
+  assert.deepEqual(warningsOf('a <m video>[b](c)\nd</m>\n'), ['resource/content 1:3-1:12']);
+  assert.deepEqual(warningsOf('<m download>b\n*c*</m>\n'), ['resource/content 1:1-1:13']);
 });

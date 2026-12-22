@@ -76,6 +76,12 @@ export class Reading {
   mathInfo = false;
   /** Whether a paragraph in a block quote starts with `--`: only then does postprocessing look for attributions. */
   creditStart = false;
+  /** Whether an angle autolink stands after an open bracket: only then does postprocessing look for links in links. */
+  autolinkInBrackets = false;
+  /** Whether an HTML tag's name starts with `m`: only then does postprocessing look for metadata spans. */
+  metadataTag = false;
+  /** Whether a paragraph starts with `![` or `<m`: only then does postprocessing look for image and resource blocks. */
+  resourceStart = false;
   readonly warnings: SpanWarning[] = [];
   private nodes = 0;
 

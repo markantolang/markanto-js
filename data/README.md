@@ -11,8 +11,8 @@ identical.
 uses (spec §2.4), as sorted, merged ranges of code points: `whitespace` and
 `punctuation` are CommonMark's Unicode whitespace (general category Zs, and tab,
 line feed, form feed, carriage return) and Unicode punctuation (general category
-P or S); `cmarkGfmPunctuation` is the punctuation cmark-gfm's extensions test
-(ASCII punctuation, and general category P); `control` is general
+P or S); `cmarkGfmPunctuation` is the punctuation cmark-gfm's extended autolinks
+test in a host (ASCII punctuation, and general category P); `control` is general
 category Cc, which no TYPE character of a container header is (spec §3.2), and
 `letter` general category L, which the header line of a lined container starts
 with (spec §3.3); `cjk` is the CJK characters of spec §4.5 (East Asian Width W, F

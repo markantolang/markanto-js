@@ -17,9 +17,15 @@ test('maxNodes bounds the nodes a reading makes', () => {
   assert.equal(statusOf('a *b*', { maxNodes: 6 }), 'ok');
   assert.equal(statusOf('a *b*', { maxNodes: 5 }), 'resource: the reading makes more nodes than maxNodes (5)');
   assert.equal(statusOf('', { maxNodes: 0 }), 'ok');
-  // paragraph, the texts `[` and `^a`, the footnote reference that takes their place, and the text it becomes
-  assert.equal(statusOf('[^a]', { maxNodes: 5 }), 'ok');
-  assert.equal(statusOf('[^a]', { maxNodes: 4 }), 'resource: the reading makes more nodes than maxNodes (4)');
+  // paragraph, the texts `[`, `^` and `a`, the footnote reference that takes their place, and the text it becomes
+  assert.equal(statusOf('[^a]', { maxNodes: 6 }), 'ok');
+  assert.equal(statusOf('[^a]', { maxNodes: 5 }), 'resource: the reading makes more nodes than maxNodes (5)');
+  // paragraph, the two tags, the text, the span that takes the place of the tags
+  assert.equal(statusOf('<m lang=a>b</m>', { maxNodes: 5 }), 'ok');
+  assert.equal(statusOf('<m lang=a>b</m>', { maxNodes: 4 }), 'resource: the reading makes more nodes than maxNodes (4)');
+  // paragraph, the texts `![` and `a`, the image, and the block that takes the place of the paragraph
+  assert.equal(statusOf('![a](b)', { maxNodes: 5 }), 'ok');
+  assert.equal(statusOf('![a](b)', { maxNodes: 4 }), 'resource: the reading makes more nodes than maxNodes (4)');
 });
 
 test('maxFrames bounds the nesting of open blocks', () => {

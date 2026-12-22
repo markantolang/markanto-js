@@ -10,14 +10,15 @@
  *   in its place, where cmark-gfm has none: §3.4 keeps it.
  * - A list has no delimiter, an empty title is no title, and a URL stands as written. commonmark.js percent-encodes
  *   its URLs, so for its recordings the reader's URLs are encoded as commonmark.js encodes them.
- * - The nodes and fields of Markanto's own blocks (spec chapter 3) keep their place in the reader's form; the XML has
- *   none, so an input that reads with one differs from the oracles.
+ * - The nodes and fields of Markanto's own constructs (spec chapters 3 to 5) keep their place in the reader's form; the
+ *   XML has none, so an input that reads with one differs from the oracles. For an input that differs by §5.1 alone,
+ *   `withImageBlocks` makes that difference in the oracle's form.
  *
  * Ranges are not compared with the oracles' sourcepos: test/spec/range-properties.test.ts checks what spec §7.3
  * makes checkable without a second reader.
  */
 
-import type { Block, Document, Inline, Node, TableRow } from '../../src/ast.ts';
+import type { Block, Document, ImageBlock, Inline, Node, ResourceBlock, TableRow } from '../../src/ast.ts';
 import type { Annotations } from '../../src/index.ts';
 import { footnoteBinding } from './footnote-binding.ts';
 import type { XmlElement } from './oracle-xml.ts';
@@ -85,10 +86,22 @@ export function readerForm(document: Document, annotations: Annotations, options
     return mergeTexts(nodes.map(inline));
   }
 
+  /** The fields that an image block or a resource block shares, without its `reference`. */
+  function targetFields(node: ImageBlock | ResourceBlock): Record<string, unknown> {
+    return {
+      url: url(node.url),
+      ...(node.title ? { title: node.title } : {}),
+      ...(node.attrs === undefined ? {} : { attrs: node.attrs }),
+      ...(node.caption === undefined ? {} : { caption: inlines(node.caption) }),
+    };
+  }
+
   function inline(node: Inline): Comparable {
     switch (node.type) {
-      case 'emphasis': case 'strong': case 'strikethrough':
+      case 'emphasis': case 'strong': case 'strikethrough': case 'mark': case 'insert':
         return { type: node.type, children: inlines(node.children) };
+      case 'metadataSpan':
+        return { ...node, children: inlines(node.children) };
       case 'link':
         return { type: 'link', url: url(node.url), ...(node.title ? { title: node.title } : {}), children: inlines(node.children) };
       case 'image':
@@ -148,6 +161,10 @@ export function readerForm(document: Document, annotations: Annotations, options
       case 'mathBlock':
         if (node.info !== undefined) fields['info'] = node.info;
         fields['value'] = node.value;
+        break;
+      case 'imageBlock': Object.assign(fields, targetFields(node), { alt: inlines(node.alt) }); break;
+      case 'videoBlock': case 'audioBlock': case 'embedBlock': case 'downloadBlock':
+        Object.assign(fields, targetFields(node), { label: inlines(node.label) });
         break;
       case 'list':
         fields['ordered'] = node.ordered;
@@ -277,4 +294,12 @@ export function oracleForm(root: XmlElement): Comparable {
   const tree = block(root);
   sortTrailingFootnotes(tree['children'] as Comparable[]);
   return tree;
+}
+
+/** An oracle's form with each paragraph that holds one image alone as an `imageBlock` (spec §5.1 steps 1 and 4). */
+export function withImageBlocks(node: Comparable): Comparable {
+  const children = node['children'] as Comparable[] | undefined;
+  if (children === undefined) return node;
+  if (node.type !== 'paragraph') return { ...node, children: children.map(withImageBlocks) };
+  return children.length === 1 && children[0]!.type === 'image' ? { ...children[0], type: 'imageBlock' } : node;
 }

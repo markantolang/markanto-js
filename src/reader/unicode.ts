@@ -66,9 +66,8 @@ export function isIdeographicVariationSelector(codePoint: number): boolean {
 
 /**
  * The punctuation that cmark-gfm's extensions test (`cmark_utf8proc_is_punctuation`), which is CommonMark 0.29's: ASCII
- * punctuation, and general category P. The flanking of strikethrough runs and the hosts of extended autolinks use it,
- * since spec §1.1 item 2 has the extensions read as the reference reader reads them; the categories come from Unicode
- * 18.0.0 (§2.4).
+ * punctuation, and general category P. The hosts of extended autolinks use it, since spec §1.1 item 2 has them read as
+ * the reference reader reads them; the categories come from Unicode 18.0.0 (§2.4).
  */
 export function isCmarkGfmPunctuation(codePoint: number): boolean {
   return inRanges(cmarkGfmPunctuation, codePoint);

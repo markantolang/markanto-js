@@ -8,21 +8,24 @@ import type { Block, Document, Inline } from '../../src/ast.ts';
 import { type BlockType, canContain } from '../../src/reader/blocks.ts';
 import { blockLists, inlineContents, inlineLists } from '../../src/reader/walk.ts';
 
-// The inline types of §7.1 in this build.
+// The inline types of §7.1.
 const inlineTypes = new Set(['text', 'softBreak', 'hardBreak', 'codeSpan', 'htmlInline', 'emphasis', 'strong',
-  'strikethrough', 'link', 'image', 'footnoteReference']);
+  'strikethrough', 'link', 'image', 'footnoteReference', 'mark', 'insert', 'superscript', 'subscript', 'inlineMath',
+  'metadataSpan']);
 // The blocks of §7.1 that may stand wherever a block may ("children (blocks)").
 const blockTypes = new Set(['paragraph', 'heading', 'thematicBreak', 'blockQuote', 'list', 'codeBlock', 'htmlBlock',
-  'definition', 'table', 'footnoteDefinition', 'container', 'definitionList', 'mathBlock']);
-// Every field of §7.1 that holds inlines, of a node type that this build reads.
+  'definition', 'table', 'footnoteDefinition', 'container', 'definitionList', 'mathBlock', 'imageBlock', 'videoBlock',
+  'audioBlock', 'embedBlock', 'downloadBlock']);
+// Every field of §7.1 that holds inlines.
 const inlineFields = ['paragraph.children', 'heading.children', 'tableCell.children', 'definitionItem.term',
   'blockQuote.attribution', 'emphasis.children', 'strong.children', 'strikethrough.children', 'link.children',
-  'image.alt'];
+  'image.alt', 'mark.children', 'insert.children', 'metadataSpan.children', 'imageBlock.alt', 'imageBlock.caption',
+  'videoBlock.label', 'videoBlock.caption', 'audioBlock.label', 'embedBlock.label', 'downloadBlock.label'];
 
 const t = (value: string): Inline => ({ type: 'text', value });
 
 /**
- * A tree with every node type of this build that holds inlines or blocks. The first text of each list of inlines
+ * A tree with every node type that holds inlines or blocks. The first text of each list of inlines
  * numbers the list in the order of the source; a list of blocks starts with a paragraph numbered the same way.
  */
 function everyField(): Document {
@@ -73,6 +76,22 @@ function everyField(): Document {
           },
         ],
       },
+      {
+        type: 'paragraph',
+        children: [
+          t('16'),
+          { type: 'mark', children: [t('17'), { type: 'insert', children: [t('18')] }] },
+          { type: 'metadataSpan', attrs: { lang: 'x' }, children: [t('19')] },
+          { type: 'superscript', value: 's' },
+          { type: 'subscript', value: 's' },
+          { type: 'inlineMath', value: 'm' },
+        ],
+      },
+      { type: 'imageBlock', url: '/i', alt: [t('20')], caption: [t('21')] },
+      { type: 'videoBlock', url: '/v', label: [t('22')], caption: [t('23')] },
+      { type: 'audioBlock', url: '/a', label: [t('24')] },
+      { type: 'embedBlock', url: '/e', label: [t('25')] },
+      { type: 'downloadBlock', url: '/d', label: [t('26')] },
       { type: 'mathBlock', value: 'x' },
       { type: 'codeBlock', value: 'y' },
       { type: 'thematicBreak' },
@@ -118,13 +137,13 @@ test('the walk visits every field that holds inlines, once each, in the order of
   const visited = inlineLists(document);
   assert.equal(new Set(visited).size, visited.length);
   assert.deepEqual(new Set(visited), new Set(found.map(({ list }) => list)));
-  assert.deepEqual(visited.map(numberOf), [...Array(15).keys()].map((index) => index + 1));
+  assert.deepEqual(visited.map(numberOf), [...Array(26).keys()].map((index) => index + 1));
 
   // The fields of blocks, without the inlines that inlines hold.
   const contents = inlineContents(document);
   const ofBlocks = found.filter(({ holder }) => !inlineTypes.has(holder.split('.')[0]!)).map(({ list }) => list);
   assert.deepEqual(new Set(contents), new Set(ofBlocks));
-  assert.deepEqual(contents.map(numberOf), [1, 2, 7, 9, 10, 11, 12, 13, 14, 15]);
+  assert.deepEqual(contents.map(numberOf), [1, 2, 7, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26]);
 });
 
 test('the walk visits every list of blocks that may stand anywhere, in the order of the source', () => {

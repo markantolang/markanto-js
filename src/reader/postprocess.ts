@@ -4,11 +4,11 @@
  * constructs.
  */
 
-import type { Document, Inline } from '../ast.ts';
+import type { Document, Inline, Reference } from '../ast.ts';
 import { normalizeLabel } from './common.ts';
 import type { Postprocess } from './extensions.ts';
 import type { DefinitionRecord, Reading } from './reading.ts';
-import { inlineLists } from './walk.ts';
+import { blockLists, inlineLists } from './walk.ts';
 
 /** Join each run of adjacent texts into one, which spans all of them. */
 export function joinAdjacentTexts(nodes: Inline[], reading: Reading): void {
@@ -55,18 +55,22 @@ function describe(record: DefinitionRecord): string {
 /**
  * Spec §1.5 step 9 and §3.4 rules 2 and 3: a definition that does not bind is a duplicate; a binding one that no
  * reference uses is unused. A reference uses a definition when it stays in the tree: a footnote reference drops the
- * nodes after its label, and a reference among them uses nothing. The range is the definition's label, from `[` to
- * `]`.
+ * nodes after its label, and a reference among them uses nothing. An image block and a resource block keep the
+ * reference of their image or link. The range is the definition's label, from `[` to `]`.
  */
 export const definitionWarnings: Postprocess = (document: Document, reading: Reading) => {
+  if (reading.definitions.length === 0) return;
   const used = new Set<DefinitionRecord>();
+  const use = (node: { readonly reference?: Reference }) => {
+    if (node.reference !== undefined) used.add(reading.links.get(normalizeLabel(node.reference.label))!.record);
+  };
+  for (const blocks of blockLists(document)) {
+    for (const block of blocks) if ('url' in block && block.type !== 'definition') use(block);
+  }
   for (const inlines of inlineLists(document)) {
     for (const node of inlines) {
-      if ((node.type === 'link' || node.type === 'image') && node.reference !== undefined) {
-        used.add(reading.links.get(normalizeLabel(node.reference.label))!.record);
-      } else if (node.type === 'footnoteReference') {
-        used.add(reading.footnotes.get(normalizeLabel(node.label))!);
-      }
+      if (node.type === 'link' || node.type === 'image') use(node);
+      else if (node.type === 'footnoteReference') used.add(reading.footnotes.get(normalizeLabel(node.label))!);
     }
   }
   const records = [...reading.definitions].sort((a, b) => a.start - b.start);

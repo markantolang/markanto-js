@@ -548,10 +548,86 @@ test('the own blocks of chapter 3 hold their opener, closer and the block-ID lin
   `);
 });
 
+test('the own inlines span from the first character of their opener to the last of their closer (§7.3)', () => {
+  assertOutline('> a ==b\n> c== ++d++\n', `
+    document 1:1-2:12
+      blockQuote 1:1-2:12
+        paragraph 1:3-2:12
+          text "a " 1:3-1:5
+          mark 1:5-2:6
+            text "b" 1:7-1:8
+            softBreak 1:8-2:1
+            text "c" 2:3-2:4
+          text " " 2:6-2:7
+          insert 2:7-2:12
+            text "d" 2:9-2:10
+  `);
+  assertOutline('é^\\ 😀^ a~b~ $c$ $`` d ``$\n', `
+    document 1:1-1:26
+      paragraph 1:1-1:26
+        text "é" 1:1-1:2
+        superscript " 😀" 1:2-1:7
+        text " a" 1:7-1:9
+        subscript "b" 1:9-1:12
+        text " " 1:12-1:13
+        inlineMath "c" 1:13-1:16
+        text " " 1:16-1:17
+        inlineMath "d" 1:17-1:26
+  `);
+  assertOutline('a <m\nlang=b>c <m data-d=e></m >\n</m> f\n', `
+    document 1:1-3:7
+      paragraph 1:1-3:7
+        text "a " 1:1-1:3
+        metadataSpan 1:3-3:5
+          text "c " 2:8-2:10
+          metadataSpan 2:10-2:27
+          softBreak 2:27-3:1
+        text " f" 3:5-3:7
+  `);
+});
+
+test('a text that an autolink in a link leaves spans the characters of the autolink, not its brackets (§4.6)', () => {
+  assertOutline('[<ab:c> d](e)\n', `
+    document 1:1-1:14
+      paragraph 1:1-1:14
+        link e 1:1-1:14
+          text "ab:c d" 1:3-1:10
+  `);
+});
+
+test('an image block and a resource block have the range of their paragraph (§7.3)', () => {
+  assertOutline('[r]: /u\n  ![a][r]\n  *b*  \n', `
+    document 1:1-3:8
+      definition /u 1:1-1:8
+      imageBlock /u 2:3-3:8
+        text "a" 2:5-2:6
+        text "b" 3:4-3:5
+  `);
+  assertOutline('- <m lang=a>![b](c)</m> {#d}\n', `
+    document 1:1-1:29
+      list 1:1-1:29
+        listItem 1:1-1:29
+          imageBlock c 1:3-1:29
+            text "b" 1:15-1:16
+  `);
+  // With the block-ID line that names it.
+  assertOutline('<m video>[a *b*](c)\n*d*</m>\n{#e}\n', `
+    document 1:1-3:5
+      videoBlock c 1:1-3:5
+        text "a " 1:11-1:13
+        emphasis 1:13-1:16
+          text "b" 1:14-1:15
+        text "d" 2:2-2:3
+  `);
+});
+
 test('a reading keeps ranges and stretches only for the nodes of its tree', () => {
   // Nodes that postprocessing removes: merged texts, footnote references without a definition, a bound block-ID line
-  // with the emphasis that `_` makes in it, a credit paragraph and its marker, the code block a math block replaces.
-  const own = ['# A\n{#_a_}\n', '> a\n>\n> -- b\n', '> a\n>\n> --\tb\n> c\n', '```math\nx\n```\n{#m}\n', '[^x] a*b\n'];
+  // with the emphasis that `_` makes in it, a credit paragraph and its marker, the code block a math block replaces, a
+  // link in a link, the tags of a metadata span, and the paragraph, span, image or link and caption's emphasis that an
+  // image block or a resource block replaces.
+  const own = ['# A\n{#_a_}\n', '> a\n>\n> -- b\n', '> a\n>\n> --\tb\n> c\n', '```math\nx\n```\n{#m}\n', '[^x] a*b\n',
+    '[a <https:b> c](d)\n', 'a <m lang=b>c</m>\n', '![a](b)\n*c*\n', '<m lang=a>![b](c)\\\n*d*</m>\n', '<m audio>[a](b)\n*c*</m>\n'];
   const sources = [...own.map((source) => new TextEncoder().encode(source)),
     ...recordingSets.flatMap((set) => recordedInputs(set)).map(({ bytes }) => bytes)];
   const strays: string[] = [];

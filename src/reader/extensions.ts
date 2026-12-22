@@ -3,8 +3,8 @@
  *
  * The block parser (`blocks.ts`) and the inline parser (`inlines.ts`) are ports of commonmark.js; everything beyond
  * CommonMark attaches here. The GFM extensions of `gfm/` follow cmark-gfm 0.29.0.gfm.14, but for task list items,
- * which follow spec §1.1, item 3. Markanto's own blocks of spec chapter 3, in `own/`, attach at the same points; its
- * own inlines and resources of chapters 4 and 5 in a later build.
+ * which follow spec §1.1, item 3. Markanto's own blocks, inlines and resources of spec chapters 3 to 5, in `own/`,
+ * attach at the same points.
  *
  * 1. **Block start:** a function tried at the start of a line, in the order of `blockStarts`, and the behaviour of the
  *    block it opens (`blockTypes`).
@@ -12,9 +12,10 @@
  *    order of `paragraphFinalisations`. It may take blocks, or a task list item marker, from the start of the
  *    paragraph's content, or a block ID from its end.
  * 3. **Inline special characters:** a character that ends a run of text, and the inline it may start.
- * 4. **Delimiter processing:** what a matched opener and closer of a delimiter character make.
- * 5. **Postprocessing:** the steps of spec §1.5 that this build implements, in order, after cmark-gfm's footnote
- *    pass, which ends the reading of inlines (§3.4).
+ * 4. **Delimiter runs:** the flanking that decides which run can open and close, and what a matched opener and closer
+ *    of a delimiter character make.
+ * 5. **Postprocessing:** the steps of spec §1.5, in order, after cmark-gfm's footnote pass, which ends the reading of
+ *    inlines (§3.4). A step whose construct is absent returns at once, on a cue that the reading notes (`reading.ts`).
  *
  * Footnotes need a sixth point that cmark-gfm builds into its inline parser: **brackets** that form no link, and the
  * `![^` that opens no image.
@@ -44,7 +45,7 @@ import {
   footnoteDefinitionStart,
   unresolvedFootnoteReferences,
 } from './gfm/footnotes.ts';
-import { strikethroughCharacter, strikethroughDelimiters } from './gfm/strikethrough.ts';
+import { strikethroughCharacter, wrapperDelimiters } from './gfm/strikethrough.ts';
 import { tableBlock, tableStart } from './gfm/table.ts';
 import { taskListItemMarker } from './gfm/tasklist.ts';
 import { attributions, noteCreditStart } from './own/attribution.ts';
@@ -56,8 +57,15 @@ import {
   definitionMarkerStart,
 } from './own/definition-lists.ts';
 import { colonFenceStart, fencedContainerBlock } from './own/fenced-containers.ts';
+import { cjkFriendlyFlanking } from './own/flanking.ts';
+import { highlightCharacter, insertionCharacter } from './own/highlight-insertion.ts';
+import { inlineMathCharacter } from './own/inline-math.ts';
 import { linedContainerBlock, underscoreFenceStart } from './own/lined-containers.ts';
+import { linksInLinks } from './own/links-in-links.ts';
 import { mathBlocks } from './own/math-blocks.ts';
+import { metadataSpans } from './own/metadata-spans.ts';
+import { noteResourceStart, resourceBlocks } from './own/resource-blocks.ts';
+import { superscriptCharacter } from './own/superscript-subscript.ts';
 import { definitionWarnings, mergeTexts } from './postprocess.ts';
 
 /** 0: no match; 1: matched a container, keep going; 2: matched a leaf or used the line, no more block starts. */
@@ -86,6 +94,17 @@ export interface InlineSpecialCharacter {
   readonly parse: (parser: InlineParser) => boolean;
 }
 
+/** Where a delimiter run stands: whether it is left- and right-flanking, and what the rules of `_` ask beside that. */
+export interface Flanking {
+  readonly left: boolean;
+  readonly right: boolean;
+  readonly beforeIsPunctuation: boolean;
+  readonly afterIsPunctuation: boolean;
+}
+
+/** The flanking of the run [start, end) of `subject`. */
+export type FlankingRule = (subject: string, start: number, end: number) => Flanking;
+
 export interface DelimiterProcessor {
   readonly character: string;
   /** Called with a matching opener and closer; returns the next closer to look at. */
@@ -106,6 +125,8 @@ export type Postprocess = (document: Document, reading: Reading) => void;
 
 export interface InlineSyntax {
   readonly specialCharacters: readonly InlineSpecialCharacter[];
+  /** The flanking of the runs of `*`, `_` and `~~`. */
+  readonly flanking: FlankingRule;
   readonly delimiterProcessors: readonly DelimiterProcessor[];
   readonly brackets: BracketHooks;
 }
@@ -118,8 +139,8 @@ export interface Syntax extends InlineSyntax {
 }
 
 /**
- * What attaches at each point in this build: CommonMark (`blocks.ts`, `inlines.ts`), the GFM extensions, and
- * Markanto's own blocks of spec chapter 3.
+ * What attaches at each point: CommonMark (`blocks.ts`, `inlines.ts`), the GFM extensions, and Markanto's own
+ * constructs of spec chapters 3 to 5.
  */
 export const syntax: Syntax = {
   // cmark-gfm's order (`blocks.c:1118`): the footnote definition before the list item, the extensions after the
@@ -165,19 +186,46 @@ export const syntax: Syntax = {
   },
   // A task list item marker is read once the definitions are taken (spec §1.1, item 3), and a block ID once they are
   // removed (§3.1): from the paragraph that remains after the marker, whose inline content the marker is not part of.
-  paragraphFinalisations: [linkReferenceDefinitions, taskListItemMarker, paragraphBlockId, noteCreditStart],
-  specialCharacters: [strikethroughCharacter, wwwCharacter, urlCharacter],
-  delimiterProcessors: [strikethroughDelimiters],
+  // The two cues for postprocessing look at the start of what remains.
+  paragraphFinalisations: [
+    linkReferenceDefinitions,
+    taskListItemMarker,
+    paragraphBlockId,
+    noteCreditStart,
+    noteResourceStart,
+  ],
+  // Each character has one reader, so that their order decides nothing. A run of 1 `~` goes on to the subscript (§4.1).
+  specialCharacters: [
+    strikethroughCharacter,
+    highlightCharacter,
+    insertionCharacter,
+    superscriptCharacter,
+    inlineMathCharacter,
+    wwwCharacter,
+    urlCharacter,
+  ],
+  flanking: cjkFriendlyFlanking,
+  // `*`, `_` and these pair in one pass, in source order (CommonMark §6.3).
+  delimiterProcessors: [
+    wrapperDelimiters('~', 'strikethrough'),
+    wrapperDelimiters('=', 'mark'),
+    wrapperDelimiters('+', 'insert'),
+  ],
   brackets: footnoteBrackets,
-  // The steps of §1.5 that this build implements, in its order: 1 the e-mail autolinks, 3 the texts, 5 the math
-  // blocks, 7 the block-ID lines, 8 the attributions, and 9 the definitions. One of them depends on another: an
-  // attribution stops when its block quote has an id (§3.6 step 4), which a block-ID line after the quote gives in
-  // step 7 (`attribution.credit-id-duplicate`).
+  // The nine steps of §1.5, in its order. Four of them depend on another:
+  // - 2 before 3: the text that a link in a link leaves stands beside the texts around it.
+  // - 3 before 4 and 6, which count the nodes of a paragraph: `![a](b)  ` before a line ending leaves an empty text.
+  // - 4 before 6: a paragraph that holds a metadata span alone becomes the block of the span (§5.3).
+  // - 7 before 8: an attribution stops when its block quote has an id (§3.6 step 4), which a block-ID line after the
+  //   quote gives (`attribution.credit-id-duplicate`).
   postprocessing: [
     unresolvedFootnoteReferences,
     emailAutolinks,
+    linksInLinks,
     mergeTexts,
+    metadataSpans,
     mathBlocks,
+    resourceBlocks,
     bindBlockIdLines,
     attributions,
     definitionWarnings,
