@@ -71,6 +71,8 @@ function procedureExamples(): [string, DelimiterInline[]][] {
     ['a++😀b++', [text('a++😀b++')]],
     ['a ==b.\uFE0E==c', [text('a '), wrap('mark', text('b.\uFE0E')), text('c')]],
     ['a ++b.\uFE0E++c', [text('a '), wrap('insert', text('b.\uFE0E')), text('c')]],
+    ['a ==b.\uFE01==c', [text('a '), wrap('mark', text('b.\uFE01')), text('c')]],
+    ['a ++b.\uFE01++c', [text('a '), wrap('insert', text('b.\uFE01')), text('c')]],
     ['a ==b\u2018\uFE01==c', [text('a '), wrap('mark', text('b\u2018\uFE01')), text('c')]],
     ['a ++b\u2018\uFE01++c', [text('a '), wrap('insert', text('b\u2018\uFE01')), text('c')]],
     ['a本\uFE0E*!(b*', [text('a本\uFE0E'), wrap('emphasis', text('!(b'))]],
