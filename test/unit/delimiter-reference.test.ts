@@ -71,6 +71,8 @@ function procedureExamples(): [string, DelimiterInline[]][] {
     ['a++😀b++', [text('a++😀b++')]],
     ['a ==b.\uFE0E==c', [text('a '), wrap('mark', text('b.\uFE0E')), text('c')]],
     ['a ++b.\uFE0E++c', [text('a '), wrap('insert', text('b.\uFE0E')), text('c')]],
+    ['a ==b\u2018\uFE01==c', [text('a '), wrap('mark', text('b\u2018\uFE01')), text('c')]],
+    ['a ++b\u2018\uFE01++c', [text('a '), wrap('insert', text('b\u2018\uFE01')), text('c')]],
     ['a本\uFE0E*!(b*', [text('a本\uFE0E'), wrap('emphasis', text('!(b'))]],
     ['a本\u{E0100}*!(b*', [text('a本\u{E0100}'), wrap('emphasis', text('!(b'))]],
     ['a。\uFE0E_T._', [text('a。\uFE0E'), wrap('emphasis', text('T.'))]],
@@ -293,6 +295,7 @@ test('the delimiter comparison checks normal and pending sources', (context) => 
     }
     return count;
   }
+  check(procedureExamples().map(([source]) => source));
   const enumeration = check(enumerate(['a', ' ', '!', '本', '\na', '*', '_', '~~', '==', '++'], 4));
   const seeded = new Set<string>();
   for (const source of randomSources()) {
@@ -305,11 +308,11 @@ test('the delimiter comparison checks normal and pending sources', (context) => 
   context.diagnostic(JSON.stringify(Object.fromEntries(counts)));
   assert.equal(enumeration, 11_111);
   assert.equal(random, 10_000);
-  assert.ok(pendingDifferences > 0,
-    'All pending delimiter comparisons agree. Remove awaitsBuild2b and its pending check.');
   if (failures.size > 0) {
     assert.fail(`${failures.size} mismatches: ${JSON.stringify([...failures].slice(0, 10))}`);
   }
+  assert.ok(pendingDifferences > 0,
+    'All pending delimiter comparisons agree. Remove awaitsBuild2b and its pending check.');
   for (const [rule, floor] of Object.entries(floors)) assert.ok((counts.get(rule) ?? 0) >= floor, rule);
 });
 

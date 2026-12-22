@@ -64,9 +64,15 @@ const linked = { type: 'link', url: 'talk.mp', children: [text('Talk')] };
 const pictured = { type: 'image', url: 'cat.jpg', alt: [text('Cat')] };
 const warn = (code: MetadataReading['warnings'][number]['code'], line: number) => ({ code, line });
 
-test('metadata pairing, fallback and resource promotion preserve content and warning lines', () => {
+interface Case {
+  source: string;
+  block: unknown;
+  warnings: MetadataReading['warnings'];
+}
+
+function procedureCases(): Case[] {
   const caption = emphasis(text('Caption'));
-  const cases: { source: string; block: unknown; warnings: MetadataReading['warnings'] }[] = [
+  const cases: Case[] = [
     {
       source: 'A word. More.\nHere.',
       block: paragraph(text('A word. More.'), softBreak, text('Here.')),
@@ -106,6 +112,11 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       source: `a ${lang}<m lang=de>word`,
       block: paragraph(text('a '), html(lang), html('<m lang=de>'), text('word')),
       warnings: [warn('metadata/unpaired', 1), warn('metadata/unpaired', 1)],
+    },
+    {
+      source: `a ${lang}\nword<m />`,
+      block: paragraph(text('a '), html(lang), softBreak, text('word'), html('<m />')),
+      warnings: [warn('metadata/unpaired', 1), warn('metadata/unpaired', 2)],
     },
     {
       source: 'a <m lang=fr/>',
@@ -149,8 +160,9 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       warnings: [],
     },
     {
-      source: '<m data-zero=&#0; data-surrogate=&#xD800;>word</m>',
-      block: paragraph(span({ 'data-zero': '\uFFFD', 'data-surrogate': '\uFFFD' }, text('word'))),
+      source: '<m data-zero=&#0; data-surrogate=&#xD800; data-beyond=&#x110000;>word</m>',
+      block: paragraph(span({ 'data-zero': '\uFFFD', 'data-surrogate': '\uFFFD', 'data-beyond': '\uFFFD' },
+        text('word'))),
       warnings: [],
     },
     {
@@ -207,6 +219,11 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       warnings: [],
     },
     {
+      source: `${image} word${plainCaption}`,
+      block: paragraph(pictured, text(' word'), softBreak, caption),
+      warnings: [],
+    },
+    {
       source: `${image}${plainCaption} word`,
       block: paragraph(pictured, softBreak, caption, text(' word')),
       warnings: [],
@@ -251,7 +268,11 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       warnings: [warn('metadata/attributes', 2)],
     });
   }
-  for (const { source, block, warnings } of cases) {
+  return cases;
+}
+
+test('metadata pairing, fallback and resource promotion preserve content and warning lines', () => {
+  for (const { source, block, warnings } of procedureCases()) {
     const actual = readMetadata(source);
     assert.deepEqual(orderedAttrs(actual.block), orderedAttrs(block), JSON.stringify(source));
     assert.deepEqual(warningsInOrder(actual.warnings), warningsInOrder(warnings), JSON.stringify(source));
@@ -346,9 +367,10 @@ test('the generated metadata sources witness pairing, validation and promotion r
 
 // Build 2b turns this flag off when the reader implements chapter 5.
 const awaitsBuild2bMetadata = true;
-test('the metadata comparison checks all enumerated and seeded sources', (context) => {
+test('the metadata comparison checks the cases and all enumerated and seeded sources', (context) => {
+  const compared = [...procedureCases().map(({ source }) => source), ...sources];
   let differences = 0;
-  for (const source of sources) {
+  for (const source of compared) {
     const expected = readMetadata(source);
     const result = parse(source);
     assert.equal(result.status, 'ok', JSON.stringify(source));
@@ -366,7 +388,7 @@ test('the metadata comparison checks all enumerated and seeded sources', (contex
       assert.fail(`${JSON.stringify(source)}\nreference: ${JSON.stringify(reference)}\nreader: ${JSON.stringify(actual)}`);
     }
   }
-  context.diagnostic(`${differences} of ${sources.length} metadata sources differ from the reader`);
+  context.diagnostic(`${differences} of ${compared.length} metadata sources differ from the reader`);
   if (awaitsBuild2bMetadata) {
     assert.ok(differences > 0, 'All metadata comparisons agree. Turn off awaitsBuild2bMetadata.');
   }

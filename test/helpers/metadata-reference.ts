@@ -1,4 +1,7 @@
-/** The sibling-stack procedure of §5.2, followed by paragraph promotion (§5.1 and §5.3). */
+/**
+ * The sibling-stack procedure of §5.2, followed by paragraph promotion (§5.1 and §5.3).
+ * The domain is the specification examples, the cases, and the enumerated and seeded sources used by the tests.
+ */
 
 type Kind = 'video' | 'audio' | 'embed' | 'download';
 type Attrs = Record<string, string>;
