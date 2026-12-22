@@ -113,6 +113,11 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       warnings: [warn('metadata/unpaired', 1)],
     },
     {
+      source: `a <m lang=fr/>b${close}`,
+      block: paragraph(text('a '), html('<m lang=fr/>'), text('b'), html(close)),
+      warnings: [warn('metadata/unpaired', 1), warn('metadata/unpaired', 1)],
+    },
+    {
       source: `a ${lang}${close}`,
       block: paragraph(text('a '), span({ lang: 'fr' })),
       warnings: [],
@@ -372,7 +377,8 @@ test('the metadata reference refuses sources outside its paragraph grammar', () 
     ['', 'blank'], ['a\n\nb', 'line 2'], ['    a', 'outside a paragraph'], ['<m>\nword', 'outside a paragraph'],
     ['a <x>word</x>', '<x>'], ['a <m lang="fr>word', '<m'], ['a [One 2](u)', '[One 2]'],
     ['a ![Cat](cat "title")', '![Cat]'], ['a [Word](has_underscore)', 'has_underscore'], ['a {#bad id}', '{#bad id}'],
-    ['a **bold**', '**bold**'], ['a *word', 'unclosed emphasis'], ['a \\word', '\\\\word'], ['a word.word', '.word'], ['a word.</m>', '.</m>'],
+    ['a **bold**', '**bold**'], ['a *word', 'unclosed emphasis'], ['a \\word', '\\\\word'],
+    ['a word.word', '.word'], ['a word.</m>', '.</m>'],
     ['a <m lang="&nbsp;">word</m>', '&nbsp;'],
   ] as const) {
     assert.throws(() => readMetadata(source), (error) =>
