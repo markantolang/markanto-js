@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 
 import { parse } from '../../src/index.ts';
 import { generator } from '../helpers/generator.ts';
@@ -35,9 +36,11 @@ test('the metadata reference reads the Markanto resource examples in its domain'
   }
   assert.deepEqual(covered, [
     'image-block.alone', 'image-block.caption', 'image-block.caption-soft-break', 'image-block.id',
-    'metadata.as-written', 'metadata.reference', 'metadata.nested', 'metadata.crossing', 'metadata.malformed',
-    'metadata.other-tags', 'resource.image', 'resource.download-block', 'resource.no-link',
-    'resource.preview-on-image',
+    'image-block.linked', 'image-block.in-sentence',
+    'metadata.span', 'metadata.as-written', 'metadata.single-quotes', 'metadata.reference', 'metadata.nested',
+    'metadata.lines', 'metadata.unpaired', 'metadata.crossing', 'metadata.malformed', 'metadata.other-tags',
+    'resource.video', 'resource.image', 'resource.download-inline', 'resource.download-block',
+    'resource.inline-video', 'resource.no-link', 'resource.preview-on-image',
   ]);
 });
 
@@ -46,18 +49,29 @@ const image = '![Cat](cat.jpg)';
 const close = '</m>';
 const lang = '<m lang=fr>';
 const download = '<m download>';
+const video = '<m video>';
+const audio = '<m audio>';
 const plainCaption = '\n*Caption*';
 const hardCaption = '\\\n*Caption*';
 const paragraph = (...children: unknown[]) => ({ type: 'paragraph', children });
 const text = (value: string) => ({ type: 'text', value });
 const html = (value: string) => ({ type: 'htmlInline', value });
 const emphasis = (...children: unknown[]) => ({ type: 'emphasis', children });
+const span = (attrs: Record<string, string>, ...children: unknown[]) => ({ type: 'metadataSpan', attrs, children });
+const softBreak = { type: 'softBreak' };
+const hardBreak = { type: 'hardBreak' };
 const linked = { type: 'link', url: 'talk.mp', children: [text('Talk')] };
 const pictured = { type: 'image', url: 'cat.jpg', alt: [text('Cat')] };
 const warn = (code: MetadataReading['warnings'][number]['code'], line: number) => ({ code, line });
 
 test('metadata pairing, fallback and resource promotion preserve content and warning lines', () => {
+  const caption = emphasis(text('Caption'));
   const cases: { source: string; block: unknown; warnings: MetadataReading['warnings'] }[] = [
+    {
+      source: 'A word. More.\nHere.',
+      block: paragraph(text('A word. More.'), softBreak, text('Here.')),
+      warnings: [],
+    },
     {
       source: 'a *\\\nword*',
       block: paragraph(text('a '), emphasis({ type: 'hardBreak' }, text('word'))),
@@ -72,6 +86,67 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       source: `a${close}\n<m lang=fr />${lang}`,
       block: paragraph(text('a'), html(close), { type: 'softBreak' }, html('<m lang=fr />'), html(lang)),
       warnings: [warn('metadata/unpaired', 1), warn('metadata/unpaired', 2), warn('metadata/unpaired', 2)],
+    },
+    {
+      source: '<m lnag=fr>word\nword</m>',
+      block: paragraph(html('<m lnag=fr>'), text('word'), softBreak, text('word'), html(close)),
+      warnings: [warn('metadata/attributes', 1)],
+    },
+    {
+      source: `a\n${close} word`,
+      block: paragraph(text('a'), softBreak, html(close), text(' word')),
+      warnings: [warn('metadata/unpaired', 2)],
+    },
+    {
+      source: `a\n${lang}word\nword`,
+      block: paragraph(text('a'), softBreak, html(lang), text('word'), softBreak, text('word')),
+      warnings: [warn('metadata/unpaired', 2)],
+    },
+    {
+      source: `a ${lang}<m lang=de>word`,
+      block: paragraph(text('a '), html(lang), html('<m lang=de>'), text('word')),
+      warnings: [warn('metadata/unpaired', 1), warn('metadata/unpaired', 1)],
+    },
+    {
+      source: 'a <m lang=fr/>',
+      block: paragraph(text('a '), html('<m lang=fr/>')),
+      warnings: [warn('metadata/unpaired', 1)],
+    },
+    {
+      source: `a ${lang}${close}`,
+      block: paragraph(text('a '), span({ lang: 'fr' })),
+      warnings: [],
+    },
+    // The inner tags have already been visited when the outer span forms (§5.2 step 5).
+    {
+      source: `a ${lang}x <m>y${close} z${close}`,
+      block: paragraph(text('a '), span({ lang: 'fr' }, text('x '), html('<m>'), text('y'), html(close), text(' z'))),
+      warnings: [warn('metadata/attributes', 1)],
+    },
+    {
+      source: `a ${lang}x <m /> z${close}`,
+      block: paragraph(text('a '), span({ lang: 'fr' }, text('x '), html('<m />'), text(' z'))),
+      warnings: [warn('metadata/unpaired', 1)],
+    },
+    {
+      source: `${lang}word  \nword${close}`,
+      block: paragraph(span({ lang: 'fr' }, text('word'), hardBreak, text('word'))),
+      warnings: [],
+    },
+    {
+      source: '<m data-n0=d data-a_b=u data-a.b=p data-a-b=h>word</m>',
+      block: paragraph(span({ 'data-n0': 'd', 'data-a_b': 'u', 'data-a.b': 'p', 'data-a-b': 'h' }, text('word'))),
+      warnings: [],
+    },
+    {
+      source: '<m lang="">word</m>',
+      block: paragraph(span({ lang: '' }, text('word'))),
+      warnings: [],
+    },
+    {
+      source: '<m data-zero=&#0; data-surrogate=&#xD800;>word</m>',
+      block: paragraph(span({ 'data-zero': '\uFFFD', 'data-surrogate': '\uFFFD' }, text('word'))),
+      warnings: [],
     },
     {
       source: `${lang}One <m group=X>Two${close} Three${close}`,
@@ -109,6 +184,41 @@ test('metadata pairing, fallback and resource promotion preserve content and war
       source: `<m embed preview=still.jpg>[Talk](talk.mp "A talk")${hardCaption}${close} {#talk}`,
       block: { type: 'embedBlock', url: 'talk.mp', title: 'A talk', attrs: { preview: 'still.jpg' }, id: 'talk',
         label: [text('Talk')], caption: [text('Caption')] },
+      warnings: [],
+    },
+    {
+      source: `${video}${link}${close}`,
+      block: { type: 'videoBlock', url: 'talk.mp', label: [text('Talk')] },
+      warnings: [],
+    },
+    {
+      source: `${audio}${link}${close}`,
+      block: { type: 'audioBlock', url: 'talk.mp', label: [text('Talk')] },
+      warnings: [],
+    },
+    {
+      source: `${image} *Caption*`,
+      block: paragraph(pictured, text(' '), caption),
+      warnings: [],
+    },
+    {
+      source: `${image}${plainCaption} word`,
+      block: paragraph(pictured, softBreak, caption, text(' word')),
+      warnings: [],
+    },
+    {
+      source: `${video}${link} *Caption*${close}`,
+      block: paragraph(html(video), linked, text(' '), caption, html(close)),
+      warnings: [warn('resource/content', 1)],
+    },
+    {
+      source: `${video}${link}${plainCaption} word${close}`,
+      block: paragraph(html(video), linked, softBreak, caption, text(' word'), html(close)),
+      warnings: [warn('resource/content', 1)],
+    },
+    {
+      source: `${image}  \n*Caption*`,
+      block: { type: 'imageBlock', url: 'cat.jpg', alt: [text('Cat')], caption: [text('Caption')] },
       warnings: [],
     },
     {
@@ -158,16 +268,17 @@ function* randomSources(): Iterable<string> {
   const random = generator(5203);
   const count = (limit: number) => (random() >>> 12) % limit;
   const pick = (choices: readonly string[]) => choices[count(choices.length)]!;
+  const nonCaptions = [' *Caption*', `${plainCaption} word`];
   for (let round = 0; round < 20_000; round += 1) {
     const tag = pick(tags);
-    const kind = pick(['<m video>', '<m audio>', '<m embed>', download]);
+    const kind = pick([video, audio, '<m embed>', download]);
     const word = Array.from({ length: 5 }, () => String.fromCharCode(97 + count(26))).join('');
-    const picture = `![Cat](${word}.jpg)`;
+    const picture = `![Cat](${word}-2.jpg)`;
     const caption = pick([plainCaption, hardCaption]);
-    const target = pick([`[Talk](${word}.mp)`, `[Talk](${word}.mp "A talk")`, `[${picture}](cat)`]);
+    const target = pick([`[Our talk](${word}-2.mp4)`, `[Talk](${word}-2.mp4 "A talk")`, `[${picture}](cat-2)`]);
     const id = pick(['', ` {#${word}}`, ` {#${word}-id}`]);
     const surround = (value: string) => pick([value, `Before ${value}`, `${value} After`]);
-    switch (count(15)) {
+    switch (count(18)) {
       case 0: yield tag + target + close + id; break;
       case 1: yield surround(kind + target + pick(['', caption]) + close) + id; break;
       case 2: yield kind + target + pick(['', caption]) + close + id; break;
@@ -178,12 +289,15 @@ function* randomSources(): Iterable<string> {
       case 7: yield `${tag}${word} ${pick(tags)}${word}${close}${close}${id}`; break;
       case 8: yield `*${lang}${word}*${close}${id}`; break;
       case 9: yield `${lang}*${word}${close}*${id}`; break;
-      case 10: yield `${word}\n${tag}${word}${id}`; break;
+      case 10: yield `${word}. ${word}\n${tag}${word}.${id}`; break;
       case 11: yield `${word}\n${close}${word} <m lang=fr />${id}`; break;
       case 12: yield `<M lang=fr>${word}</M>${id}`; break;
       case 13: yield `a${Array.from({ length: 1 + count(8) }, () =>
         pick([' ' + word, lang, close, '<m />', ' *word* ', target, ' \n' + word])).join('')}${id}`; break;
       case 14: yield count(2) === 0 ? lang + word + ' ' + target + close + id : `*${kind}${target}${close}*${id}`; break;
+      case 15: yield `<m lnag=fr>${word}\n${word}${close}${id}`; break;
+      case 16: yield picture + pick(nonCaptions) + id; break;
+      case 17: yield video + target + pick(nonCaptions) + close + id; break;
     }
   }
 }
@@ -227,25 +341,38 @@ test('the generated metadata sources witness pairing, validation and promotion r
 
 // Build 2b turns this flag off when the reader implements chapter 5.
 const awaitsBuild2bMetadata = true;
-test('the reader and metadata reference agree on enumerated and seeded sources', {
-  skip: awaitsBuild2bMetadata && `chapter 5 pending in build 2b (${sources.length} sources)`,
-}, () => {
+test('the metadata comparison checks all enumerated and seeded sources', (context) => {
+  let differences = 0;
   for (const source of sources) {
     const expected = readMetadata(source);
     const result = parse(source);
     assert.equal(result.status, 'ok', JSON.stringify(source));
-    assert.deepEqual(orderedAttrs(result.document.children), orderedAttrs([expected.block]), JSON.stringify(source));
-    const actual = result.warnings.map(({ code, range }) => ({ code, line: range.start.line }));
-    assert.deepEqual(warningsInOrder(actual), warningsInOrder(expected.warnings), JSON.stringify(source));
+    const actual = {
+      document: orderedAttrs(result.document),
+      warnings: warningsInOrder(result.warnings.map(({ code, range }) => ({ code, line: range.start.line }))),
+    };
+    const reference = {
+      document: orderedAttrs({ type: 'document', children: [expected.block] }),
+      warnings: warningsInOrder(expected.warnings),
+    };
+    if (isDeepStrictEqual(actual, reference)) continue;
+    differences += 1;
+    if (!awaitsBuild2bMetadata) {
+      assert.fail(`${JSON.stringify(source)}\nreference: ${JSON.stringify(reference)}\nreader: ${JSON.stringify(actual)}`);
+    }
+  }
+  context.diagnostic(`${differences} of ${sources.length} metadata sources differ from the reader`);
+  if (awaitsBuild2bMetadata) {
+    assert.ok(differences > 0, 'All metadata comparisons agree. Turn off awaitsBuild2bMetadata.');
   }
 });
 
 test('the metadata reference refuses sources outside its paragraph grammar', () => {
   for (const [source, reason] of [
     ['', 'blank'], ['a\n\nb', 'line 2'], ['    a', 'outside a paragraph'], ['<m>\nword', 'outside a paragraph'],
-    ['a <x>word</x>', '<x>'], ['a <m lang="fr>word', '<m'], ['a [One Two](u)', '[One Two]'],
-    ['a ![Cat](cat "title")', '![Cat]'], ['a [Word](with-hyphen)', 'with-hyphen'], ['a {#bad id}', '{#bad id}'],
-    ['a **bold**', '**bold**'], ['a *word', 'unclosed emphasis'], ['a \\word', '\\\\word'], ['a word.', '.'],
+    ['a <x>word</x>', '<x>'], ['a <m lang="fr>word', '<m'], ['a [One 2](u)', '[One 2]'],
+    ['a ![Cat](cat "title")', '![Cat]'], ['a [Word](has_underscore)', 'has_underscore'], ['a {#bad id}', '{#bad id}'],
+    ['a **bold**', '**bold**'], ['a *word', 'unclosed emphasis'], ['a \\word', '\\\\word'], ['a word.word', '.word'], ['a word.</m>', '.</m>'],
     ['a <m lang="&nbsp;">word</m>', '&nbsp;'],
   ] as const) {
     assert.throws(() => readMetadata(source), (error) =>

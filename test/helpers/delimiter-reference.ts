@@ -1,6 +1,7 @@
 /**
  * CommonMark §6.2 and its "process emphasis" appendix, with Markanto §4.1, §4.2 and §4.5.
- * Only paragraphs in the alphabet below are modelled. Runs keep their array slots throughout the matching pass.
+ * The domain is the specification and CommonMark examples, comrak recordings, and enumerated and seeded sources
+ * used by the tests. These sources contain no ordered list markers, tilde fences or www. autolinks.
  */
 
 type Delimiter = '*' | '_' | '~' | '=' | '+';

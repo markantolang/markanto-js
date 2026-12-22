@@ -49,10 +49,10 @@ const openTag = /^<[mM]/u;
 const closeTag = /^<\/[mM] *>/u;
 const tagEnd = /^ *\/?>/u;
 const attribute = /^ +([A-Za-z_:][A-Za-z0-9_.:-]*)(?: *= *(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^ \t\r\n"'=<>`]+)))?/u;
-const linkedImage = /^\[!\[([A-Za-z]+)\]\(([A-Za-z./]+)\)\]\(([A-Za-z./]+)\)/u;
-const image = /^!\[([A-Za-z]+)\]\(([A-Za-z./]+)\)/u;
-const link = /^\[([A-Za-z]+)\]\(([A-Za-z./]+)(?: "([A-Za-z ]*)")?\)/u;
-const plain = /^[A-Za-z ]+/u;
+const linkedImage = /^\[!\[([A-Za-z]+)\]\(([A-Za-z0-9./-]+)\)\]\(([A-Za-z0-9./-]+)\)/u;
+const image = /^!\[([A-Za-z]+)\]\(([A-Za-z0-9./-]+)\)/u;
+const link = /^\[([A-Za-z]+(?: +[A-Za-z]+)*)\]\(([A-Za-z0-9./-]+)(?: "([A-Za-z ]*)")?\)/u;
+const plain = /^(?:[A-Za-z ]|\.(?: |$))+/u;
 const lineEndId = / +\{#([A-Za-z0-9_-]+)\} *$/u;
 const kinds: readonly string[] = ['video', 'audio', 'embed', 'download'];
 

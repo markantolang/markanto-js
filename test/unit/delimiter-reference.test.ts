@@ -61,9 +61,17 @@ function procedureExamples(): [string, DelimiterInline[]][] {
     ['a ~~(b)~~本', [text('a '), wrap('strikethrough', text('(b)')), text('本')]],
     ['a ==(b)==本', [text('a ==(b)==本')]],
     ['a ++(b)++本', [text('a ++(b)++本')]],
+    ['a ==b，==c', [text('a ==b，==c')]],
+    ['a ++b，++c', [text('a ++b，++c')]],
+    ['a ==b😀==c', [text('a ==b😀==c')]],
+    ['a ++b😀++c', [text('a ++b😀++c')]],
+    ['a ==b.\uFE0E==c', [text('a '), wrap('mark', text('b.\uFE0E')), text('c')]],
+    ['a ++b.\uFE0E++c', [text('a '), wrap('insert', text('b.\uFE0E')), text('c')]],
     ['a本\uFE0E*!(b*', [text('a本\uFE0E'), wrap('emphasis', text('!(b'))]],
     ['a本\u{E0100}*!(b*', [text('a本\u{E0100}'), wrap('emphasis', text('!(b'))]],
     ['a。\uFE0E_T._', [text('a。\uFE0E'), wrap('emphasis', text('T.'))]],
+    ['a *a\u2018*b', [text('a *a\u2018*b')]],
+    ['a *a\u2018\uFE0E*b', [text('a *a\u2018\uFE0E*b')]],
     ['a *a\u2018\uFE01*b', [text('a '), wrap('emphasis', text('a\u2018\uFE01')), text('b')]],
     ['a *a.\uFE0E*b', [text('a *a.\uFE0E*b')]],
     ['a *a.\uFE0E*本', [text('a '), wrap('emphasis', text('a.\uFE0E')), text('本')]],
@@ -193,7 +201,8 @@ const generatedText = ['a', 'b', '4', ' ', '  ', '(', ')', '.', '!', '\n', '  \n
 // Use a complete prefix so later tokens cannot make a block marker such as 4. or a tilde fence.
 const lineStarts = ['a', '4b', '(', '*a', '_a', '~~a', '  a'];
 const ownDelimiters = ['=', '==', '===', '+', '++', '+++'];
-const cjkText = ['本', '한', '正', '，', '「', '」', '。', '本\uFE0E', '.\uFE0E', '\u2018\uFE01', '本\u{E0100}', '😀'];
+const cjkText = ['本', '한', '正', '，', '「', '」', '。', '本\uFE0E', '.\uFE0E', '\u2018', '\u2018\uFE0E',
+  '\u2018\uFE01', '本\u{E0100}', '😀'];
 
 function* randomSources(): Iterable<string> {
   const random = generator(4502);
@@ -222,7 +231,7 @@ function* randomSources(): Iterable<string> {
   }
 }
 
-// Build 2b removes this predicate and compares all of the generated sources.
+// Build 2b removes this predicate and requires agreement on all generated sources.
 function awaitsBuild2b(source: string): boolean {
   return /[=+]/u.test(source) || [...source].some((character) => character.codePointAt(0)! > 0x7f);
 }
@@ -248,11 +257,12 @@ for (const delimiter of ['*', '_', '~', '=', '+']) {
   }
 }
 
-test('the reader and delimiter reference agree on enumerated and seeded sources', (context) => {
+test('the delimiter comparison checks normal and pending sources', (context) => {
   const counts = new Map<string, number>();
   const witness = (rule: string) => counts.set(rule, (counts.get(rule) ?? 0) + 1);
   const failures = new Map<string, unknown>();
-  let skipped = 0;
+  let pending = 0;
+  let pendingDifferences = 0;
   let agreed = 0;
   function check(sources: Iterable<string>): number {
     let count = 0;
@@ -266,18 +276,16 @@ test('the reader and delimiter reference agree on enumerated and seeded sources'
       }
       if (/[^~]~~[A-Za-z0-9]+~{4,}(?:[^~]|$)/u.test(source)) witness('double tilde before longer run');
       if (/[^~]~{4,}[A-Za-z0-9]+~~(?:[^~]|$)/u.test(source)) witness('double tilde after longer run');
-      if (awaitsBuild2b(source)) {
-        skipped += 1;
-        continue;
-      }
       const result = parse(source);
       assert.equal(result.status, 'ok', JSON.stringify(source));
-      assert.deepEqual(result.warnings, [], JSON.stringify(source));
-      const [block] = result.document.children;
-      assert.equal(result.document.children.length, 1, JSON.stringify(source));
-      assert.equal(block?.type, 'paragraph', JSON.stringify(source));
-      if (isDeepStrictEqual(block.children, expected)) agreed += 1;
-      else failures.set(source, { reference: expected, reader: block.children });
+      const reference = { children: [{ type: 'paragraph', children: expected }], warnings: [] };
+      const reader = { children: result.document.children, warnings: result.warnings };
+      const matches = isDeepStrictEqual(reader, reference);
+      if (awaitsBuild2b(source)) {
+        pending += 1;
+        if (!matches) pendingDifferences += 1;
+      } else if (matches) agreed += 1;
+      else failures.set(source, { reference, reader });
     }
     return count;
   }
@@ -288,10 +296,13 @@ test('the reader and delimiter reference agree on enumerated and seeded sources'
     if (seeded.size === 10_000) break;
   }
   const random = check(seeded);
-  context.diagnostic(`${enumeration} enumerated, ${random} seeded, ${agreed} agreed, ${skipped} skipped for build 2b`);
+  context.diagnostic(`${enumeration} enumerated, ${random} seeded, ${agreed} agreed outside build 2b, ` +
+    `${pendingDifferences} of ${pending} pending sources differ`);
   context.diagnostic(JSON.stringify(Object.fromEntries(counts)));
   assert.equal(enumeration, 11_111);
   assert.equal(random, 10_000);
+  assert.ok(pendingDifferences > 0,
+    'All pending delimiter comparisons agree. Remove awaitsBuild2b and its pending check.');
   if (failures.size > 0) {
     assert.fail(`${failures.size} mismatches: ${JSON.stringify([...failures].slice(0, 10))}`);
   }
