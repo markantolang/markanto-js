@@ -12,6 +12,7 @@ const punctuation = tables.punctuation as unknown as Ranges;
 const cmarkGfmPunctuation = tables.cmarkGfmPunctuation as unknown as Ranges;
 const control = tables.control as unknown as Ranges;
 const letter = tables.letter as unknown as Ranges;
+const cjk = tables.cjk as unknown as Ranges;
 const caseFolding: Readonly<Record<string, string>> = tables.caseFolding;
 
 function inRanges(ranges: Ranges, codePoint: number): boolean {
@@ -27,14 +28,40 @@ function inRanges(ranges: Ranges, codePoint: number): boolean {
   return false;
 }
 
+/** Whether each ASCII character lies in `ranges`, so that the flanking of a run beside ASCII searches no ranges. */
+function asciiMembers(ranges: Ranges): readonly boolean[] {
+  return Array.from({ length: 0x80 }, (_, codePoint) => inRanges(ranges, codePoint));
+}
+
+const asciiWhitespace = asciiMembers(whitespace);
+const asciiPunctuation = asciiMembers(punctuation);
+
 /** CommonMark §2.1: general category Zs, or tab, line feed, form feed, carriage return. */
 export function isUnicodeWhitespace(codePoint: number): boolean {
-  return inRanges(whitespace, codePoint);
+  return codePoint < 0x80 ? asciiWhitespace[codePoint]! : inRanges(whitespace, codePoint);
 }
 
 /** CommonMark §2.1: general category P or S. */
 export function isUnicodePunctuation(codePoint: number): boolean {
-  return inRanges(punctuation, codePoint);
+  return codePoint < 0x80 ? asciiPunctuation[codePoint]! : inRanges(punctuation, codePoint);
+}
+
+/**
+ * Spec §4.5: a CJK character, of East Asian Width W, F or H and no emoji presentation character, or of Script Hangul.
+ * No ASCII character is one.
+ */
+export function isCjkCharacter(codePoint: number): boolean {
+  return codePoint >= 0x80 && inRanges(cjk, codePoint);
+}
+
+/** Spec §4.5: a text variation selector, U+FE00 to U+FE0E. */
+export function isTextVariationSelector(codePoint: number): boolean {
+  return codePoint >= 0xfe00 && codePoint <= 0xfe0e;
+}
+
+/** Spec §4.5: an ideographic variation selector, U+E0100 to U+E01EF. */
+export function isIdeographicVariationSelector(codePoint: number): boolean {
+  return codePoint >= 0xe0100 && codePoint <= 0xe01ef;
 }
 
 /**

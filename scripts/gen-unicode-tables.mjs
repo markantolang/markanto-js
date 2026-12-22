@@ -7,6 +7,8 @@
 //   cmarkGfmPunctuation
 //                 the punctuation that cmark-gfm's extensions test (`cmark_utf8proc_is_punctuation`, the definition of
 //                 CommonMark 0.29): ASCII punctuation, and general category P
+//   cjk           the CJK characters of spec §4.5: East Asian Width W, F or H (EastAsianWidth.txt) without the emoji
+//                 presentation characters (`Emoji_Presentation`, emoji-data.txt), and Script Hangul (Scripts.txt)
 //   control       general category Cc, which a TYPE character of a container header is not (spec §3.2)
 //   letter        general category L, which the header line of a lined container starts with (spec §3.3)
 //   caseFolding   full case folding (CaseFolding.txt statuses C and F) for link labels, CommonMark §4.7
@@ -65,6 +67,30 @@ for (const line of sources.get('UnicodeData.txt').split('\n')) {
 }
 assert.equal(pendingFirst, undefined, 'unterminated UnicodeData range');
 
+/** The code points of a property file whose lines read `first..last ; value # comment`, by a test of the value. */
+function propertyRanges(file, isMember) {
+  const ranges = [];
+  for (const line of sources.get(file).split('\n')) {
+    const data = line.split('#')[0].trim();
+    if (data === '') continue;
+    const [range, value] = data.split(';').map((field) => field.trim());
+    if (!isMember(value)) continue;
+    const [first, last = first] = range.split('..').map((code) => Number.parseInt(code, 16));
+    ranges.push([first, last]);
+  }
+  assert.ok(ranges.length > 0, `${file}: no code point has the property`);
+  return ranges;
+}
+
+const emojiPresentation = new Set();
+for (const [first, last] of propertyRanges('emoji-data.txt', (value) => value === 'Emoji_Presentation')) {
+  for (let code = first; code <= last; code += 1) emojiPresentation.add(code);
+}
+const cjk = propertyRanges('Scripts.txt', (value) => value === 'Hangul');
+for (const [first, last] of propertyRanges('EastAsianWidth.txt', (value) => ['W', 'F', 'H'].includes(value))) {
+  for (let code = first; code <= last; code += 1) if (!emojiPresentation.has(code)) cjk.push([code, code]);
+}
+
 const caseFolding = {};
 for (const line of sources.get('CaseFolding.txt').split('\n')) {
   if (line.length === 0 || line.startsWith('#')) continue;
@@ -93,6 +119,7 @@ const table = {
   cmarkGfmPunctuation: merge(cmarkGfmPunctuation),
   control: merge(control),
   letter: merge(letter),
+  cjk: merge(cjk),
   caseFolding,
 };
 const generated = `${JSON.stringify(table)}\n`;
@@ -106,6 +133,6 @@ if (process.argv.includes('--check')) {
   await writeFile(output, generated);
   console.log(`Unicode ${metadata.unicodeVersion}: ${table.whitespace.length} whitespace ranges, ` +
     `${table.punctuation.length} punctuation ranges, ${table.cmarkGfmPunctuation.length} cmark-gfm punctuation ranges, ` +
-    `${table.control.length} control ranges, ${table.letter.length} letter ranges, ` +
+    `${table.control.length} control ranges, ${table.letter.length} letter ranges, ${table.cjk.length} CJK ranges, ` +
     `${Object.keys(caseFolding).length} case foldings.`);
 }
