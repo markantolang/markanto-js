@@ -3443,8 +3443,8 @@ nodes of a field that holds inlines. Visit its nodes in order, with an empty sta
 
 At the end of the nodes, for each opener left on the stack, warn `metadata/unpaired`.
 
-A pair forms only between nodes of the same parent. A `/>` tag named `m` warns `metadata/unpaired`. The fallback is
-A: an unpaired or malformed tag stays an `htmlInline` node.
+A pair forms only between nodes of the same parent. A `/>` tag named `m` warns `metadata/unpaired`. A tag warns at
+most once. The fallback is A: an unpaired or malformed tag stays an `htmlInline` node.
 
 ```markanto-example
 metadata.span
@@ -3578,6 +3578,23 @@ document
     htmlInline "</m>"
 .
 warning metadata/attributes
+warning metadata/attributes
+canonical
+```
+
+```markanto-example
+metadata.warns-once
+A <m lang=fr>mot <m>deux</m></m>
+.
+document
+  paragraph
+    text "A "
+    metadataSpan attrs={"lang":"fr"}
+      text "mot "
+      htmlInline "<m>"
+      text "deux"
+      htmlInline "</m>"
+.
 warning metadata/attributes
 canonical
 ```

@@ -45,6 +45,7 @@ export const pendingChecks: Readonly<Record<string, PendingChecks>> = {
   'metadata.single-quotes': { tree: { build: 'own', section: '5.2' } },
   'metadata.span': { tree: { build: 'own', section: '5.2' } },
   'metadata.unpaired': { warnings: { build: 'own', section: '5.2' } },
+  'metadata.warns-once': { tree: { build: 'own', section: '5.2' }, warnings: { build: 'own', section: '5.2' } },
   'resource.caption': { tree: { build: 'own', section: '5.3' } },
   'resource.download-block': { tree: { build: 'own', section: '5.3' } },
   'resource.download-inline': { tree: { build: 'own', section: '5.3' } },
