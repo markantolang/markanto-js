@@ -822,6 +822,12 @@
     "source": "==Wichtig==es und ==ganz neu==en\n"
   },
   {
+    "id": "highlight.inside-word-cjk",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a==x本y==b</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a==x本y==b</text>\n  </paragraph>\n</document>\n",
+    "source": "a==x本y==b\n"
+  },
+  {
     "id": "highlight.beside-cjk",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">한국어==매우 중요==입니다</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>한국어==매우 중요==입니다</text>\n  </paragraph>\n</document>\n",
@@ -880,6 +886,12 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C++11, siehe </text>\n    <link destination=\"https://de.wikipedia.org/wiki/C++\" title=\"\">\n      <text xml:space=\"preserve\">https://de.wikipedia.org/wiki/C++</text>\n    </link>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>C++11, siehe https://de.wikipedia.org/wiki/C++</text>\n  </paragraph>\n</document>\n",
     "source": "C++11, siehe https://de.wikipedia.org/wiki/C++\n"
+  },
+  {
+    "id": "insertion.www-inside-word",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">b++www.a.de++</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>b++www.a.de++</text>\n  </paragraph>\n</document>\n",
+    "source": "b++www.a.de++\n"
   },
   {
     "id": "insertion.autolink-not-open",

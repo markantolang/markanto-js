@@ -166,9 +166,9 @@ function mayStartWww(parser: InlineParser): boolean {
   const start = parser.pos;
   if (start === 0 || '*_~('.includes(parser.subject.charAt(start - 1))) return true;
   if (isSpace(parser.subject.charCodeAt(start - 1))) return true;
-  // A run of 2 `=` or `+` (spec §4.2): each run is a text of its own, and so is an escaped `=` before one.
-  const { node } = parser.root.last!;
-  return node.type === 'text' && (node.value === '==' || node.value === '++');
+  // A run of 2 `=` or `+` that is not inside a word (spec §4.2): before a `w` it can open, so that it is on the stack.
+  const run = parser.delimiters;
+  return run !== null && run.position + run.origdelims === start && !run.wordBound;
 }
 
 /** `www_match`, at a `w`; like every extended autolink, not inside brackets. */

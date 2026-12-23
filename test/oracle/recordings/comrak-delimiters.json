@@ -6126,6 +6126,12 @@
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C</text>\n    <insert>\n      <text xml:space=\"preserve\">11, siehe https://de.wikipedia.org/wiki/C</text>\n    </insert>\n  </paragraph>\n</document>\n"
   },
   {
+    "id": "highlight/insertion.www-inside-word",
+    "profile": "highlight",
+    "source": "b++www.a.de++\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">b</text>\n    <insert>\n      <text xml:space=\"preserve\">www.a.de</text>\n    </insert>\n  </paragraph>\n</document>\n"
+  },
+  {
     "id": "highlight/insertion.autolink-not-open",
     "profile": "highlight",
     "source": "https://de.wikipedia.org/wiki/C++\n",

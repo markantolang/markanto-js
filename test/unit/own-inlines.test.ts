@@ -263,14 +263,18 @@ test('a bracket that takes runs off the delimiter stack leaves the runs before i
     paragraph({ type: 'footnoteReference', label: '==b' }, text(' '), page('https://a.de/?q=d==')));
 });
 
-test('a `www.` autolink may directly follow a `==` or `++` run of 2 characters (§4.2)', () => {
+test('a `www.` autolink may directly follow a run of 2 `=` or `+` that is not inside a word (§4.2)', () => {
   const page = link('http://www.a.de', text('www.a.de'));
   checkParagraphs([
     ['==www.a.de==', mark(page)],
     ['++www.a.de++', insert(page)],
-    // A run inside a word is not open, and ends no link.
-    ['b++www.a.de++', text('b++'), link('http://www.a.de++', text('www.a.de++'))],
+    ['b++www.a.de++', text('b++www.a.de++')],
+    ['++a b==www.a.de++', insert(text('a b==www.a.de'))],
+    // Beside punctuation or a CJK character, a run is not inside a word.
+    ['b.++www.a.de++', text('b.'), insert(page)],
+    ['本==www.a.de==', text('本'), mark(page)],
     ['==++www.a.de++==', mark(insert(page))],
+    ['==a.www.a.de==', mark(text('a.www.a.de'))],
     ['=www.a.de', text('=www.a.de')],
     ['===www.a.de', text('===www.a.de')],
     ['+www.a.de +++www.a.de', text('+www.a.de +++www.a.de')],

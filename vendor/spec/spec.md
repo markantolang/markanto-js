@@ -2815,20 +2815,23 @@ Tag 4\~5 und 7\~8, ~/dev
    right-flanking, as CommonMark §6.2 defines these terms. The flanking of §4.5 does not apply.
 
 A `==` or `++` run is **inside a word** when the characters directly before and after it are neither Unicode
-whitespace, Unicode punctuation nor a CJK character (§4.5). Such a run pairs only within its word: no Unicode
-whitespace or punctuation stands between it and the run it pairs with.
+whitespace, Unicode punctuation nor a CJK character (§4.5). Such a run pairs only within its word: between it and the
+run it pairs with, the source holds no Unicode whitespace or punctuation. Any other character may stand there, a CJK
+character too.
 
 In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character that it can
 pair with, as a `**` closer does. The inlines between them become the children of a `mark` or an `insert`.
 
 A `==` or `++` run on the delimiter stack is **open** when it can open, is not inside a word, and no run of its
-character above it on the stack can close. When the inline reader has found the end of an extended autolink as the baseline does (GFM §6.9):
+character above it on the stack can close. When the inline reader has found the end of an extended autolink as the
+baseline does (GFM §6.9):
 
 1. If the link ends with a run of exactly 2 `=` or 2 `+`, and a run of that character is open, cut the run from the
    link. Otherwise stop.
 2. Cut the punctuation at the link's end as the baseline does, and go to step 1.
 
-An extended autolink that begins with `www.` can also directly follow a `==` or `++` run of 2 characters.
+An extended autolink that begins with `www.` can also directly follow a `==` or `++` run of 2 characters that is not
+inside a word.
 
 An unmatched run warns nothing.
 
@@ -2879,6 +2882,20 @@ document
     mark
       text "Wichtig"
     text "es und ==ganz neu==en"
+.
+canonical
+```
+
+```markanto-example
+highlight.inside-word-cjk
+a==x本y==b
+.
+document
+  paragraph
+    text "a"
+    mark
+      text "x本y"
+    text "b"
 .
 canonical
 ```
@@ -3009,6 +3026,17 @@ document
     text "C++11, siehe "
     link url="https://de.wikipedia.org/wiki/C++"
       text "https://de.wikipedia.org/wiki/C++"
+.
+canonical
+```
+
+```markanto-example
+insertion.www-inside-word
+b++www.a.de++
+.
+document
+  paragraph
+    text "b++www.a.de++"
 .
 canonical
 ```

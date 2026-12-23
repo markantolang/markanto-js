@@ -261,7 +261,8 @@ export const deviations: readonly Deviation[] = [
   // Markanto's own inlines and resources of spec chapters 4 and 5.
   ...asTheirExamples('highlight', [
     'highlight.autolink', 'highlight.autolink-not-open', 'highlight.autolink-punctuation', 'highlight.autolink-www',
-    'highlight.basic', 'highlight.beside-cjk', 'highlight.inside-word', 'highlight.soft-break',
+    'highlight.basic', 'highlight.beside-cjk', 'highlight.inside-word', 'highlight.inside-word-cjk',
+    'highlight.soft-break',
   ]),
   ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word']),
   ...asTheirExamples('superscript', ['superscript.basic', 'superscript.escaped-space', 'superscript.literal']),

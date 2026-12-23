@@ -154,7 +154,8 @@ test('the delimiter reference reads the Markanto examples in its alphabet', () =
   }
   assert.deepEqual(covered, [
     'strikethrough.double',
-    'highlight.basic', 'highlight.soft-break', 'highlight.run-three', 'highlight.inside-word', 'highlight.beside-cjk',
+    'highlight.basic', 'highlight.soft-break', 'highlight.run-three', 'highlight.inside-word',
+    'highlight.inside-word-cjk', 'highlight.beside-cjk',
     'insertion.basic', 'insertion.not-flanking', 'insertion.inside-word', 'insertion.across-words',
     'cjk.korean-strong', 'cjk.chinese-strong', 'cjk.strikethrough', 'cjk.variation-selector',
     'cjk.ambiguous-punctuation', 'cjk.not-cjk', 'cjk.insertion-unchanged',
@@ -225,7 +226,7 @@ function listedDifferences(): Map<string, string> {
 test('the delimiter reference agrees with the comrak recordings apart from the listed differences', () => {
   const comrakDifferences = listedDifferences();
   const recordings = readComrakRecordings();
-  assert.equal(recordings.length, 2_023);
+  assert.equal(recordings.length, 2_024);
   const differences = new Map<string, string>();
   let outside = 0;
   for (const { id, source, comrak } of recordings) {
@@ -242,7 +243,7 @@ test('the delimiter reference agrees with the comrak recordings apart from the l
   assert.deepEqual([...differences.keys()].filter((id) => !comrakDifferences.has(id))
     .map((id) => [id, differences.get(id)]), []);
   assert.deepEqual([...comrakDifferences].filter(([id]) => !differences.has(id)), []);
-  assert.equal(outside, 6);
+  assert.equal(outside, 7);
 });
 
 const floors: Record<string, number> = {
