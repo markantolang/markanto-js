@@ -31,6 +31,7 @@ export const rows = {
   'definitions-kept': '§1.3 definitions-kept: every definition stays in the tree, in its place',
   'footnote-binding': '§1.3 footnote-binding: the definition that starts first binds',
   'footnote-blank-line': '§1.3 footnote-blank-line: a line of spaces is blank, as in CommonMark',
+  'footnote-text': '§1.3 footnote-text: no text is lost from brackets that hold more than a label',
   'block-id': '§1.3 block-id: a block ID names a block for links and tracking',
   'fenced-container': '§1.3 fenced-container: a fenced container groups blocks anywhere, nested',
   'container-attributes': '§1.3 container-attributes: a brace group addresses and configures a container',
@@ -131,6 +132,8 @@ export const deviations: readonly Deviation[] = [
     expected: { by: 'spec-example', example: 'definitions.footnote-nested-duplicate' } },
   { id: 'definitions.footnote-space-line', row: 'footnote-blank-line',
     expected: { by: 'spec-example', example: 'definitions.footnote-space-line' } },
+  { id: 'definitions.footnote-other-inline', row: 'footnote-text',
+    expected: { by: 'spec-example', example: 'definitions.footnote-other-inline' } },
   // The definition `[^unused]` stays.
   {
     id: 'gfm-extensions-23',
@@ -181,16 +184,21 @@ export const deviations: readonly Deviation[] = [
       ],
     },
   },
-  // The reference's label ends at the HTML tag, so it names no definition, and the definition stays unused.
+  // The brackets hold HTML tags, so they make no footnote reference, and the definition stays in the tree, unused
+  // (`definitions-kept`).
   {
     id: 'gfm-extensions-25',
-    row: 'definitions-kept',
+    row: 'footnote-text',
     expected: {
       by: 'stated-tree',
       tree: [
         'document',
         '  paragraph',
-        '    text "Hello[^\\">]"',
+        '    text "Hello[^\\">"',
+        '    htmlInline "<script>"',
+        '    text "alert(1)"',
+        '    htmlInline "</script>"',
+        '    text "]"',
         '  footnoteDefinition label="\\"><script>alert(1)</script>"',
         '    paragraph',
         '      text "pwned"',
@@ -249,7 +257,10 @@ export const deviations: readonly Deviation[] = [
     'math.block', 'math.empty', 'math.id', 'math.info', 'math.tilde',
   ]),
   // Markanto's own inlines and resources of spec chapters 4 and 5.
-  ...asTheirExamples('highlight', ['highlight.basic', 'highlight.soft-break']),
+  ...asTheirExamples('highlight', [
+    'highlight.autolink', 'highlight.autolink-not-open', 'highlight.autolink-punctuation', 'highlight.autolink-www',
+    'highlight.basic', 'highlight.soft-break',
+  ]),
   ...asTheirExamples('insertion', ['insertion.basic']),
   ...asTheirExamples('superscript', ['superscript.basic', 'superscript.escaped-space', 'superscript.literal']),
   ...asTheirExamples('subscript', [

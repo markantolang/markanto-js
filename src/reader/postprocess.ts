@@ -54,9 +54,8 @@ function describe(record: DefinitionRecord): string {
 
 /**
  * Spec §1.5 step 9 and §3.4 rules 2 and 3: a definition that does not bind is a duplicate; a binding one that no
- * reference uses is unused. A reference uses a definition when it stays in the tree: a footnote reference drops the
- * nodes after its label, and a reference among them uses nothing. An image block and a resource block keep the
- * reference of their image or link. The range is the definition's label, from `[` to `]`.
+ * reference uses is unused. An image block and a resource block keep the reference of their image or link. The range is
+ * the definition's label, from `[` to `]`.
  */
 export const definitionWarnings: Postprocess = (document: Document, reading: Reading) => {
   if (reading.definitions.length === 0) return;

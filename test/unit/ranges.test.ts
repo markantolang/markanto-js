@@ -595,6 +595,17 @@ test('a text that an autolink in a link leaves spans the characters of the autol
   `);
 });
 
+test('an extended autolink that a highlight closes spans its own characters (§4.2)', () => {
+  assertOutline('==https://a.de==.\n', `
+    document 1:1-1:18
+      paragraph 1:1-1:18
+        mark 1:1-1:17
+          link https://a.de 1:3-1:15
+            text "https://a.de" 1:3-1:15
+        text "." 1:17-1:18
+  `);
+});
+
 test('an image block and a resource block have the range of their paragraph (§7.3)', () => {
   assertOutline('[r]: /u\n  ![a][r]\n  *b*  \n', `
     document 1:1-3:8

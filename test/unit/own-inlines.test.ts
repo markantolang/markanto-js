@@ -122,11 +122,102 @@ test('`[^` starts a footnote reference, and an escaped `[` before `^` blocks no 
   });
 });
 
+test('brackets that hold another inline than text make no footnote reference, and lose nothing (§3.4)', () => {
+  const footnote = (label: string) => ({ type: 'footnoteReference', label });
+  const inner: [string, object][] = [
+    ['`b`', code('b')],
+    ['~1~', subscript('1')],
+    ['$x$', math('x')],
+    ['\n', softBreak],
+    ['[b](c)', link('c', text('b'))],
+    ['<https:b>', link('https:b', text('https:b'))],
+    ['![b](c)', image('c', text('b'))],
+  ];
+  for (const [source, inline] of inner) {
+    const expected = paragraph(text('[^a'), inline, text(']'));
+    assert.deepEqual(read(`[^a${source}]`), { blocks: [expected], warnings: [] }, source);
+    const defined = read(`[^a${source}]\n\n[^a]: d\n`);
+    assert.deepEqual(defined.blocks[0], expected, source);
+    assert.deepEqual(defined.warnings.map((warning) => warning.split(' ')[0]), ['footnote/unused'], source);
+  }
+  // An inner footnote reference, whose own definition alone decides what it reads as.
+  checkParagraphs([['[^a[^b]]', text('[^a[^b]]')]]);
+  assert.deepEqual(read('[^a[^b]]\n\n[^a]: d\n').blocks[0], paragraph(text('[^a[^b]]')));
+  assert.deepEqual(read('[^a[^b]]\n\n[^b]: d\n').blocks[0], paragraph(text('[^a'), footnote('b'), text(']')));
+  // The inlines around the brackets do not count, and those inside form as in any text.
+  assert.deepEqual(read('`b`[^a]~1~\n\n[^a]: d\n').blocks[0], paragraph(code('b'), footnote('a'), subscript('1')));
+  checkParagraphs([['[^a *b* `c`]', text('[^a '), emphasis(text('b')), text(' '), code('c'), text(']')]]);
+  // A delimiter run is a text when the `]` is read.
+  checkParagraphs([['[^a*b*c]', text('[^a*b*c]')]]);
+  assert.deepEqual(read('[^a*b*c]\n\n[^a*b*c]: d\n').blocks[0], paragraph(footnote('a*b*c')));
+});
+
 test('an extended autolink takes `=`, `+`, `^`, `$` and `~` as the baseline does', () => {
   checkParagraphs(['https://a.de/x=1+2^3$4^5$', 'https://a.de/~b~c==d++e'].map((url) =>
     [`${url} f`, link(url, text(url)), text(' f')]));
   checkParagraphs([
     ['www.a.de/~b~c==d++e^f^$g$h', link('http://www.a.de/~b~c==d++e^f^$g$h', text('www.a.de/~b~c==d++e^f^$g$h'))],
+  ]);
+});
+
+test('an extended autolink ends before a `==` or `++` at its end when a run of the character is open (§4.2)', () => {
+  const page = (url: string) => link(url, text(url));
+  checkParagraphs([
+    ['==b https://a.de==', mark(text('b '), page('https://a.de'))],
+    ['++https://a.de/C++', insert(page('https://a.de/C'))],
+    // A run that a closer follows, one that can only close and one that can do neither are not open.
+    ['==b== https://a.de/?q=c==', mark(text('b')), text(' '), page('https://a.de/?q=c==')],
+    ['b== https://a.de/?q=c==', text('b== '), page('https://a.de/?q=c==')],
+    ['== https://a.de/?q=c==', text('== '), page('https://a.de/?q=c==')],
+    ['==b == https://a.de==', mark(text('b == '), page('https://a.de'))],
+    // Each character has open runs of its own, whatever stands above them on the stack.
+    ['==https://a.de/C++', text('=='), page('https://a.de/C++')],
+    ['==https://a.de/C++==', mark(page('https://a.de/C++'))],
+    ['==++b++ https://a.de==', mark(insert(text('b')), text(' '), page('https://a.de'))],
+    // A run of another length stays.
+    ['==b https://a.de/?q=', text('==b '), page('https://a.de/?q=')],
+    ['==https://a.de/===', text('=='), page('https://a.de/===')],
+  ]);
+});
+
+test('the steps at the end of an extended autolink repeat: a run, the punctuation before it, the next run (§4.2)', () => {
+  const page = (url: string) => link(url, text(url));
+  checkParagraphs([
+    ['==https://a.de/b==.', mark(page('https://a.de/b')), text('.')],
+    ['==https://a.de/b.==!', mark(page('https://a.de/b'), text('.')), text('!')],
+    ['==++https://a.de/b++==', mark(insert(page('https://a.de/b')))],
+    // The parentheses count over the whole link: the last `)` has no `(`, the one before the run has.
+    ['==https://a.de/(b)==)', mark(page('https://a.de/(b)')), text(')')],
+    ['==https://a.de/b)==)', mark(page('https://a.de/b'), text(')')), text(')')],
+    ['==www.a.de/b.==!', mark(link('http://www.a.de/b', text('www.a.de/b')), text('.')), text('!')],
+  ]);
+});
+
+test('a bracket that takes runs off the delimiter stack leaves the runs before it open as they were (§4.2)', () => {
+  const page = (url: string) => link(url, text(url));
+  checkParagraphs([
+    ['[==b](c) https://a.de/?q=d==', link('c', text('==b')), text(' '), page('https://a.de/?q=d==')],
+    ['![==b](c) https://a.de/?q=d==', image('c', text('==b')), text(' '), page('https://a.de/?q=d==')],
+    ['==b [c==](d) https://a.de==', mark(text('b '), link('d', text('c==')), text(' '), page('https://a.de'))],
+    // Brackets that form nothing leave their runs on the stack.
+    ['[==b] https://a.de==', text('['), mark(text('b] '), page('https://a.de'))],
+  ]);
+  assert.deepEqual(read('[^==b] https://a.de/?q=d==\n\n[^==b]: c\n').blocks[0],
+    paragraph({ type: 'footnoteReference', label: '==b' }, text(' '), page('https://a.de/?q=d==')));
+});
+
+test('a `www.` autolink may directly follow a `==` or `++` run of 2 characters (§4.2)', () => {
+  const page = link('http://www.a.de', text('www.a.de'));
+  checkParagraphs([
+    ['==www.a.de==', mark(page)],
+    ['b++www.a.de++', text('b'), insert(page)],
+    ['==++www.a.de++==', mark(insert(page))],
+    ['=www.a.de', text('=www.a.de')],
+    ['===www.a.de', text('===www.a.de')],
+    ['+www.a.de +++www.a.de', text('+www.a.de +++www.a.de')],
+    // The run is the one that the inline reader read: one of 1 after an escaped `=`, one of 2 after an escaped `\`.
+    ['\\==www.a.de', text('==www.a.de')],
+    ['\\\\==www.a.de', text('\\=='), page],
   ]);
 });
 

@@ -160,16 +160,10 @@ test('an ASCII control character, U+007F among them, stands in no link destinati
   assert.deepEqual(blocksOf('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'), [paragraph(text('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'))]);
 });
 
-test('a footnote reference inside another is no text, and the outer one drops it, as in cmark-gfm', () => {
-  // cmark-gfm turns a footnote reference without a definition into text after the inlines are read.
-  assert.deepEqual(blocksOf('[^a[^b]]'), [paragraph(text('[^a]'))]);
-  assert.deepEqual(blocksOf('[^a[^b]]\n\n[^a]: A').slice(0, 1), [paragraph({ type: 'footnoteReference', label: 'a' })]);
-  // The label is the texts as they stand before emphasis forms.
-  assert.deepEqual(blocksOf('[^a*b*] c'), [paragraph(text('[^a*b*] c'))]);
-});
-
 test('a footnote reference without a definition is the text `[^`, label, `]`, without the `!` of an image opener', () => {
   assert.deepEqual(blocksOf('![&#94;a] ![\\^a]'), [paragraph(text('[^a] [^a]'))]);
+  // `^` alone is no label, and the brackets stay as they are (`inlines.c:1248`).
+  assert.deepEqual(blocksOf('![&#94;]'), [paragraph(text('![^]'))]);
 });
 
 test('a link inside the brackets of a footnote reference wins, also when another `[` follows it (spec §1.1)', () => {

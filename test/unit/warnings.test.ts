@@ -52,10 +52,9 @@ test('footnote/duplicate and footnote/unused cover the label from `[` to `]`', (
   assert.deepEqual(warningsOf('[^😀é]: x\n'), ['footnote/unused 1:1-1:6']);
 });
 
-test('a definition is used only by a reference that stays in the tree (§3.4)', () => {
-  // The outer footnote reference drops the inner one and the image after its label.
-  assert.deepEqual(warningsOf('[^outer[^inner]]\n\n[^inner]: x\n'), ['footnote/unused 3:1-3:9']);
-  assert.deepEqual(warningsOf('[^x![y][z]]\n\n[z]: /u\n'), ['definition/unused 3:1-3:4']);
+test('a reference inside brackets that make no footnote reference uses its definition (§3.4)', () => {
+  assert.deepEqual(warningsOf('[^outer[^inner]]\n\n[^outer]: x\n[^inner]: y\n'), ['footnote/unused 3:1-3:9']);
+  assert.deepEqual(warningsOf('[^x![y][z]]\n\n[z]: /u\n'), []);
 });
 
 test('the warnings are in source order', () => {

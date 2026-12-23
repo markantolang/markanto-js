@@ -6,12 +6,12 @@
 // A footnote definition starts at `[^`, a label of characters other than spaces, tabs, line endings and `]`, and `]:`
 // (`scanners.re:362`); it continues on a line indented 4 columns or on an empty line (`blocks.c:929`), and, by spec
 // §3.4 rule 1, on a line of only spaces or tabs. It stays in its place (§3.4). A footnote reference is a bracket text
-// that forms no link and whose first inline is a `text` starting with `^` (`inlines.c:1238`). It is a reference when
-// a footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`). cmark-gfm makes
-// that text in a pass after the inlines are read: until then the reference is no text, so that in `[^a[^b]]` the
-// label of the outer one ends before the inner one, which it drops. The reader does the same, in the step before
-// postprocessing. cmark-gfm's limit on the nesting of footnote definitions is an implementation limit and is left
-// out.
+// that forms no link, starts with `^` (`inlines.c:1238`) and holds only `text`; cmark-gfm takes brackets that hold
+// another inline too, and drops that inline and what follows it (spec §1.3, footnote-text). It is a reference when a
+// footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`). cmark-gfm makes
+// that text in a pass after the inlines are read, and the reader in the step before postprocessing: until then the
+// reference is no text, so that the brackets around it make none. cmark-gfm's limit on the nesting of footnote
+// definitions is an implementation limit and is left out.
 
 import type { Document, FootnoteReference, Text } from '../../ast.ts';
 import type { BlockBehaviour, BlockStart, BracketHooks, Postprocess } from '../extensions.ts';
@@ -76,23 +76,20 @@ export const footnoteDefinitionBlock: BlockBehaviour = {
 };
 
 /**
- * A bracket text that forms no link: a footnote reference when its first inline is a `text` that starts with `^` and
- * more follows (`inlines.c:1248`). It stays a `footnoteReference` until the inlines are read, so that the label of a
- * reference around it ends before it.
+ * A bracket text that forms no link: a footnote reference when it holds only `text` that starts with `^` and more
+ * follows (`inlines.c:1248`, spec §3.4). It stays a `footnoteReference` until the inlines are read, so that each `]`
+ * of nested ones reads its label once.
  */
 function readFootnoteReference(parser: InlineParser, opener: Bracket, close: number): boolean {
   const first = opener.piece.next;
-  if (first === null || first.node.type !== 'text') return false;
+  if (first?.node.type !== 'text' || !parser.holdsOnlyText(opener)) return false;
   const literal = first.node.value;
   if (!(literal.charCodeAt(0) === C_CARET && (literal.length > 1 || first.next !== null))) return false;
 
   parser.pos = close + 1;
-  // The label is the rest of the text and the texts that directly follow it, as they stand before emphasis is
-  // processed; the nodes after them are dropped.
+  // The label is the rest of the text, as it stands before emphasis is processed.
   let label = '';
-  for (let piece: Piece | null = first; piece !== null && piece.node.type === 'text'; piece = piece.next) {
-    label += piece.node.value;
-  }
+  for (let piece: Piece | null = first; piece !== null; piece = piece.next) label += (piece.node as Text).value;
   label = label.slice(1);
   parser.processEmphasis(opener.previousDelimiter);
   const start = opener.piece.start;

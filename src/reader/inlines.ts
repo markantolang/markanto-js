@@ -157,6 +157,14 @@ export interface Delimiter {
   readonly canClose: boolean;
   /** The subject offset where the run starts. */
   readonly position: number;
+  /**
+   * The characters of extensions, such as `=`, that have an open run (spec §4.2) while this entry is the top of the
+   * stack. A run on the stack that cannot open can close, so that a character has an open run exactly when its
+   * nearest run can open. This depends on the entry and on those below it alone. A bracket that forms a link, an image
+   * or a footnote reference takes off all entries above the one before its `[`, so that what each entry that stays
+   * says of the stack holds again once it is the top.
+   */
+  readonly openRuns: string;
 }
 
 /** An entry of the bracket stack: a `[` or `![` that may open a link or an image. */
@@ -286,6 +294,8 @@ export class InlineParser {
   // its end.
   private scannedForBackticks = false;
   private readonly backtickRuns = new Map<number, number>();
+  /** The subject offset where the last inline that is no `text` starts, or -1 before the first. */
+  private lastOtherStart = -1;
   // cmark's flags: no end marker of these HTML forms follows the position where the last search began.
   private skipComment = false;
   private skipInstruction = false;
@@ -329,19 +339,25 @@ export class InlineParser {
     return true;
   }
 
-  /** Add a node standing for the subject [start, end) to the block's inlines. */
-  appendNode(node: Inline, start: number, end: number): Piece {
-    this.reading.countNode();
-    const piece = newPiece(node, start, end, false);
+  /** Add a node other than a `text`, standing for the subject [start, end), to the block's inlines. */
+  appendNode(node: Exclude<Inline, Text>, start: number, end: number): Piece {
+    const piece = this.createPiece(node, start, end);
     appendPiece(this.root, piece);
+    this.lastOtherStart = start;
     return piece;
   }
 
   /** Add a `text`; a verbatim one is the subject [start, end) itself. */
   appendText(value: string, start: number, end: number, verbatim: boolean): Piece & { node: Text } {
-    const piece = this.appendNode({ type: 'text', value }, start, end) as Piece & { node: Text };
-    piece.verbatim = verbatim;
+    this.reading.countNode();
+    const piece = newPiece({ type: 'text', value }, start, end, verbatim) as Piece & { node: Text };
+    appendPiece(this.root, piece);
     return piece;
+  }
+
+  /** Whether the inlines read after the bracket `opener` are all `text`, as a delimiter run is until it pairs. */
+  holdsOnlyText(opener: Bracket): boolean {
+    return this.lastOtherStart < opener.index;
   }
 
   /** A node that is not yet in the list, for a construct that groups other pieces. */
@@ -524,6 +540,11 @@ export class InlineParser {
   }
 
   private pushDelimiter(cc: number, numdelims: number, piece: Piece & { node: Text }, canOpen: boolean, canClose: boolean): void {
+    let openRuns = this.openRuns();
+    if (cc !== C_ASTERISK && cc !== C_UNDERSCORE) {
+      const character = String.fromCharCode(cc);
+      openRuns = openRuns.replace(character, '') + (canOpen ? character : '');
+    }
     const delimiter: Delimiter = {
       cc,
       numdelims,
@@ -534,9 +555,15 @@ export class InlineParser {
       canOpen,
       canClose,
       position: piece.start,
+      openRuns,
     };
     if (delimiter.previous !== null) delimiter.previous.next = delimiter;
     this.delimiters = delimiter;
+  }
+
+  /** The characters of extensions that have an open run on the stack (`Delimiter.openRuns`). */
+  openRuns(): string {
+    return this.delimiters?.openRuns ?? '';
   }
 
   removeDelimiter(delim: Delimiter): void {
@@ -840,6 +867,7 @@ export class InlineParser {
     const piece = this.createPiece(node, opener.piece.start, this.pos);
     moveSiblingsInto(opener.piece, null, piece);
     appendPiece(this.root, piece);
+    this.lastOtherStart = piece.start;
     this.processEmphasis(opener.previousDelimiter);
     this.removeBracket();
     unlinkPiece(opener.piece);
@@ -1036,6 +1064,7 @@ export class InlineParser {
     this.root = { first: null, last: null };
     this.scannedForBackticks = false;
     this.backtickRuns.clear();
+    this.lastOtherStart = -1;
     this.skipComment = false;
     this.skipInstruction = false;
     this.skipDeclaration = false;

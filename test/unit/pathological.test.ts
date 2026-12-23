@@ -107,6 +107,7 @@ function nested<T>(depth: number, innermost: T, wrap: (inner: T) => T): T {
 /** The document of one paragraph that holds `children`. */
 const inlinesOf = (children: Inline[]): Document => documentOf([{ type: 'paragraph', children }]);
 const html = (value: string): Inline => ({ type: 'htmlInline', value });
+const autolink = (url: string): Inline => ({ type: 'link', url, children: [text(url)] });
 /** The one paragraph that a source reads as when all of it stays text, without a warning. */
 const asText = (input: (size: number) => string) =>
   ({ tree: (size: number) => inlinesOf([text(input(size).trimEnd())]), warnings: () => [] });
@@ -301,6 +302,26 @@ const cases: readonly Case[] = [
   { name: 'dollars before closed code spans', input: (x) => repeat('$`a`b', x),
     expected: { tree: (x) => inlinesOf([...times(x, (index): Inline[] =>
       [text(index === 0 ? '$' : 'b$'), { type: 'codeSpan', value: 'a' }]).flat(), text('b')]), warnings: () => [] } },
+  // The runs at the end of a link that belong to open runs before it go one by one. The first that is left closes the
+  // highlight around the link; after it, each run pairs with the third one after it, across the one between them.
+  { name: 'an autolink before runs of both characters', input: (x) => '==++https://a.de/' + repeat('==++', x),
+    sizes: [1001, 10_001],
+    expected: { tree: (x) => inlinesOf([{ type: 'mark', children: [text('++'), autolink('https://a.de/')] },
+      ...times((2 * x - 1) / 3, (index): Inline => index % 2 === 0 ? { type: 'insert', children: [text('==')] }
+        : { type: 'mark', children: [text('++')] })]), warnings: () => [] } },
+  { name: 'highlights that end in an autolink', input: (x) => repeat('==a https://a.de== ', x),
+    expected: { tree: (x) => inlinesOf(times(x, (): Inline[] =>
+      [{ type: 'mark', children: [text('a '), autolink('https://a.de')] }, text(' ')]).flat().slice(0, -1)),
+    warnings: () => [] } },
+  // Whether a run is open is known without a walk down the stack.
+  { name: 'open highlights before autolinks that end in the other character',
+    input: (x) => repeat('==a ', x) + repeat('https://a.de/b++ ', x),
+    expected: { tree: (x) => inlinesOf([text(repeat('==a ', x)), ...times(x, () =>
+      [autolink('https://a.de/b++'), text(' ')]).flat().slice(0, -1)]), warnings: () => [] } },
+  // Each `]` finds brackets that hold more than text, which stay.
+  { name: 'nested footnote brackets around a subscript', input: (x) => repeat('[^', x) + '~1~' + repeat(']', x),
+    expected: { tree: (x) => inlinesOf([text(repeat('[^', x)), { type: 'subscript', value: '1' }, text(repeat(']', x))]),
+      warnings: () => [] } },
   { name: 'a link that holds angle autolinks', input: (x) => `[${repeat('<ab:c>', x)}](d)`,
     expected: { tree: (x) => inlinesOf([{ type: 'link', url: 'd', children: [text(repeat('ab:c', x))] }]),
       warnings: () => [] } },

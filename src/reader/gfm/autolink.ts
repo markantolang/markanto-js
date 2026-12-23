@@ -8,7 +8,8 @@
 // byte as cmark-gfm does at its first byte. A host character is neither whitespace nor punctuation as cmark-gfm defines
 // them, with the categories of Unicode 18.0.0 (spec §2.4). The source positions of the e-mail links of a text come
 // from one forward walk over the text's segments, as cmark-gfm goes on in the rest of the text after each link it
-// splits off, so that they cost work linear in the text.
+// splits off, so that they cost work linear in the text. Beside a `==` or `++` run, spec §4.2 says where a `www.` link
+// may start, and where it and a `://` link end.
 
 import type { Document, Inline, Link, Text } from '../../ast.ts';
 import type { InlineSpecialCharacter, Postprocess } from '../extensions.ts';
@@ -25,7 +26,6 @@ const C_HYPHEN = 45;
 const C_PERIOD = 46;
 const C_SLASH = 47;
 const C_COLON = 58;
-const C_SEMICOLON = 59;
 const C_LESSTHAN = 60;
 const C_AT = 64;
 const C_BACKSLASH = 92;
@@ -75,8 +75,11 @@ function isSafe(text: string, start: number): boolean {
  * cmark-gfm never apply and are left out: no link holds a `<`, because each stops before one, and none trims to
  * nothing, because each starts at a character that is never trimmed (the `w` of `www.`, the `:` before a host
  * character, or the `@` of an e-mail address), so the result is never 0.
+ *
+ * A run of exactly 2 `=` or 2 `+` at the end goes too when its character is one of `openRuns`, those with an open run
+ * before the link (spec §4.2 steps 1 and 2).
  */
-function autolinkDelim(text: string, start: number, linkEnd: number): number {
+function autolinkDelim(text: string, start: number, linkEnd: number, openRuns: string): number {
   let end = linkEnd;
   let opening = 0;
   let closing = 0;
@@ -86,20 +89,25 @@ function autolinkDelim(text: string, start: number, linkEnd: number): number {
     else if (c === C_CLOSE_PAREN) closing += 1;
   }
   for (;;) {
-    const c = text.charCodeAt(start + end - 1);
-    if (c === C_CLOSE_PAREN) {
+    const last = start + end - 1;
+    const character = text.charAt(last);
+    if (character === ')') {
       // Allow any number of matching brackets at the end of the URL; drop a closing one more than the opening ones.
       if (closing <= opening) return end;
       closing -= 1;
       end -= 1;
-    } else if ('?!.,:*_~\'"'.includes(text.charAt(start + end - 1))) {
+    } else if ('?!.,:*_~\'"'.includes(character)) {
       end -= 1;
-    } else if (c === C_SEMICOLON) {
+    } else if (character === ';') {
       // An entity reference at the end goes as a whole.
       let newEnd = end - 2;
       while (newEnd > 0 && isAsciiAlpha(text.charCodeAt(start + newEnd))) newEnd -= 1;
       if (newEnd < end - 2 && text.charCodeAt(start + newEnd) === C_AMPERSAND) end = newEnd;
       else end -= 1;
+    } else if (
+      openRuns.includes(character) && text.charAt(last - 1) === character && text.charAt(last - 2) !== character
+    ) {
+      end -= 2;
     } else {
       return end;
     }
@@ -153,16 +161,25 @@ function appendLink(parser: InlineParser, url: string, start: number, end: numbe
   appendPiece(piece, text);
 }
 
+/** Whether a `www.` link may start at the cursor, by what stands directly before it. */
+function mayStartWww(parser: InlineParser): boolean {
+  const start = parser.pos;
+  if (start === 0 || '*_~('.includes(parser.subject.charAt(start - 1))) return true;
+  if (isSpace(parser.subject.charCodeAt(start - 1))) return true;
+  // A run of 2 `=` or `+` (spec §4.2): each run is a text of its own, and so is an escaped `=` before one.
+  const { node } = parser.root.last!;
+  return node.type === 'text' && (node.value === '==' || node.value === '++');
+}
+
 /** `www_match`, at a `w`; like every extended autolink, not inside brackets. */
 function parseWww(parser: InlineParser): boolean {
   if (parser.brackets !== null) return false;
   const text = parser.subject;
   const start = parser.pos;
-  if (start > 0 && !'*_~('.includes(text.charAt(start - 1)) && !isSpace(text.charCodeAt(start - 1))) return false;
-  if (!text.startsWith('www.', start)) return false;
+  if (!text.startsWith('www.', start) || !mayStartWww(parser)) return false;
   let linkEnd = checkDomain(text, start, text.length - start, false);
   if (linkEnd === 0) return false;
-  linkEnd = autolinkDelim(text, start, extendToSpace(text, start, linkEnd));
+  linkEnd = autolinkDelim(text, start, extendToSpace(text, start, linkEnd), parser.openRuns());
   parser.pos = start + linkEnd;
   appendLink(parser, 'http://' + text.slice(start, start + linkEnd), start, start + linkEnd);
   return true;
@@ -180,7 +197,7 @@ function parseUrl(parser: InlineParser): boolean {
   if (!isSafe(text, colon - rewind)) return false;
   const domainLength = checkDomain(text, colon + 3, size - 3, true);
   if (domainLength === 0) return false;
-  const linkEnd = autolinkDelim(text, colon, extendToSpace(text, colon, 3 + domainLength));
+  const linkEnd = autolinkDelim(text, colon, extendToSpace(text, colon, 3 + domainLength), parser.openRuns());
   parser.pos = colon + linkEnd;
   unput(parser, rewind);
   appendLink(parser, text.slice(colon - rewind, colon + linkEnd), colon - rewind, colon + linkEnd);
@@ -286,7 +303,7 @@ function findEmailLinks(data: string): EmailLink[] {
       offset += maxRewind + linkEnd;
       continue;
     }
-    linkEnd = autolinkDelim(data, atPosition, linkEnd);
+    linkEnd = autolinkDelim(data, atPosition, linkEnd, '');
     const email = data.slice(atPosition - rewind, atPosition + linkEnd);
     links.push({ start: atPosition - rewind, end: atPosition + linkEnd, url: autoMailto ? 'mailto:' + email : email });
     start += offset + maxRewind + linkEnd;
