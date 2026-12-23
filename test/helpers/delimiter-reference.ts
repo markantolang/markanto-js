@@ -15,6 +15,8 @@ interface Run {
   character: Delimiter;
   length: number;
   remaining: number;
+  wordBefore: number;
+  insideWord: boolean;
   opens: boolean;
   closes: boolean;
   active: boolean;
@@ -25,10 +27,11 @@ type Witness = (rule: string) => void;
 
 export class DelimiterDomainError extends Error {}
 
-const cjkLetters = '本한正';
-const cjkPunctuation = '，「」。';
+// The CJK characters in the specification examples and generated alphabet.
+const cjkLetters = '한국어매우중요입니다인덱스左右的应该怎么定义大家旧です正體字本文';
+const cjkPunctuation = '，「」。？';
 const cjk = cjkLetters + cjkPunctuation;
-const punctuation = `().,!?*_~=+${cjkPunctuation}\u2018\u{1F600}`;
+const punctuation = `().,!?/*_~=+${cjkPunctuation}\u2018\u{1F600}`;
 const otherAllowed = ` ${punctuation}${cjkLetters}\uFE01\uFE0E\u{E0100}`;
 
 function isDelimiter(character: string): character is Delimiter {
@@ -48,6 +51,16 @@ function flanking(character: Delimiter, prior: string, before: string, after: st
   const afterNonCjkPunctuation = afterPunctuation && !afterCjk;
   const beforeSpace = before === '' || before === ' ';
   const afterSpace = after === '' || after === ' ';
+
+  let insideWord = false;
+  if (!cjkRules && !beforeSpace && !afterSpace && !beforePunctuation && !afterPunctuation) {
+    const cjkBefore = cjk.includes(before);
+    const cjkAfter = cjk.includes(after);
+    insideWord = !cjkBefore && !cjkAfter;
+    if (cjkBefore || cjkAfter) {
+      witness?.(`word run beside CJK: ${cjkBefore && cjkAfter ? 'both' : cjkBefore ? 'before' : 'after'}`);
+    }
+  }
 
   const left = afterSpace ? undefined
     : !afterNonCjkPunctuation ? 'ordinary following'
@@ -73,6 +86,7 @@ function flanking(character: Delimiter, prior: string, before: string, after: st
     witness?.('underscore opens after punctuation sequence');
   }
   return {
+    insideWord,
     opens: left !== undefined && (character !== '_' || right === undefined || beforePunctuation),
     closes: right !== undefined && (character !== '_' || left === undefined || afterPunctuation),
   };
@@ -96,6 +110,8 @@ function paragraphContent(line: string, lineNumber: number): string {
 function scan(source: string, witness?: Witness): Piece[] {
   const lines = source.replace(/\r\n?/gu, '\n').replace(/\n$/u, '').split('\n');
   const pieces: Piece[] = [];
+  // Count intervening whitespace and punctuation. Each delimiter run counts once, even if it stays text.
+  let word = 0;
   for (const [lineNumber, line] of lines.entries()) {
     const characters = [...paragraphContent(line, lineNumber + 1)];
     let end = characters.length;
@@ -107,6 +123,7 @@ function scan(source: string, witness?: Witness): Piece[] {
       }
       if (!isDelimiter(character)) {
         pieces.push({ type: 'text', value: character });
+        if (character === ' ' || punctuation.includes(character)) word += 1;
         at += 1;
         continue;
       }
@@ -121,12 +138,14 @@ function scan(source: string, witness?: Witness): Piece[] {
         pieces.push({ type: 'text', value: character.repeat(length) });
       } else {
         const flags = flanking(character, characters[at - 2] ?? '', characters[at - 1] ?? '', characters[next] ?? '', witness);
-        pieces.push({ type: 'run', character, length, remaining: length, active: true, ...flags });
+        pieces.push({ type: 'run', character, length, remaining: length, wordBefore: word, active: true, ...flags });
       }
+      word += 1;
       at = next;
     }
     if (lineNumber + 1 < lines.length) {
       pieces.push({ type: characters.length - end >= 2 ? 'hardBreak' : 'softBreak' });
+      word += 1;
     }
   }
   return pieces;
@@ -156,6 +175,14 @@ function matches(opener: Run, closer: Run, witness?: Witness): boolean {
         (opener.character === '+' && closer.character === '=')) witness?.(`different delimiters: ${opener.character} to ${closer.character}`);
     return false;
   }
+  if (opener.insideWord || closer.insideWord) {
+    // The opener itself is a separator. Any further separator puts the closer outside its word.
+    const sameWord = opener.wordBefore + 1 === closer.wordBefore;
+    const inside = opener.insideWord ? (closer.insideWord ? 'both' : 'opener') : 'closer';
+    witness?.(`word pair: ${inside} inside, ${sameWord ? 'same' : 'different'} word`);
+    return sameWord;
+  }
+  if (closer.character === '=' || closer.character === '+') witness?.('word pair: neither inside');
   if (closer.character === '*' || closer.character === '_') {
     // CommonMark rules 9 and 10 use the lengths of the original runs.
     if ((opener.closes || closer.opens) && (opener.length + closer.length) % 3 === 0 && closer.length % 3 !== 0) {
@@ -172,7 +199,8 @@ function processEmphasis(input: Piece[], witness?: Witness): DelimiterInline[] {
   const bottoms = new Map<string, number>();
   for (const [index, { run: closer, at: end }] of runs.entries()) {
     if (!closer.active || !closer.closes) continue;
-    const key = `${closer.character}/${closer.length % 3}/${closer.opens}`;
+    // A failed inside-word closer can leave an opener for a later closer that can pair across words.
+    const key = `${closer.character}/${closer.length % 3}/${closer.opens}${closer.insideWord ? '/inside word' : ''}`;
     while (closer.active) {
       const bottom = bottoms.get(key) ?? -1;
       let opening = index - 1;
@@ -191,6 +219,7 @@ function processEmphasis(input: Piece[], witness?: Witness): DelimiterInline[] {
           if (character !== otherCharacter) witness('separate bottoms: kind');
           else if (length !== otherLength) witness('separate bottoms: length');
           else if (opens !== otherOpens) witness('separate bottoms: closer also opens');
+          else witness('separate bottoms: inside word');
         }
       }
 

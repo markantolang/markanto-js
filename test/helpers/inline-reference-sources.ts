@@ -39,8 +39,15 @@ function* seededDelimiters(): Iterable<string> {
   const count = (limit: number) => (random() >>> 12) % limit;
   const pick = (choices: readonly string[]) => choices[count(choices.length)]!;
   for (let round = 0; round < 20_000; round += 1) {
-    // A failed */2/both search must leave the later */2/close-only search free to reach its opener.
-    if (round % 100 === 0) yield `a${round} *_**_**`;
+    if (round % 100 === 0) {
+      // A failed */2/both search must leave the later */2/close-only search free to reach its opener.
+      yield `a${round} *_**_**`;
+      // Two inside runs separated by whitespace or punctuation, and a failed inside search before an outer pair.
+      for (const run of ['==', '++']) {
+        for (const separator of [' ', '\n', '!']) yield `a${round}${run}b${separator}c${run}d`;
+        yield `a${round} ${run}b c${run}d e${run}本`;
+      }
+    }
     const runs = round % 2 === 0 ? generatedDelimiters : [...generatedDelimiters, ...ownDelimiters];
     const words = round % 2 === 0 ? generatedText : [...generatedText, ...cjkText];
     const starts = round % 2 === 0 ? lineStarts : [...lineStarts, '本', '，', '😀', '==a', '++a'];
