@@ -36,6 +36,8 @@
 // - The lower bound of the search for an opener is the position of the closer that found none, as cmark keeps it
 //   (`inlines.c:752`), not the delimiter before that closer: emphasis that forms later can remove that delimiter from
 //   the stack, and searches that pass it again and again cost quadratic work in total.
+// - Emphasis processing with no delimiter above its bottom stops at once, as cmark's does (`inlines.c:666`), where
+//   commonmark.js walks the whole stack to find the bottom: brackets after many openers cost quadratic work in total.
 // - A link destination nests at most 32 parentheses, cmark's limit (`manual_scan_link_url_2`; CommonMark §6.3 lets an
 //   implementation limit the nesting), so that the destination scan of a `](` stops after a bounded stretch when no
 //   destination ends.
@@ -43,7 +45,8 @@
 //   titles, angle-bracket destinations, the closing heading sequence and the HTML comment, processing instruction,
 //   declaration and CDATA forms are short scanners. The last four remember, as cmark does, that no end marker follows,
 //   so that unclosed forms cost linear work. A backtick run looks for its closer with cmark's memory of the last run
-//   of each length.
+//   of each length, which stays as the scan that reached the end left it: cmark lets a later scan write an earlier run
+//   over it (`inlines.c:346`), and reads the second code span of ``a `` `x` `y` `` as text, against commonmark.js.
 // - Whitespace and punctuation for flanking come from the Unicode 18.0.0 tables (spec §2.4) and are taken by code
 //   point, not by UTF-16 code unit. The subject is trimmed of spaces, tabs and line endings only.
 // - Before a line ending, only spaces of the source are removed, not one that a character reference gives.
@@ -312,12 +315,14 @@ export class InlineParser {
   /** Matches a run of characters that are not special. */
   private readonly reMain: RegExp;
   private readonly specials: ReadonlyMap<number, (parser: InlineParser) => boolean>;
-  // cmark's memory for backtick runs: the position of the last run of each length, once the subject was scanned to
-  // its end.
+  // cmark's memory for backtick runs: the position of the last run of each length, once a scan reached the end of the
+  // subject.
   private scannedForBackticks = false;
   private readonly backtickRuns = new Map<number, number>();
   /** The subject offset where the last inline that is no `text` starts, or -1 before the first. */
   private lastOtherStart = -1;
+  /** The subject offset where the last scan that found no closing marker stopped, for each marker (spec §4.3). */
+  unclosedScans = { superscript: 0, subscript: 0 };
   // cmark's flags: no end marker of these HTML forms follows the position where the last search began.
   private skipComment = false;
   private skipInstruction = false;
@@ -441,7 +446,7 @@ export class InlineParser {
       if (i >= subject.length) break;
       const runStart = i;
       while (subject.charCodeAt(i) === C_BACKTICK) i += 1;
-      this.backtickRuns.set(i - runStart, runStart);
+      if (!this.scannedForBackticks) this.backtickRuns.set(i - runStart, runStart);
       if (i - runStart === length) return runStart;
     }
     // got through whole input without finding closer
@@ -603,6 +608,7 @@ export class InlineParser {
   }
 
   processEmphasis(stackBottom: Delimiter | null): void {
+    if (this.delimiters === stackBottom) return;
     // The lowest position of an opener worth a look, per kind of closer: cc, whether it can open, and its length
     // modulo 3 for `*` and `_`; an extension's runs of one character are all of one length, which matches (spec §4.1,
     // §4.2), and of one kind but for those inside a word, which pass openers that a later closer may pair with.
@@ -1091,6 +1097,7 @@ export class InlineParser {
     this.scannedForBackticks = false;
     this.backtickRuns.clear();
     this.lastOtherStart = -1;
+    this.unclosedScans = { superscript: 0, subscript: 0 };
     this.skipComment = false;
     this.skipInstruction = false;
     this.skipDeclaration = false;

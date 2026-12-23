@@ -89,6 +89,21 @@ test('superscript and subscript scan to the next run of their character (§4.3 s
   ]);
 });
 
+test('a marker that finds no closing marker leaves the later ones as they are (§4.3 steps 4 to 6)', () => {
+  const page = link('https://a.de/\\', text('https://a.de/\\'));
+  checkParagraphs([
+    ['a^b c^2^ d~e f~1~', text('a^b c'), superscript('2'), text(' d~e f'), subscript('1')],
+    // The scan from the one character passes the markers of the other.
+    ['a^b~1~c', text('a^b'), subscript('1'), text('c')],
+    // The link takes the backslash, so that the `~` after it is a marker, which the scan before the link passed.
+    ['a~https://a.de/\\~<b> c~1~', text('a~'), page, text('~'), html('<b>'), text(' c'), subscript('1')],
+    ['https://a.de/\\~<b>~', page, subscript('<b>')],
+  ]);
+  // Each paragraph is scanned on its own.
+  assert.deepEqual(read('a^b c~d\n\n^2^~1~').blocks,
+    [paragraph(text('a^b c~d')), paragraph(superscript('2'), subscript('1'))]);
+});
+
 test('an inline formula in dollars and as a code span (§4.4)', () => {
   checkParagraphs([
     ['$a\\$b$ $c\\ d$', math('a\\$b'), text(' '), math('c\\ d')],
@@ -104,6 +119,15 @@ test('an inline formula in dollars and as a code span (§4.4)', () => {
     // A backtick ends the scan of the dollar form.
     ['$a`b$`c`', text('$a'), code('b$'), text('c`')],
     ['$a^b^==c==$', math('a^b^==c==')],
+  ]);
+});
+
+test('a code span and a formula form after a backtick run without a closer, as in commonmark.js (§1.1 item 1)', () => {
+  // cmark reads the second code span as text (`inlines.c:346`).
+  checkParagraphs([
+    ['a `` `x` `y`', text('a `` '), code('x'), text(' '), code('y')],
+    ['a `` $`x`$ $`y`$', text('a `` '), math('x'), text(' '), math('y')],
+    ['a ``` `x` ``y`` `z` ``', text('a ``` '), code('x'), text(' '), code('y'), text(' '), code('z'), text(' ``')],
   ]);
 });
 

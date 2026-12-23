@@ -118,6 +118,8 @@ const staysText = (name: string, unit: string) => readsAsText(name, (size) => re
 /** `~~a ==b ++…++ b== a~~` around `inner`. */
 const threeWrappers = (inner: Inline[]): Inline => ({ type: 'strikethrough', children: [text('a '),
   { type: 'mark', children: [text('b '), { type: 'insert', children: inner }, text(' b')] }, text(' a')] });
+const linksBeforeTildes = (size: number): Inline[] =>
+  times(size, () => [autolink('https://a.de/\\'), text('~'), html('<b>')]).flat();
 const unclosedBackticks = (size: number) => times(size, (run) => '$' + repeat('`', run + 1)).join('');
 const fenced = (inner: Block): Block => ({ type: 'container', form: 'fenced', containerType: 'a', children: [inner] });
 /** A tight list of one item that holds `inner`. */
@@ -283,6 +285,12 @@ const cases: readonly Case[] = [
   staysText('highlight openers with no closers', '==a'),
   staysText('insertion closers with no openers', 'a++'),
   staysText('highlight openers and insertion closers', '==a++'),
+  // Brackets with no delimiter between them look at none of those before them.
+  { name: 'openers before links, images and footnote references',
+    input: (x) => repeat('*a ==a ', x) + repeat('[b](u) ![b](u) [^b] ', x),
+    expected: { tree: (x) => inlinesOf([text(repeat('*a ==a ', x)), ...times(x, (index): Inline[] =>
+      [{ type: 'link', url: 'u', children: [text('b')] }, text(' '), { type: 'image', url: 'u', alt: [text('b')] },
+        text(index === x - 1 ? ' [^b]' : ' [^b] ')]).flat()]), warnings: () => [] } },
   // A run inside a word pairs only within it, which one look back from the closer decides, whatever the number of
   // openers before the closer and the length of the words.
   { name: 'highlight runs in one word', input: (x) => repeat('a==', 2 * x),
@@ -300,6 +308,12 @@ const cases: readonly Case[] = [
   staysText('subscript markers with no closers', '~a'),
   staysText('superscript and subscript markers with no closers', '^a~'),
   staysText('dollars with no closers', '$a'),
+  // The link takes the backslash before a `~`, which the scan from each `~` before it passes as escaped.
+  { name: 'subscript markers after backslashes that links take', input: (x) => repeat('https://a.de/\\~<b>', x),
+    expected: { tree: (x) => inlinesOf(linksBeforeTildes(x)), warnings: () => [] } },
+  { name: 'subscript markers after backslashes that links take, before a longer run',
+    input: (x) => repeat('https://a.de/\\~<b>', x) + '~~',
+    expected: { tree: (x) => inlinesOf([...linksBeforeTildes(x), text('~~')]), warnings: () => [] } },
   { name: 'superscripts across subscripts', input: (x) => repeat('^a~', 3 * x),
     expected: { tree: (x) => inlinesOf(times(x, (): Inline[] =>
       [{ type: 'superscript', value: 'a~' }, text('a'), { type: 'subscript', value: '^a' }]).flat()), warnings: () => [] } },
