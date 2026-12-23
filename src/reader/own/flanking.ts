@@ -40,5 +40,6 @@ export const cjkFriendlyFlanking: FlankingRule = (subject, start, end) => {
     // 3. A punctuation sequence before a `_` run.
     beforeIsPunctuation,
     afterIsPunctuation,
+    wordBound: false,
   };
 };

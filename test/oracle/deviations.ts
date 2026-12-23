@@ -134,6 +134,8 @@ export const deviations: readonly Deviation[] = [
     expected: { by: 'spec-example', example: 'definitions.footnote-space-line' } },
   { id: 'definitions.footnote-other-inline', row: 'footnote-text',
     expected: { by: 'spec-example', example: 'definitions.footnote-other-inline' } },
+  { id: 'definitions.footnote-nested', row: 'footnote-text',
+    expected: { by: 'spec-example', example: 'definitions.footnote-nested' } },
   // The definition `[^unused]` stays.
   {
     id: 'gfm-extensions-23',
@@ -259,9 +261,9 @@ export const deviations: readonly Deviation[] = [
   // Markanto's own inlines and resources of spec chapters 4 and 5.
   ...asTheirExamples('highlight', [
     'highlight.autolink', 'highlight.autolink-not-open', 'highlight.autolink-punctuation', 'highlight.autolink-www',
-    'highlight.basic', 'highlight.soft-break',
+    'highlight.basic', 'highlight.beside-cjk', 'highlight.inside-word', 'highlight.soft-break',
   ]),
-  ...asTheirExamples('insertion', ['insertion.basic']),
+  ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word']),
   ...asTheirExamples('superscript', ['superscript.basic', 'superscript.escaped-space', 'superscript.literal']),
   ...asTheirExamples('subscript', [
     'strikethrough.subscript-inside', 'strikethrough.text-tildes', 'subscript.basic', 'subscript.space',

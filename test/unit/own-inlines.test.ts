@@ -180,6 +180,28 @@ test('an extended autolink ends before a `==` or `++` at its end when a run of t
   ]);
 });
 
+test('a run inside a word is open for no extended autolink, and closes the runs before it (§4.2)', () => {
+  const page = (url: string) => link(url, text(url));
+  checkParagraphs([
+    ['C++11, siehe https://a.de/C++', text('C++11, siehe '), page('https://a.de/C++')],
+    ['++b C++11 https://a.de/C++', text('++b C++11 '), page('https://a.de/C++')],
+    ['C++11 ++b https://a.de/C++', text('C++11 '), insert(text('b '), page('https://a.de/C'))],
+    ['++b++c https://a.de/C++', insert(text('b')), text('c '), page('https://a.de/C++')],
+    // Beside a CJK character, a run is not inside a word.
+    ['本++b https://a.de/C++', text('本'), insert(text('b '), page('https://a.de/C'))],
+  ]);
+});
+
+test('a run inside a word pairs across word characters alone (§4.2)', () => {
+  checkParagraphs([
+    ['b==ü𝐛==c', text('b'), mark(text('ü𝐛')), text('c')],
+    // U+00A0 is whitespace, and an escape and a tag hold punctuation.
+    ['b==c\u00a0d==e', text('b==c\u00a0d==e')],
+    ['b==c\\*d==e', text('b==c*d==e')],
+    ['b==c<i>d==e', text('b==c'), html('<i>'), text('d==e')],
+  ]);
+});
+
 test('the steps at the end of an extended autolink repeat: a run, the punctuation before it, the next run (§4.2)', () => {
   const page = (url: string) => link(url, text(url));
   checkParagraphs([
@@ -210,7 +232,9 @@ test('a `www.` autolink may directly follow a `==` or `++` run of 2 characters (
   const page = link('http://www.a.de', text('www.a.de'));
   checkParagraphs([
     ['==www.a.de==', mark(page)],
-    ['b++www.a.de++', text('b'), insert(page)],
+    ['++www.a.de++', insert(page)],
+    // A run inside a word is not open, and ends no link.
+    ['b++www.a.de++', text('b++'), link('http://www.a.de++', text('www.a.de++'))],
     ['==++www.a.de++==', mark(insert(page))],
     ['=www.a.de', text('=www.a.de')],
     ['===www.a.de', text('===www.a.de')],

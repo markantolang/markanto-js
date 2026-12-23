@@ -595,6 +595,20 @@ test('a text that an autolink in a link leaves spans the characters of the autol
   `);
 });
 
+test('a highlight inside a word starts and ends with its runs (§4.2)', () => {
+  assertOutline('b==c==d ==e==f\n', `
+    document 1:1-1:15
+      paragraph 1:1-1:15
+        text "b" 1:1-1:2
+        mark 1:2-1:7
+          text "c" 1:4-1:5
+        text "d " 1:7-1:9
+        mark 1:9-1:14
+          text "e" 1:11-1:12
+        text "f" 1:14-1:15
+  `);
+});
+
 test('an extended autolink that a highlight closes spans its own characters (§4.2)', () => {
   assertOutline('==https://a.de==.\n', `
     document 1:1-1:18

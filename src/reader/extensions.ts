@@ -100,6 +100,8 @@ export interface Flanking {
   readonly right: boolean;
   readonly beforeIsPunctuation: boolean;
   readonly afterIsPunctuation: boolean;
+  /** Whether the run pairs only within its word, as a run of `=` or `+` inside a word does (spec §4.2). */
+  readonly wordBound: boolean;
 }
 
 /** The flanking of the run [start, end) of `subject`. */

@@ -111,11 +111,10 @@ const autolink = (url: string): Inline => ({ type: 'link', url, children: [text(
 /** The one paragraph that a source reads as when all of it stays text, without a warning. */
 const asText = (input: (size: number) => string) =>
   ({ tree: (size: number) => inlinesOf([text(input(size).trimEnd())]), warnings: () => [] });
+/** The case of a text that stays text. */
+const readsAsText = (name: string, input: (size: number) => string): Case => ({ name, input, expected: asText(input) });
 /** The case of a text that `unit` repeated makes, with a space after each, which stays text. */
-const staysText = (name: string, unit: string): Case => {
-  const input = (size: number) => repeat(`${unit} `, size);
-  return { name, input, expected: asText(input) };
-};
+const staysText = (name: string, unit: string) => readsAsText(name, (size) => repeat(`${unit} `, size));
 /** `~~a ==b ++…++ b== a~~` around `inner`. */
 const threeWrappers = (inner: Inline[]): Inline => ({ type: 'strikethrough', children: [text('a '),
   { type: 'mark', children: [text('b '), { type: 'insert', children: inner }, text(' b')] }, text(' a')] });
@@ -284,6 +283,14 @@ const cases: readonly Case[] = [
   staysText('highlight openers with no closers', '==a'),
   staysText('insertion closers with no openers', 'a++'),
   staysText('highlight openers and insertion closers', '==a++'),
+  // A run inside a word pairs only within it, which one look back from the closer decides, whatever the number of
+  // openers before the closer and the length of the words.
+  { name: 'highlight runs in one word', input: (x) => repeat('a==', 2 * x),
+    expected: { tree: (x) => inlinesOf(times(x, (): Inline[] =>
+      [text('a'), { type: 'mark', children: [text('a')] }]).flat()), warnings: () => [] } },
+  staysText('highlight runs in many words', 'a==b'),
+  readsAsText('highlight openers before a run in a long word', (x) => repeat('==a ', x) + repeat('b', x) + '==c'),
+  readsAsText('a highlight run in a long word before closers', (x) => 'a==' + repeat('b', x) + repeat(' c==', x)),
   { name: 'nested strikethrough, highlight and insertion',
     input: (x) => repeat('~~a ==b ++c ', x) + 'd' + repeat(' c++ b== a~~', x),
     expected: { tree: (x) => inlinesOf([nested(x - 1, threeWrappers([text('c d c')]),
