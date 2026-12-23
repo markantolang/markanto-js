@@ -73,6 +73,8 @@ import { isCjkCharacter, isUnicodePunctuation, isUnicodeWhitespace } from './uni
 const C_NEWLINE = 10;
 const C_SPACE = 32;
 const C_ASTERISK = 42;
+const C_PLUS = 43;
+const C_EQUALS = 61;
 const C_UNDERSCORE = 95;
 const C_BACKTICK = 96;
 const C_OPEN_BRACKET = 91;
@@ -162,11 +164,11 @@ export interface Delimiter {
   /** The subject offset where the run starts. */
   readonly position: number;
   /**
-   * The characters of extensions, such as `=`, that have an open run (spec §4.2) while this entry is the top of the
-   * stack. A run on the stack that cannot open can close, and so can one inside a word, so that a character has an
-   * open run exactly when its nearest run can open and is not inside a word. This depends on the entry and on those
-   * below it alone. A bracket that forms a link, an image or a footnote reference takes off all entries above the one
-   * before its `[`, so that what each entry that stays says of the stack holds again once it is the top.
+   * Which of `=` and `+` have an open run (spec §4.2) while this entry is the top of the stack. A run on the stack
+   * that cannot open can close, and so can one inside a word, so that a character has an open run exactly when its
+   * nearest run can open and is not inside a word. This depends on the entry and on those below it alone. A bracket
+   * that forms a link, an image or a footnote reference takes off all entries above the one before its `[`, so that
+   * what each entry that stays says of the stack holds again once it is the top.
    */
   readonly openRuns: string;
 }
@@ -218,7 +220,7 @@ export function characterAt(subject: string, offset: number): number {
   return subject.codePointAt(offset) ?? C_NEWLINE;
 }
 
-/** The flanking of CommonMark §6.2, for the runs of `=` and `+`, which pair only within a word that they are inside. */
+/** The flanking of CommonMark §6.2, which the runs of `=` and `+` take, and whether one is inside a word (§4.2). */
 export const commonMarkFlanking: FlankingRule = (subject, start, end) => {
   const before = characterBefore(subject, start);
   const after = characterAt(subject, end);
@@ -231,7 +233,7 @@ export const commonMarkFlanking: FlankingRule = (subject, start, end) => {
     right: !beforeIsWhitespace && (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation),
     beforeIsPunctuation,
     afterIsPunctuation,
-    wordBound: !beforeIsWhitespace && !beforeIsPunctuation && !afterIsWhitespace && !afterIsPunctuation &&
+    wordBound: !afterIsWhitespace && !afterIsPunctuation && !beforeIsWhitespace && !beforeIsPunctuation &&
       !isCjkCharacter(before) && !isCjkCharacter(after),
   };
 };
@@ -239,8 +241,7 @@ export const commonMarkFlanking: FlankingRule = (subject, start, end) => {
 /**
  * Whether an opener and a closer of `~~`, `==` or `++` can pair: when one of them pairs only within its word, word
  * characters alone stand between the two (spec §4.2). A run is punctuation, so such an opener is the entry directly
- * below the closer, and a closer looks back over the text at most once, to the last run or other punctuation or
- * whitespace before it.
+ * below the closer, and a closer looks back over the text at most once, to the nearest punctuation or whitespace.
  */
 function canPair(subject: string, opener: Delimiter, closer: Delimiter): boolean {
   if (!opener.wordBound && !closer.wordBound) return true;
@@ -571,7 +572,7 @@ export class InlineParser {
   private pushDelimiter(cc: number, run: DelimiterRun, piece: Piece & { node: Text }): void {
     const { numdelims, canOpen, canClose, wordBound } = run;
     let openRuns = this.openRuns();
-    if (cc !== C_ASTERISK && cc !== C_UNDERSCORE) {
+    if (cc === C_EQUALS || cc === C_PLUS) {
       const character = String.fromCharCode(cc);
       openRuns = openRuns.replace(character, '') + (canOpen && !wordBound ? character : '');
     }
@@ -592,7 +593,7 @@ export class InlineParser {
     this.delimiters = delimiter;
   }
 
-  /** The characters of extensions that have an open run on the stack (`Delimiter.openRuns`). */
+  /** Which of `=` and `+` have an open run on the stack (`Delimiter.openRuns`). */
   openRuns(): string {
     return this.delimiters?.openRuns ?? '';
   }
@@ -624,7 +625,8 @@ export class InlineParser {
       }
       const closercc = closer.cc;
       const emphasis = closercc === C_ASTERISK || closercc === C_UNDERSCORE;
-      const bottomKey = closercc * 8 + ((emphasis ? closer.canOpen : closer.wordBound) ? 3 : 0) + (closer.origdelims % 3);
+      const ofSecondKind = emphasis ? closer.canOpen : closer.wordBound;
+      const bottomKey = closercc * 8 + (ofSecondKind ? 3 : 0) + (closer.origdelims % 3);
       const bottom = openersBottom.get(bottomKey) ?? 0;
       // found emphasis closer. now look back for first matching opener:
       let opener = closer.previous;
@@ -632,7 +634,10 @@ export class InlineParser {
       while (opener !== null && opener !== stackBottom && opener.position >= bottom) {
         const oddMatch = (closer.canOpen || opener.canClose) && closer.origdelims % 3 !== 0 &&
           (opener.origdelims + closer.origdelims) % 3 === 0;
-        if (opener.cc === closer.cc && opener.canOpen && !oddMatch && (emphasis || canPair(this.subject, opener, closer))) {
+        if (
+          opener.cc === closer.cc && opener.canOpen && !oddMatch &&
+          (emphasis || canPair(this.subject, opener, closer))
+        ) {
           openerFound = true;
           break;
         }

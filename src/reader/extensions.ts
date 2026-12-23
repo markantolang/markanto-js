@@ -15,7 +15,8 @@
  * 4. **Delimiter runs:** the flanking that decides which run can open and close, and what a matched opener and closer
  *    of a delimiter character make.
  * 5. **Postprocessing:** the steps of spec §1.5, in order, after cmark-gfm's footnote pass, which ends the reading of
- *    inlines (§3.4). A step whose construct is absent returns at once, on a cue that the reading notes (`reading.ts`).
+ *    inlines (§3.4). The steps for a construct that few sources hold return at once without a cue of the reading
+ *    (`reading.ts`), which says that the construct may stand in the source, not that it does.
  *
  * Footnotes need a sixth point that cmark-gfm builds into its inline parser: **brackets** that form no link, and the
  * `![^` that opens no image.
@@ -217,9 +218,9 @@ export const syntax: Syntax = {
   // The nine steps of §1.5, in its order. Four of them depend on another:
   // - 2 before 3: the text that a link in a link leaves stands beside the texts around it.
   // - 3 before 4 and 6, which count the nodes of a paragraph: `![a](b)  ` before a line ending leaves an empty text.
-  // - 4 before 6: a paragraph that holds a metadata span alone becomes the block of the span (§5.3).
-  // - 7 before 8: an attribution stops when its block quote has an id (§3.6 step 4), which a block-ID line after the
-  //   quote gives (`attribution.credit-id-duplicate`).
+  // - 4 before 6: a paragraph that holds a metadata span alone may become the block of the span (§5.3).
+  // - 7 before 8: a credit paragraph with an id stays when its block quote has one too (§3.6 step 4), which a block-ID
+  //   line after the quote gives (`attribution.credit-id-duplicate`).
   postprocessing: [
     unresolvedFootnoteReferences,
     emailAutolinks,

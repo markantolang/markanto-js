@@ -41,12 +41,15 @@ const UNQUOTEDVALUE = "[^\"'=<>`\\x00-\\x20]+";
 const SINGLEQUOTEDVALUE = "'[^']*'";
 const DOUBLEQUOTEDVALUE = '"[^"]*"';
 const ATTRIBUTEVALUE = '(?:' + UNQUOTEDVALUE + '|' + SINGLEQUOTEDVALUE + '|' + DOUBLEQUOTEDVALUE + ')';
-/** An attribute with two groups: its name, and its value as written, with its quotes, if it has one. */
-export const ATTRIBUTE_PARTS = WHITESPACE + '+(' + ATTRIBUTENAME + ')(?:' + WHITESPACE + '*=' + WHITESPACE + '*(' +
-  ATTRIBUTEVALUE + '))?';
-const ATTRIBUTEVALUESPEC = '(?:' + WHITESPACE + '*=' + WHITESPACE + '*' + ATTRIBUTEVALUE + ')';
-const ATTRIBUTE = '(?:' + WHITESPACE + '+' + ATTRIBUTENAME + ATTRIBUTEVALUESPEC + '?)';
-export const OPENTAG = '<' + TAGNAME + ATTRIBUTE + '*' + WHITESPACE + '*/?>';
+/** An attribute: its name, and its value as written, with its quotes, if it has one, each in a group after `open`. */
+function attributePattern(open: '(' | '(?:'): string {
+  return WHITESPACE + '+' + open + ATTRIBUTENAME + ')(?:' + WHITESPACE + '*=' + WHITESPACE + '*' + open +
+    ATTRIBUTEVALUE + '))?';
+}
+/** An attribute with two groups: its name, and its value if it has one. */
+export const ATTRIBUTE_PARTS = attributePattern('(');
+// Its groups do not capture: with captures to keep for each attribute, a regex engine gives up at a shorter tag.
+export const OPENTAG = '<' + TAGNAME + '(?:' + attributePattern('(?:') + ')*' + WHITESPACE + '*/?>';
 export const CLOSETAG = '</' + TAGNAME + WHITESPACE + '*[>]';
 
 const reBackslashOrAmp = /[\\&]/;

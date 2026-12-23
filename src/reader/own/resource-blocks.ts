@@ -1,8 +1,8 @@
 // Image blocks (spec §5.1) and resource blocks (§5.3).
 //
-// A paragraph that holds an image alone, or an image and a caption, becomes an `imageBlock`. A paragraph that holds a
-// metadata span alone becomes an `imageBlock` with the span's attributes, or the block of the span's kind. Any other
-// paragraph stays, and none warns.
+// A paragraph that holds an image alone, or an image and a caption, becomes an `imageBlock`, also when a metadata span
+// around them gives it attributes. A paragraph that holds a metadata span with a kind alone becomes the block of that
+// kind. Any other paragraph stays, one that holds a span around text among them, and none warns.
 
 import type { ImageBlock, Inline, Paragraph, ResourceBlock } from '../../ast.ts';
 import type { ParagraphFinalisation, Postprocess } from '../extensions.ts';
