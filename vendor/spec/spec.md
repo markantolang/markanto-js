@@ -1686,7 +1686,8 @@ decoding, and whose inlines are all `text` when its `]` is read, as a delimiter 
 that text. It is a footnote reference when its label matches the key of a footnote definition, and it uses the binding
 footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]` (`blocks.c:512`). When the bracket
 text holds another inline, its brackets are text and its inlines stay; cmark-gfm drops that inline and what follows it
-(`inlines.c:1266`).
+(`inlines.c:1266`). A bracket text inside it that this rule reads counts as another inline, also when no definition has
+its key.
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -1854,6 +1855,21 @@ written:
 See \[^a~1~] and [^a].
 
 [^a]: Note.
+```
+
+```markanto-example
+definitions.footnote-nested
+[^*a*[^b]]
+.
+document
+  paragraph
+    text "[^"
+    emphasis
+      text "a"
+    text "[^b]]"
+.
+written:
+\[\^*a*\[^b]]
 ```
 
 ```markanto-example
@@ -2798,11 +2814,15 @@ Tag 4\~5 und 7\~8, ~/dev
 2. Otherwise read the run as a delimiter run of `*`: it can open when it is left-flanking and close when it is
    right-flanking, as CommonMark §6.2 defines these terms. The flanking of §4.5 does not apply.
 
-In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character, as a `**`
-closer does. The inlines between them become the children of a `mark` or an `insert`.
+A `==` or `++` run is **inside a word** when the characters directly before and after it are neither Unicode
+whitespace, Unicode punctuation nor a CJK character (§4.5). Such a run pairs only within its word: no Unicode
+whitespace or punctuation stands between it and the run it pairs with.
 
-A `==` or `++` run on the delimiter stack is **open** when it can open and no run of its character above it on the
-stack can close. When the inline reader has found the end of an extended autolink as the baseline does (GFM §6.9):
+In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character that it can
+pair with, as a `**` closer does. The inlines between them become the children of a `mark` or an `insert`.
+
+A `==` or `++` run on the delimiter stack is **open** when it can open, is not inside a word, and no run of its
+character above it on the stack can close. When the inline reader has found the end of an extended autolink as the baseline does (GFM §6.9):
 
 1. If the link ends with a run of exactly 2 `=` or 2 `+`, and a run of that character is open, cut the run from the
    link. Otherwise stop.
@@ -2846,6 +2866,33 @@ highlight.run-three
 document
   paragraph
     text "===a==="
+.
+canonical
+```
+
+```markanto-example
+highlight.inside-word
+==Wichtig==es und ==ganz neu==en
+.
+document
+  paragraph
+    mark
+      text "Wichtig"
+    text "es und ==ganz neu==en"
+.
+canonical
+```
+
+```markanto-example
+highlight.beside-cjk
+한국어==매우 중요==입니다
+.
+document
+  paragraph
+    text "한국어"
+    mark
+      text "매우 중요"
+    text "입니다"
 .
 canonical
 ```
@@ -2925,6 +2972,43 @@ C++ and C++
 document
   paragraph
     text "C++ and C++"
+.
+canonical
+```
+
+```markanto-example
+insertion.inside-word
+Haus++es++
+.
+document
+  paragraph
+    text "Haus"
+    insert
+      text "es"
+.
+canonical
+```
+
+```markanto-example
+insertion.across-words
+++i, C++11 und C++14, C++11/C++14
+.
+document
+  paragraph
+    text "++i, C++11 und C++14, C++11/C++14"
+.
+canonical
+```
+
+```markanto-example
+insertion.autolink-after-word
+C++11, siehe https://de.wikipedia.org/wiki/C++
+.
+document
+  paragraph
+    text "C++11, siehe "
+    link url="https://de.wikipedia.org/wiki/C++"
+      text "https://de.wikipedia.org/wiki/C++"
 .
 canonical
 ```
@@ -4355,6 +4439,8 @@ escapes of this table:
 
 1. it can open, and a run of the same character that can close follows it;
 2. it can close, and a run of the same character that can open precedes it.
+
+A `==` or `++` run has only partners that it can pair with (§4.2).
 
 | Character | Escaped where | Example |
 | --- | --- | --- |

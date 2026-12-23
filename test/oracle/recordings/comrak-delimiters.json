@@ -6066,6 +6066,12 @@
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">===a===</text>\n  </paragraph>\n</document>\n"
   },
   {
+    "id": "highlight/highlight.inside-word",
+    "profile": "highlight",
+    "source": "==Wichtig==es und ==ganz neu==en\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">Wichtig</text>\n    </highlight>\n    <text xml:space=\"preserve\">es und </text>\n    <highlight>\n      <text xml:space=\"preserve\">ganz neu</text>\n    </highlight>\n    <text xml:space=\"preserve\">en</text>\n  </paragraph>\n</document>\n"
+  },
+  {
     "id": "highlight/highlight.autolink",
     "profile": "highlight",
     "source": "==https://a.de==\n",
@@ -6100,6 +6106,24 @@
     "profile": "highlight",
     "source": "C++ and C++\n",
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C++ and C++</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/insertion.inside-word",
+    "profile": "highlight",
+    "source": "Haus++es++\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Haus</text>\n    <insert>\n      <text xml:space=\"preserve\">es</text>\n    </insert>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/insertion.across-words",
+    "profile": "highlight",
+    "source": "++i, C++11 und C++14, C++11/C++14\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <insert>\n      <text xml:space=\"preserve\">i, C</text>\n    </insert>\n    <text xml:space=\"preserve\">11 und C</text>\n    <insert>\n      <text xml:space=\"preserve\">14, C</text>\n    </insert>\n    <text xml:space=\"preserve\">11/C++14</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/insertion.autolink-after-word",
+    "profile": "highlight",
+    "source": "C++11, siehe https://de.wikipedia.org/wiki/C++\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C</text>\n    <insert>\n      <text xml:space=\"preserve\">11, siehe https://de.wikipedia.org/wiki/C</text>\n    </insert>\n  </paragraph>\n</document>\n"
   },
   {
     "id": "highlight/insertion.autolink-not-open",

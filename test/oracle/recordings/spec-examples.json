@@ -522,6 +522,12 @@
     "source": "See [^a~1~] and [^a].\n\n[^a]: Note.\n"
   },
   {
+    "id": "definitions.footnote-nested",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">[^*a*]</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>[</text>\n    <text>^</text>\n    <emph>\n      <text>a</text>\n    </emph>\n    <text>[</text>\n    <text>^b</text>\n    <text>]</text>\n    <text>]</text>\n  </paragraph>\n</document>\n",
+    "source": "[^*a*[^b]]\n"
+  },
+  {
     "id": "definitions.footnote-unused",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Text.</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Text.</text>\n  </paragraph>\n</document>\n",
@@ -810,6 +816,18 @@
     "source": "===a===\n"
   },
   {
+    "id": "highlight.inside-word",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">==Wichtig==es und ==ganz neu==en</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>==Wichtig==es und ==ganz neu==en</text>\n  </paragraph>\n</document>\n",
+    "source": "==Wichtig==es und ==ganz neu==en\n"
+  },
+  {
+    "id": "highlight.beside-cjk",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">한국어==매우 중요==입니다</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>한국어==매우 중요==입니다</text>\n  </paragraph>\n</document>\n",
+    "source": "한국어==매우 중요==입니다\n"
+  },
+  {
     "id": "highlight.autolink",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">==</text>\n    <link destination=\"https://a.de==\" title=\"\">\n      <text xml:space=\"preserve\">https://a.de==</text>\n    </link>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>==https://a.de==</text>\n  </paragraph>\n</document>\n",
@@ -844,6 +862,24 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C++ and C++</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>C++ and C++</text>\n  </paragraph>\n</document>\n",
     "source": "C++ and C++\n"
+  },
+  {
+    "id": "insertion.inside-word",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Haus++es++</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Haus++es++</text>\n  </paragraph>\n</document>\n",
+    "source": "Haus++es++\n"
+  },
+  {
+    "id": "insertion.across-words",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">++i, C++11 und C++14, C++11/C++14</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>++i, C++11 und C++14, C++11/C++14</text>\n  </paragraph>\n</document>\n",
+    "source": "++i, C++11 und C++14, C++11/C++14\n"
+  },
+  {
+    "id": "insertion.autolink-after-word",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C++11, siehe </text>\n    <link destination=\"https://de.wikipedia.org/wiki/C++\" title=\"\">\n      <text xml:space=\"preserve\">https://de.wikipedia.org/wiki/C++</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>C++11, siehe https://de.wikipedia.org/wiki/C++</text>\n  </paragraph>\n</document>\n",
+    "source": "C++11, siehe https://de.wikipedia.org/wiki/C++\n"
   },
   {
     "id": "insertion.autolink-not-open",
