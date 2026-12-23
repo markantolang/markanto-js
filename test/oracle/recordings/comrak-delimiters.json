@@ -6066,6 +6066,30 @@
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">===a===</text>\n  </paragraph>\n</document>\n"
   },
   {
+    "id": "highlight/highlight.autolink",
+    "profile": "highlight",
+    "source": "==https://a.de==\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">https://a.de</text>\n    </highlight>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/highlight.autolink-punctuation",
+    "profile": "highlight",
+    "source": "==Siehe https://a.de/x==.\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">Siehe https://a.de/x</text>\n    </highlight>\n    <text xml:space=\"preserve\">.</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/highlight.autolink-not-open",
+    "profile": "highlight",
+    "source": "==a== https://a.de/?q=YWJj==\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">a</text>\n    </highlight>\n    <text xml:space=\"preserve\"> https://a.de/?q=YWJj==</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/highlight.autolink-www",
+    "profile": "highlight",
+    "source": "==www.a.de==\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">www.a.de</text>\n    </highlight>\n  </paragraph>\n</document>\n"
+  },
+  {
     "id": "highlight/insertion.basic",
     "profile": "highlight",
     "source": "++a++\n",
@@ -6076,6 +6100,12 @@
     "profile": "highlight",
     "source": "C++ and C++\n",
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">C++ and C++</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/insertion.autolink-not-open",
+    "profile": "highlight",
+    "source": "https://de.wikipedia.org/wiki/C++\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">https://de.wikipedia.org/wiki/C++</text>\n  </paragraph>\n</document>\n"
   },
   {
     "id": "highlight/cjk.not-cjk",

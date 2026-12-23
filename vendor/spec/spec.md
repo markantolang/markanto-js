@@ -284,11 +284,12 @@ Each row is an index entry. Its procedure decides; the row does not.
 | definitions-kept | CommonMark §4.7, cmark-gfm footnotes | keep the text of every definition | §3.4 | `definitions.footnote-unused` |
 | footnote-binding | cmark-gfm footnotes | the definition that starts first binds | §3.4 | `definitions.footnote-nested-duplicate` |
 | footnote-blank-line | cmark-gfm footnotes | a line of spaces is blank, as in CommonMark | §3.4 | `definitions.footnote-space-line` |
+| footnote-text | cmark-gfm footnotes | no text is lost from brackets that hold more than a label | §3.4 | `definitions.footnote-other-inline` |
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
 | math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
-| highlight | CommonMark §6.9 | mark a passage | §4.2 | `highlight.basic` |
-| insertion | CommonMark §6.9 | mark added wording | §4.2 | `insertion.basic` |
+| highlight | CommonMark §6.9, GFM §6.9 | mark a passage | §4.2 | `highlight.basic` |
+| insertion | CommonMark §6.9, GFM §6.9 | mark added wording | §4.2 | `insertion.basic` |
 | superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
 | subscript | GFM §6.5 | lower an index in plain text, as Pandoc and comrak write it | §4.3 | `subscript.basic` |
 | inline-math | CommonMark §6.9 | a formula inside a sentence | §4.4 | `inline-math.dollars` |
@@ -1680,11 +1681,12 @@ In postprocessing (§1.5):
 3. For each binding definition that no reference uses, warn `definition/unused` or `footnote/unused`.
 
 A link reference uses the binding definition of its key (CommonMark §6.3). A **footnote reference** reads as cmark-gfm
-reads it (`inlines.c:1238`): a bracket text that forms no link, whose first inline is a `text` that starts with `^`
-after decoding. Its `label` is the rest of that `text` and of the `text` nodes that directly follow it; the nodes
-after them are dropped (`inlines.c:1266`). It is a footnote reference when its label matches the key of a footnote
-definition, and it uses the binding footnote definition of that key. Otherwise it is a `text` of `[^`, its label and
-`]` (`blocks.c:512`). A reference that the tree does not hold, such as one among the dropped nodes, uses nothing.
+reads it (`inlines.c:1238`), but only from text: a bracket text that forms no link, that starts with `^` after
+decoding, and whose inlines are all `text` when its `]` is read, as a delimiter run then is. Its `label` is the rest of
+that text. It is a footnote reference when its label matches the key of a footnote definition, and it uses the binding
+footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]` (`blocks.c:512`). When the bracket
+text holds another inline, its brackets are text and its inlines stay; cmark-gfm drops that inline and what follows it
+(`inlines.c:1266`).
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -1829,6 +1831,29 @@ document
       text "Note."
 .
 canonical
+```
+
+```markanto-example
+definitions.footnote-other-inline
+See [^a~1~] and [^a].
+
+[^a]: Note.
+.
+document
+  paragraph
+    text "See [^a"
+    subscript "1"
+    text "] and "
+    footnoteReference label="a"
+    text "."
+  footnoteDefinition label="a"
+    paragraph
+      text "Note."
+.
+written:
+See \[^a~1~] and [^a].
+
+[^a]: Note.
 ```
 
 ```markanto-example
@@ -2776,6 +2801,15 @@ Tag 4\~5 und 7\~8, ~/dev
 In process emphasis (CommonMark §6.3), a `==` or `++` closer matches the nearest opener of its character, as a `**`
 closer does. The inlines between them become the children of a `mark` or an `insert`.
 
+A `==` or `++` run on the delimiter stack is **open** when it can open and no run of its character above it on the
+stack can close. When the inline reader has found the end of an extended autolink as the baseline does (GFM §6.9):
+
+1. If the link ends with a run of exactly 2 `=` or 2 `+`, and a run of that character is open, cut the run from the
+   link. Otherwise stop.
+2. Cut the punctuation at the link's end as the baseline does, and go to step 1.
+
+An extended autolink that begins with `www.` can also directly follow a `==` or `++` run of 2 characters.
+
 An unmatched run warns nothing.
 
 ```markanto-example
@@ -2817,6 +2851,62 @@ canonical
 ```
 
 ```markanto-example
+highlight.autolink
+==https://a.de==
+.
+document
+  paragraph
+    mark
+      link url="https://a.de"
+        text "https://a.de"
+.
+canonical
+```
+
+```markanto-example
+highlight.autolink-punctuation
+==Siehe https://a.de/x==.
+.
+document
+  paragraph
+    mark
+      text "Siehe "
+      link url="https://a.de/x"
+        text "https://a.de/x"
+    text "."
+.
+canonical
+```
+
+```markanto-example
+highlight.autolink-not-open
+==a== https://a.de/?q=YWJj==
+.
+document
+  paragraph
+    mark
+      text "a"
+    text " "
+    link url="https://a.de/?q=YWJj=="
+      text "https://a.de/?q=YWJj=="
+.
+canonical
+```
+
+```markanto-example
+highlight.autolink-www
+==www.a.de==
+.
+document
+  paragraph
+    mark
+      link url="http://www.a.de"
+        text "www.a.de"
+.
+canonical
+```
+
+```markanto-example
 insertion.basic
 ++a++
 .
@@ -2835,6 +2925,18 @@ C++ and C++
 document
   paragraph
     text "C++ and C++"
+.
+canonical
+```
+
+```markanto-example
+insertion.autolink-not-open
+https://de.wikipedia.org/wiki/C++
+.
+document
+  paragraph
+    link url="https://de.wikipedia.org/wiki/C++"
+      text "https://de.wikipedia.org/wiki/C++"
 .
 canonical
 ```

@@ -179,7 +179,7 @@ function listedDifferences(): Map<string, string> {
 test('the delimiter reference agrees with the comrak recordings apart from the listed differences', () => {
   const comrakDifferences = listedDifferences();
   const recordings = readComrakRecordings();
-  assert.equal(recordings.length, 2_014);
+  assert.equal(recordings.length, 2_019);
   const differences = new Map<string, string>();
   let outside = 0;
   for (const { id, source, comrak } of recordings) {
@@ -196,7 +196,7 @@ test('the delimiter reference agrees with the comrak recordings apart from the l
   assert.deepEqual([...differences.keys()].filter((id) => !comrakDifferences.has(id))
     .map((id) => [id, differences.get(id)]), []);
   assert.deepEqual([...comrakDifferences].filter(([id]) => !differences.has(id)), []);
-  assert.equal(outside, 4);
+  assert.equal(outside, 9);
 });
 
 const floors: Record<string, number> = {
@@ -267,7 +267,7 @@ test('the delimiter reference refuses sources outside its paragraph alphabet', (
     [' *** ', 'thematic break'], ['_ _ _ ', 'thematic break'], ['a\n * * *', 'line 2: thematic break'],
     ['a\n  === ', 'line 2: setext underline'], ['    !b', 'spaces of indentation'],
     ['a\n    b', 'line 2: four or more spaces of indentation'],
-    ['a <m>', '<'], ['a ~b', 'single "~"'], ['a /', '/'], ['a ✨', '✨'], ['a \u2028', '\u2028'],
+    ['a <m>', '<'], ['a ~b', 'single "~"'], ['a /', '/'], ['a ==www.a==', 'www. autolink'], ['a ✨', '✨'], ['a \u2028', '\u2028'],
   ] as const) {
     assert.throws(() => readDelimiters(source), (error) =>
       error instanceof DelimiterDomainError && error.message.includes(reason), JSON.stringify(source));

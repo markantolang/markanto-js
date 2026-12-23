@@ -1,7 +1,7 @@
 /**
  * CommonMark §6.2 and its "process emphasis" appendix, with Markanto §4.1, §4.2 and §4.5.
  * The domain is the specification and CommonMark examples, comrak recordings, and enumerated and seeded sources
- * used by the tests. These sources contain no ordered list markers, tilde fences or www. autolinks.
+ * used by the tests, without their autolinks. These sources contain no ordered list markers or tilde fences.
  */
 
 type Delimiter = '*' | '_' | '~' | '=' | '+';
@@ -89,6 +89,7 @@ function paragraphContent(line: string, lineNumber: number): string {
   if (reason !== undefined) {
     throw new DelimiterDomainError(`line ${lineNumber}: ${reason} outside a paragraph: ${JSON.stringify(line)}`);
   }
+  if (content.includes('www.')) throw new DelimiterDomainError(`line ${lineNumber}: www. autolink`);
   return content;
 }
 
