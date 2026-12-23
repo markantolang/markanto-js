@@ -612,7 +612,7 @@ export class InlineParser {
     if (this.delimiters === stackBottom) return;
     // The lowest position of an opener worth a look, per kind of closer: cc, whether it can open, and its length
     // modulo 3 for `*` and `_`; an extension's runs of one character are all of one length, which matches (spec §4.1,
-    // §4.2), and of one kind but for those inside a word, which pass openers that a later closer may pair with.
+    // §4.2), and of one kind. A closer inside a word sets none: it passes openers that a later closer may pair with.
     const openersBottom = new Map<number, number>();
     // find first closer above stack_bottom:
     let closer = this.delimiters;
@@ -625,8 +625,7 @@ export class InlineParser {
       }
       const closercc = closer.cc;
       const emphasis = closercc === C_ASTERISK || closercc === C_UNDERSCORE;
-      const ofSecondKind = emphasis ? closer.canOpen : closer.wordBound;
-      const bottomKey = closercc * 8 + (ofSecondKind ? 3 : 0) + (closer.origdelims % 3);
+      const bottomKey = closercc * 8 + (emphasis && closer.canOpen ? 3 : 0) + (closer.origdelims % 3);
       const bottom = openersBottom.get(bottomKey) ?? 0;
       // found emphasis closer. now look back for first matching opener:
       let opener = closer.previous;
@@ -641,6 +640,8 @@ export class InlineParser {
           openerFound = true;
           break;
         }
+        // The opener of a closer inside a word is the entry directly below it or none (`canPair`).
+        if (closer.wordBound) break;
         opener = opener.previous;
       }
       const oldCloser: Delimiter = closer;
@@ -655,7 +656,7 @@ export class InlineParser {
       }
       if (!openerFound) {
         // Set lower bound for future searches for openers:
-        openersBottom.set(bottomKey, oldCloser.position);
+        if (!oldCloser.wordBound) openersBottom.set(bottomKey, oldCloser.position);
         // We can remove a closer that can't be an opener, once we've seen there's no matching opener:
         if (!oldCloser.canOpen) this.removeDelimiter(oldCloser);
       }

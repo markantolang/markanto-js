@@ -7,7 +7,7 @@
 // The scan from a marker stops at the next run of its character. One that finds no closing marker answers for the later
 // markers of its stretch: it passed each of them as escaped, by a backslash that another inline took, such as an
 // extended autolink, so that the scan from there would read the same characters in the same way to the same end. No
-// stretch is scanned twice then, and the scans of a text cost work linear in it.
+// stretch is scanned twice for one marker then, and the scans of a text cost work linear in it.
 
 import type { InlineSpecialCharacter } from '../extensions.ts';
 import { ESCAPABLE } from '../common.ts';

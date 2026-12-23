@@ -226,6 +226,10 @@ test('a run inside a word is open for no extended autolink, and closes the runs 
 test('a run inside a word pairs across word characters alone (§4.2)', () => {
   checkParagraphs([
     ['b==ü𝐛==c', text('b'), mark(text('ü𝐛')), text('c')],
+    // Characters outside the BMP: `😀` is punctuation, between the runs too, and `𠀀` is CJK, on either side of a run.
+    ['b==c😀d==e', text('b==c😀d==e')],
+    ['𠀀==b c==', text('𠀀'), mark(text('b c'))],
+    ['==b c==𠀀', mark(text('b c')), text('𠀀')],
     // U+00A0 is whitespace, and an escape and a tag hold punctuation.
     ['b==c\u00a0d==e', text('b==c\u00a0d==e')],
     ['b==c\\*d==e', text('b==c*d==e')],
