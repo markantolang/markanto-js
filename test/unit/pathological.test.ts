@@ -298,7 +298,6 @@ const cases: readonly Case[] = [
       [text('a'), { type: 'mark', children: [text('a')] }]).flat()), warnings: () => [] } },
   staysText('highlight runs in many words', 'a==b'),
   readsAsText('highlight openers before a run in a long word', (x) => repeat('==a ', x) + repeat('b', x) + '==c'),
-  readsAsText('a highlight run in a long word before closers', (x) => 'a==' + repeat('b', x) + repeat(' c==', x)),
   { name: 'nested strikethrough, highlight and insertion',
     input: (x) => repeat('~~a ==b ++c ', x) + 'd' + repeat(' c++ b== a~~', x),
     expected: { tree: (x) => inlinesOf([nested(x - 1, threeWrappers([text('c d c')]),

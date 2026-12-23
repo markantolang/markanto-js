@@ -1,6 +1,6 @@
 // What the specification says of every tree about links and texts, over every recorded, enumerated and seeded input of
 // the tests: no link holds a link at any depth (CommonMark §6.3, §4.6), no text is empty, and no two texts stand next
-// to each other (§7.1).
+// to each other (§7.1). And a field that a node does not have is left out, not `undefined`.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -36,6 +36,7 @@ function treeFaults(document: Node): string[] {
     const { node, inLink } = stack.pop()!;
     if (node.type === 'link' && inLink) faults.push('a link in a link');
     if (node.type === 'text' && node.value === '') faults.push('an empty text');
+    if (Object.values(node).includes(undefined)) faults.push('an undefined field');
     const children = childrenOf(node);
     // A term, a caption or an attribution is a list of its own, so its first text follows no text of the list before.
     for (const list of Object.values(node).filter((value) => Array.isArray(value)) as Node[][]) {
@@ -46,7 +47,7 @@ function treeFaults(document: Node): string[] {
   return faults;
 }
 
-test('no link holds a link, no text is empty and no two texts stand next to each other, in every reading', () => {
+test('no link holds a link, no text is empty, no two texts touch and no field is undefined, in every reading', () => {
   const failures: string[] = [];
   let count = 0;
   for (const source of everySource()) {
@@ -69,5 +70,6 @@ test('the properties find a tree that breaks them', () => {
   assert.deepEqual(treeFaults(paragraph(link(text('a')), link(text('b')), text('c'))), []);
   assert.deepEqual(treeFaults(paragraph(link({ type: 'emphasis', children: [link(text('a'))] }))), ['a link in a link']);
   assert.deepEqual(treeFaults(paragraph(text(''))), ['an empty text']);
+  assert.deepEqual(treeFaults(paragraph({ ...link(text('a')), title: undefined })), ['an undefined field']);
   assert.deepEqual(treeFaults(paragraph({ type: 'image', url: 'u', alt: [text('a'), text('b')] })), ['two texts']);
 });

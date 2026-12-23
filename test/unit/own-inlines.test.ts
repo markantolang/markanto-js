@@ -62,6 +62,13 @@ test('strikethrough takes the punctuation of emphasis, symbols among it (§4.5)'
   ]);
 });
 
+test('U+FE01 makes an ambiguous punctuation sequence of four quotation marks, and not of a `!` (§4.5)', () => {
+  // `*` closes after the sequence and before a letter, where punctuation before it would keep it from closing.
+  checkParagraphs(['\u2018', '\u2019', '\u201C', '\u201D'].map((quote) =>
+    [`*a${quote}\uFE01*x`, emphasis(text(`a${quote}\uFE01`)), text('x')]));
+  checkParagraphs([['*a!\uFE01*x', text('*a!\uFE01*x')]]);
+});
+
 test('highlight and insertion take runs of 2, over lines and across other constructs (§4.2)', () => {
   checkParagraphs([
     ['a ===b=== =c= +++d+++ +e+', text('a ===b=== =c= +++d+++ +e+')],
@@ -346,6 +353,13 @@ test('an image alone in a term, a heading, a table cell or a credit stays an ima
   });
 });
 
+test('a paragraph of one link around an image stays, beside one that becomes a block (§5.1, §5.3)', () => {
+  assert.deepEqual(read('![a](u)\n\n[![b](v)](w)\n'), {
+    blocks: [imageBlock('u', text('a')), paragraph(link('w', image('v', text('b'))))],
+    warnings: [],
+  });
+});
+
 test('a caption tail follows the spaces that a line break takes from the end of its line (§5.1, §5.3)', () => {
   // The space leaves an empty text, which goes before the spans and the blocks form (§1.5 step 3).
   const caption = [text('c')];
@@ -379,6 +393,17 @@ test('a tag that stays keeps its text as written and warns once, also inside a s
   });
   // Tags of other names, one that only starts with `m` among them, are no m tags.
   assert.deepEqual(read('<mm lang=a>b</mm> <M lang=a>c</M>').warnings, []);
+});
+
+test('a tab or a `/` ends the name of an m tag, and a data name is one from end to end (§5.2)', () => {
+  checkParagraphs([['<m\tlang=en>x</m>', span({ lang: 'en' }, text('x'))]]);
+  // Alone on its line, the tag is an HTML block.
+  assert.deepEqual(read('a <m/>'),
+    { blocks: [paragraph(text('a '), html('<m/>'))], warnings: ['metadata/unpaired 1:3-1:7'] });
+  for (const [tag, range] of [['<m xdata-a=b>', '1:1-1:14'], ['<m data-a:b=c>', '1:1-1:15']] as const) {
+    assert.deepEqual(read(`${tag}x</m>`),
+      { blocks: [paragraph(html(tag), text('x'), html('</m>'))], warnings: [`metadata/attributes ${range}`] });
+  }
 });
 
 test('`attrs` keeps the order of its attributes, and stands without an attribute only where no kind does (§5.2)', () => {
