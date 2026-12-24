@@ -6,7 +6,7 @@
 import type { Inline } from '../ast.ts';
 import { settleAutolinks } from './bare-links.ts';
 import { Delimiters } from './delimiters.ts';
-import { escapeDelimiterRows, type Place, setEscapes } from './escapes.ts';
+import { type Place, setEscapes, settleLines } from './escapes.ts';
 import { type Definitions, rowOf } from './row.ts';
 import { WrittenRow } from './written-row.ts';
 
@@ -28,7 +28,7 @@ export function writeInlines(nodes: readonly Inline[], place: Place, definitions
       for (const candidate of failed) notBare.add(candidate);
       continue;
     }
-    if (place.form === 'lines') escapeDelimiterRows(written, place);
+    if (place.form === 'lines') settleLines(written, place);
     const source = written.source(0, written.text.length, place.form === 'cell' || place.hasId ? ' ' : '\n');
     // §6.1 rule 9
     return place.form === 'cell' ? source.replaceAll('|', '\\|') : source;

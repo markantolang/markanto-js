@@ -89,8 +89,8 @@ test('a tree nested deeper than a call stack is compared', () => {
 });
 
 test('the block of the report has a range in the annotations of the reading that gave the tree', () => {
-  // §3.2 canonical form 6: the closer of the container becomes a line of its HTML block.
-  const reading = parse('a\n\n:::\n<div>');
+  // The closer of the container becomes a line of its HTML block (§7.2).
+  const reading = parse('a\n\n:::\n<!--');
   assert.ok(reading.status === 'ok');
   const result = format(reading.document);
   assert.ok(result.status === 'differs');

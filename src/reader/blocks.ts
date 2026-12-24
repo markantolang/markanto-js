@@ -105,7 +105,7 @@ export const reHtmlBlockOpen = [
   new RegExp('(?:' + OPENTAG + '|' + CLOSETAG + ')[ \\t]*$', 'iy'),
 ];
 
-const reHtmlBlockClose = [
+export const reHtmlBlockClose = [
   /./, // dummy for 0
   /<\/(?:script|pre|textarea|style)>/i,
   /-->/,

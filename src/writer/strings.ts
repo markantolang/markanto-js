@@ -20,6 +20,9 @@ const C_BACKTICK = 96;
 
 const reReferenceHere = new RegExp(ENTITY, 'iy');
 
+/** What keeps a line of a paragraph from beginning a block (§6.1 rules 2 and 10). */
+export const INDENTATION = '    ';
+
 /** A value of a tag's attribute that stands without quotes (CommonMark §6.6). */
 const reBareTagValue = new RegExp('^' + UNQUOTEDVALUE + '$');
 

@@ -5,8 +5,8 @@
 
 import { scanFormula } from '../reader/own/inline-math.ts';
 import type { Delimiters } from './delimiters.ts';
-import { angleAutolink, bracketTail, type LinkToken, type Row } from './row.ts';
-import { characterReference, codeSpan, isAsciiPunctuation, isSpaceOrTab } from './strings.ts';
+import { angleAutolink, bracketTail, type LinkToken, type OpenReference, type Row } from './row.ts';
+import { characterReference, codeSpan, INDENTATION, isAsciiPunctuation, isSpaceOrTab } from './strings.ts';
 
 /** What a character of the written row is. */
 export const Role = {
@@ -29,13 +29,24 @@ const C_NEWLINE = 10;
 const C_CARRIAGE_RETURN = 13;
 const C_BACKSLASH = 92;
 
-/** The backslash that belongs to a character and stands before it: none, one that an escape sets, or one it has. */
+/**
+ * What stands before a character: nothing of its own; the backslash that an escape sets, or one that the row has; or
+ * the 4 spaces that the first character of a line takes (§6.1 rule 2).
+ */
 const NONE = 0;
 const SET = 1;
 const OWN = 2;
+const INDENTED = 3;
 
 export interface BareLink {
   readonly link: LinkToken;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** A shortcut or a footnote reference of the row. */
+export interface WrittenReference {
+  readonly type: OpenReference['type'];
   readonly start: number;
   readonly end: number;
 }
@@ -48,12 +59,15 @@ export class WrittenRow {
   /** The row without its escapes. */
   readonly text: string;
   readonly bareLinks: BareLink[] = [];
+  readonly references: WrittenReference[] = [];
   private readonly roles: Uint8Array;
-  private readonly backslashes: Uint8Array;
+  private readonly marks: Uint8Array;
 
   constructor(row: Row, delimiters: Delimiters) {
     const parts: string[] = [];
     const stretches: { readonly length: number; readonly role: Role }[] = [];
+    /** The place of each token. */
+    const starts: number[] = [];
     let length = 0;
     const put = (source: string, role: Role): void => {
       parts.push(source);
@@ -61,10 +75,16 @@ export class WrittenRow {
       length += source.length;
     };
     for (const [index, token] of row.tokens.entries()) {
+      starts.push(length);
       switch (token.kind) {
-        case 'fixed':
+        case 'fixed': {
           put(token.source, Role.fixed);
+          const { reference } = token;
+          if (reference !== undefined) {
+            this.references.push({ type: reference.type, start: starts[reference.from]!, end: length });
+          }
           break;
+        }
         case 'formula':
           put(formulaBefore(token.value, firstCharacter(row, delimiters, index + 1)), Role.fixed);
           break;
@@ -96,7 +116,7 @@ export class WrittenRow {
     }
     this.text = parts.join('');
     this.roles = new Uint8Array(length);
-    this.backslashes = new Uint8Array(length);
+    this.marks = new Uint8Array(length);
     let start = 0;
     for (const stretch of stretches) {
       this.roles.fill(stretch.role, start, start + stretch.length);
@@ -105,7 +125,7 @@ export class WrittenRow {
     // A backslash of a fixed string and the character after it belong together, unless that is a line ending.
     for (let i = 0; i + 1 < length; i += 1) {
       if (this.roles[i] !== Role.fixed || this.text.charCodeAt(i) !== C_BACKSLASH) continue;
-      if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.backslashes[i + 1] = OWN;
+      if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.marks[i + 1] = OWN;
       i += 1;
     }
   }
@@ -122,11 +142,16 @@ export class WrittenRow {
 
   /** Whether a backslash that belongs to the character at `index` stands before it. */
   isEscaped(index: number): boolean {
-    return index < this.backslashes.length && this.backslashes[index] !== NONE;
+    return this.marks[index] === SET || this.marks[index] === OWN;
   }
 
   escape(index: number): void {
-    this.backslashes[index] = SET;
+    this.marks[index] = SET;
+  }
+
+  /** Keep the line that begins at `index` from beginning a block. */
+  indent(index: number): void {
+    this.marks[index] = INDENTED;
   }
 
   /** The end of the run of the character at `start` as the reader sees it: no backslash stands within it. */
@@ -142,14 +167,14 @@ export class WrittenRow {
    * with an ASCII punctuation character or a line ending (§6.3); `next` is the character after the row.
    */
   source(from: number, to: number, next: string): string {
-    const { text, backslashes } = this;
+    const { text, marks } = this;
     const parts: string[] = [];
     let start = from;
     for (let i = from; i < to; i += 1) {
-      const isSet = backslashes[i] === SET || (text.charCodeAt(i) === C_BACKSLASH && this.isText(i) &&
-        (backslashes[i + 1] === SET || escapesNext(i + 1 < text.length ? text.charCodeAt(i + 1) : next.charCodeAt(0))));
-      if (!isSet) continue;
-      parts.push(text.slice(start, i), '\\');
+      const isSet = marks[i] === SET || (text.charCodeAt(i) === C_BACKSLASH && this.isText(i) &&
+        (marks[i + 1] === SET || escapesNext(i + 1 < text.length ? text.charCodeAt(i + 1) : next.charCodeAt(0))));
+      if (!isSet && marks[i] !== INDENTED) continue;
+      parts.push(text.slice(start, i), isSet ? '\\' : INDENTATION);
       start = i;
     }
     parts.push(text.slice(start, to));

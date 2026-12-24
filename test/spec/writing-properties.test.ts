@@ -1,15 +1,14 @@
 // What the specification says of every canonical writing (spec §7.2), over every recorded, enumerated and seeded input
 // of the tests: it reads as the tree that was written, which `format` checks itself, and written again it is the same
-// text. The inputs whose writing the specification gets wrong stand in the closed list of writing-faults.ts.
+// text. The trees without such a writing (§7.2) stand in the closed list of writing-faults.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Document } from '../../src/ast.ts';
 import { format, parse } from '../../src/index.ts';
 import { BlockWriter } from '../../src/writer/blocks.ts';
-import { firstDifference } from '../../src/writer/first-difference.ts';
 import { everySource } from '../helpers/every-source.ts';
-import { rules, undecidedBareLinks, type WritingFault, writingFaults } from './writing-faults.ts';
+import { items, type WritingFault, writingFaults } from './writing-faults.ts';
 
 function treeOf(source: string | Uint8Array): Document {
   const result = parse(source);
@@ -56,19 +55,11 @@ test('each entry of the closed list is written as the rules say, and that does n
     return fault === null ? [] : [`${JSON.stringify(entry.source)}: ${fault}`];
   });
   assert.deepEqual(failures, []);
-  assert.deepEqual(new Set(writingFaults.map(({ rule }) => rule)), new Set(Object.keys(rules)), 'a rule without an entry');
+  assert.deepEqual(new Set(writingFaults.map(({ item }) => item)), new Set(Object.keys(items)), 'an item without an entry');
   assert.equal(new Set(writingFaults.map(({ source }) => source)).size, writingFaults.length, 'an input stands twice');
 });
 
 test('the check of the closed list finds an entry that reads back and one that is written otherwise', () => {
-  assert.equal(entryFault({ rule: 'tight-item', source: 'a', written: 'a\n' }), 'reads back');
-  assert.equal(entryFault({ rule: 'closer-in-html', source: ':::\n<b>', written: '' }), 'is written ":::\\n<b>\\n:::\\n"');
-});
-
-test('each undecided bare link is written as listed, and the other writing reads back as well', () => {
-  for (const { source, written, alsoReadsBack } of undecidedBareLinks) {
-    assert.deepEqual(format(treeOf(source)), { status: 'ok', source: written }, source);
-    assert.equal(firstDifference(treeOf(source), treeOf(alsoReadsBack)), null, source);
-    assert.notEqual(alsoReadsBack, written, source);
-  }
+  assert.equal(entryFault({ item: 'tight-item', source: 'a', written: 'a\n' }), 'reads back');
+  assert.equal(entryFault({ item: 'open-html', source: ':::\n<!--', written: '' }), 'is written ":::\\n<!--\\n:::\\n"');
 });

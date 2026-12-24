@@ -84,6 +84,150 @@ test('the length of a colon fence counts the containers without a header inside 
   );
 });
 
+test('a blank line ends an HTML block before the closer of a container (§3.2 rule 6, §3.3 rule 4)', () => {
+  assertCanonical(
+    '- :::\n  <div>\n\n  :::\n',
+    '> :::\n> <b>\n>\n> :::\n',
+    '[^1]: :::\n    <div>\n\n    :::\n',
+    'a\n: :::\n  <div>\n\n  :::\n',
+    'Note\n___\n\n<div>\n\n___\n',
+    '::::\n:::\n<div>\n\n:::\n::::\n',
+    // The block ends on a line of its own, or with the item that holds it.
+    ':::\n<!-- a -->\n:::\n',
+    ':::\n- <div>\n:::\n',
+  );
+});
+
+test('no blank line separates the blocks of a footnote definition in a block quote or an alert (§3.4 rule 3)', () => {
+  assertCanonical(
+    '> [^1]: # a\n>     - b\n>       - c\n>     ***\n',
+    '- > [^1]: a\n  >     # b\n',
+    '[^1]: > [^2]: a\n    >     # b\n',
+    '> [^1]: a\n>     : b\n>       # c\n',
+    '> [^1]: :::\n>     # a\n>     # b\n>     :::\n',
+    // A quote in the footnote writes its own `>` after the indentation, which goes on with the footnote.
+    '> [^1]: > a\n>     >\n>     > b\n>     # c\n',
+  );
+  assertWritten({ '> [!NOTE]\n> [^1]: a\n>     # b': '> [!NOTE]\n>\n> [^1]: a\n>     # b\n' });
+  // Outside of the footnote and without a quote around it, the blank lines stand.
+  assertCanonical('> [^1]: a\n>\n> # b\n', '[^1]: a\n\n    # b\n', '- [^1]: a\n\n      # b\n');
+});
+
+test('a blank line follows an HTML block that one of its own lines has ended (§6.1 rule 1)', () => {
+  assertCanonical(
+    '- <!-- a -->\n\n- b\n',
+    '> - <?a?>\n>\n> - b\n',
+    '[^1]: - <!-- a\n        b -->\n\n      - c\n',
+    'a\n\n: - <pre>a</pre>\n\n  - b\n',
+    '- <!-- a\n- b\n',
+    '1. - <pre>\n2. b\n',
+    '- <!-- a\n- b\n\n  c\n',
+    '- <!-- a\nb\n',
+    '-\n    <!-- a\n- b\n\n  c\n',
+    '> <!-- a\n\nb\n',
+  );
+});
+
+test('a paragraph that begins with a tag goes on from the definition before it (§6.1 rule 1)', () => {
+  assertCanonical(
+    '[a]: /u\n</b>\n',
+    '- [a]: /u\n  <b>\n',
+    '> [a]: /u\n> <b>\n',
+    '[^1]: [a]: /u\n    <b>\n',
+    'a\n: [a]: /u\n  <b>\n',
+    '[a]: /u\n<b>\nc\n===\n',
+    '[a]: /u\n<b>\n: c\n',
+    '[a]: /u\n    <div>\n',
+    '- [a]: /u\n      <!-- a -->\n',
+    // Its paragraph has no line that these would underline or define.
+    '- [a]: /u\n  ===\n',
+    '- [a]: /u\n  : b\n',
+    // No HTML block begins there, also after a blank line.
+    '[a]: /u\n\n<b> c\n',
+    '[a]: /u\n\n# <b>\n',
+    '[a]: /u\n\n<https://a.de>b\n',
+  );
+});
+
+test('a line that would begin a block and whose first character is no text is indented (§6.1 rule 2)', () => {
+  assertCanonical(
+    '- a\n      <div>\n',
+    '> a\n>     <!-- b -->\n',
+    '[^1]: a\n        <div>\n',
+    'a\n: b\n      <div>\n',
+    '> [!NOTE]\n>     <div>\n',
+    'a\n    <div>\nb\n===\n',
+    'a\n    <div>\n: b\n',
+    '> a\n>\n> -- b\n>     <div>\n',
+    'a\n    <div> {#x}\n',
+  );
+  // Each line of a tag that would begin a block, and none that would not.
+  const values = ['>', '# b', '#', ':::', '~~~', '```', '- b', '+ b', '* b', '1. b', '01) b', ': b', ':', '***', '- - -',
+    '___', '=', '--', '<div', '[^b]:'];
+  assertCanonical(...values.map((value) => `x <a title="\n    ${value}\n">\n`));
+  const others = ['#b', '::', '~~', '```b`', '-b', '+', '2. b', '1.', ':b', '= b', '<b', '[b]:', '[^b c]:'];
+  assertCanonical(...others.map((value) => `x <a title="\n${value}\n">\n`));
+  assertCanonical('a|b <c title="\n    -|-\n">\n', 'a <c title="\n-|-\n">\n');
+});
+
+test('an HTML block that begins with spaces stands on the line after a marker (§6.1 rule 6)', () => {
+  assertCanonical(
+    '-\n    <div>\n',
+    '1.\n     <div>\n',
+    '> -\n>    <div>\n',
+    '- -\n     <div>\n',
+    '[^1]:\n     <div>\n',
+    'a\n:\n    <div>\n',
+    '- # a\n  -\n     <div>\n',
+  );
+});
+
+test('a list before an HTML block that begins with spaces has its content to the right of that (§6.1 rule 6)', () => {
+  assertCanonical(
+    '-  a\n\n  <div>\n',
+    '-   a\n-   # b\n    - c\n\n   <div>\n',
+    '1. a\n\n  <div>\n',
+    '1.  a\n\n   <div>\n',
+    '- a\n\n <div>\n',
+    'a\n:   b\n\n   <div>\n',
+    '- -  a\n\n    <div>\n',
+    '> -  a\n>\n>   <div>\n',
+    '-  [ ] a\n\n  <div>\n',
+    // An ID line ends the list.
+    '- a\n{#x}\n\n  <div>\n',
+  );
+});
+
+test('the box of a task item stands alone where only the blank line after it makes the list loose (§6.1 rule 8.5)', () => {
+  assertCanonical(
+    '- [ ] \n\n  a\n',
+    '- [ ] \n\n  ![a](u)\n',
+    '- [ ] \n\n  # a\n',
+    '- [a]: /u\n  [b]: /v\n  [x] \n\n  c\n',
+    '> - [ ] \n>\n>   a\n',
+    '- - [ ] \n\n    a\n',
+    '- [ ] \n\n  \\# a\n',
+    // Another blank line makes it loose.
+    '- [ ] a\n\n  b\n',
+    '- [ ] a\n\n- b\n',
+    '- [a]: /u\n  [b]: /v\n  [ ] c\n\n- d\n',
+  );
+});
+
+test('a definition that would read as a footnote definition goes on from the line before it (§6.1 rule 10)', () => {
+  assertCanonical(
+    '[a]: /u\n    [^b]: /v\n',
+    '> [!NOTE]\n>     [^b]: /v\n',
+    '- [a]: /u\n      [^b]: /v\n',
+    '[^1]: [a]: /u\n        [^b]: /v\n        [^c]: /w\n',
+    'a\n: [a]: /u\n      [^b]: /v\n',
+    // These are no footnote definitions.
+    '[^]: /u\n',
+    '[^a b]: /u\n',
+    '[a]: /u\n\n[^b\\]c]: /v\n',
+  );
+});
+
 test('a line with an ID is no thematic break and no setext underline', () => {
   assertCanonical('a\n*** {#x}\n', 'a\n--- {#x}\n');
 });

@@ -27,7 +27,7 @@ const C_CLOSE_BRACKET = 93;
  * `'[^' ([^\] \r\n\x00\t]+) ']:' [ \t]*` at `start` of `line`: the length of the match and the offset of the `]`, or
  * null.
  */
-function scanFootnoteDefinition(line: string, start: number): { length: number; close: number } | null {
+export function scanFootnoteDefinition(line: string, start: number): { length: number; close: number } | null {
   if (!line.startsWith('[^', start)) return null;
   let i = start + 2;
   while (i < line.length) {

@@ -29,6 +29,15 @@ export interface TextToken {
 export interface FixedToken {
   readonly kind: 'fixed';
   readonly source: string;
+  /** The reference that ends with it, if text after that could belong to it. */
+  readonly reference?: OpenReference;
+}
+
+/** A shortcut or a footnote reference, which a `(`, a `[` or a `:` directly after it would change (§6.3). */
+export interface OpenReference {
+  readonly type: 'link' | 'image' | 'footnote';
+  /** The token that begins it. */
+  readonly from: number;
 }
 
 /** An inline formula, whose form depends on the character after it (§4.4). */
@@ -197,11 +206,11 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions, notBar
       case 'htmlInline':
         put(node.value);
         break;
-      case 'footnoteReference':
-        put('[^');
-        tokens.push(text(node.label, bracketed));
-        put(']');
+      case 'footnoteReference': {
+        const reference: OpenReference = { type: 'footnote', from: tokens.length };
+        tokens.push(fixed('[^'), text(node.label, bracketed), { kind: 'fixed', source: ']', reference });
         break;
+      }
       case 'metadataSpan':
         put(metadataOpener(node));
         stack.push({ nodes: node.children, index: 0, outer, bracketed, inLink, end: fixed('</m>') });
@@ -224,8 +233,13 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions, notBar
         const reference = boundReference(node, definitions);
         const bang = node.type === 'image' ? '!' : '';
         // The label of a shortcut or collapsed reference is its text as written (§3.4).
-        if (reference !== null && reference.kind !== 'full') {
-          put(`${bang}[${reference.label}]${reference.kind === 'collapsed' ? '[]' : ''}`);
+        if (reference?.kind === 'collapsed') {
+          put(`${bang}[${reference.label}][]`);
+          break;
+        }
+        if (reference?.kind === 'shortcut') {
+          const source = `${bang}[${reference.label}]`;
+          tokens.push({ kind: 'fixed', source, reference: { type: node.type, from: tokens.length } });
           break;
         }
         if (node.type === 'link') {

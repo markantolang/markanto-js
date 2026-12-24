@@ -7,6 +7,7 @@
  */
 
 import { normalizeLabel } from '../reader/common.ts';
+import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { rowFromString, scanTableStart } from '../reader/gfm/table.ts';
 import { canPair, characterAt, characterBefore, commonMarkFlanking, scanDelims } from '../reader/inlines.ts';
 import { reAlertMarker } from '../reader/own/alerts.ts';
@@ -14,6 +15,7 @@ import { blockIdLineBrace } from '../reader/own/block-id.ts';
 import { cjkFriendlyFlanking } from '../reader/own/flanking.ts';
 import { trimmedFormula } from '../reader/own/inline-math.ts';
 import { isLetter } from '../reader/unicode.ts';
+import { htmlStartCondition } from './html-blocks.ts';
 import type { Definitions } from './row.ts';
 import { beginsReference, isSpaceOrTab } from './strings.ts';
 import { Role, type WrittenRow } from './written-row.ts';
@@ -26,8 +28,8 @@ export interface Place {
   readonly startsLine: boolean;
   /** Whether it starts the whole text (§2.3 rule 6). */
   readonly startsText: boolean;
-  /** Whether the reader joins the content's first line to the paragraph above: the marker of an alert (§3.8 rule 2). */
-  readonly continuesParagraph: boolean;
+  /** The paragraph above that the first line goes on with: the marker of an alert (§3.8 rule 2) or a definition. */
+  readonly continues: 'alert' | 'definition' | null;
   /** The line above, when it could be the header row of a table. */
   readonly lineAbove: string | null;
   /** Whether the line above is one that is not blank, so that a block-ID line can follow it (§3.1 step 1). */
@@ -49,7 +51,7 @@ export const CELL: Place = {
   form: 'cell',
   startsLine: false,
   startsText: false,
-  continuesParagraph: false,
+  continues: null,
   lineAbove: null,
   followsLine: false,
   followsTerm: false,
@@ -62,7 +64,7 @@ export const CELL: Place = {
 /** More code units than a label has that the reader takes, which is of 999 characters at most (CommonMark §4.7). */
 const MAX_LABEL_LENGTH = 2000;
 
-/** Set the escapes of §6.3, but for those of extended autolinks and of a table's delimiter row. */
+/** Set the escapes of §6.3, but for those of extended autolinks and those that `settleLines` sets. */
 export function setEscapes(row: WrittenRow, place: Place, definitions: Definitions): void {
   if (place.form === 'lines') {
     forEachLine(row.text, (start, end) => {
@@ -72,6 +74,7 @@ export function setEscapes(row: WrittenRow, place: Place, definitions: Definitio
   if (place.form === 'heading') escapeClosingSequence(row, place);
   if (place.form !== 'cell') escapeIdBraces(row, place);
   escapeBeforeNext(row);
+  escapeAfterReferences(row, place);
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
   escapeBrackets(row, definitions);
@@ -125,7 +128,7 @@ function escapeLineStart(row: WrittenRow, place: Place, start: number, end: numb
   // The ID brace that follows the last line is a part of it.
   const line = row.text.slice(start, end) + (place.hasId && end === row.text.length ? ' {#' : '');
   const isFirst = start === 0;
-  const continuesParagraph = !isFirst || place.continuesParagraph;
+  const continuesParagraph = !isFirst || place.continues === 'alert';
   const begins = reFence.test(line) ||
     (reMarker.test(line) && (!line.startsWith(':') || continuesParagraph || place.followsTerm)) ||
     reThematicBreak.test(line) ||
@@ -173,6 +176,18 @@ function escapeBeforeNext(row: WrittenRow): void {
   escapeEach(row, '&', (index) => beginsReference(text, index));
 }
 
+/** The rows of `(`, `[` and `:` directly after a shortcut or a footnote reference. */
+function escapeAfterReferences(row: WrittenRow, { startsLine }: Place): void {
+  const { text } = row;
+  for (const { type, start, end } of row.references) {
+    const next = text.charAt(end);
+    const isAtLineStart = start === 0 ? startsLine : text.charAt(start - 1) === '\n';
+    // A link reference definition interrupts no paragraph (CommonMark §4.7), a footnote definition does.
+    const beginsDefinition = isAtLineStart && (type === 'footnote' || (type === 'link' && start === 0));
+    if (next === '(' || next === '[' || (next === ':' && beginsDefinition)) escapeText(row, end);
+  }
+}
+
 /** Whether a link begins with the `[` at `index`: a footnote reference is none. */
 function opensLink(row: WrittenRow, index: number): boolean {
   if (row.text.charAt(index) !== '[' || row.isText(index)) return false;
@@ -189,7 +204,10 @@ interface CharacterRun {
   readonly wordBound: boolean;
 }
 
-/** The rows of `*` and `_`, and of the runs of 2 of `~`, `=` and `+`: each character of a run that has a partner. */
+/**
+ * The rows of `*` and `_`, and of the runs of 2 of `~`, `=` and `+`: each character of a run that has a partner in the
+ * text with the escapes of its line starts.
+ */
 function escapeDelimiterRuns(row: WrittenRow): void {
   for (const character of '*_~=+') {
     if (!row.text.includes(character)) continue;
@@ -232,10 +250,15 @@ function runsOf(row: WrittenRow, character: string): CharacterRun[] {
   const flanking = character === '=' || character === '+' ? commonMarkFlanking : cjkFriendlyFlanking;
   const runs: CharacterRun[] = [];
   for (let start = text.indexOf(character); start !== -1;) {
+    if (row.isEscaped(start)) {
+      start = text.indexOf(character, start + 1);
+      continue;
+    }
     const isText = isRead(row, start);
     let end = start + 1;
     while (text.charAt(end) === character && isRead(row, end) === isText) end += 1;
-    if (isText && (text.charAt(start - 1) === character || text.charAt(end) === character)) {
+    const joinsBefore = text.charAt(start - 1) === character && !row.isEscaped(start - 1);
+    if (isText && (joinsBefore || text.charAt(end) === character)) {
       escapeRun(row, start, end);
     } else if (row.roleAt(start) !== Role.fixed && (isEmphasis || end - start === 2)) {
       const run = scanDelims(text, start, flanking);
@@ -291,7 +314,8 @@ function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
   for (let i = 0; i < text.length; i += 1) {
     const character = text.charAt(i);
     if ((character !== '[' && character !== ']') || !row.isText(i) || row.isEscaped(i)) continue;
-    if (row.roleAt(i) === Role.bracketed) {
+    const isBeforeSuperscript = text.charAt(i + 1) === '^' && row.roleAt(i + 1) === Role.fixed;
+    if (row.roleAt(i) === Role.bracketed || (character === '[' && isBeforeSuperscript)) {
       row.escape(i);
     } else if (character === '[') {
       open.push({ at: i, holdsPair: false });
@@ -315,8 +339,11 @@ function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
  */
 function escapeBackticks(row: WrittenRow): void {
   const { text } = row;
-  const following = new Set<number>();
   if (!text.includes('`')) return;
+  const following = new Set<number>();
+  /** The start of the run after the cursor, and its length. */
+  let next = -1;
+  let nextLength = 0;
   for (let end = text.length; end > 0;) {
     if (text.charAt(end - 1) !== '`') {
       end -= 1;
@@ -331,11 +358,14 @@ function escapeBackticks(row: WrittenRow): void {
       const first = row.isEscaped(start) ? start + 1 : start;
       const opens = first < end && (joins || following.has(end - first));
       if (opens) escapeRun(row, first, end);
-      // Between escapes, each backtick is a run of its own that can close.
-      following.add(opens ? 1 : end - start);
+      // Between escapes, each backtick is a run of its own that can close; the last one joins a code span after it.
+      if (opens) following.add(next === end ? 1 + nextLength : 1);
+      else following.add(end - start);
     } else {
       following.add(end - start);
     }
+    next = start;
+    nextLength = end - start;
     end = start;
   }
 }
@@ -346,7 +376,8 @@ function isLetterOrDigit(codePoint: number): boolean {
 
 /**
  * The rows of a single `^` or `~`: one that §4.3 would read as an opening marker, since the run that its scan stops at
- * is a marker too; and a `~` between two letters or digits. A run beside a marker would join it.
+ * is a marker too; a `~` between two letters or digits; and a `^` first in an image's `alt`, where `![^` begins no
+ * image. A run beside a marker would join it.
  */
 function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
   const { text } = row;
@@ -370,6 +401,8 @@ function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
       !(marker === '^' && text.charAt(i - 1) === '[' && !row.isEscaped(i - 1));
     const standsInWord = marker === '~' && length === 1 && isLetterOrDigit(characterBefore(text, i)) &&
       isLetterOrDigit(characterAt(text, i + 1));
+    const refusesImage = marker === '^' && text.startsWith('![', start - 2) && row.roleAt(start - 2) === Role.fixed;
+    if (isText && refusesImage) row.escape(start);
     if (isText && (joins || opens || standsInWord)) escapeRun(row, start, i + 1);
     else stopsAt = length;
     i = start;
@@ -447,8 +480,27 @@ function escapeMathBlock(row: WrittenRow): void {
   }
 }
 
-/** The row of `|`, `:` and `-`: a line that could be the delimiter row of a table whose header is the line before. */
-export function escapeDelimiterRows(row: WrittenRow, { lineAbove, hasId }: Place): void {
+/**
+ * A block quote, a fence, a heading, a definition marker or a list that begins directly after a line of a paragraph: a
+ * list does so only with a first item that is not empty and has the number 1 (CommonMark §5.2 and §5.3).
+ */
+const reInterruption =
+  /^(?:>|:::|~~~|```+[^`]*$|(?:#{1,6}|:)(?:[ \t]|$)|(?:[-+*]|0{0,8}1[.)])[ \t]+[^ \t])/;
+
+/** Whether `line`, directly after a line of a paragraph, begins a block or underlines the lines before it. */
+function interruptsParagraph(line: string): boolean {
+  const htmlCondition = htmlStartCondition(line);
+  return (htmlCondition > 0 && htmlCondition < 7) || // CommonMark §4.6: condition 7 interrupts no paragraph
+    reInterruption.test(line) || reThematicBreak.test(line) || reSetextUnderline.test(line) ||
+    scanFootnoteDefinition(line, 0) !== null;
+}
+
+/**
+ * What the lines call for as they are written: the row of `|`, `:` and `-`, for a line that could be the delimiter row
+ * of a table whose header is the line before; and the 4 spaces of a line on which a block would begin though its first
+ * character is no text (§6.1 rule 2).
+ */
+export function settleLines(row: WrittenRow, { lineAbove, continues, hasId }: Place): void {
   const { text } = row;
   let above = lineAbove;
   forEachLine(text, (start, end) => {
@@ -457,7 +509,9 @@ export function escapeDelimiterRows(row: WrittenRow, { lineAbove, hasId }: Place
     const endsWithId = hasId && end === text.length;
     const isDelimiterRow = above !== null && source === line && !endsWithId && scanTableStart(line + '\n', 0) &&
       cellCount(above) === cellCount(line);
-    if (isDelimiterRow) escapeText(row, start + Math.max(0, line.indexOf('|')));
+    const followsLine = start > 0 || continues !== null;
+    if (isDelimiterRow && row.isText(start)) row.escape(start + Math.max(0, line.indexOf('|')));
+    else if (followsLine && !row.isText(start) && (isDelimiterRow || interruptsParagraph(source))) row.indent(start);
     above = isDelimiterRow ? row.source(start, end, '\n') : source;
   });
 }

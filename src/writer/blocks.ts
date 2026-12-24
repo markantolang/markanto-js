@@ -32,13 +32,14 @@ import type {
   TableRow,
 } from '../ast.ts';
 import { normalizeLabel } from '../reader/common.ts';
-import { reHtmlBlockOpen } from '../reader/blocks.ts';
+import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { reAlertMarker } from '../reader/own/alerts.ts';
 import { blocksInOrder } from '../reader/walk.ts';
 import { CELL, type Place } from './escapes.ts';
+import { endOfHtmlBlock, htmlStartCondition } from './html-blocks.ts';
 import { writeInlines } from './inlines.ts';
 import type { Definitions } from './row.ts';
-import { alertMarkerLine, codeFences, containerHeader, destinationAndTitle } from './strings.ts';
+import { alertMarkerLine, codeFences, containerHeader, destinationAndTitle, INDENTATION } from './strings.ts';
 
 type ContainerNode = Document | BlockQuote | List | ListItem | FootnoteDefinition | Container | DefinitionList |
   DefinitionItem | DefinitionDetails;
@@ -58,6 +59,15 @@ interface BreakLine {
 }
 
 const EMPTY_LINE: BreakLine = { character: '', count: 0 };
+
+/** What stands before each line of the open containers. */
+interface Prefix {
+  readonly line: string;
+  /** The same before a blank line. */
+  readonly blank: string;
+  /** Whether a blank line would end the footnote definition around it, since it holds the `>` of a quote (§3.4). */
+  readonly endsFootnote: boolean;
+}
 
 /** A container whose children are being written. */
 interface Frame {
@@ -80,6 +90,8 @@ interface Frame {
   lastMarker: string;
   /** Of a list: the marker of the list that it directly follows, or the empty text. */
   followedMarker: string;
+  /** Of a list or a definition list: the least columns from a marker to the content after it (§6.1 rule 6.2). */
+  minimumWidth: number;
   /** Of a fenced container: whether the line of its opener opens a block quote or a list item before it. */
   opensAfterMarker: boolean;
   /** Of a task item: its box, until it is written. */
@@ -90,13 +102,14 @@ const MAX_NUMBER = 999_999_999;
 
 const delimiterCells = { none: '---', left: ':--', right: '--:', center: ':-:' } as const;
 
-/** §6.1 rule 1: the start conditions 1 to 5 of CommonMark §4.6, whose block a blank line does not end. */
-function holdsBlankLines(html: string): boolean {
-  const start = /^ {0,3}/.exec(html)![0].length;
-  return reHtmlBlockOpen.slice(1, 6).some((open) => {
-    open.lastIndex = start;
-    return open.test(html);
-  });
+/** The spaces that an HTML block begins with, or 0 for any other block. */
+function leadingSpaces(node: ChildNode | undefined): number {
+  return node?.type === 'htmlBlock' ? /^ */.exec(node.value)![0].length : 0;
+}
+
+/** §6.1 rule 10: a definition that would read as a footnote definition, unless the line before it goes on. */
+function readsAsFootnote(node: ChildNode): boolean {
+  return node.type === 'definition' && scanFootnoteDefinition(definitionText(node).split('\n', 1)[0]!, 0) !== null;
 }
 
 function breakLineOf(line: string): BreakLine | null {
@@ -155,16 +168,17 @@ export class BlockWriter {
   private readonly parts: string[] = [];
   private readonly stack: Frame[] = [];
   private readonly definitions: Definitions;
-  /** What stands before a line of the open containers, and before a blank one. */
-  private readonly prefixes: { readonly line: string; readonly blank: string }[] = [{ line: '', blank: '' }];
+  private readonly prefixes: Prefix[] = [{ line: '', blank: '', endsFootnote: false }];
   /** Whether a line is begun: by the marker of a container, whose first block goes on in it. */
   private isLineOpen = false;
   /** Whether the open line opens a block quote or a list item. */
   private opensQuoteOrItem = false;
   /** Whether the line before the current one is one that is not blank. */
   private followsLine = false;
-  /** Whether a blank line here would belong to the `htmlBlock` above (§6.1 rule 1). */
+  /** Whether a blank line here would belong to the `htmlBlock` above (§6.1 rule 1.1). */
   private wouldExtendHtml = false;
+  /** Whether a blank line stands before the next line, unless the block that begins there has none (§6.1 rule 1). */
+  private isBlankDue = false;
 
   constructor(document: Document) {
     this.definitions = bindingDefinitions(document);
@@ -181,8 +195,12 @@ export class BlockWriter {
         stack.pop();
         continue;
       }
-      if (frame.box !== null && child.type !== 'definition') this.writeBox(frame, child);
-      else if (frame.index > 0 && frame.isLoose) this.blankLine();
+      if (frame.box !== null) {
+        // The definitions before a box follow each other directly (§6.1 rule 8.5).
+        if (child.type !== 'definition') this.writeBox(frame, child);
+      } else if (frame.index > 0 && frame.isLoose) {
+        this.isBlankDue = !this.wouldExtendHtml;
+      }
       frame.index += 1;
       this.writeChild(child, frame);
     }
@@ -194,7 +212,7 @@ export class BlockWriter {
     const frame: Frame = {
       node,
       index: 0,
-      isLoose,
+      isLoose: isLoose && !this.prefixes.at(-1)!.endsFootnote,
       fenced: around,
       slots: [],
       innerFence: 0,
@@ -203,6 +221,7 @@ export class BlockWriter {
       unfitBullets: '',
       lastMarker: '',
       followedMarker: '',
+      minimumWidth: 0,
       opensAfterMarker: false,
       box: null,
     };
@@ -212,9 +231,13 @@ export class BlockWriter {
 
   /** Go on in the open line, or begin one with the prefixes of the open containers. */
   private begin(text: string): void {
-    if (!this.isLineOpen) this.parts.push(this.prefixes.at(-1)!.line);
+    if (!this.isLineOpen) {
+      if (this.isBlankDue) this.emptyLine();
+      this.parts.push(this.prefixes.at(-1)!.line);
+    }
     this.parts.push(text);
     this.isLineOpen = true;
+    this.isBlankDue = false;
     this.wouldExtendHtml = false;
   }
 
@@ -243,17 +266,17 @@ export class BlockWriter {
     this.followsLine = false;
   }
 
-  /** §6.1 rule 1: the blank line between two blocks, unless it would belong to the HTML block before it. */
-  private blankLine(): void {
-    if (!this.wouldExtendHtml) this.emptyLine();
-    this.wouldExtendHtml = false;
+  /** Write the `> ` of a block quote or an alert before each further line, until it closes. */
+  private quote(): void {
+    const { line } = this.prefixes.at(-1)!;
+    this.prefixes.push({ line: `${line}> `, blank: `${line}>`, endsFootnote: false });
   }
 
-  /** Write `prefix` before each further line, until the container closes. */
-  private indent(prefix: string): void {
-    const { line, blank } = this.prefixes.at(-1)!;
-    const marks = prefix.trimEnd();
-    this.prefixes.push({ line: line + prefix, blank: marks === '' ? blank : line + marks });
+  /** Indent each further line by `width`, until the container closes. */
+  private indent(width: number, isFootnote: boolean): void {
+    const around = this.prefixes.at(-1)!;
+    const endsFootnote = around.endsFootnote || (isFootnote && around.blank !== '');
+    this.prefixes.push({ line: around.line + ' '.repeat(width), blank: around.blank, endsFootnote });
   }
 
   /** A block-ID line directly after the block (§3.1 rule 3). */
@@ -301,9 +324,13 @@ export class BlockWriter {
         break;
       case 'htmlBlock':
         this.lines(node.value.endsWith('\n') ? node.value.slice(0, -1) : node.value);
-        this.wouldExtendHtml = holdsBlankLines(node.value) && childrenOf(parent.node)[parent.index] === undefined;
+        this.wouldExtendHtml = endOfHtmlBlock(node.value) === 'container';
         break;
       case 'definition':
+        if (readsAsFootnote(node)) {
+          this.isBlankDue = false;
+          this.begin(INDENTATION);
+        }
         this.lines(definitionText(node));
         break;
       case 'table':
@@ -316,23 +343,28 @@ export class BlockWriter {
         this.openContainer(node);
         break;
       case 'list':
-        this.openList(node, lastMarker);
+        this.openList(node, parent).followedMarker = lastMarker;
         break;
       case 'listItem':
         this.openItem(node, parent);
         break;
       case 'footnoteDefinition':
-        this.openMarked(node, `[^${node.label}]:`, '    ', true);
+        this.begin(`[^${node.label}]:`);
+        this.openContent(node, 1, INDENTATION.length, true);
         break;
       case 'definitionList':
-        this.push(node, true);
+        this.openList(node, parent);
         break;
       case 'definitionItem':
         this.openDefinitionItem(node, parent);
         break;
-      case 'definitionDetails':
-        this.openMarked(node, ':', '  ', !(parent.node as DefinitionItem).tight);
+      case 'definitionDetails': {
+        const list = this.stack[this.stack.length - 2]!;
+        const width = Math.max(2, list.minimumWidth);
+        this.begin(':');
+        this.openContent(node, width - 1, width, !(parent.node as DefinitionItem).tight);
         break;
+      }
     }
   }
 
@@ -347,7 +379,11 @@ export class BlockWriter {
   private writeBox(frame: Frame, child: ChildNode): void {
     this.begin(frame.box!);
     frame.box = null;
-    if (isParagraphBlock(child)) return;
+    // Where no other blank line can make the list loose, the one after the box does.
+    const list = this.stack[this.stack.length - 2]!.node as List;
+    const hasOneChild = frame.index === childrenOf(frame.node).length - 1;
+    const makesLoose = frame.isLoose && list.children.length === 1 && hasOneChild;
+    if (isParagraphBlock(child) && !makesLoose) return;
     this.endLine();
     if (frame.isLoose) this.emptyLine();
   }
@@ -359,15 +395,16 @@ export class BlockWriter {
     const previous = siblings[index - 2];
     const beginsItem = around.type === 'listItem' &&
       siblings.slice(0, index - 1).every((block) => block.type === 'definition');
-    const isTask = beginsItem && around.checked !== undefined;
+    // Directly after its box, unless that stands on a line of its own.
+    const isTask = beginsItem && around.checked !== undefined && this.isLineOpen;
     // The definitions before it in a tight item begin the same paragraph.
-    const mayBeTask = beginsItem && !isTask && (index === 1 || !parent.isLoose);
+    const mayBeTask = beginsItem && around.checked === undefined && (index === 1 || !parent.isLoose);
     const isAlertStart = around.type === 'container' && around.form === 'alert' && index === 1;
-    const place = this.linesPlace(previous, parent.isLoose);
-    const text = this.inlineText(inlinesOf(node), {
+    const place = this.linesPlace(previous);
+    const text = this.linesAfter(previous, inlinesOf(node), {
       ...place,
       startsLine: !isTask,
-      continuesParagraph: isAlertStart,
+      continues: isAlertStart ? 'alert' : place.continues,
       lineAbove: isAlertStart ? alertMarkerLine(around) : place.lineAbove,
       marker: mayBeTask ? 'task' : around.type === 'blockQuote' && index === 1 ? 'alert' : null,
       mayBeCredit: around.type === 'blockQuote' && index > 1 && index === siblings.length &&
@@ -384,17 +421,31 @@ export class BlockWriter {
   }
 
   /** The place of the lines of a paragraph, a term or a heading after its sibling `previous`. */
-  private linesPlace(previous: ChildNode | undefined, isLoose: boolean): Place {
+  private linesPlace(previous: ChildNode | undefined): Place {
+    const isAfterDefinition = previous?.type === 'definition' && !this.isBlankDue;
     return {
       ...CELL,
       form: 'lines',
       startsLine: true,
       startsText: this.parts.length === 0,
-      followsLine: this.followsLine,
-      lineAbove: previous?.type === 'definition' && !isLoose ? definitionText(previous).split('\n').at(-1)! : null,
+      followsLine: this.followsLine && !this.isBlankDue,
+      continues: isAfterDefinition ? 'definition' : null,
+      lineAbove: isAfterDefinition ? definitionText(previous).split('\n').at(-1)! : null,
       followsTerm: previous !== undefined &&
         (isParagraphBlock(previous) || (previous.type === 'definitionList' && previous.id === undefined)),
     };
+  }
+
+  /**
+   * The lines of a paragraph, a term or a heading after its sibling `previous`. Where the first of them would begin an
+   * HTML block after a blank line, it goes on with the paragraph of the definition before it (§6.1 rule 1.2).
+   */
+  private linesAfter(previous: ChildNode | undefined, nodes: readonly Inline[], place: Place, id?: string): string {
+    const text = this.inlineText(nodes, place, id);
+    const goesOn = this.isBlankDue && previous?.type === 'definition' && htmlStartCondition(text.split('\n', 1)[0]!) > 0;
+    if (!goesOn) return text;
+    this.isBlankDue = false;
+    return this.inlineText(nodes, { ...place, continues: 'definition' }, id);
   }
 
   /** The inlines of a block with its line-end ID (§3.1 rule 2). */
@@ -416,7 +467,7 @@ export class BlockWriter {
       return;
     }
     const previous = childrenOf(parent.node)[parent.index - 2];
-    const lines = this.inlineText(children, this.linesPlace(previous, parent.isLoose), id);
+    const lines = this.linesAfter(previous, children, this.linesPlace(previous), id);
     this.firstLineOf(parent, lines);
     this.lines(lines);
     this.line(level === 1 ? '===' : '---');
@@ -446,16 +497,24 @@ export class BlockWriter {
   private openQuote(node: BlockQuote | Container, marker: string): void {
     this.begin(marker);
     this.opensQuoteOrItem = true;
+    this.quote();
     this.push(node, true);
-    this.indent('> ');
   }
 
-  /** A container whose first block goes on after its marker and 1 space: an empty one is its marker alone. */
-  private openMarked(node: ListItem | FootnoteDefinition | DefinitionDetails, marker: string, indentation: string,
+  /**
+   * The content of an item, a footnote definition or a details after its marker: `spaces` before the first block, and
+   * `width` columns of indentation for each further line. An empty one is its marker alone, and so is the first line of
+   * one that begins with an indented HTML block (§6.1 rule 6.1).
+   */
+  private openContent(node: ListItem | FootnoteDefinition | DefinitionDetails, spaces: number, width: number,
     isLoose: boolean): Frame {
-    this.begin(node.children.length === 0 ? marker : `${marker} `);
+    const isTask = node.type === 'listItem' && node.checked !== undefined;
+    const isMarkerAlone = !isTask && (node.children.length === 0 || leadingSpaces(node.children[0]) > 0);
+    if (isMarkerAlone) this.endLine();
+    else this.begin(' '.repeat(spaces));
+    this.indent(width, node.type === 'footnoteDefinition');
     const frame = this.push(node, isLoose);
-    this.indent(indentation);
+    if (isMarkerAlone) frame.firstLine = EMPTY_LINE;
     return frame;
   }
 
@@ -482,35 +541,33 @@ export class BlockWriter {
         this.openQuote(node, `> ${alertMarkerLine(node)}`);
         this.endLine();
         // §3.8 rule 2
-        if (first !== undefined && first.type !== 'paragraph') this.emptyLine();
+        if (first !== undefined && first.type !== 'paragraph' && !readsAsFootnote(first)) this.emptyLine();
         break;
       }
     }
   }
 
-  /** §6.1 rule 8: a list after a list whose marker was `before`. */
-  private openList(node: List, before: string): void {
-    this.push(node, !node.tight).followedMarker = before;
+  /** §6.1 rules 6.2 and 8, and §3.5: a list that an indented HTML block follows has its content right of that. */
+  private openList(node: List | DefinitionList, parent: Frame): Frame {
+    const frame = this.push(node, node.type === 'definitionList' || !node.tight);
+    if (node.id === undefined) frame.minimumWidth = leadingSpaces(childrenOf(parent.node)[parent.index]) + 1;
+    return frame;
   }
 
   private openItem(node: ListItem, list: Frame): void {
     const { ordered, start } = list.node as List;
-    const isTask = node.checked !== undefined;
-    let width = 2;
+    let markerLength = 1;
     if (ordered) {
       const marker = `${Math.min(start! + list.index - 1, MAX_NUMBER)}${this.orderedDelimiter(list)}`;
-      width = marker.length + 1;
+      markerLength = marker.length;
       this.begin(marker);
     } else {
       this.beginWithSlot(list);
     }
     this.opensQuoteOrItem = true;
-    const isEmpty = node.children.length === 0 && !isTask;
-    if (!isEmpty) this.begin(' ');
-    const frame = this.push(node, list.isLoose);
-    this.indent(' '.repeat(width));
-    if (isTask) frame.box = node.checked === true ? '[x] ' : '[ ] ';
-    if (isEmpty) frame.firstLine = EMPTY_LINE;
+    const width = Math.max(markerLength + 1, list.minimumWidth);
+    const frame = this.openContent(node, width - markerLength, width, list.isLoose);
+    if (node.checked !== undefined) frame.box = node.checked ? '[x] ' : '[ ] ';
   }
 
   private orderedDelimiter(list: Frame): string {
@@ -520,8 +577,10 @@ export class BlockWriter {
   /** §3.5 rules 2 and 3. */
   private openDefinitionItem(node: DefinitionItem, list: Frame): void {
     const outer = this.stack[this.stack.length - 2]!;
-    const place = this.linesPlace(childrenOf(outer.node)[outer.index - 2], outer.isLoose);
-    const text = this.inlineText(node.term, { ...place, followsTerm: list.index > 1 || place.followsTerm }, node.id);
+    const previous = childrenOf(outer.node)[outer.index - 2];
+    const place = this.linesPlace(previous);
+    const text = this.linesAfter(previous, node.term, { ...place, followsTerm: list.index > 1 || place.followsTerm },
+      node.id);
     if (list.index === 1) this.firstLineOf(outer, text);
     this.lines(text);
     if (!node.tight) this.emptyLine();
@@ -580,6 +639,7 @@ export class BlockWriter {
     switch (node.form) {
       case 'fenced': {
         const length = frame.innerFence === 0 ? 3 : frame.innerFence + 1;
+        this.endHtmlBlock(node);
         this.fill(frame.slots, ':'.repeat(length));
         this.line(':'.repeat(length));
         // A bare colon fence on a line that opens a block quote or a list item closes nothing (§3.2 step 2).
@@ -589,12 +649,19 @@ export class BlockWriter {
         break;
       }
       case 'lined':
+        this.endHtmlBlock(node);
         this.line('___');
         break;
       case 'alert':
         this.closeQuoteLines(node.id);
         break;
     }
+  }
+
+  /** §3.2 rule 6 and §3.3 rule 4: the blank line without which the closer would belong to the HTML block before it. */
+  private endHtmlBlock({ children }: Container): void {
+    const last = children.at(-1);
+    if (last?.type === 'htmlBlock' && endOfHtmlBlock(last.value) === 'blankLine') this.emptyLine();
   }
 
   private closeItem(frame: Frame): void {
