@@ -267,11 +267,13 @@ export const deviations: readonly Deviation[] = [
     'math.info', 'math.tilde',
   ]),
   // Markanto's own inlines and resources of spec chapters 4 and 5.
+  ...asTheirExamples('highlight', ['writing.delimiter-outside', 'writing.delimiter-link']),
   ...asTheirExamples('highlight', [
     'highlight.autolink', 'highlight.autolink-not-open', 'highlight.autolink-punctuation', 'highlight.autolink-www',
     'highlight.basic', 'highlight.beside-cjk', 'highlight.inside-word', 'highlight.inside-word-cjk',
     'highlight.soft-break',
   ]),
+  ...asTheirExamples('insertion', ['writing.delimiter-both-sides']),
   ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word']),
   ...asTheirExamples('superscript', ['superscript.basic', 'superscript.escaped-space', 'superscript.literal']),
   ...asTheirExamples('subscript', [

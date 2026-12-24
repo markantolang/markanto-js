@@ -1548,6 +1548,30 @@
     "source": "*&#32;x&#32;*\n"
   },
   {
+    "id": "writing.delimiter-outside",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">==ganz neu==en</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>==ganz neu==</text>\n    <text>e</text>\n    <text>n</text>\n  </paragraph>\n</document>\n",
+    "source": "==ganz neu==&#x65;n\n"
+  },
+  {
+    "id": "writing.delimiter-punctuation",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strong>\n      <text xml:space=\"preserve\">&quot;Ja&quot;</text>\n    </strong>\n    <text xml:space=\"preserve\">sagt, </text>\n    <strikethrough>\n      <text xml:space=\"preserve\">nein.</text>\n    </strikethrough>\n    <text xml:space=\"preserve\">sagt</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strong>\n      <text>&quot;</text>\n      <text>Ja</text>\n      <text>&quot;</text>\n    </strong>\n    <text>s</text>\n    <text>agt, ~~</text>\n    <text>n</text>\n    <text>ein.~~</text>\n    <text>s</text>\n    <text>agt</text>\n  </paragraph>\n</document>\n",
+    "source": "**&#34;Ja&#34;**&#115;agt, ~~&#110;ein.~~&#115;agt\n"
+  },
+  {
+    "id": "writing.delimiter-both-sides",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a++b c++d</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a</text>\n    <text>++b c++</text>\n    <text>d</text>\n  </paragraph>\n</document>\n",
+    "source": "&#x61;++b c++&#x64;\n"
+  },
+  {
+    "id": "writing.delimiter-link",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">==a b==</text>\n    <link destination=\"https://a.de\" title=\"\">\n      <text xml:space=\"preserve\">https://a.de</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>==a b==</text>\n    <link destination=\"https://a.de\" title=\"\">\n      <text>https://a.de</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "==a b==<https://a.de>\n"
+  },
+  {
     "id": "writing.edge-space",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a </text>\n    <softbreak />\n    <text xml:space=\"preserve\">b</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a</text>\n    <text></text>\n    <softbreak />\n    <text>b</text>\n  </paragraph>\n</document>\n",

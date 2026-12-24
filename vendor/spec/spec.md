@@ -4796,18 +4796,20 @@ canonical
 
 1. **Text.** Its characters, with the escapes of §6.3 and the character references of §6.4.
 2. **Breaks.** A soft break is a line ending; a hard break is `\` and a line ending.
-3. **Emphasis and strong.** `*` and `**` around the children, where it reads back; otherwise `_` and `__`, where it
-   reads back; otherwise as §6.4 rule 5 says. An outer construct chooses its delimiter before the constructs inside
-   it, and a construct before the ones that follow it.
+3. **Emphasis, strong, strikethrough, highlight and insertion.** `*`, `**`, `~~`, `==` or `++` on each side of the
+   children. An emphasis or strong that does not read back so is written with `_` or `__`. A construct that does not
+   read back so either is written with the character references of §6.4 rule 5, an emphasis or strong with `*` or `**`
+   where that reads back, otherwise with `_` or `__`. An outer construct chooses its delimiter before the constructs
+   inside it, and a construct before the ones that follow it.
 4. **Code span.** The fewest backticks such that the content holds no run of that length, around the content. One
    space stands inside each side when the content begins or ends with a backtick, or begins and ends with a space and
    holds a character other than a space.
-5. **Autolink spelling.** A link with no title and no `reference`, whose children are one text equal to its URL, or
-   to its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where
-   that text is an e-mail address, is written as that text, bare, where it reads back (GFM §6.9) and would without the
-   rules of §4.2 for extended autolinks, so that a link beside `==` or `++` keeps its target in other readers; otherwise
-   as `<`, the URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise
-   as rule 6 says.
+5. **Autolink spelling.** A link with no title and no `reference`, whose children are one text equal to its URL, or to
+   its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where that
+   text is an e-mail address, is written as that text, bare, where it and a delimiter of rule 3 directly before it read
+   back (GFM §6.9) and it would without the rules of §4.2 for extended autolinks, so that a link beside `==` or `++`
+   keeps its target in other readers; otherwise as `<`, the URL and `>`, where that reads back as the same link with the
+   same children (CommonMark §6.5); otherwise as rule 6 says.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.
@@ -5013,11 +5015,13 @@ written:
 3. A U+000A or U+000D in a `text`, a `url`, a `title`, an `info`, a container `title` or an attribute value of a
    metadata span is written `&#xA;` or `&#xD;`.
 4. A space or tab at the start or the end of an `info` or of a container `title` is written `&#x20;` or `&#x9;`.
-5. Where neither delimiter of §6.2 rule 3 reads back, the construct writes with `*` or `**`, and characters of
-   `text` nodes are written as character references, in this order until it reads back:
-   1. the first and the last character of its children, where they belong to a `text`;
-   2. the character directly before the construct and the one directly after it, where they belong to a `text`.
-6. When it still does not read back, the writer reports `writing/differs` (§7.2).
+5. A delimiter of §6.2 rule 3 reads back when it opens or closes its construct. Each one that does not is treated by
+   itself, and only a character of a `text` is written as a reference:
+   1. A Unicode whitespace character directly inside the delimiter is written as a character reference.
+   2. Where the delimiter still does not read back, so is the character directly outside it.
+
+   Such a reference may stand directly inside another delimiter, which is then treated again.
+6. When a construct still does not read back, the writer reports `writing/differs` (§7.2).
 7. A character reference that this section writes is `&#x`, the character's code point in uppercase hexadecimal
    digits, and `;`.
 
@@ -5059,6 +5063,64 @@ document
 .
 written:
 *&#x20;x&#x20;*
+```
+
+```markanto-example
+writing.delimiter-outside
+==ganz neu==&#x65;n
+.
+document
+  paragraph
+    mark
+      text "ganz neu"
+    text "en"
+.
+canonical
+```
+
+```markanto-example
+writing.delimiter-punctuation
+**&#34;Ja&#34;**&#115;agt, ~~&#110;ein.~~&#115;agt
+.
+document
+  paragraph
+    strong
+      text "\"Ja\""
+    text "sagt, "
+    strikethrough
+      text "nein."
+    text "sagt"
+.
+written:
+**"Ja"**&#x73;agt, ~~nein.~~&#x73;agt
+```
+
+```markanto-example
+writing.delimiter-both-sides
+&#x61;++b c++&#x64;
+.
+document
+  paragraph
+    text "a"
+    insert
+      text "b c"
+    text "d"
+.
+canonical
+```
+
+```markanto-example
+writing.delimiter-link
+==a b==<https://a.de>
+.
+document
+  paragraph
+    mark
+      text "a b"
+    link url="https://a.de"
+      text "https://a.de"
+.
+canonical
 ```
 
 ```markanto-example
