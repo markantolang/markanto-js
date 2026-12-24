@@ -1,0 +1,466 @@
+/**
+ * The escapes of a text (spec §6.3). Each function is one row of the table there, or the rows that one scan decides
+ * together, and escapes a character for the reason its row gives and for no other. The rows of a line start come
+ * first, since an escape there cuts the first character from a run; the brackets come before `^`, which is text after
+ * an open one, and the backticks before `$`, whose scan stops at one. The rows of the extended autolinks stand in
+ * `bare-links.ts`, beside the links that stand bare.
+ */
+
+import { normalizeLabel } from '../reader/common.ts';
+import { rowFromString, scanTableStart } from '../reader/gfm/table.ts';
+import { canPair, characterAt, characterBefore, commonMarkFlanking, scanDelims } from '../reader/inlines.ts';
+import { reAlertMarker } from '../reader/own/alerts.ts';
+import { blockIdLineBrace } from '../reader/own/block-id.ts';
+import { cjkFriendlyFlanking } from '../reader/own/flanking.ts';
+import { trimmedFormula } from '../reader/own/inline-math.ts';
+import { isLetter } from '../reader/unicode.ts';
+import type { Definitions } from './row.ts';
+import { beginsReference, isSpaceOrTab } from './strings.ts';
+import { Role, type WrittenRow } from './written-row.ts';
+
+/** Where an inline content stands, as far as its text depends on it. */
+export interface Place {
+  /** The lines of a paragraph, of a term or of a setext heading; the line of an ATX heading; or a table cell. */
+  readonly form: 'lines' | 'heading' | 'cell';
+  /** Whether the content starts a line of its container: not after a task box or the `-- ` of an attribution. */
+  readonly startsLine: boolean;
+  /** Whether it starts the whole text (§2.3 rule 6). */
+  readonly startsText: boolean;
+  /** Whether the reader joins the content's first line to the paragraph above: the marker of an alert (§3.8 rule 2). */
+  readonly continuesParagraph: boolean;
+  /** The line above, when it could be the header row of a table. */
+  readonly lineAbove: string | null;
+  /** Whether the line above is one that is not blank, so that a block-ID line can follow it (§3.1 step 1). */
+  readonly followsLine: boolean;
+  /** Whether a `:` at the start would read as a definition marker (§3.5 steps 1 to 3). */
+  readonly followsTerm: boolean;
+  /** The marker that a `[` at the start would begin. */
+  readonly marker: 'task' | 'alert' | null;
+  /** Whether `-- ` at the start would read as a credit (§3.6 steps 1 to 4). */
+  readonly mayBeCredit: boolean;
+  /** Whether the content between two `$$` would read as a math block (§3.7 steps 5 to 8). */
+  readonly mayBeMath: boolean;
+  /** Whether an ID brace follows the content (§3.1 rule 2). */
+  readonly hasId: boolean;
+}
+
+/** What a table cell is: none of the places at a line start or beside a marker. */
+export const CELL: Place = {
+  form: 'cell',
+  startsLine: false,
+  startsText: false,
+  continuesParagraph: false,
+  lineAbove: null,
+  followsLine: false,
+  followsTerm: false,
+  marker: null,
+  mayBeCredit: false,
+  mayBeMath: false,
+  hasId: false,
+};
+
+/** More code units than a label has that the reader takes, which is of 999 characters at most (CommonMark §4.7). */
+const MAX_LABEL_LENGTH = 2000;
+
+/** Set the escapes of §6.3, but for those of extended autolinks and of a table's delimiter row. */
+export function setEscapes(row: WrittenRow, place: Place, definitions: Definitions): void {
+  if (place.form === 'lines') {
+    forEachLine(row.text, (start, end) => {
+      if (start > 0 || place.startsLine) escapeLineStart(row, place, start, end);
+    });
+  }
+  if (place.form === 'heading') escapeClosingSequence(row, place);
+  if (place.form !== 'cell') escapeIdBraces(row, place);
+  escapeBeforeNext(row);
+  escapeDelimiterRuns(row);
+  escapeMarkerBox(row, place);
+  escapeBrackets(row, definitions);
+  escapeBackticks(row);
+  escapeMarkers(row, '^');
+  escapeMarkers(row, '~');
+  escapeDollars(row);
+  if (place.mayBeMath) escapeMathBlock(row);
+}
+
+function forEachLine(text: string, visit: (start: number, end: number) => void): void {
+  for (let start = 0; start <= text.length;) {
+    const newline = text.indexOf('\n', start);
+    const end = newline === -1 ? text.length : newline;
+    visit(start, end);
+    start = end + 1;
+  }
+}
+
+function escapeText(row: WrittenRow, index: number): void {
+  if (row.isText(index)) row.escape(index);
+}
+
+/** Escape each `character` of a text for which `isEscaped` holds at its place. */
+function escapeEach(row: WrittenRow, character: string, isEscaped: (index: number) => boolean): void {
+  for (let i = row.text.indexOf(character); i !== -1; i = row.text.indexOf(character, i + 1)) {
+    if (row.isText(i) && isEscaped(i)) row.escape(i);
+  }
+}
+
+/** The first character of a line, whatever follows on it: a block quote, a colon fence or a code fence. */
+const reFence = /^(?:>|:::|```|~~~)/;
+
+/** A `#` run, a bullet or a definition marker, before a space, a tab or the end of the line. */
+const reMarker = /^(?:#{1,6}|[-+*]|:)(?:[ \t]|$)/;
+
+const reOrderedMarker = /^([0-9]{1,9})[.)](?:[ \t]|$)/;
+
+const reThematicBreak = /^(?:(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})$/;
+
+const reSetextUnderline = /^(?:=+|-+)[ \t]*$/;
+
+const reCredit = /^--[ \t]/;
+
+/**
+ * The rows "at a line start": of `#`, `>`, `-`, `+`, `*`, `=`, `_`, `:`, `` ` `` and `~`, and of the `.` or `)` after
+ * digits.
+ */
+function escapeLineStart(row: WrittenRow, place: Place, start: number, end: number): void {
+  if (!row.isText(start)) return;
+  // The ID brace that follows the last line is a part of it.
+  const line = row.text.slice(start, end) + (place.hasId && end === row.text.length ? ' {#' : '');
+  const isFirst = start === 0;
+  const continuesParagraph = !isFirst || place.continuesParagraph;
+  const begins = reFence.test(line) ||
+    (reMarker.test(line) && (!line.startsWith(':') || continuesParagraph || place.followsTerm)) ||
+    reThematicBreak.test(line) ||
+    (continuesParagraph && reSetextUnderline.test(line)) ||
+    (isFirst && place.mayBeCredit && reCredit.test(line));
+  if (begins) row.escape(start);
+  const ordered = reOrderedMarker.exec(line);
+  if (ordered !== null) escapeText(row, start + ordered[1]!.length);
+}
+
+/** The row of `#` in a heading: a run at the end after a space, which would read as its closing sequence. */
+function escapeClosingSequence(row: WrittenRow, place: Place): void {
+  const { text } = row;
+  let start = text.length;
+  while (text.charAt(start - 1) === '#') start -= 1;
+  if (start === text.length || place.hasId) return;
+  if (start === 0 || isSpaceOrTab(text.charCodeAt(start - 1))) escapeText(row, start);
+}
+
+/**
+ * The row of `{`: where it begins an ID brace that §3.1 would read. One that it would only warn about reads as an ID
+ * brace too: a block-ID line that has no block to name, and an ID brace before the one that is taken.
+ */
+function escapeIdBraces(row: WrittenRow, place: Place): void {
+  const { text } = row;
+  // A block-ID line directly after another block (steps 1 and 2).
+  const firstEnd = text.indexOf('\n');
+  const firstLineEnd = firstEnd === -1 ? text.length : firstEnd;
+  if (place.startsLine && place.followsLine && blockIdLineBrace(text, 0, firstLineEnd) !== null) escapeText(row, 0);
+  // The last line is a block-ID line or ends with a line-end ID (steps 4 to 6 and 11): no other `}` stands within it.
+  const lineStart = text.lastIndexOf('\n') + 1;
+  if (blockIdLineBrace(text, lineStart, text.length) !== null) escapeText(row, lineStart);
+  if (!text.endsWith('}')) return;
+  for (let i = text.length - 2; i > lineStart && text.charAt(i) !== '}'; i -= 1) {
+    if (text.startsWith('{#', i) && isSpaceOrTab(text.charCodeAt(i - 1))) escapeText(row, i);
+  }
+}
+
+/** The rows of `!`, `<` and `&`, which the characters after them decide. */
+function escapeBeforeNext(row: WrittenRow): void {
+  const { text } = row;
+  escapeEach(row, '!', (index) => opensLink(row, index + 1));
+  // After the `!`, since a backslash before it keeps it from the `<`.
+  escapeEach(row, '<', (index) => /[A-Za-z/!?]/.test(text.charAt(index + 1)) && !row.isEscaped(index + 1));
+  escapeEach(row, '&', (index) => beginsReference(text, index));
+}
+
+/** Whether a link begins with the `[` at `index`: a footnote reference is none. */
+function opensLink(row: WrittenRow, index: number): boolean {
+  if (row.text.charAt(index) !== '[' || row.isText(index)) return false;
+  return row.text.charAt(index + 1) !== '^' || row.roleAt(index + 1) !== Role.fixed;
+}
+
+/** A run of `*`, `_`, `~`, `=` or `+` of the row: one of a text, or one of the delimiters of constructs. */
+interface CharacterRun {
+  readonly position: number;
+  readonly origdelims: number;
+  readonly isText: boolean;
+  readonly canOpen: boolean;
+  readonly canClose: boolean;
+  readonly wordBound: boolean;
+}
+
+/** The rows of `*` and `_`, and of the runs of 2 of `~`, `=` and `+`: each character of a run that has a partner. */
+function escapeDelimiterRuns(row: WrittenRow): void {
+  for (const character of '*_~=+') {
+    if (!row.text.includes(character)) continue;
+    const runs = runsOf(row, character);
+    // A run inside a word pairs only with the run directly before or after it (§4.2).
+    let firstOpener = runs.length;
+    let lastCloser = -1;
+    for (const [index, { canOpen, canClose, wordBound }] of runs.entries()) {
+      if (canOpen && !wordBound) firstOpener = Math.min(firstOpener, index);
+      if (canClose && !wordBound) lastCloser = index;
+    }
+    for (const [index, run] of runs.entries()) {
+      if (!run.isText) continue;
+      const pairsFreely = !run.wordBound && (run.canOpen && lastCloser > index || run.canClose && firstOpener < index);
+      const hasPartner = pairsFreely || pairsWithinWord(row, run, runs[index + 1]) ||
+        pairsWithinWord(row, runs[index - 1], run);
+      if (hasPartner) escapeRun(row, run.position, run.position + run.origdelims);
+    }
+  }
+}
+
+function escapeRun(row: WrittenRow, start: number, end: number): void {
+  for (let i = start; i < end; i += 1) row.escape(i);
+}
+
+/** Whether two runs that follow each other pair where one of them stands inside a word. */
+function pairsWithinWord(row: WrittenRow, opener: CharacterRun | undefined, closer: CharacterRun | undefined): boolean {
+  if (opener === undefined || closer === undefined || !opener.canOpen || !closer.canClose) return false;
+  if (!opener.wordBound && !closer.wordBound) return false;
+  return canPair(row.text, opener, { wordBound: closer.wordBound, position: closer.position, previous: opener });
+}
+
+/**
+ * The runs of `character` that can be delimiters. A run of a text beside a character of the same kind that is none
+ * would join it: such a run belongs to the construct there, and is escaped at once.
+ */
+function runsOf(row: WrittenRow, character: string): CharacterRun[] {
+  const { text } = row;
+  const isEmphasis = character === '*' || character === '_';
+  const flanking = character === '=' || character === '+' ? commonMarkFlanking : cjkFriendlyFlanking;
+  const runs: CharacterRun[] = [];
+  for (let start = text.indexOf(character); start !== -1;) {
+    const isText = isRead(row, start);
+    let end = start + 1;
+    while (text.charAt(end) === character && isRead(row, end) === isText) end += 1;
+    if (isText && (text.charAt(start - 1) === character || text.charAt(end) === character)) {
+      escapeRun(row, start, end);
+    } else if (row.roleAt(start) !== Role.fixed && (isEmphasis || end - start === 2)) {
+      const run = scanDelims(text, start, flanking);
+      runs.push({
+        position: start,
+        origdelims: end - start,
+        isText,
+        canOpen: run.canOpen || holdsRole(row, start, end, Role.opener),
+        canClose: run.canClose || holdsRole(row, start, end, Role.closer),
+        wordBound: run.wordBound,
+      });
+    }
+    start = text.indexOf(character, end);
+  }
+  return runs;
+}
+
+function holdsRole(row: WrittenRow, start: number, end: number, role: Role): boolean {
+  for (let i = start; i < end; i += 1) {
+    if (row.roleAt(i) === role) return true;
+  }
+  return false;
+}
+
+/** Whether the reader reads the character at `index` as one of a text. */
+function isRead(row: WrittenRow, index: number): boolean {
+  return row.isText(index) || row.roleAt(index) === Role.address;
+}
+
+const reTaskMarker = /^\[[ xX]\](?:[ \t\n]|$)/;
+
+/** The row of `[`, where it begins a task list marker or an alert marker. */
+function escapeMarkerBox(row: WrittenRow, { marker }: Place): void {
+  if (marker === null) return;
+  const { text } = row;
+  const newline = text.indexOf('\n');
+  const line = newline === -1 ? text : text.slice(0, newline);
+  if ((marker === 'task' ? reTaskMarker : reAlertMarker).test(line)) escapeText(row, 0);
+}
+
+/** The rows of `[` and `]`, but for the markers. */
+function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
+  const { text } = row;
+  if (!text.includes('[') && !text.includes(']')) return;
+  /** The open brackets, and whether each holds a pair of brackets, so that its text is no label. */
+  const open: { readonly at: number; holdsPair: boolean }[] = [];
+  const isReference = (at: number, close: number, holdsPair: boolean): boolean => {
+    if ('([:'.includes(text.charAt(close + 1)) && close + 1 < text.length) return true;
+    if (text.charAt(at + 1) === '^') return true;
+    if (holdsPair || close - at > MAX_LABEL_LENGTH) return false;
+    return definitions.has(normalizeLabel(row.source(at + 1, close, ']')));
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const character = text.charAt(i);
+    if ((character !== '[' && character !== ']') || !row.isText(i) || row.isEscaped(i)) continue;
+    if (row.roleAt(i) === Role.bracketed) {
+      row.escape(i);
+    } else if (character === '[') {
+      open.push({ at: i, holdsPair: false });
+    } else {
+      // Once a `[` is escaped, the `]` balances the one before it.
+      for (let opener = open.pop(); opener !== undefined; opener = open.pop()) {
+        if (!isReference(opener.at, i, opener.holdsPair)) {
+          const outer = open.at(-1);
+          if (outer !== undefined) outer.holdsPair = true;
+          break;
+        }
+        row.escape(opener.at);
+      }
+    }
+  }
+}
+
+/**
+ * The row of `` ` ``: each backtick of a run when a run of the same length follows in the written text, or when the run
+ * would join a code span. An escaped run is runs of one backtick there.
+ */
+function escapeBackticks(row: WrittenRow): void {
+  const { text } = row;
+  const following = new Set<number>();
+  if (!text.includes('`')) return;
+  for (let end = text.length; end > 0;) {
+    if (text.charAt(end - 1) !== '`') {
+      end -= 1;
+      continue;
+    }
+    const isText = row.isText(end - 1);
+    let start = end - 1;
+    while (text.charAt(start - 1) === '`' && row.isText(start - 1) === isText) start -= 1;
+    if (isText) {
+      const joins = text.charAt(end) === '`' || text.charAt(start - 1) === '`';
+      // The escape of a line start leaves a run that opens with one backtick less, and still closes with all of them.
+      const first = row.isEscaped(start) ? start + 1 : start;
+      const opens = first < end && (joins || following.has(end - first));
+      if (opens) escapeRun(row, first, end);
+      // Between escapes, each backtick is a run of its own that can close.
+      following.add(opens ? 1 : end - start);
+    } else {
+      following.add(end - start);
+    }
+    end = start;
+  }
+}
+
+function isLetterOrDigit(codePoint: number): boolean {
+  return isLetter(codePoint) || (codePoint >= 48 && codePoint <= 57);
+}
+
+/**
+ * The rows of a single `^` or `~`: one that §4.3 would read as an opening marker, since the run that its scan stops at
+ * is a marker too; and a `~` between two letters or digits. A run beside a marker would join it.
+ */
+function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
+  const { text } = row;
+  if (!text.includes(marker)) return;
+  /** The length of the run that a scan from the cursor stops at, or 0 when it stops at a space or a line ending. */
+  let stopsAt = 0;
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    const character = text.charAt(i);
+    if (row.isEscaped(i)) continue;
+    // A `\` of the text before a space is written alone, and so escapes it for the scan (§4.3 step 3).
+    const isEscapedSpace = character === ' ' && text.charAt(i - 1) === '\\' && row.isText(i - 1);
+    if ((character === ' ' && !isEscapedSpace) || character === '\t' || character === '\n') stopsAt = 0;
+    if (character !== marker) continue;
+    const isText = row.isText(i);
+    let start = i;
+    while (text.charAt(start - 1) === marker && !row.isEscaped(start - 1) && row.isText(start - 1) === isText) start -= 1;
+    const length = i + 1 - start;
+    const joins = [start - 1, i + 1].some((beside) => text.charAt(beside) === marker && !row.isEscaped(beside));
+    const opens = length === 1 && stopsAt === 1 &&
+      !(marker === '^' && text.charAt(i - 1) === '[' && !row.isEscaped(i - 1));
+    const standsInWord = marker === '~' && length === 1 && isLetterOrDigit(characterBefore(text, i)) &&
+      isLetterOrDigit(characterAt(text, i + 1));
+    if (isText && (joins || opens || standsInWord)) escapeRun(row, start, i + 1);
+    else stopsAt = length;
+    i = start;
+  }
+}
+
+/** The row of `$`: each `$` of a run that would begin an inline formula or would join one (§4.4 "Canonical form"). */
+function escapeDollars(row: WrittenRow): void {
+  const { text } = row;
+  if (!text.includes('$')) return;
+  /** The next `$` and the next two `$` that a scan from the cursor finds on its line before a backtick, or -1. */
+  let single = -1;
+  let double = -1;
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    if (row.isEscaped(i)) continue;
+    const character = text.charAt(i);
+    if (character === '\n' || character === '`') {
+      single = -1;
+      double = -1;
+    }
+    if (character !== '$') continue;
+    const isText = row.isText(i);
+    let start = i;
+    while (text.charAt(start - 1) === '$' && !row.isEscaped(start - 1) && row.isText(start - 1) === isText) start -= 1;
+    if (isText && (single === i + 1 || beginsFormula(row, start, i + 1, single, double))) {
+      escapeRun(row, start, i + 1);
+    } else {
+      for (let j = i; j >= start; j -= 1) {
+        if (single === j + 1) double = j;
+        single = j;
+      }
+    }
+    i = start;
+  }
+}
+
+/** Whether the run of `$` [start, end) would begin a formula that ends at the next `$`, or at the next two. */
+function beginsFormula(row: WrittenRow, start: number, end: number, single: number, double: number): boolean {
+  const { text } = row;
+  if (end - start === 2) {
+    return double !== -1 && row.runEnd(double) === double + 2 && trimmedFormula(text, end, double) !== '';
+  }
+  if (end - start > 2) return false;
+  if (text.charAt(end) === '`' && !row.isEscaped(end)) return standsBeforeDollar(row, end);
+  return single !== -1 && !isSpaceOrTab(text.charCodeAt(end)) && !isSpaceOrTab(text.charCodeAt(single - 1)) &&
+    !/[0-9]/.test(text.charAt(single + 1));
+}
+
+/** Whether a code span starts at `start` and a `$` follows it directly (§4.4 step 9). */
+function standsBeforeDollar(row: WrittenRow, start: number): boolean {
+  if (row.isText(start)) return false;
+  const { text } = row;
+  let end = row.runEnd(start);
+  const length = end - start;
+  // The span has its closing run: the first of the same length.
+  let closer = start;
+  do {
+    closer = text.indexOf('`', end);
+    end = row.runEnd(closer);
+  } while (end - closer !== length);
+  return text.charAt(end) === '$' && !row.isEscaped(end);
+}
+
+/** The row of `$` for a paragraph that would read as a math block (§3.7 steps 6 to 8). */
+function escapeMathBlock(row: WrittenRow): void {
+  const { text } = row;
+  if (!text.startsWith('$$') || !row.isText(0) || !row.isText(1) || row.isEscaped(0) || row.runEnd(0) !== 2) return;
+  for (let i = 2; i < text.length; i += 1) {
+    if (text.charAt(i) !== '$' || row.isEscaped(i)) continue;
+    const end = row.runEnd(i);
+    if (end - i > 1) {
+      if (end - i === 2 && end === text.length && trimmedFormula(text, 2, i) !== '') escapeRun(row, 0, 2);
+      return;
+    }
+  }
+}
+
+/** The row of `|`, `:` and `-`: a line that could be the delimiter row of a table whose header is the line before. */
+export function escapeDelimiterRows(row: WrittenRow, { lineAbove, hasId }: Place): void {
+  const { text } = row;
+  let above = lineAbove;
+  forEachLine(text, (start, end) => {
+    const line = text.slice(start, end);
+    const source = row.source(start, end, '\n');
+    const endsWithId = hasId && end === text.length;
+    const isDelimiterRow = above !== null && source === line && !endsWithId && scanTableStart(line + '\n', 0) &&
+      cellCount(above) === cellCount(line);
+    if (isDelimiterRow) escapeText(row, start + Math.max(0, line.indexOf('|')));
+    above = isDelimiterRow ? row.source(start, end, '\n') : source;
+  });
+}
+
+function cellCount(line: string): number | undefined {
+  return rowFromString(line + '\n')?.cells.length;
+}

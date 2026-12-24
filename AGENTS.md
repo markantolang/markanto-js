@@ -87,7 +87,7 @@ A test file is `test/**/*.test.ts` or `test/**/*.test.mjs` (no dot directory), t
 - The oracle comparison reads `test/oracle/recordings/`: what cmark-gfm and commonmark.js read for the CommonMark and
   GFM suites, the specification's examples and `test/corpus-realistic/`. `scripts/record-oracles.ts` makes them on a
   machine with both oracles; the gate only reads them.
-- Every example of `vendor/spec/spec.md` runs: its tree and its warnings. Its outcome waits for the writer.
+- Every example of `vendor/spec/spec.md` runs: its tree, its warnings and its outcome.
 - A feature adds the reading it decides, a warning with its range where the specification names one, and a boundary
   case. A writer feature adds its written form and a read-back of it.
 - The reader's growth search runs a fixed slice on Node and Bun in the gate. `./check.sh --release` also runs the

@@ -27,12 +27,11 @@
   // when the two lists differ. The scripts kept for later builds are left out of check.sh, where the same builds are
   // named.
   "exclude": [
-    // The writer build: the CLI formats and adopts, and the entities serve the writer's escapes.
+    // The validator build: the CLI checks, formats and adopts, and adoption checks a tree before it writes it.
     "src/cli.ts",
     "src/validator/adopt.ts",
-    "src/writer/entities.ts",
-    // The writer build: the conformance corpus states strict-mode outcomes, and the soak builds and shrinks trees for
-    // the writer's round trip.
+    // The validator build: the conformance corpus states strict-mode outcomes, and the soak checks the trees that it
+    // builds and shrinks before it writes them.
     "test/helpers/case-schema.ts",
     "test/helpers/corpus.ts",
     "test/helpers/hostile-tree.ts",

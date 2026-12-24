@@ -79,7 +79,7 @@ try {
     assert.ok(entries.includes(required), `missing ${required}`);
   }
   // The files tsconfig.json keeps for later builds stay out of the build.
-  for (const later of ['package/dist/cli.js', 'package/dist/validator/adopt.js', 'package/dist/writer/entities.js']) {
+  for (const later of ['package/dist/cli.js', 'package/dist/validator/adopt.js']) {
     assert.equal(entries.includes(later), false, `${later} belongs to a later build`);
   }
   for (const entry of entries.map((name) => name.replace(/\/$/u, ''))) {
@@ -97,9 +97,10 @@ try {
   const installed = runLauncher('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--cache', 'npm-cache', archive], project);
   assert.equal(installed.status, 0, explain('install', installed));
 
-  // A reading through the package's one entry: the tree, a range beside it, a warning, and a resource limit.
+  // A reading and a writing through the package's one entry: the tree, a range beside it, a warning, a resource limit,
+  // and the canonical text of the tree.
   writeFileSync(join(project, 'probe.mjs'), `
-    import { parse } from '@markantolang/parser';
+    import { format, parse } from '@markantolang/parser';
     const read = parse('# Title\\n\\n| a |\\n| - |\\n| b |\\n');
     if (read.status !== 'ok') throw new Error('parse ' + read.status);
     const [heading, table] = read.document.children;
@@ -109,6 +110,8 @@ try {
     const bytes = parse(new Uint8Array([0x61, 0xff]));
     if (bytes.status !== 'ok' || bytes.warnings[0]?.code !== 'encoding/ill-formed') throw new Error('warning');
     if (parse('> > a', { maxFrames: 2 }).status !== 'resource') throw new Error('resource');
+    const written = format(parse('Title\\n===\\n* a').document);
+    if (written.source !== '# Title\\n\\n- a\\n') throw new Error('writing ' + written.status);
     process.exit(42);
   `);
   for (const [runtime, executable] of runtimes) {

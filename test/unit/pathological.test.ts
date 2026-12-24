@@ -23,8 +23,8 @@ import { startWorkCounting } from '../helpers/measure-work.ts';
 const workCounter = await startWorkCounting(new URL('../../src/', import.meta.url));
 after(() => workCounter.stop());
 const { parse } = await import('../../src/index.ts');
-const { semanticDocumentEquals } = await import('../../src/semantic-equality.ts');
 const { warningOrder } = await import('../../src/reader/read.ts');
+const { firstDifference } = await import('../../src/writer/first-difference.ts');
 
 const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
@@ -415,8 +415,7 @@ for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
       if (typeof expected === 'function') {
         assert.equal(render(result.document.children), expected(size), `size ${size}`);
       } else {
-        const equality = semanticDocumentEquals(result.document, expected.tree(size), { maxFrames: 100_000 });
-        assert.deepEqual(equality, { status: 'ok', equal: true }, `size ${size}`);
+        assert.equal(firstDifference(result.document, expected.tree(size)), null, `size ${size}`);
         assert.deepEqual(result.warnings.map((warning) => warning.code), expected.warnings(size), `size ${size}`);
       }
       work.push(units - sorting);

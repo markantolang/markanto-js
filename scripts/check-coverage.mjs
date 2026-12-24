@@ -18,9 +18,8 @@ import ts from 'typescript';
 
 /** The files of src/ kept for later builds, each with the build that takes it back. */
 export const laterBuilds = new Map([
-  ['src/cli.ts', 'the writer build: the CLI formats and adopts'],
-  ['src/validator/adopt.ts', 'the writer build: adoption writes canonical text'],
-  ['src/writer/entities.ts', 'the writer build: the entities serve the writer\'s escapes'],
+  ['src/cli.ts', 'the validator build: the CLI checks, formats and adopts'],
+  ['src/validator/adopt.ts', 'the validator build: adoption checks a tree before it writes it'],
 ]);
 
 /** JSON with comments, as tsconfig.json is written: drop each comment outside a string, then parse. */

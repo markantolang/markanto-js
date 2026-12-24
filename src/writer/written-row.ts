@@ -1,0 +1,203 @@
+/**
+ * The writing of a row without the escapes of spec §6.3, with what each of its characters is: the escapes are decided
+ * on it by their places, and then set in one pass.
+ */
+
+import { scanFormula } from '../reader/own/inline-math.ts';
+import type { Delimiters } from './delimiters.ts';
+import { angleAutolink, bracketTail, type LinkToken, type Row } from './row.ts';
+import { characterReference, codeSpan, isAsciiPunctuation, isSpaceOrTab } from './strings.ts';
+
+/** What a character of the written row is. */
+export const Role = {
+  /** A character of a text. */
+  text: 0,
+  /** One of a text in the children of a link or in an image's `alt`. */
+  bracketed: 1,
+  /** One of an e-mail address that stands bare: the reader reads it as text first (§1.5 step 1). */
+  address: 2,
+  /** One of a delimiter that opens or closes a construct. */
+  opener: 3,
+  closer: 4,
+  /** Any other: it reads as it is. */
+  fixed: 5,
+} as const;
+
+export type Role = (typeof Role)[keyof typeof Role];
+
+const C_NEWLINE = 10;
+const C_CARRIAGE_RETURN = 13;
+const C_BACKSLASH = 92;
+
+/** The backslash that belongs to a character and stands before it: none, one that an escape sets, or one it has. */
+const NONE = 0;
+const SET = 1;
+const OWN = 2;
+
+export interface BareLink {
+  readonly link: LinkToken;
+  readonly start: number;
+  readonly end: number;
+}
+
+function isDigit(character: string): boolean {
+  return character >= '0' && character <= '9';
+}
+
+export class WrittenRow {
+  /** The row without its escapes. */
+  readonly text: string;
+  readonly bareLinks: BareLink[] = [];
+  private readonly roles: Uint8Array;
+  private readonly backslashes: Uint8Array;
+
+  constructor(row: Row, delimiters: Delimiters) {
+    const parts: string[] = [];
+    const stretches: { readonly length: number; readonly role: Role }[] = [];
+    let length = 0;
+    const put = (source: string, role: Role): void => {
+      parts.push(source);
+      stretches.push({ length: source.length, role });
+      length += source.length;
+    };
+    for (const [index, token] of row.tokens.entries()) {
+      switch (token.kind) {
+        case 'fixed':
+          put(token.source, Role.fixed);
+          break;
+        case 'formula':
+          put(formulaBefore(token.value, firstCharacter(row, delimiters, index + 1)), Role.fixed);
+          break;
+        case 'delimiter':
+          put(delimiters.spellingOf(token.wrapper).delimiter, token.closes ? Role.closer : Role.opener);
+          break;
+        case 'link':
+          if (delimiters.isBare(token)) {
+            this.bareLinks.push({ link: token, start: length, end: length + token.text.length });
+            put(token.text, token.form === 'email' ? Role.address : Role.fixed);
+          } else {
+            const angle = angleAutolink(token.node);
+            if (angle === null) {
+              put('[', Role.fixed);
+              put(token.text, Role.bracketed);
+            }
+            put(angle ?? bracketTail(token.node, null), Role.fixed);
+          }
+          break;
+        case 'text': {
+          const role = token.bracketed ? Role.bracketed : Role.text;
+          const refersFirst = delimiters.refers(index, 'first');
+          for (const piece of piecesOf(token.value, refersFirst, delimiters.refers(index, 'last'))) {
+            put(piece.source, piece.isReference ? Role.fixed : role);
+          }
+          break;
+        }
+      }
+    }
+    this.text = parts.join('');
+    this.roles = new Uint8Array(length);
+    this.backslashes = new Uint8Array(length);
+    let start = 0;
+    for (const stretch of stretches) {
+      this.roles.fill(stretch.role, start, start + stretch.length);
+      start += stretch.length;
+    }
+    // A backslash of a fixed string and the character after it belong together, unless that is a line ending.
+    for (let i = 0; i + 1 < length; i += 1) {
+      if (this.roles[i] !== Role.fixed || this.text.charCodeAt(i) !== C_BACKSLASH) continue;
+      if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.backslashes[i + 1] = OWN;
+      i += 1;
+    }
+  }
+
+  roleAt(index: number): Role | undefined {
+    return this.roles[index] as Role | undefined;
+  }
+
+  /** Whether the character at `index` is of a text, so that a backslash can escape it. */
+  isText(index: number): boolean {
+    const role = this.roles[index];
+    return role === Role.text || role === Role.bracketed;
+  }
+
+  /** Whether a backslash that belongs to the character at `index` stands before it. */
+  isEscaped(index: number): boolean {
+    return index < this.backslashes.length && this.backslashes[index] !== NONE;
+  }
+
+  escape(index: number): void {
+    this.backslashes[index] = SET;
+  }
+
+  /** The end of the run of the character at `start` as the reader sees it: no backslash stands within it. */
+  runEnd(start: number): number {
+    const code = this.text.charCodeAt(start);
+    let end = start + 1;
+    while (this.text.charCodeAt(end) === code && !this.isEscaped(end)) end += 1;
+    return end;
+  }
+
+  /**
+   * The written text of [from, to) with its escapes. A `\` of a text is written `\\` where the written text follows it
+   * with an ASCII punctuation character or a line ending (§6.3); `next` is the character after the row.
+   */
+  source(from: number, to: number, next: string): string {
+    const { text, backslashes } = this;
+    const parts: string[] = [];
+    let start = from;
+    for (let i = from; i < to; i += 1) {
+      const isSet = backslashes[i] === SET || (text.charCodeAt(i) === C_BACKSLASH && this.isText(i) &&
+        (backslashes[i + 1] === SET || escapesNext(i + 1 < text.length ? text.charCodeAt(i + 1) : next.charCodeAt(0))));
+      if (!isSet) continue;
+      parts.push(text.slice(start, i), '\\');
+      start = i;
+    }
+    parts.push(text.slice(start, to));
+    return parts.join('');
+  }
+}
+
+/** Whether a `\` would escape the character after it, or make a hard break of a line ending. */
+function escapesNext(next: number): boolean {
+  return next === C_NEWLINE || isAsciiPunctuation(next);
+}
+
+/** §4.4: the dollar form where it reads as the same formula before the character `next`, or the code form. */
+function formulaBefore(value: string, next: string): string {
+  const readsInDollars = value !== '' && !isSpaceOrTab(value.charCodeAt(0)) &&
+    !isSpaceOrTab(value.charCodeAt(value.length - 1)) &&
+    scanFormula(value + '$', 0, 1, '\n`') === value.length && !isDigit(next);
+  return readsInDollars ? `$${value}$` : `$${codeSpan(value)}$`;
+}
+
+/** The first character that the token at `index` writes, as far as a formula before it asks for it. */
+function firstCharacter({ tokens }: Row, delimiters: Delimiters, index: number): string {
+  const token = tokens[index];
+  if (token?.kind === 'text' && !delimiters.refers(index, 'first')) return token.value.charAt(0);
+  return token?.kind === 'link' && delimiters.isBare(token) ? token.text.charAt(0) : '';
+}
+
+interface TextPiece {
+  readonly source: string;
+  readonly isReference: boolean;
+}
+
+/** §6.2 rule 1: the characters of a text, with the character references of §6.4 rules 1, 3 and 5. */
+function piecesOf(value: string, refersFirst: boolean, refersLast: boolean): TextPiece[] {
+  const pieces: TextPiece[] = [];
+  let from = 0;
+  for (let i = 0; i < value.length;) {
+    const codePoint = value.codePointAt(i)!;
+    const end = i + (codePoint > 0xffff ? 2 : 1);
+    const isReference = codePoint === C_NEWLINE || codePoint === C_CARRIAGE_RETURN || (i === 0 && refersFirst) ||
+      (end === value.length && refersLast);
+    if (isReference) {
+      if (from < i) pieces.push({ source: value.slice(from, i), isReference: false });
+      pieces.push({ source: characterReference(codePoint), isReference });
+      from = end;
+    }
+    i = end;
+  }
+  if (from < value.length) pieces.push({ source: value.slice(from), isReference: false });
+  return pieces;
+}

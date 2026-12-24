@@ -1,0 +1,120 @@
+// Writings that no example of the specification states: what stands together so that one rule of chapter 6 changes what
+// another gives, faults that random sources found, and the limits of the work.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { Document } from '../../src/ast.ts';
+import { format, parse } from '../../src/index.ts';
+
+function treeOf(source: string): Document {
+  const reading = parse(source);
+  assert.ok(reading.status === 'ok');
+  return reading.document;
+}
+
+function writingOf(source: string): string {
+  const writing = format(treeOf(source));
+  return writing.status === 'ok' ? writing.source : writing.status;
+}
+
+function assertWritten(cases: Readonly<Record<string, string>>): void {
+  for (const [source, written] of Object.entries(cases)) assert.equal(writingOf(source), written, source);
+}
+
+function assertCanonical(...sources: string[]): void {
+  for (const source of sources) assert.equal(writingOf(source), source);
+}
+
+test('a text beside a construct is escaped where the run of the construct could pair with it', () => {
+  assertWritten({
+    // The opening `==` can close as well, so that the run in the word before it has a partner.
+    'a==&#97;==字&#46;==': 'a\\=\\=a==字.==\n',
+    'a++&#97;++字&#46;++': 'a\\+\\+a++字.++\n',
+    '*a*\\*': '*a*\\*\n',
+    '*a\\**': '*a\\**\n',
+  });
+});
+
+test('a run that a line start escapes keeps its length for the rows of the other runs', () => {
+  assertCanonical('\\~~~\n', '\\```\n', 'a\\`\\`\\`\n\\```\n', 'a``\n\\```\n', '\\***\n');
+});
+
+test('two extended autolinks that touch: the earlier one stands bare', () => {
+  assertWritten({
+    '<https://a.de><https://b.de>': 'https://a.de<https://b.de>\n',
+    '<https://a.de><https://b.de><https://c.de>': 'https://a.de<https://b.de>https://c.de\n',
+    '<https://a.de>[www.b.de](http://www.b.de)': 'https://a.de[www.b.de](http://www.b.de)\n',
+  });
+});
+
+test('a link stands bare where it and what is beside it read back (§6.2 rule 5)', () => {
+  assertCanonical('https://a.de\n', 'a www.b.de c\n', 'a@b.de\n', '*https://a.de* b\n', '<https://a.de>b\n', '<xmpp:a@b.de>\n');
+  assertWritten({
+    '[www.a.de](http://www.a.de)': 'www.a.de\n',
+    'a<https://b.de>': 'a<https://b.de>\n',
+    '[a@b.de](mailto:a@b.de)': 'a@b.de\n',
+    '[https://a.de](https://a.de "t")': '[https://a.de](https://a.de "t")\n',
+  });
+});
+
+test('a list takes another bullet than the list before it, and than one that makes a thematic break of an item', () => {
+  assertCanonical('- a\n\n* b\n\n- c\n', '1. a\n\n2) b\n\n3. c\n', '* - -\n', '- -*-\n', '- ***\n', '- a\n- * b\n');
+  assertWritten({ '* a\n\n- b': '- a\n\n* b\n', '+ a\n\n  b\n+ c': '- a\n\n  b\n\n- c\n' });
+});
+
+test('the length of a colon fence counts the containers without a header inside it', () => {
+  assertCanonical(
+    '::: a\n::: b\nx\n:::\n:::\n',
+    ':::: a\n:::\nx\n:::\n::::\n',
+    '::::: a\n::::\n:::\nx\n:::\n::::\n:::::\n',
+    '- :::: a\n  :::\n  x\n  :::\n  ::::\n',
+  );
+});
+
+test('a line with an ID is no thematic break and no setext underline', () => {
+  assertCanonical('a\n*** {#x}\n', 'a\n--- {#x}\n', '- - {#x}\n');
+});
+
+test('an attribute of a metadata span is quoted by what its value holds (§5.2)', () => {
+  assertCanonical(
+    '<m x=a>b</m>\n',
+    '<m x="a b">c</m>\n',
+    '<m x=\'a"b\'>c</m>\n',
+    '<m x="a\'b&quot;c">d</m>\n',
+    '<m x="a/">b</m>\n',
+    '<m x=a/ y=b>c</m>\n',
+  );
+  assertWritten({ '<m x="a">b</m>': '<m x=a>b</m>\n' });
+});
+
+test('a variation selector alone in its text stands after the character before it (§4.5)', () => {
+  assertCanonical('*a*\uFE0E*b*\n', '**字**\uFE00\n');
+});
+
+test('a backslash before a space escapes it for the scan of a superscript (§4.3)', () => {
+  assertCanonical('\\^a\\ b^\n');
+});
+
+test('U+FEFF at the start of the text is a reference, and nowhere else (§2.3)', () => {
+  assertCanonical('&#xFEFF;a\n', 'a\uFEFF\n', '# \uFEFFa\n');
+});
+
+test('an empty document has an empty writing', () => {
+  assert.equal(writingOf(''), '');
+  assert.equal(writingOf('\n\n'), '');
+});
+
+test('the budget holds for the reading of the writing', () => {
+  const document = treeOf('> > a');
+  assert.deepEqual(format(document, { maxFrames: 2 }),
+    { status: 'resource', message: 'the open blocks nest deeper than maxFrames (2)' });
+  assert.equal(format(document, { maxFrames: 4 }).status, 'ok');
+});
+
+test('the search for the delimiters of a paragraph ends at its limit', () => {
+  // Seven emphases without a writing, which shows only when most of their spellings are tried.
+  assert.deepEqual(format(treeOf('___)____b_&#97;_._****.*&#46;*&#46;_&#32;_&#46;')), {
+    status: 'resource',
+    message: 'the delimiters of a paragraph take more work than the writer does for its length',
+  });
+});

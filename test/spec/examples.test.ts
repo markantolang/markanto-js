@@ -1,4 +1,4 @@
-// Every example of the specification: its tree and its warnings. Its outcome waits for the writer.
+// Every example of the specification: its tree, its warnings and its outcome.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ test('the specification holds examples, each with a unique id', () => {
   assert.equal(new Set(examples.map((example) => example.id)).size, examples.length);
 });
 
-test('every example reads as it states', () => {
+test('every example reads and is written as it states', () => {
   const failures = examples.flatMap((example) => runExample(example));
   assert.equal(failures.length, 0, failures.join('\n'));
 });

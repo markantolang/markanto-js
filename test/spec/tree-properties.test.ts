@@ -5,28 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { type Node, parse } from '../../src/index.ts';
-import {
-  attributionSources, blockIdSources, colonFenceSources, definitionListSources, linedContainerSources,
-} from '../helpers/block-reference-sources.ts';
 import { childrenOf } from '../helpers/children.ts';
-import { delimiterSources, metadataSources } from '../helpers/inline-reference-sources.ts';
-import { pieceSources } from '../helpers/piece-sources.ts';
-import { readComrakRecordings, recordedInputs, recordingSets } from '../helpers/recordings.ts';
-
-function* everySource(): Iterable<string | Uint8Array> {
-  for (const set of recordingSets) for (const { bytes } of recordedInputs(set)) yield bytes;
-  for (const { source } of readComrakRecordings()) yield source;
-  for (const { enumerated, seeded } of [delimiterSources(), metadataSources()]) {
-    yield* enumerated;
-    yield* seeded;
-  }
-  yield* attributionSources();
-  yield* blockIdSources();
-  yield* colonFenceSources();
-  yield* definitionListSources();
-  yield* linedContainerSources();
-  yield* pieceSources();
-}
+import { everySource } from '../helpers/every-source.ts';
 
 /** The properties that a tree breaks. */
 function treeFaults(document: Node): string[] {
