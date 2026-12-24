@@ -148,6 +148,9 @@ test('a paragraph that is one formula between two runs of two dollars is a math 
   const cases: [string, unknown[]][] = [
     ['$$a$$', [block('a\n')]],
     ['$$\n  a \\\\\n\\{`b`\n$$  ', [block('a \\\\\n\\{`b`\n')]],
+    // One `$` does not end the scan, and a no-break space is no space of step 8 or 9.
+    ['$$a$b$$', [block('a$b\n')]],
+    ['$$\u00A0$$', [block('\u00A0\n')]],
     ['$$a$$ {#x}', [block('a\n', 'x')]],
     ['$$a$$\n{#x}', [block('a\n', 'x')]],
     ['> $$a$$', [{ type: 'blockQuote', children: [block('a\n')] }]],
@@ -168,6 +171,14 @@ test('a paragraph that is one formula between two runs of two dollars is a math 
       { type: 'listItem', children: [block('a\n')] }] }]],
   ];
   for (const [source, blocks] of cases) assert.deepEqual(read(source), { blocks, warnings: [] }, source);
+  // A term keeps its paragraph's inlines (§3.5), also when a blank line follows it.
+  assert.deepEqual(read('$$a$$\n\n: b').blocks, [{ type: 'definitionList', children: [
+    { type: 'definitionItem', tight: false, term: [math('a')], children: [
+      { type: 'definitionDetails', children: [paragraph(text('b'))] }] }] }]);
+  const indented = parse('  $$a$$ {#x}\n');
+  assert.equal(indented.status, 'ok');
+  assert.deepEqual(indented.annotations.forNode(indented.document.children[0]!),
+    { start: { line: 1, column: 3 }, end: { line: 1, column: 13 } });
   assert.deepEqual(read('[a]: /u\n$$b$$').blocks, [{ type: 'definition', label: 'a', url: '/u' }, block('b\n')]);
 });
 

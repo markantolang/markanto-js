@@ -1026,6 +1026,12 @@
     "source": "Print $$ for the process ID.\n"
   },
   {
+    "id": "inline-math.dollar-before",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a $$x$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a </text>\n    <text>$</text>\n    <text>$x$</text>\n  </paragraph>\n</document>\n",
+    "source": "a \\$$x$\n"
+  },
+  {
     "id": "inline-math.double-dollar-escaped",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a $$x$$</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a </text>\n    <text>$</text>\n    <text>$</text>\n    <text>x$$</text>\n  </paragraph>\n</document>\n",
@@ -1336,6 +1342,12 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <tasklist completed=\"false\">\n      <heading level=\"1\">\n        <text xml:space=\"preserve\">H</text>\n      </heading>\n    </tasklist>\n  </list>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <paragraph>\n        <text>[</text>\n        <text> </text>\n        <text>]</text>\n      </paragraph>\n      <heading level=\"1\">\n        <text>H</text>\n      </heading>\n    </item>\n  </list>\n</document>\n",
     "source": "- [ ] \n  # H\n"
+  },
+  {
+    "id": "writing.task-heading-loose",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <tasklist completed=\"false\" />\n  </list>\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">H</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"false\">\n    <item>\n      <paragraph>\n        <text>[</text>\n        <text> </text>\n        <text>]</text>\n      </paragraph>\n      <heading level=\"1\">\n        <text>H</text>\n      </heading>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [ ] \n\n  # H\n"
   },
   {
     "id": "writing.task-definition-first",

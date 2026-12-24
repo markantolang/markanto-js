@@ -38,6 +38,7 @@ the reader's implementation limits, such as the longest backtick run it matches.
 | an unchecked task list item whose first line holds `[x]` or `[X]` later on | unchecked | checked (`tasklist.c:92`) | `baseline.task-later-x` |
 | a task list item marker in a list item that starts inside a block quote or another list item on the same line, that starts with an empty line or with link reference definitions, or with no space or tab after the marker | a task item (item 3) | no task item: the reader scans the item's first line from its first character for a list marker, the marker and a space or tab (`tasklist.c:83`) | `baseline.task-in-quote`, `baseline.task-blank-first`, `writing.task-definition-first` |
 | a list item whose first block is not a paragraph | no task item | a task item when its first line begins with the marker, which it drops, or when a later line is no block start and begins with what that scan reads as one, such as `12 [x]` | `baseline.task-setext`, `baseline.task-later-line` |
+| a task list item marker alone on its line, followed by a blank line and an indented block | the block is in the item (CommonMark §5.2) | the item is empty and ends at the blank line | `writing.task-heading-loose` |
 | a task list item marker followed by a link reference definition | the definition is text of the paragraph | a definition | `baseline.task-definition` |
 | a table without body rows in a list item, followed by another block of the item or by the next item, with no blank line between them | a tight list (CommonMark §5.3) | a loose list | `baseline.table-ends-item`, `baseline.table-then-block` |
 | a footnote definition in a list item with nothing after its label, followed by another line of the item | a tight list | a loose list: the reader takes the definition's line for a blank line | `baseline.footnote-empty-first-line` |
@@ -2650,18 +2651,19 @@ or tab. The **rest** is the text after the first word and the spaces or tabs tha
 3. Replace it by a math block with the same `value` and `id`.
 4. If the rest of its info string is not empty, set the math block's `info` to it.
 
-When a paragraph is finalised, after its block ID is read (§3.1):
+When a paragraph is finalised, after its block ID is read (§3.1); a paragraph that becomes a term of a definition list
+(§3.5) is none:
 
 5. If a task list item marker was removed from the paragraph, stop.
 6. If the paragraph's inline content does not start with a run of exactly 2 `$`, stop.
 7. Scan the characters after the run as §4.4 step 4 does, across line endings, to the next run of 2 or more `$`. If
    there is none, or it is longer than 2 characters, stop.
-8. If anything but spaces, tabs and line endings follows the closing run, or nothing else stands between the two
-   runs, stop.
+8. If only spaces, tabs and line endings stand between the two runs, or if anything else follows the closing run,
+   stop.
 9. Replace the paragraph by a math block with the same `id`. Its `value` is the text between the two runs, without the
    spaces, tabs and line endings at its start and end, followed by a line ending.
 
-A code block or paragraph that stays one warns nothing.
+No step of this section warns.
 
 ````markanto-example
 math.block
@@ -3414,6 +3416,18 @@ canonical
 ```
 
 ```markanto-example
+inline-math.dollar-before
+a \$$x$
+.
+document
+  paragraph
+    text "a $"
+    inlineMath "x"
+.
+canonical
+```
+
+```markanto-example
 inline-math.double-dollar-escaped
 a \$\$x$$
 .
@@ -3438,8 +3452,9 @@ canonical
 ```
 
 **Canonical form.** An inline formula writes in the dollar form where reading that form at its place gives the same
-formula. Elsewhere it writes in the code form. In text, each `$` of a run that would begin an inline formula or a
-math block (§3.7) writes with a backslash, and every other `$` without one.
+formula. Elsewhere it writes in the code form. In text, a `$` writes with a backslash
+in two cases: each `$` of a run that would begin an inline formula or a math block (§3.7), and a `$` directly before an
+inline formula, whose opening run it would join. Every other `$` writes without one.
 
 ### 4.5 CJK-friendly flanking
 
@@ -4139,7 +4154,7 @@ at that place; otherwise the rule's other spelling is used.
    4. An empty item that is not a task item is its marker alone.
    5. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
       is not a paragraph, an image block or a resource block, that is the whole line, ending with that space, and its
-      children start on the next line. If its first children are link reference definitions, they come first, the
+      children start on the next line, or after a blank line when the list is loose. If its first children are link reference definitions, they come first, the
       first of them after the marker's space, and the box and its space start the line after the last of them; the
       rule above then applies to the child after them.
 9. **Table.** Each row is `| `, its cells separated by ` | `, and ` |`. In the written inlines of a cell, each `|` is
@@ -4423,6 +4438,21 @@ canonical
 ```
 
 ```markanto-example
+writing.task-heading-loose
+⟨2D 20 5B 20 5D 20 0A⟩
+
+  # H
+.
+document
+  list ordered=false tight=false
+    listItem checked=false
+      heading level=1
+        text "H"
+.
+canonical
+```
+
+```markanto-example
 writing.task-definition-first
 - [a]: /u
   [x] b
@@ -4465,10 +4495,10 @@ canonical
    holds a character other than a space.
 5. **Autolink spelling.** A link with no title and no `reference`, whose children are one text equal to its URL, or
    to its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where
-   that text is an e-mail address, is written as that text, bare, where it reads back and the baseline reads the same
-   link there (GFM §6.9), so that a link beside `==` or `++` keeps its target in every reader; otherwise as `<`, the
-   URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise as rule 6
-   says.
+   that text is an e-mail address, is written as that text, bare, where it reads back (GFM §6.9) and would without the
+   rules of §4.2 for extended autolinks, so that a link beside `==` or `++` keeps its target in other readers; otherwise
+   as `<`, the URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise
+   as rule 6 says.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.
@@ -4838,7 +4868,7 @@ marker.
 A block other than a table cell ends at the end of the last line it holds, before that line's line ending. A block
 holds a line when a character of the line other than a space or a tab belongs to it, such as its text, a list marker,
 a fence, the `>` of a block quote, the closing sequence of an ATX heading or the underline of a setext heading. A code
-block and an `htmlBlock` also hold each line of their value. A block that takes its `id` from a block-ID line (§3.1)
+block, a `mathBlock` written as one and an `htmlBlock` also hold each line of their value. A block that takes its `id` from a block-ID line (§3.1)
 also holds that line. So the spaces and tabs at the end of a held line belong
 to the block, and blank lines after its last held line belong to none. The document starts at line 1, column 1, and
 ends where its last block ends.

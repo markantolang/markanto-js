@@ -20,6 +20,7 @@ export const rows = {
     'list item on the same line, that starts with an empty line or with link reference definitions, or with no space ' +
     'or tab after the marker',
   'task-first-block': '§1.1 a list item whose first block is not a paragraph',
+  'task-marker-alone': '§1.1 a task list item marker alone on its line, followed by a blank line and an indented block',
   'task-definition': '§1.1 a task list item marker followed by a link reference definition',
   'table-ends-item': '§1.1 a table without body rows in a list item, followed by another block of the item or by the ' +
     'next item, with no blank line between them',
@@ -115,6 +116,7 @@ export const deviations: readonly Deviation[] = [
   { id: 'baseline.footnote-empty-first-line', row: 'footnote-empty-first-line',
     expected: { by: 'spec-example', example: 'baseline.footnote-empty-first-line' } },
   // cmark-gfm finds no list marker on the line of the task list item marker after the definition.
+  ...asTheirExamples('task-marker-alone', ['writing.task-heading-loose']),
   { id: 'writing.task-definition-first', row: 'task-marker-place',
     expected: { by: 'spec-example', example: 'writing.task-definition-first' } },
   // A newer `[` clears cmark-gfm's `no_link_openers` (`inlines.c:564`), and the brackets form a footnote reference.
@@ -271,8 +273,8 @@ export const deviations: readonly Deviation[] = [
     'strikethrough.subscript-inside', 'strikethrough.text-tildes', 'subscript.basic', 'subscript.space',
   ]),
   ...asTheirExamples('inline-math', [
-    'inline-math.code', 'inline-math.digit-after', 'inline-math.dollars', 'inline-math.double-dollar',
-    'inline-math.double-dollar-nested', 'inline-math.escaped-dollar', 'math.double-dollar-task',
+    'inline-math.code', 'inline-math.digit-after', 'inline-math.dollar-before', 'inline-math.dollars',
+    'inline-math.double-dollar', 'inline-math.double-dollar-nested', 'inline-math.escaped-dollar', 'math.double-dollar-task',
   ]),
   ...asTheirExamples('cjk-flanking', [
     'cjk.ambiguous-punctuation', 'cjk.chinese-strong', 'cjk.korean-strong', 'cjk.strikethrough',
