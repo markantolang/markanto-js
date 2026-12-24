@@ -98,3 +98,25 @@ export const writingFaults: readonly WritingFault[] = [
   { rule: 'no-spelling', source: '____.*&#32;a*b_**_~~', written: '__**.* a*b*\\*\\**~~\n' },
   { rule: 'no-spelling', source: '**字****&#32;*&#46;*.***', written: '\\**字**** *.*.***\n' },
 ];
+
+/** An input whose writing reads back, where §6.2 rule 5 allows another writing with more links that stand bare. */
+export interface UndecidedBareLink {
+  readonly source: string;
+  readonly written: string;
+  readonly alsoReadsBack: string;
+}
+
+/**
+ * §6.2 rule 5 says that a link stands bare where it reads back, but not which of two links gives way when the one can
+ * only stand bare where the other does not; rule 3 has such an order for delimiters. The writer lets the earlier one of
+ * two stand bare when they touch, or when only characters that the end of a bare link leaves out stand between them.
+ * Otherwise it judges a link beside the later ones as they stand bare.
+ */
+export const undecidedBareLinks: readonly UndecidedBareLink[] = [
+  // The later link stands bare after a `<`, which is then escaped, and a bare link goes on through a backslash.
+  { source: 'https://a.de<<https://b.de>', written: '<https://a.de>\\<https://b.de\n', alsoReadsBack: 'https://a.de<<https://b.de>\n' },
+  // Postprocessing finds an e-mail address in the text around it, which holds the later one while that stands bare.
+  { source: 'a@b.de.<c@d.de>', written: '<a@b.de>.<c@d.de>\n', alsoReadsBack: 'a@b.de.<c@d.de>\n' },
+  // The second address gives way to the first, and the first to the link before it.
+  { source: '<https://a.de><a@b.de><c@d.de>', written: 'https://a.de<a@b.de><c@d.de>\n', alsoReadsBack: 'https://a.de<a@b.de>c@d.de\n' },
+];
