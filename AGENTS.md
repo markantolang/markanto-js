@@ -87,6 +87,9 @@ A test file is `test/**/*.test.ts` or `test/**/*.test.mjs` (no dot directory), t
 - Every example of `vendor/spec/spec.md` runs: its tree and its warnings. Its outcome waits for the writer.
 - A feature adds the reading it decides, a warning with its range where the specification names one, and a boundary
   case. A writer feature adds its written form and a read-back of it.
+- The reader's growth search runs a fixed slice on Node and Bun in the gate. `./check.sh --release` also runs the
+  large search. `node scripts/growth-search.ts --seed 11 --count 250` reproduces the slice. The search uses the work
+  counter of the pathological tests and reports growing sources as candidates for new cases.
 
 ## Do not invent
 

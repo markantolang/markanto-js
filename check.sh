@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The gate before every commit, the one definition of it: `bun run verify` and CI run this script. Cheap checks
 # first: the generated Unicode tables, the type and boundary checks, the tests under Bun with the coverage gate, the
-# same test files under Node, the package smoke test (it builds dist/, the gate's one build, and runs the packed
-# package in a consumer project on the Node on the PATH and on Bun), and gitleaks on the commits and on what is staged.
+# same test files under Node, a seeded reader growth search under both, the package smoke test (it builds dist/,
+# the gate's one build, and runs the packed package in a consumer project on Node and Bun), and gitleaks on the
+# commits and on what is staged. --release adds the large growth search.
 # No step writes a tracked file: generated reports are compared with what the code produces, and only their own
 # commands rewrite them (named in the failure).
 # It guards against mistakes in an ordinary clone, not against deliberate circumvention: NODE_OPTIONS, git
@@ -16,6 +17,14 @@
 # (scripts/validate-corpus.mjs, scripts/audit-corpus.mjs), which state strict-mode outcomes, and the facts check
 # (scripts/facts.ts), which measures the writer's round trip. tsconfig.json names the source files kept for it.
 set -euo pipefail
+release=no
+if [[ $# == 1 && $1 == --release ]]; then
+  release=yes
+elif [[ $# != 0 ]]; then
+  echo 'usage: ./check.sh [--release]' >&2
+  exit 2
+fi
+
 # Run from the repository root, the directory of this script, with no tool to find it.
 if [[ $0 == */* ]]; then cd "${0%/*}"; fi
 
@@ -77,8 +86,16 @@ CI=true bun test --isolate --config=scripts/bunfig.empty.toml --coverage --cover
 node scripts/check-coverage.mjs "$work_directory/coverage/lcov.info"
 # Node runs the same test files by the naming convention's globs; it has no discovery of its own.
 node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'
+growth_search() {
+  node scripts/growth-search.ts "$@"
+  bun scripts/growth-search.ts "$@"
+}
+growth_search --count 250
 node test/package-smoke.ts
 if [[ $secret_scan == yes ]]; then
   gitleaks git .
   gitleaks git . --pre-commit --staged
+fi
+if [[ $release == yes ]]; then
+  growth_search
 fi
