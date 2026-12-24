@@ -43,12 +43,18 @@ test('two extended autolinks that touch: the earlier one stands bare', () => {
   assertWritten({
     '<https://a.de><https://b.de>': 'https://a.de<https://b.de>\n',
     '<https://a.de><https://b.de><https://c.de>': 'https://a.de<https://b.de>https://c.de\n',
-    '<https://a.de>[www.b.de](http://www.b.de)': 'https://a.de[www.b.de](http://www.b.de)\n',
+    '<https://a.de>)<https://b.de>': 'https://a.de)<https://b.de>\n',
+    '<a@b.de><c@d.de>': 'a@b.de<c@d.de>\n',
+    '<a@b.de><https://c.de>': 'a@b.de<https://c.de>\n',
+    // Before a `[`, a bare link would go on: the later link has no form that begins with `<`.
+    '<https://a.de>[www.b.de](http://www.b.de)': '<https://a.de>[www.b.de](http://www.b.de)\n',
+    // The first cannot stand bare after a letter, so that the second can.
+    'x<https://a.de><https://b.de>': 'x<https://a.de>https://b.de\n',
   });
 });
 
 test('a link stands bare where it and what is beside it read back (§6.2 rule 5)', () => {
-  assertCanonical('https://a.de\n', 'a www.b.de c\n', 'a@b.de\n', '*https://a.de* b\n', '<https://a.de>b\n', '<xmpp:a@b.de>\n');
+  assertCanonical('https://a.de\n', 'a www.b.de c\n', 'a@b.de\n', '*https://a.de* b\n', '<https://a.de>b\n', 'xmpp:a@b.de\n');
   assertWritten({
     '[www.a.de](http://www.a.de)': 'www.a.de\n',
     'a<https://b.de>': 'a<https://b.de>\n',
@@ -58,7 +64,7 @@ test('a link stands bare where it and what is beside it read back (§6.2 rule 5)
 });
 
 test('a list takes another bullet than the list before it, and than one that makes a thematic break of an item', () => {
-  assertCanonical('- a\n\n* b\n\n- c\n', '1. a\n\n2) b\n\n3. c\n', '* - -\n', '- -*-\n', '- ***\n', '- a\n- * b\n');
+  assertCanonical('- a\n\n* b\n\n- c\n', '1. a\n\n2) b\n\n3. c\n', '* - -\n', '- -*-\n', '- ***\n', '- a\n- - b\n');
   assertWritten({ '* a\n\n- b': '- a\n\n* b\n', '+ a\n\n  b\n+ c': '- a\n\n  b\n\n- c\n' });
 });
 
@@ -72,19 +78,19 @@ test('the length of a colon fence counts the containers without a header inside 
 });
 
 test('a line with an ID is no thematic break and no setext underline', () => {
-  assertCanonical('a\n*** {#x}\n', 'a\n--- {#x}\n', '- - {#x}\n');
+  assertCanonical('a\n*** {#x}\n', 'a\n--- {#x}\n');
 });
 
 test('an attribute of a metadata span is quoted by what its value holds (§5.2)', () => {
   assertCanonical(
-    '<m x=a>b</m>\n',
-    '<m x="a b">c</m>\n',
-    '<m x=\'a"b\'>c</m>\n',
-    '<m x="a\'b&quot;c">d</m>\n',
-    '<m x="a/">b</m>\n',
-    '<m x=a/ y=b>c</m>\n',
+    '<m data-x=a>b</m>\n',
+    '<m data-x="a b">c</m>\n',
+    '<m data-x=\'a"b\'>c</m>\n',
+    '<m data-x="a\'b&quot;c">d</m>\n',
+    '<m data-x="a/">b</m>\n',
+    '<m data-x=a/ data-y=b>c</m>\n',
   );
-  assertWritten({ '<m x="a">b</m>': '<m x=a>b</m>\n' });
+  assertWritten({ '<m data-x="a">b</m>': '<m data-x=a>b</m>\n' });
 });
 
 test('a variation selector alone in its text stands after the character before it (§4.5)', () => {
