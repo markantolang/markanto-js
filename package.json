@@ -52,7 +52,7 @@
     "check": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json && node scripts/check-shipped-deps.mjs",
     "corpus": "bun scripts/validate-corpus.mjs",
     "corpus:node": "node scripts/validate-corpus.mjs",
-    "test": "bun test --isolate",
+    "test": "bun test --isolate --timeout=120000",
     "test:package": "node test/package-smoke.ts",
     "record-oracles": "bun scripts/record-oracles.ts",
     "verify": "./check.sh",

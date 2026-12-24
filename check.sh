@@ -80,9 +80,10 @@ npm --ignore-scripts run check
 # Bun's tests run in its CI mode (this Bun has no --ci), so that a missing snapshot fails instead of being written,
 # with the empty configuration scripts/bunfig.empty.toml, so that no bunfig.toml redirects their output, and with the
 # coverage output in a temporary directory, where the coverage gate reads it. Each test file runs in a global of its
-# own (--isolate), as under Node, so that the work counter of the pathological tests counts the reader it loads.
-CI=true bun test --isolate --config=scripts/bunfig.empty.toml --coverage --coverage-reporter=text --coverage-reporter=lcov \
-  --coverage-dir="$work_directory/coverage"
+# own (--isolate), as under Node, so that the work counter of the pathological tests counts the reader it loads. The
+# time limit of a test only ends one that hangs: Bun's own 5 seconds fail a slow machine, and Node has no limit.
+CI=true bun test --isolate --timeout=120000 --config=scripts/bunfig.empty.toml --coverage \
+  --coverage-reporter=text --coverage-reporter=lcov --coverage-dir="$work_directory/coverage"
 node scripts/check-coverage.mjs "$work_directory/coverage/lcov.info"
 # Node runs the same test files by the naming convention's globs; it has no discovery of its own.
 node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'

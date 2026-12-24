@@ -1,7 +1,7 @@
 # Contributing
 
 Thank you for helping. This is the reference implementation of Markanto; [AGENTS.md](AGENTS.md) says what every change
-asks of it, from people and from agents alike: no runtime dependencies, a forward-only scanner, RE2-compatible
+asks of it, from people and from agents alike: no runtime dependencies, work linear in the source, RE2-compatible
 expressions, and nothing the specification does not say. A vulnerability is reported as [SECURITY.md](SECURITY.md)
 says, not in an issue.
 

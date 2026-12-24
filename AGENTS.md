@@ -20,10 +20,13 @@ is a port of commonmark.js 0.31.2; the GFM extensions follow the logic of cmark-
 - Adding a production dependency requires an explicit project decision.
 - TypeScript must remain straightforward and readable.
 - Prefer plain functions, small records, discriminated unions, and explicit state.
-- Forward-only scanner: consumed input is never reconsidered by a competing full parser.
-- Lookahead must be bounded and explicit. Buffer only what the grammar requires.
-- All regexes must be RE2-compatible: no lookbehind, backreferences, recursion,
-  conditional groups, atomic groups, or other engine-specific constructs.
+- The reader works in CommonMark's two phases: the blocks line by line, then the inlines of each block. No second
+  parser reads the same input again to choose between readings.
+- The work is linear in the source for the named cases of `test/unit/pathological.test.ts`, counted, not timed. Where
+  the reader scans ahead or returns to an earlier position, something keeps the total linear, such as a remembered
+  position that no later scan passes again. Buffer only what the grammar requires.
+- All regexes must be RE2-compatible: no lookahead, lookbehind, backreferences, recursion, conditional groups, atomic
+  groups, or other engine-specific constructs. `test/unit/regexes.test.ts` checks it.
 - Balanced structures use counters/state machines, never recursive regexes.
 - Avoid JavaScript-specific semantics that would make a Rust port structurally different.
 - Separate parse recognition, semantic validation, and canonical formatting.

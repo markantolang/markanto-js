@@ -21,7 +21,7 @@
  * - Code compiled before counting started: its blocks show no counts, and when other code shows counts, the
  *   measurement does not fail.
  * - A sticky regular expression that fails after looking far ahead counts 1. The reader's regular expressions are
- *   RE2-compatible and look ahead a bounded distance (AGENTS.md), which no test checks.
+ *   RE2-compatible (`test/unit/regexes.test.ts`); no test checks how far one looks before it fails.
  * - The built-in operations it does not wrap, such as string concatenation, `Map` and `Set` access, `push` with many
  *   arguments, and the engine's own work, such as garbage collection.
  *
