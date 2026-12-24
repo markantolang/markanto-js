@@ -1,10 +1,11 @@
-# The gate of the repository on every push to main and every pull request: ./check.sh, the same gate developers run,
-# which includes that docs/facts.lima and the documents state what is measured. Every action is pinned to a commit.
+# The gate of the repository on every push to main and to v0.6, where the next version is built, and on every pull
+# request: ./check.sh, the same gate developers run, which includes that docs/facts.lima and the documents state what
+# is measured. Every action is pinned to a commit.
 name: check
 
 on:
   push:
-    branches: [main]
+    branches: [main, v0.6]
   pull_request:
   # release.yml runs the same gate before it builds the package.
   workflow_call:
