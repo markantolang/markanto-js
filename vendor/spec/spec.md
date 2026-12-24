@@ -2844,6 +2844,9 @@ definitions are taken; a paragraph that becomes a term of a definition list (§3
 4. Remove the line from the paragraph. If nothing remains of the paragraph, remove the paragraph.
 5. Replace the block quote by an alert with the same children.
 
+The lines that a table leaves before its header row are such a paragraph as cmark-gfm leaves it: each `\|` in it is `|`,
+and it holds no link reference definitions (`table.c:283`).
+
 An alert is no block quote, so that it takes no attribution (§3.6). A title holds no brace group: braces are text of it,
 and a block-ID line gives the alert its `id`. GitHub shows an alert with a title as a block quote. A marker with another
 word leaves the block quote as it is. No step warns.
@@ -2936,6 +2939,28 @@ canonical
 ```
 
 ```markanto-example
+alert.table
+> [!NOTE] a
+> b
+> |-|
+.
+document
+  container form="alert" containerType="note" title="a"
+    table align=["none"]
+      head:
+        tableRow
+          tableCell
+            text "b"
+      body:
+.
+written:
+> [!NOTE] a
+>
+> | b |
+> | --- |
+```
+
+```markanto-example
 alert.in-list
 - a
 
@@ -2985,6 +3010,17 @@ canonical
 ```
 
 ```markanto-example
+alert.title-edge-space
+> [!NOTE] &#32;a
+.
+document
+  container form="alert" containerType="note" title=" a"
+.
+written:
+> [!NOTE] &#x20;a
+```
+
+```markanto-example
 alert.title-text
 > [!TIP] *a* \&amp; {#b}
 .
@@ -3019,6 +3055,23 @@ document
 .
 written:
 > \[!NOTE]
+```
+
+```markanto-example
+alert.shortcut-link
+>
+> [!NOTE]
+
+[!NOTE]: /u
+.
+document
+  blockQuote
+    paragraph
+      link url="/u" reference={"kind":"shortcut","label":"!NOTE"}
+        text "!NOTE"
+  definition label="!NOTE" url="/u"
+.
+canonical
 ```
 
 ```markanto-example
@@ -3057,7 +3110,8 @@ canonical
    1 space, and each character of it that would read otherwise is escaped.
 2. Its first child follows on the next line when it is a paragraph and reads back there. Every other first child
    follows after a line `>`.
-3. In the first paragraph of a block quote, a first line that would start with an alert marker writes its `[` as `\[`.
+3. When a block quote begins with a paragraph whose first line would start with an alert marker, the `[` writes as `\[`
+   when it is text. When it is the `[` of a shortcut reference, the paragraph follows after a line `>`.
 
 ## 4. Inlines
 
@@ -4370,7 +4424,8 @@ at that place; otherwise the rule's other spelling is used.
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
    each other, and the blocks of an item follow each other, without a blank line. After an `htmlBlock` that one of
    the start conditions 1 to 5 of CommonMark §4.6 begins, and that is the last block of its parent, the next block
-   follows without a blank line.
+   follows without a blank line, unless the `htmlBlock` stands in a block quote or an alert that ends before that block:
+   the blank line then ends the quote and is no line of the `htmlBlock`.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation.
 3. **Heading.** `#` as often as its level, a space and its inlines; an empty heading is the `#` run alone. A heading
    of level 1 or 2 whose written inlines take more than one line is written as its lines and a line `===` or `---`
@@ -4400,6 +4455,22 @@ at that place; otherwise the rule's other spelling is used.
    Columns are not padded to a common width.
 10. **Link reference definition.** `[`, its label as stored, `]: `, its destination and, if it has one, a space and
     its title, both as §6.2 writes them.
+
+```markanto-example
+writing.html-ends-quote
+> <!--
+
+> a
+.
+document
+  blockQuote
+    htmlBlock "<!--\n"
+  blockQuote
+    paragraph
+      text "a"
+.
+canonical
+```
 
 ```markanto-example
 writing.lists
@@ -4941,7 +5012,7 @@ written:
 2. A U+FEFF at the start of the text is written `&#xFEFF;` (§2.3).
 3. A U+000A or U+000D in a `text`, a `url`, a `title`, an `info`, a container `title` or an attribute value of a
    metadata span is written `&#xA;` or `&#xD;`.
-4. A space or tab at the start or the end of an `info` is written `&#x20;` or `&#x9;`.
+4. A space or tab at the start or the end of an `info` or of a container `title` is written `&#x20;` or `&#x9;`.
 5. Where neither delimiter of §6.2 rule 3 reads back, the construct writes with `*` or `**`, and characters of
    `text` nodes are written as character references, in this order until it reads back:
    1. the first and the last character of its children, where they belong to a `text`;

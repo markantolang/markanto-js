@@ -5,12 +5,12 @@ import test from 'node:test';
 
 import { parse } from '../../src/index.ts';
 
-/** The blocks of `source` as plain objects; an alert must warn nothing. */
+/** The blocks of `source`; an alert must warn nothing. */
 function read(source: string): unknown[] {
   const result = parse(source);
   assert.ok(result.status === 'ok');
   assert.deepEqual(result.warnings, []);
-  return JSON.parse(JSON.stringify(result.document.children)) as unknown[];
+  return result.document.children;
 }
 
 const paragraph = (value: string) => ({ type: 'paragraph', children: [{ type: 'text', value }] });
@@ -24,7 +24,7 @@ test('an alert marker is one of five words in any case, followed by a space, a t
     assert.deepEqual(read(`> [!${word}]\n> a`), [alert(word, null, paragraph('a'))]);
     assert.deepEqual(read(`>[!${word.toUpperCase()}]\t\n>a`), [alert(word, null, paragraph('a'))]);
   }
-  for (const line of ['[!NOTES]', '[! NOTE]', '[!NOTE]a', '[!NOTE]\u00A0', 'a [!NOTE]']) {
+  for (const line of ['[!NOTES]', '[! NOTE]', '[!NOTE]a', '[!NOTE]\u00A0', '!NOTE]', '[NOTE]', '[!NOTE', 'a [!NOTE]']) {
     assert.deepEqual(read(`> ${line}`), [quote(paragraph(line))], line);
   }
 });
@@ -54,6 +54,13 @@ test('what follows the marker line reads as the start of a paragraph', () => {
   const link = { type: 'link', url: '/u', reference, children: [{ type: 'text', value: 'a' }] };
   assert.deepEqual(read('> [!NOTE]\n> [a]: /u\n> [a]'),
     [alert('note', null, { type: 'definition', label: 'a', url: '/u' }, { type: 'paragraph', children: [link] })]);
+  // The lines before the header row of a table end without a line ending, and hold no definition (cmark-gfm).
+  const table = { type: 'table', align: ['none'],
+    head: { type: 'tableRow', children: [{ type: 'tableCell', children: [{ type: 'text', value: 'h' }] }] }, body: [] };
+  assert.deepEqual(read('> [!NOTE]\n> h\n> |-|'), [alert('note', null, table)]);
+  assert.deepEqual(read('> [!NOTE] 𝄞\n> h\n> |-|'), [alert('note', '𝄞', table)]);
+  assert.deepEqual(read('> [!NOTE]x\n> h\n> |-|'), [quote(paragraph('[!NOTE]x'), table)]);
+  assert.deepEqual(read('> [!NOTE] \\\\|\n> [r]: /u\n> h\n> |-|'), [alert('note', '|', paragraph('[r]: /u'), table)]);
   assert.deepEqual(read('> [!NOTE]\n> $$x$$'), [alert('note', null, { type: 'mathBlock', value: 'x\n' })]);
   assert.deepEqual(read('> [!NOTE]\n>\n> -- a'), [alert('note', null, paragraph('-- a'))]);
 });

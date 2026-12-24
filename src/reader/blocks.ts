@@ -486,6 +486,7 @@ export function canContain(parent: BlockType, child: BlockType): boolean {
     case 'footnoteDefinition':
     case 'fencedContainer':
     case 'linedContainer':
+    case 'alert':
     case 'definitionDetails':
       return standsAnywhere(child);
     case 'list':

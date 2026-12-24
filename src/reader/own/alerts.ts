@@ -18,14 +18,16 @@ export const alertMarker: ParagraphFinalisation = (parser, paragraph) => {
   if (quote.type !== 'blockQuote' || paragraph.startLine !== quote.startLine) return [];
   // 2.
   const { content } = paragraph;
-  const lineEnd = content.indexOf('\n');
+  const newline = content.indexOf('\n');
+  // The lines that a table leaves before its header row end without one.
+  const lineEnd = newline === -1 ? content.length : newline;
   const line = content.slice(0, lineEnd);
   const marker = reAlertMarker.exec(line);
   if (marker === null) return [];
   // 3.
   const title = unescapeString(trimSpacesAndTabs(line.slice(marker[0].length)));
   // 4. The paragraph goes when nothing remains of it.
-  paragraph.contentStart = lineEnd + 1;
+  paragraph.contentStart = newline === -1 ? content.length : newline + 1;
   paragraph.start = paragraph.map!.sourceAt(paragraph.contentStart);
   // 5.
   quote.type = 'alert';

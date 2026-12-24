@@ -256,7 +256,7 @@ export const deviations: readonly Deviation[] = [
   ]),
   ...asTheirExamples('alert', [
     'alert.note', 'alert.case', 'alert.lazy', 'alert.blocks', 'alert.empty', 'alert.id', 'alert.in-list', 'alert.credit',
-    'alert.title', 'alert.title-text',
+    'alert.table', 'alert.title', 'alert.title-edge-space', 'alert.title-text',
   ]),
   ...asTheirExamples('attribution', [
     'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-duplicate', 'attribution.id',

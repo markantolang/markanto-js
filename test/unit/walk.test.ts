@@ -161,7 +161,7 @@ test('the walk visits every list of blocks that may stand anywhere, in the order
 test('which block may stand in which follows §7.1', () => {
   const all: BlockType[] = ['document', 'paragraph', 'heading', 'thematicBreak', 'blockQuote', 'list', 'listItem',
     'codeBlock', 'htmlBlock', 'definition', 'table', 'tableRow', 'tableCell', 'footnoteDefinition', 'idLine',
-    'fencedContainer', 'linedContainer', 'definitionList', 'definitionItem', 'definitionDetails'];
+    'fencedContainer', 'linedContainer', 'alert', 'definitionList', 'definitionItem', 'definitionDetails'];
   // Blocks that stand only in their own kind of parent, the document, which stands in none, and a lined container,
   // which stands only in the document (§3.3).
   const bound = new Set<BlockType>(['document', 'listItem', 'tableRow', 'tableCell', 'definitionItem',
@@ -169,7 +169,7 @@ test('which block may stand in which follows §7.1', () => {
   const own: Partial<Record<BlockType, BlockType>> = { list: 'listItem', table: 'tableRow', tableRow: 'tableCell',
     definitionList: 'definitionItem', definitionItem: 'definitionDetails' };
   const holdsBlocks = new Set<BlockType>(['blockQuote', 'listItem', 'footnoteDefinition', 'fencedContainer',
-    'linedContainer', 'definitionDetails']);
+    'linedContainer', 'alert', 'definitionDetails']);
   for (const parent of all) {
     for (const child of all) {
       const expected = parent === 'document' ? !bound.has(child) || child === 'linedContainer'
