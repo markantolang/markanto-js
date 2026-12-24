@@ -26,7 +26,7 @@ const pieces = [
   'a@b.co', '| a | b |\n| :- | -: |\n', '| x | y |\n', '- [ ] ', '- [x] ', '[^a]: ',
   // Spec chapter 3, blocks.
   ' {#a}', '{#a}\n', '::: note {#a x=1}\n', ':::\n', 'Note\n___\n', '___\n',
-  'term\n: detail\n', '> a\n>\n> -- b\n', '```math\nx^2\n```\n',
+  'term\n: detail\n', '> a\n>\n> -- b\n', '> [!NOTE] a\n', '```math\nx^2\n```\n',
   // Chapter 4, inlines. The individual delimiters are in runs.
   '~~a~~', '==a==', '++a++', '^a^', '~a~', '$a$', '$$a$$', '$`a`', '字**「字」**字', '[<ab:c>](u)',
   // Chapter 5, resources.

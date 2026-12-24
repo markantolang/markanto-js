@@ -124,7 +124,7 @@ const reSetextHeadingLine = /(?:=+|-+)[ \t]*$/y;
 
 /**
  * The block kinds of the reader: the blocks of §7.1 but a math block, which postprocessing makes of a code block
- * (§3.7); the rows and cells of a table; the two forms of a container; and the ID-line block of §3.1, which never
+ * (§3.7); the rows and cells of a table; the three forms of a container; and the ID-line block of §3.1, which never
  * stays in the tree.
  */
 export type BlockType =
@@ -145,6 +145,7 @@ export type BlockType =
   | 'idLine'
   | 'fencedContainer'
   | 'linedContainer'
+  | 'alert'
   | 'definitionList'
   | 'definitionItem'
   | 'definitionDetails';
@@ -201,7 +202,7 @@ export interface BlockNode {
   id: string | null;
   /** The ID brace that `id` came from: of a paragraph, for the warning of its attribution (§3.6); of an ID line. */
   idBrace: Span | null;
-  /** What the opener of a fenced container or the header line of a lined container states (§3.2). */
+  /** What the opener of a fenced container, the header line of a lined one or the marker of an alert states. */
   header: ContainerHeader | null;
   /** A container's colon fence, or its header line and underscore fence: the range of `container/unclosed`. */
   opener: Span | null;
@@ -222,6 +223,9 @@ type ChildBlockNode = BlockNode & { readonly type: Exclude<BlockType, 'document'
 
 /** A node of the tree that stands among the children of a node. */
 type ChildNode = Block | ListItem | DefinitionItem | DefinitionDetails;
+
+/** The `form` of the node of each block that is a container (§7.1). */
+const containerForms = { fencedContainer: 'fenced', linedContainer: 'lined', alert: 'alert' } as const;
 
 /** The `id` field of a block's node: present when the block took an identifier. */
 function idOf(block: BlockNode): { id?: string } {
@@ -521,7 +525,7 @@ export const leafBlock: BlockBehaviour = {
 
 /** The core blocks, and the blocks of the extensions that only the reader's own code makes. */
 type CoreBlockType = Exclude<BlockType, 'table' | 'tableRow' | 'tableCell' | 'footnoteDefinition' | 'idLine' |
-  'fencedContainer' | 'linedContainer' | 'definitionList' | 'definitionItem' | 'definitionDetails'>;
+  'fencedContainer' | 'linedContainer' | 'alert' | 'definitionList' | 'definitionItem' | 'definitionDetails'>;
 
 // 'finalize' is run when the block is closed. 'continue' is run to check whether the block is continuing at a
 // certain line and offset (e.g. whether a block quote contains a `>`. It returns 0 for matched, 1 for not matched,
@@ -636,7 +640,7 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
   definition: leafBlock,
 };
 
-function trimSpacesAndTabs(s: string): string {
+export function trimSpacesAndTabs(s: string): string {
   let start = 0;
   let end = s.length;
   while (start < end && isSpaceOrTab(s.charCodeAt(start))) start += 1;
@@ -1383,11 +1387,12 @@ export class BlockParser {
         return footnote;
       }
       case 'fencedContainer':
-      case 'linedContainer': {
+      case 'linedContainer':
+      case 'alert': {
         const header = block.header!;
         const container: Container = {
           type: 'container',
-          form: block.type === 'fencedContainer' ? 'fenced' : 'lined',
+          form: containerForms[block.type],
           ...(header.containerType === null ? {} : { containerType: header.containerType }),
           ...(header.title === null ? {} : { title: header.title }),
           ...(header.attrs === null ? {} : { attrs: header.attrs }),

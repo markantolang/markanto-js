@@ -123,11 +123,11 @@ export interface FootnoteDefinition {
   children: Block[];
 }
 
-/** A fenced (§3.2) or lined (§3.3) container of blocks. */
+/** A fenced (§3.2) or lined (§3.3) container of blocks, or an alert (§3.8). */
 export interface Container {
   type: 'container';
-  form: 'fenced' | 'lined';
-  /** A run of TYPE characters (§3.2); a lined container's starts with a letter. */
+  form: 'fenced' | 'lined' | 'alert';
+  /** A run of TYPE characters (§3.2); a lined container's starts with a letter; an alert's is one of five words. */
   containerType?: string;
   /** Absent when empty: an absent title and an empty one are the same value. */
   title?: string;

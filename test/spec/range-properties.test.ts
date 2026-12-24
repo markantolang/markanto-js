@@ -17,7 +17,7 @@
 //    its first inline starts. A `codeBlock` starts at a fence character or at the first character of its value: a
 //    tab when the indentation takes part of it (CommonMark §2.2). A `table` starts where its header row starts, and a
 //    `tableRow` at `|` or where its first cell starts. A fenced `container` and a `definitionDetails` start at `:`, a
-//    lined `container` at the letter that starts its header line (§3.3), and a `definitionList` and a
+//    lined `container` at the letter that starts its header line (§3.3), an alert at `>` (§3.8), and a `definitionList` and a
 //    `definitionItem` where the item's term starts. A `mathBlock` starts at a fence character or at the first `$` of its
 //    paragraph. An `imageBlock` starts
 //    at the `!` of its image or the `<` of the span around it, and the block of a video, an audio, an embed or a
@@ -138,7 +138,10 @@ function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: N
     }
     case 'table': return atFirstChild;
     case 'tableRow': return first === '|' || atFirstChild;
-    case 'container': return (node as { form: string }).form === 'fenced' ? first === ':' : letter.test(first);
+    case 'container': {
+      const { form } = node as { form: string };
+      return form === 'fenced' ? first === ':' : form === 'alert' ? first === '>' : letter.test(first);
+    }
     case 'definitionDetails': return first === ':';
     case 'definitionList': case 'definitionItem': return atFirstChild;
     case 'mathBlock': return '`~$'.includes(first);

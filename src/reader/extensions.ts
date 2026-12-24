@@ -49,6 +49,7 @@ import {
 import { strikethroughCharacter, wrapperDelimiters } from './gfm/strikethrough.ts';
 import { tableBlock, tableStart } from './gfm/table.ts';
 import { taskListItemMarker } from './gfm/tasklist.ts';
+import { alertMarker } from './own/alerts.ts';
 import { attributions, noteCreditStart } from './own/attribution.ts';
 import { bindBlockIdLines, blockIdLineStart, headingBlock, idLineBlock, paragraphBlockId } from './own/block-id.ts';
 import {
@@ -183,15 +184,19 @@ export const syntax: Syntax = {
     idLine: idLineBlock,
     fencedContainer: fencedContainerBlock,
     linedContainer: linedContainerBlock,
+    // An alert is made of a closed block quote.
+    alert: leafBlock,
     definitionList: definitionListBlock,
     definitionItem: definitionItemBlock,
     definitionDetails: definitionDetailsBlock,
   },
+  // An alert marker is a line of its own, which a definition may follow (§3.8).
   // A task list item marker is read once the definitions are taken (spec §1.1, item 3), and a block ID once they are
   // removed (§3.1): from the paragraph that remains after the marker, whose inline content the marker is not part of.
   // A paragraph that is a formula between two `$$` becomes a math block with the ID it then has (§3.7).
   // The two cues for postprocessing look at the start of what remains.
   paragraphFinalisations: [
+    alertMarker,
     linkReferenceDefinitions,
     taskListItemMarker,
     paragraphBlockId,

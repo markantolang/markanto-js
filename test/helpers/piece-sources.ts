@@ -8,7 +8,7 @@ const pieces = ['- ', '* ', '1. ', '> ', '#', '# ', ' #', '    ', '  ', ' ', '\t
   '<!--', '-->', '\\', '&amp;', '[ ] ', '[x] ', 'www.a.bc', 'a@b.co', ':::', '::: ', '::::', ': ', '___', '{#a}',
   ' {#a}', ' {x=1}', '-- ', '```math', 'Ab', 'Ab\n___\n', '\n>\n> -- ',
   '**', '~', '~~', '==', '++', '^', '$', '$$', '字', '<m lang=a>', '<m video>', '<m>', '</m>', '[a](b)', '![a](b)', '\n*a*',
-  '<ab:c>', '\n\n<m video>[a](b)', '\n\n![a](b)', '</m>\n\n', '\n\n'];
+  '\n> [!NOTE]\n> ', '<ab:c>', '\n\n<m video>[a](b)', '\n\n![a](b)', '</m>\n\n', '\n\n'];
 
 export function* pieceSources(): Iterable<string> {
   // The high bits, as the low bits of the generator repeat after a few numbers.

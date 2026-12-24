@@ -39,6 +39,7 @@ export const rows = {
   'lined-container': '§1.3 lined-container: a lined container groups top-level blocks under a readable header',
   'definition-list': '§1.3 definition-list: a definition list keeps a term with its definitions',
   'attribution': '§1.3 attribution: an attribution keeps the source with its quotation',
+  'alert': '§1.3 alert: a note or warning as a box, as on GitHub',
   'math-block': '§1.3 math-block: a math block holds a formula as its own node',
   'highlight': '§1.3 highlight: `==` marks a passage',
   'insertion': '§1.3 insertion: `++` marks added wording',
@@ -252,6 +253,10 @@ export const deviations: readonly Deviation[] = [
     'definition-list.several-details', 'definition-list.several-items', 'definition-list.task-marker-loose-term',
     'definition-list.task-marker-term',
     'definition-list.term-lines', 'definition-list.term-reference-later', 'definition-list.tight',
+  ]),
+  ...asTheirExamples('alert', [
+    'alert.note', 'alert.case', 'alert.lazy', 'alert.blocks', 'alert.empty', 'alert.id', 'alert.in-list', 'alert.credit',
+    'alert.title', 'alert.title-text',
   ]),
   ...asTheirExamples('attribution', [
     'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-duplicate', 'attribution.id',
