@@ -63,6 +63,11 @@ test('a link stands bare where it and what is beside it read back (§6.2 rule 5)
   });
 });
 
+test('a link does not stand bare where the delimiter directly before it would not read back then (§6.2 rule 5)', () => {
+  // After a `.`, a `*` closes before a `<` or `[` and not before a letter.
+  assertCanonical('*.*<https://a.de>\n', '*.*[www.b.de](http://www.b.de)\n', '*.*<a@b.de>\n', '*a*https://a.de\n');
+});
+
 test('a list takes another bullet than the list before it, and than one that makes a thematic break of an item', () => {
   assertCanonical('- a\n\n* b\n\n- c\n', '1. a\n\n2) b\n\n3. c\n', '* - -\n', '- -*-\n', '- ***\n', '- a\n- - b\n');
   assertWritten({ '* a\n\n- b': '- a\n\n* b\n', '+ a\n\n  b\n+ c': '- a\n\n  b\n\n- c\n' });
