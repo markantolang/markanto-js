@@ -295,7 +295,8 @@ function runsOf(row: WrittenRow, character: string): CharacterRun[] {
       escapeRun(row, start, end);
       row.partners.set(start, { position: joinsBefore ? start - 1 : end, joins: true });
     } else if (row.roleAt(start) !== Role.fixed && (isEmphasis || end - start === 2)) {
-      const run = scanDelims(text, start, flanking);
+      // The run of a text directly after that of a construct is escaped, and no part of it.
+      const run = scanDelims(text, start, (subject, from) => flanking(subject, from, end));
       runs.push({
         position: start,
         origdelims: end - start,

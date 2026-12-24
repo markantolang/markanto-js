@@ -33,6 +33,8 @@ test('a text beside a construct is escaped where the run of the construct could 
     '*a*\\*': '*a*\\*\n',
     '*a\\**': '*a\\**\n',
   });
+  // The run of a construct ends before the escaped one of a text, so that a letter after that puts it in no word.
+  assertCanonical('==a:\\=\\=b.c==\\=\\=x\n', '~~a:\\~\\~b.c~~\\~\\~x\n');
 });
 
 test('a run that a line start escapes keeps its length for the rows of the other runs', () => {
