@@ -210,6 +210,10 @@ const cases: readonly Case[] = [
   // around it then takes the delimiter before it off the stack.
   { name: 'emphasis around closers that found no opener', input: (x) => repeat('**a ', x) + repeat('_b c*d_ ', x),
     expected: (x) => `<p>${repeat('**a ', x)}${repeat('<em>b c*d</em> ', x - 1)}<em>b c*d</em></p>\n` },
+  // Found by the growth search: each `**` between the letters takes two characters from the long run before them. The
+  // length of that run is no multiple of 3 with theirs, which would keep them apart.
+  { name: 'a long run that opens for many closers', input: (x) => repeat('***', x) + repeat('**字', x),
+    expected: (x) => `<p>${repeat('*', x + 4)}${repeat('<strong>', x - 1)}${repeat('字</strong>', x - 1)}字</p>\n` },
   { name: 'backslashes in unclosed link title', input: (x) => '[test](\\url "' + repeat('\\', x) + '\n',
     expected: (x) => `<p>[test](\\url &quot;${repeat('\\', x / 2)}</p>\n`, sizes: [10, 100, 1000] },
   // Markanto's own blocks (spec chapter 3). A fenced container continues on every line, so that the descent of a line

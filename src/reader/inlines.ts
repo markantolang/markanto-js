@@ -320,6 +320,8 @@ export class InlineParser {
   // subject.
   private scannedForBackticks = false;
   private readonly backtickRuns = new Map<number, number>();
+  /** The texts of the runs that `processEmphasis` has taken delimiters from. */
+  private readonly shortenedRuns = new Set<Piece & { node: Text }>();
   /** The subject offset where the last inline that is no `text` starts, or -1 before the first. */
   private lastOtherStart = -1;
   /** The subject offset where the last scan that found no closing marker stopped, for each marker (spec §4.3). */
@@ -661,6 +663,9 @@ export class InlineParser {
         if (!oldCloser.canOpen) this.removeDelimiter(oldCloser);
       }
     }
+    // Each run that emphasis took delimiters from gives up their characters once, not once per pair.
+    for (const { node, start, end } of this.shortenedRuns) node.value = node.value.slice(0, end - start);
+    this.shortenedRuns.clear();
     // remove all delimiters
     while (this.delimiters !== null && this.delimiters !== stackBottom) this.removeDelimiter(this.delimiters);
   }
@@ -675,10 +680,9 @@ export class InlineParser {
     // remove used delimiters from stack elts and inlines
     opener.numdelims -= useDelims;
     closer.numdelims -= useDelims;
-    openerPiece.node.value = openerPiece.node.value.slice(0, openerPiece.node.value.length - useDelims);
     openerPiece.end -= useDelims;
-    closerPiece.node.value = closerPiece.node.value.slice(0, closerPiece.node.value.length - useDelims);
     closerPiece.start += useDelims;
+    this.shortenedRuns.add(openerPiece).add(closerPiece);
 
     // build contents for new emph element
     const node: Emphasis | Strong = { type: useDelims === 1 ? 'emphasis' : 'strong', children: [] };
