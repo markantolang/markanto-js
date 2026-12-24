@@ -190,9 +190,12 @@ test('a `[` that would begin a definition at a line start is escaped (§6.3)', (
     '\\[https://a.de/]: b\n',
     '\\[^`a]: `\n',
     '- a\n  \\[^`b]: `\n',
-    '\\[^[^1]: a\n\n[^1]: b\n',
   );
-  assertWritten({ '\\[^[b]: x': '\\[^\\[b]: x\n' });
+  assertWritten({
+    '\\[^[b]: x': '\\[^\\[b]: x\n',
+    // The `^` would begin a superscript once the `[` before it is escaped.
+    '[^[^1]\\: x\n\n[^1]: y': '\\[\\^[^1]: x\n\n[^1]: y\n',
+  });
   // No definition begins there: it stands inside a line, after other text or a box, or before an ID.
   assertCanonical(
     'a\n[`b]: c`\n',
