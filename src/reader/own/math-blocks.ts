@@ -1,11 +1,14 @@
 // Math blocks (spec §3.7).
 //
 // A fenced code block whose info string's first word is exactly `math` is a math block: the same value and id, and
-// the rest of the info string as its `info`. A code block that stays a code block warns nothing.
+// the rest of the info string as its `info`. A paragraph that is one formula between two `$$` is one too: it reads as
+// the fenced code block that the math block writes as. A block that stays what it is warns nothing.
 
 import type { MathBlock } from '../../ast.ts';
-import type { Postprocess } from '../extensions.ts';
+import { newBlock } from '../blocks.ts';
+import type { ParagraphFinalisation, Postprocess } from '../extensions.ts';
 import { blockLists } from '../walk.ts';
+import { isDoubleDollar, scanFormula, trimmedFormula } from './inline-math.ts';
 
 const C_TAB = 9;
 const C_SPACE = 32;
@@ -13,6 +16,31 @@ const C_SPACE = 32;
 function isSpaceOrTab(code: number): boolean {
   return code === C_SPACE || code === C_TAB;
 }
+
+/** Steps 5 to 9, once the block ID of the paragraph is read. */
+export const dollarParagraph: ParagraphFinalisation = (parser, paragraph) => {
+  const { content, contentStart, parent } = paragraph;
+  // 6.
+  if (!isDoubleDollar(content, contentStart)) return [];
+  // 5. Only a task list item marker makes an item checked or unchecked, and only its first paragraph holds one.
+  if (parent!.checked !== null && parent!.children[0] === paragraph) return [];
+  // 7.
+  const end = scanFormula(content, contentStart + 2, 2, '');
+  if (!isDoubleDollar(content, end)) return [];
+  // 8.
+  const formula = trimmedFormula(content, contentStart + 2, end);
+  if (formula === '' || trimmedFormula(content, end + 2, content.length) !== '') return [];
+  // 9.
+  const block = newBlock('codeBlock', paragraph.start, paragraph.startLine, paragraph.depth);
+  block.end = paragraph.end;
+  block.id = paragraph.id;
+  block.info = 'math';
+  block.literal = `${formula}\n`;
+  parser.reading.mathInfo = true;
+  // Nothing remains of the paragraph, so that it goes.
+  paragraph.contentStart = content.length;
+  return [block];
+};
 
 /** Spec §1.5 step 5: turn each code block whose info string starts with the word `math` into a math block. */
 export const mathBlocks: Postprocess = (document, reading) => {

@@ -287,7 +287,7 @@ Each row is an index entry. Its procedure decides; the row does not.
 | footnote-text | cmark-gfm footnotes | no text is lost from brackets that hold more than a label | §3.4 | `definitions.footnote-other-inline` |
 | definition-list | CommonMark §4.8 | keep a term with its definitions | §3.5 | `definition-list.tight` |
 | attribution | CommonMark §5.1 | keep the source with its quotation | §3.6 | `attribution.credit` |
-| math-block | CommonMark §4.5 | a formula as its own node | §3.7 | `math.block` |
+| math-block | CommonMark §4.5, §4.8 | a formula as its own node | §3.7 | `math.block` |
 | highlight | CommonMark §6.9, GFM §6.9 | mark a passage | §4.2 | `highlight.basic` |
 | insertion | CommonMark §6.9, GFM §6.9 | mark added wording | §4.2 | `insertion.basic` |
 | superscript | CommonMark §6.9 | raise an exponent in plain text | §4.3 | `superscript.basic` |
@@ -582,7 +582,8 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | heading without text | block-ID line directly after it | — | `block-id.heading-empty` |
 | image block, resource block | line-end ID (§5) | block-ID line directly after it | `image-block.id` |
 | fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | — |
-| thematic break, table, list, definition list, code block, math block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
+| thematic break, table, list, definition list, code block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
+| math block | block-ID line directly after it | line-end ID on the last line of its `$$` form (§3.7) | `math.double-dollar-id` |
 | block quote | block-ID line directly after it | line-end ID on the last line of its credit paragraph (§3.6) | `attribution.credit-id` |
 | definition item | line-end ID on the last line of its term (§3.5) | block-ID line directly after its term | `definition-list.item-id` |
 
@@ -2634,11 +2635,12 @@ canonical
 
 ### 3.7 Math blocks
 
-**Baseline.** A fenced code block whose info string starts with `math` is a code block (CommonMark §4.5). A block
-between two `$$` lines is paragraph text.
+**Baseline.** A fenced code block whose info string starts with `math` is a code block (CommonMark §4.5). A
+paragraph between two `$$` is a paragraph (CommonMark §4.8).
 
 **Definition.** A **math block** is a `mathBlock`. It holds a formula as literal text, in the field `value`, and the
-rest of its info string, in the field `info`. The **first word** of an info string is its text up to the first space
+rest of its info string, in the field `info`. It has two spellings: a fenced code block with the word `math`, and a
+paragraph that is a formula between two `$$`. The **first word** of an info string is its text up to the first space
 or tab. The **rest** is the text after the first word and the spaces or tabs that follow it.
 
 **Reading.** In postprocessing (§1.5), for each code block:
@@ -2648,7 +2650,18 @@ or tab. The **rest** is the text after the first word and the spaces or tabs tha
 3. Replace it by a math block with the same `value` and `id`.
 4. If the rest of its info string is not empty, set the math block's `info` to it.
 
-A code block that stays a code block warns nothing.
+When a paragraph is finalised, after its block ID is read (§3.1):
+
+5. If a task list item marker was removed from the paragraph, stop.
+6. If the paragraph's inline content does not start with a run of exactly 2 `$`, stop.
+7. Scan the characters after the run as §4.4 step 4 does, across line endings, to the next run of 2 or more `$`. If
+   there is none, or it is longer than 2 characters, stop.
+8. If anything but spaces, tabs and line endings follows the closing run, or nothing else stands between the two
+   runs, stop.
+9. Replace the paragraph by a math block with the same `id`. Its `value` is the text between the two runs, without the
+   spaces, tabs and line endings at its start and end, followed by a line ending.
+
+A code block or paragraph that stays one warns nothing.
 
 ````markanto-example
 math.block
@@ -2726,20 +2739,81 @@ canonical
 ````
 
 ````markanto-example
-math.dollars
+math.double-dollar
 $$
 x^2
 $$
 .
 document
+  mathBlock "x^2\n"
+.
+written:
+```math
+x^2
+```
+````
+
+````markanto-example
+math.double-dollar-line
+$$\{a, b\}$$
+.
+document
+  mathBlock "\\{a, b\\}\n"
+.
+written:
+```math
+\{a, b\}
+```
+````
+
+````markanto-example
+math.double-dollar-id
+$$
+x^2
+$$ {#e}
+.
+document
+  mathBlock id="e" "x^2\n"
+.
+written:
+```math
+x^2
+```
+{#e}
+````
+
+````markanto-example
+math.double-dollar-in-text
+Here is
+$$
+x
+$$
+.
+document
   paragraph
+    text "Here is"
+    softBreak
     text "$$"
     softBreak
-    text "x^2"
+    text "x"
     softBreak
     text "$$"
 .
 canonical
+````
+
+````markanto-example
+math.double-dollar-task
+- [ ] $$x$$
+.
+document
+  list ordered=false tight=true
+    listItem checked=false
+      paragraph
+        inlineMath "x"
+.
+written:
+- [ ] $x$
 ````
 
 **Canonical form.** A math block writes as a fenced code block (chapter 6) whose info string is `math`, followed by
@@ -2924,7 +2998,8 @@ document
       link url="https://a.de"
         text "https://a.de"
 .
-canonical
+written:
+==<https://a.de>==
 ```
 
 ```markanto-example
@@ -2939,7 +3014,8 @@ document
         text "https://a.de/x"
     text "."
 .
-canonical
+written:
+==Siehe <https://a.de/x>==.
 ```
 
 ```markanto-example
@@ -2967,7 +3043,8 @@ document
       link url="http://www.a.de"
         text "www.a.de"
 .
-canonical
+written:
+==[www.a.de](http://www.a.de)==
 ```
 
 ```markanto-example
@@ -3193,12 +3270,12 @@ Tag 4\~5 und 7\~8
 **Baseline.** `$` is an ordinary character (CommonMark §6.9). A code span reads as CommonMark §6.1 says.
 
 **Definition.** An **inline formula** is an `inlineMath`. It holds the formula as literal text in the field `value`.
-It has two spellings. The **dollar form** is `$`, the formula and `$`. The **code form** is a code span with a `$`
-directly before and after it.
+It has three spellings. The **dollar form** is `$`, the formula and `$`. The **double form** is `$$`, the formula and
+`$$`. The **code form** is a code span with a `$` directly before and after it.
 
 **Reading.** When the inline reader meets a run of `$`:
 
-1. If the run is longer than 1 character, add it as text and stop.
+1. If the run is 2 characters long, go to step 11. If it is longer, add it as text and stop.
 2. If a backtick follows the `$`, go to step 9.
 3. If a space, tab or line ending follows the `$`, or nothing does, add the `$` as text and stop.
 4. Scan the characters after the `$`. A backslash and the character after it are skipped together, unless that
@@ -3212,7 +3289,16 @@ directly before and after it.
    `$`, and stop.
 9. Read a code span at the backtick (CommonMark §6.1). If none starts there, or no `$` follows it directly, add the
    `$` as text and stop.
-10. Add an inline formula. Its `value` is the content of the code span. Continue after the `$` that follows it.
+10. Add an inline formula. Its `value` is the content of the code span. Continue after the `$` that follows it, and
+    stop.
+11. Scan the characters after the run as in step 4. Stop the scan at the first line ending, backtick or run of 2 or
+    more `$`.
+12. If the scan did not stop at a run of exactly 2 `$`, or if only spaces and tabs stand between the two runs, add the
+    opening run as text and stop.
+13. Add an inline formula. Its `value` is the text between the two runs, without the spaces and tabs at its start and
+    end. Continue after the closing run.
+
+A paragraph that is one formula between two `$$` is a math block (§3.7).
 
 A `$` that stays text warns nothing.
 
@@ -3291,11 +3377,49 @@ canonical
 
 ```markanto-example
 inline-math.double-dollar
-$$x$$
+The set $$\{a, b\}$$ has two elements.
 .
 document
   paragraph
-    text "$$x$$"
+    text "The set "
+    inlineMath "\\{a, b\\}"
+    text " has two elements."
+.
+written:
+The set $\{a, b\}$ has two elements.
+```
+
+```markanto-example
+inline-math.double-dollar-nested
+a $$x \text{ for $y$}$$
+.
+document
+  paragraph
+    text "a "
+    inlineMath "x \\text{ for $y$}"
+.
+written:
+a $`x \text{ for $y$}`$
+```
+
+```markanto-example
+inline-math.double-dollar-alone
+Print $$ for the process ID.
+.
+document
+  paragraph
+    text "Print $$ for the process ID."
+.
+canonical
+```
+
+```markanto-example
+inline-math.double-dollar-escaped
+a \$\$x$$
+.
+document
+  paragraph
+    text "a $$x$$"
 .
 canonical
 ```
@@ -3314,8 +3438,8 @@ canonical
 ```
 
 **Canonical form.** An inline formula writes in the dollar form where reading that form at its place gives the same
-formula. Elsewhere it writes in the code form. A `$` in text writes without a backslash where it cannot begin an
-inline formula.
+formula. Elsewhere it writes in the code form. In text, each `$` of a run that would begin an inline formula or a
+math block (§3.7) writes with a backslash, and every other `$` without one.
 
 ### 4.5 CJK-friendly flanking
 
@@ -4341,9 +4465,10 @@ canonical
    holds a character other than a space.
 5. **Autolink spelling.** A link with no title and no `reference`, whose children are one text equal to its URL, or
    to its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where
-   that text is an e-mail address, is written as that text, bare, where it reads back (GFM §6.9); otherwise as
-   `<`, the URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise
-   as rule 6 says.
+   that text is an e-mail address, is written as that text, bare, where it reads back and the baseline reads the same
+   link there (GFM §6.9), so that a link beside `==` or `++` keeps its target in every reader; otherwise as `<`, the
+   URL and `>`, where that reads back as the same link with the same children (CommonMark §6.5); otherwise as rule 6
+   says.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.

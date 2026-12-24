@@ -256,7 +256,8 @@ export const deviations: readonly Deviation[] = [
     'attribution.leading-space', 'attribution.lines', 'attribution.marker-break', 'attribution.nested',
   ]),
   ...asTheirExamples('math-block', [
-    'math.block', 'math.empty', 'math.id', 'math.info', 'math.tilde',
+    'math.block', 'math.double-dollar', 'math.double-dollar-id', 'math.double-dollar-line', 'math.empty', 'math.id',
+    'math.info', 'math.tilde',
   ]),
   // Markanto's own inlines and resources of spec chapters 4 and 5.
   ...asTheirExamples('highlight', [
@@ -270,7 +271,8 @@ export const deviations: readonly Deviation[] = [
     'strikethrough.subscript-inside', 'strikethrough.text-tildes', 'subscript.basic', 'subscript.space',
   ]),
   ...asTheirExamples('inline-math', [
-    'inline-math.code', 'inline-math.digit-after', 'inline-math.dollars', 'inline-math.escaped-dollar',
+    'inline-math.code', 'inline-math.digit-after', 'inline-math.dollars', 'inline-math.double-dollar',
+    'inline-math.double-dollar-nested', 'inline-math.escaped-dollar', 'math.double-dollar-task',
   ]),
   ...asTheirExamples('cjk-flanking', [
     'cjk.ambiguous-punctuation', 'cjk.chinese-strong', 'cjk.korean-strong', 'cjk.strikethrough',

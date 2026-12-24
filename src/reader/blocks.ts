@@ -1362,7 +1362,7 @@ export class BlockParser {
       case 'codeBlock': {
         const code: CodeBlock = block.info === ''
           ? { type: 'codeBlock', value: block.literal }
-          : { type: 'codeBlock', info: block.info, value: block.literal };
+          : { type: 'codeBlock', info: block.info, ...idOf(block), value: block.literal };
         return code;
       }
       case 'htmlBlock':

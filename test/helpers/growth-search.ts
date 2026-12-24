@@ -15,7 +15,7 @@ export type Shape =
 // CommonMark, including incomplete markers and the whitespace at their boundaries.
 const spacing = [' ', '  ', '    ', '\t', '\n', '\n\n', '\n \n', '\r', '\r\n', '\v', '\f'];
 const links = ['[a](u)', '![a](u)', '[a][r]', '[a](', '[a](<u', '[^a]', '<ab:c>'];
-const runs = ['*', '**', '_', '__', '`', '``', '```', '~', '~~', '==', '++', '^', '$'];
+const runs = ['*', '**', '_', '__', '`', '``', '```', '~', '~~', '==', '++', '^', '$', '$$'];
 const urls = ['www.', 'www.a.bc/', 'https://x.org/', 'http://a.bc/'];
 const boundaries = [' ', '.', '<b>', '</em>', '\n'];
 const pieces = [
@@ -28,7 +28,7 @@ const pieces = [
   ' {#a}', '{#a}\n', '::: note {#a x=1}\n', ':::\n', 'Note\n___\n', '___\n',
   'term\n: detail\n', '> a\n>\n> -- b\n', '```math\nx^2\n```\n',
   // Chapter 4, inlines. The individual delimiters are in runs.
-  '~~a~~', '==a==', '++a++', '^a^', '~a~', '$a$', '$`a`', '字**「字」**字', '[<ab:c>](u)',
+  '~~a~~', '==a==', '++a++', '^a^', '~a~', '$a$', '$$a$$', '$`a`', '字**「字」**字', '[<ab:c>](u)',
   // Chapter 5, resources.
   '![a](u)\n*b*\n\n', '<m lang=fr>', '</m>', '<m>', '<m video>', '<m audio>', '<m embed>', '<m download>',
   '<m download>[a](u)</m>\n\n',

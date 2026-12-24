@@ -774,10 +774,34 @@
     "source": "```Math\nx^2\n```\n"
   },
   {
-    "id": "math.dollars",
+    "id": "math.double-dollar",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">$$</text>\n    <softbreak />\n    <text xml:space=\"preserve\">x^2</text>\n    <softbreak />\n    <text xml:space=\"preserve\">$$</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>$$</text>\n    <softbreak />\n    <text>x^2</text>\n    <softbreak />\n    <text>$$</text>\n  </paragraph>\n</document>\n",
     "source": "$$\nx^2\n$$\n"
+  },
+  {
+    "id": "math.double-dollar-line",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">$${a, b}$$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>$$</text>\n    <text>{</text>\n    <text>a, b</text>\n    <text>}</text>\n    <text>$$</text>\n  </paragraph>\n</document>\n",
+    "source": "$$\\{a, b\\}$$\n"
+  },
+  {
+    "id": "math.double-dollar-id",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">$$</text>\n    <softbreak />\n    <text xml:space=\"preserve\">x^2</text>\n    <softbreak />\n    <text xml:space=\"preserve\">$$ {#e}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>$$</text>\n    <softbreak />\n    <text>x^2</text>\n    <softbreak />\n    <text>$$ {#e}</text>\n  </paragraph>\n</document>\n",
+    "source": "$$\nx^2\n$$ {#e}\n"
+  },
+  {
+    "id": "math.double-dollar-in-text",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Here is</text>\n    <softbreak />\n    <text xml:space=\"preserve\">$$</text>\n    <softbreak />\n    <text xml:space=\"preserve\">x</text>\n    <softbreak />\n    <text xml:space=\"preserve\">$$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Here is</text>\n    <softbreak />\n    <text>$$</text>\n    <softbreak />\n    <text>x</text>\n    <softbreak />\n    <text>$$</text>\n  </paragraph>\n</document>\n",
+    "source": "Here is\n$$\nx\n$$\n"
+  },
+  {
+    "id": "math.double-dollar-task",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <tasklist completed=\"false\">\n      <paragraph>\n        <text xml:space=\"preserve\">$$x$$</text>\n      </paragraph>\n    </tasklist>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <paragraph>\n        <text>[</text>\n        <text> </text>\n        <text>]</text>\n        <text> $$x$$</text>\n      </paragraph>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [ ] $$x$$\n"
   },
   {
     "id": "strikethrough.double",
@@ -985,9 +1009,27 @@
   },
   {
     "id": "inline-math.double-dollar",
-    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">$$x$$</text>\n  </paragraph>\n</document>\n",
-    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>$$x$$</text>\n  </paragraph>\n</document>\n",
-    "source": "$$x$$\n"
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">The set $${a, b}$$ has two elements.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>The set $$</text>\n    <text>{</text>\n    <text>a, b</text>\n    <text>}</text>\n    <text>$$ has two elements.</text>\n  </paragraph>\n</document>\n",
+    "source": "The set $$\\{a, b\\}$$ has two elements.\n"
+  },
+  {
+    "id": "inline-math.double-dollar-nested",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a $$x \\text{ for $y$}$$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a $$x </text>\n    <text>\\</text>\n    <text>text{ for $y$}$$</text>\n  </paragraph>\n</document>\n",
+    "source": "a $$x \\text{ for $y$}$$\n"
+  },
+  {
+    "id": "inline-math.double-dollar-alone",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Print $$ for the process ID.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Print $$ for the process ID.</text>\n  </paragraph>\n</document>\n",
+    "source": "Print $$ for the process ID.\n"
+  },
+  {
+    "id": "inline-math.double-dollar-escaped",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a $$x$$</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a </text>\n    <text>$</text>\n    <text>$</text>\n    <text>x$$</text>\n  </paragraph>\n</document>\n",
+    "source": "a \\$\\$x$$\n"
   },
   {
     "id": "inline-math.digit-after",

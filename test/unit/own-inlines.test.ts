@@ -117,7 +117,6 @@ test('an inline formula in dollars and as a code span (§4.4)', () => {
     ['$ a$ $a $ $a\t$', text('$ a$ $a $ $a\t$')],
     ['$a\nb$ $c\\\nd$', text('$a'), softBreak, text('b$ $c'), hardBreak, text('d$')],
     ['$a$1 $b$c', text('$a$1 '), math('b'), text('c')],
-    ['$$a$$ $b$$', text('$$a$$ '), math('b'), text('$')],
     ['a $', text('a $')],
     ['$a\\', text('$a\\')],
     ['$`a`$ $``b`c``$ $` d `$', math('a'), text(' '), math('b`c'), text(' '), math('d')],
@@ -127,6 +126,49 @@ test('an inline formula in dollars and as a code span (§4.4)', () => {
     ['$a`b$`c`', text('$a'), code('b$'), text('c`')],
     ['$a^b^==c==$', math('a^b^==c==')],
   ]);
+});
+
+test('an inline formula between two runs of two dollars (§4.4 steps 11 to 13)', () => {
+  checkParagraphs([
+    ['$$a$$ $b$$', math('a'), text(' '), math('b'), text('$')],
+    ['a $$ \tb\t $$2', text('a '), math('b'), text('2')],
+    ['a $$\\{b\\}$c$\\$$$d', text('a '), math('\\{b\\}$c$\\$'), text('d')],
+    // No closing run, one of three, nothing between the runs, a line ending, a backtick.
+    ['a $$b', text('a $$b')],
+    ['a $$b$$$ c$$', text('a $$b$$$ c$$')],
+    ['a $$ $$ b', text('a $$ $$ b')],
+    ['a $$b\nc$$', text('a $$b'), softBreak, text('c$$')],
+    ['a $$b`c$$`', text('a $$b'), code('c$$')],
+    ['a $$b\\', text('a $$b\\')],
+  ]);
+});
+
+test('a paragraph that is one formula between two runs of two dollars is a math block (§3.7 steps 5 to 9)', () => {
+  const block = (value: string, id?: string) => ({ type: 'mathBlock', ...(id === undefined ? {} : { id }), value });
+  const cases: [string, unknown[]][] = [
+    ['$$a$$', [block('a\n')]],
+    ['$$\n  a \\\\\n\\{`b`\n$$  ', [block('a \\\\\n\\{`b`\n')]],
+    ['$$a$$ {#x}', [block('a\n', 'x')]],
+    ['$$a$$\n{#x}', [block('a\n', 'x')]],
+    ['> $$a$$', [{ type: 'blockQuote', children: [block('a\n')] }]],
+    // The paragraph holds more than the formula, no formula, or a run of another length.
+    ['$$a$$ b', [paragraph(math('a'), text(' b'))]],
+    ['$$a\nb$$ c', [paragraph(text('$$a'), softBreak, text('b$$ c'))]],
+    ['$$a$$ $$b$$', [paragraph(math('a'), text(' '), math('b'))]],
+    ['$$\n$$', [paragraph(text('$$'), softBreak, text('$$'))]],
+    ['$$a\\$$', [paragraph(text('$$a$$'))]],
+    ['$$a$$$', [paragraph(text('$$a$$$'))]],
+    ['$$$a$$', [paragraph(text('$$$a$$'))]],
+    ['$$', [paragraph(text('$$'))]],
+    ['# $$a$$', [{ type: 'heading', level: 1, children: [math('a')] }]],
+    // The first paragraph of a task item stays one, and a later one does not.
+    ['- [x] $$a$$\n\n  $$b$$', [{ type: 'list', ordered: false, tight: false, children: [
+      { type: 'listItem', checked: true, children: [paragraph(math('a')), block('b\n')] }] }]],
+    ['- $$a$$', [{ type: 'list', ordered: false, tight: true, children: [
+      { type: 'listItem', children: [block('a\n')] }] }]],
+  ];
+  for (const [source, blocks] of cases) assert.deepEqual(read(source), { blocks, warnings: [] }, source);
+  assert.deepEqual(read('[a]: /u\n$$b$$').blocks, [{ type: 'definition', label: 'a', url: '/u' }, block('b\n')]);
 });
 
 test('a code span and a formula form after a backtick run without a closer, as in commonmark.js (§1.1 item 1)', () => {

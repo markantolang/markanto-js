@@ -10,7 +10,7 @@
  *    block it opens (`blockTypes`).
  * 2. **Paragraph finalisation:** a function run on each paragraph once the block phase has closed every block, in the
  *    order of `paragraphFinalisations`. It may take blocks, or a task list item marker, from the start of the
- *    paragraph's content, or a block ID from its end.
+ *    paragraph's content, or a block ID from its end, or put another block in the place of the paragraph.
  * 3. **Inline special characters:** a character that ends a run of text, and the inline it may start.
  * 4. **Delimiter runs:** the flanking that decides which run can open and close, and what a matched opener and closer
  *    of a delimiter character make.
@@ -63,7 +63,7 @@ import { highlightCharacter, insertionCharacter } from './own/highlight-insertio
 import { inlineMathCharacter } from './own/inline-math.ts';
 import { linedContainerBlock, underscoreFenceStart } from './own/lined-containers.ts';
 import { linksInLinks } from './own/links-in-links.ts';
-import { mathBlocks } from './own/math-blocks.ts';
+import { dollarParagraph, mathBlocks } from './own/math-blocks.ts';
 import { metadataSpans } from './own/metadata-spans.ts';
 import { noteResourceStart, resourceBlocks } from './own/resource-blocks.ts';
 import { superscriptCharacter } from './own/superscript-subscript.ts';
@@ -189,11 +189,13 @@ export const syntax: Syntax = {
   },
   // A task list item marker is read once the definitions are taken (spec §1.1, item 3), and a block ID once they are
   // removed (§3.1): from the paragraph that remains after the marker, whose inline content the marker is not part of.
+  // A paragraph that is a formula between two `$$` becomes a math block with the ID it then has (§3.7).
   // The two cues for postprocessing look at the start of what remains.
   paragraphFinalisations: [
     linkReferenceDefinitions,
     taskListItemMarker,
     paragraphBlockId,
+    dollarParagraph,
     noteCreditStart,
     noteResourceStart,
   ],
