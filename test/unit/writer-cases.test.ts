@@ -115,6 +115,16 @@ test('the length of a colon fence counts the containers without a header inside 
     ':::: a\n:::\nx\n:::\n::::\n',
     '::::: a\n::::\n:::\nx\n:::\n::::\n:::::\n',
     '- :::: a\n  :::\n  x\n  :::\n  ::::\n',
+    ':::: a\n[^1]: :::\n    x\n    :::\n::::\n',
+    ':::: a\nb\n: :::\n  x\n  :::\n::::\n',
+  );
+  // One whose opener stands on a line that opens a block quote or a list item closes nothing (§3.2).
+  assertCanonical(
+    '> ::: a\n> - :::\n>   x\n>   :::\n> :::\n',
+    '- ::: a\n  1. > :::\n     > x\n     > :::\n  :::\n',
+    '[^1]: ::: a\n    - [^2]: :::\n          x\n          :::\n    :::\n',
+    'a\n: ::: b\n  > :::\n  > x\n  > :::\n  :::\n',
+    ':::: a\n- # b\n  :::\n  x\n  :::\n::::\n',
   );
 });
 
