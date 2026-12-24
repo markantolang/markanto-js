@@ -1760,7 +1760,8 @@ definitions.footnote-blocks-in-quote
 > Text[^1].
 >
 > [^1]: One.
->     - Two
+⟨3E 20 20 20 20 20 0A⟩
+>     Two.
 .
 document
   blockQuote
@@ -1771,10 +1772,33 @@ document
     footnoteDefinition label="1"
       paragraph
         text "One."
-      list ordered=false tight=true
-        listItem
+      paragraph
+        text "Two."
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-in-quoted-item
+> - Text[^1].
+>
+>   [^1]: One.
+⟨3E 20 20 20 20 20 20 20 0A⟩
+>       Two.
+.
+document
+  blockQuote
+    list ordered=false tight=false
+      listItem
+        paragraph
+          text "Text"
+          footnoteReference label="1"
+          text "."
+        footnoteDefinition label="1"
           paragraph
-            text "Two"
+            text "One."
+          paragraph
+            text "Two."
 .
 canonical
 ```
@@ -2024,7 +2048,8 @@ written:
 1. A footnote definition is `[^`, its label as stored, and `]:`.
 2. Its children follow after 1 space, from the same line on.
 3. Every further line of the children is indented 4 spaces, and a blank line separates two children. In a block quote
-   or an alert, no blank line separates them, since it would end the footnote definition.
+   or an alert, each blank line between or in the children is indented too, since `>` alone would end the footnote
+   definition.
 4. A link reference definition is written as chapter 6 says.
 5. A footnote reference is `[^`, its `label` written as a `text` is (§6.2), and `]`.
 
@@ -4468,11 +4493,11 @@ at that place; otherwise the rule's other spelling is used.
 
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
    each other, and the blocks of an item follow each other, without a blank line. Two more places have none:
-   1. after an `htmlBlock` that is the last block of its parent, that one of the start conditions 1 to 5 of CommonMark
-      §4.6 begins and that no line of it ends, unless it stands in a block quote or an alert that ends before the next
-      block: the blank line then ends the quote and is no line of the `htmlBlock`;
-   2. between a link reference definition and a paragraph, or a heading written in setext, whose first line would begin
-      an HTML block after a blank line.
+   1. after an `htmlBlock` that one of the start conditions 1 to 5 of CommonMark §4.6 begins and that no line of it
+      ends, unless it stands in a block quote or an alert that ends before the next block: the blank line then ends the
+      quote and is no line of the `htmlBlock`;
+   2. between a link reference definition and a paragraph, a heading written in setext or a definition list, whose
+      first line would begin an HTML block after a blank line.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation. A line on which
    another block would begin, or which would underline the lines before it, starts with 4 spaces when its first
    character is no text, which §6.3 escapes. The lines of a heading written in setext, of a term and of an attribution
@@ -4512,8 +4537,8 @@ at that place; otherwise the rule's other spelling is used.
    written `\|`. The delimiter row writes `---`, `:--`, `--:` or `:-:` for no, left, right and centre alignment.
    Columns are not padded to a common width.
 10. **Link reference definition.** `[`, its label as stored, `]: `, its destination and, if it has one, a space and
-    its title, both as §6.2 writes them. A definition whose label begins with `^` follows directly after the line before
-    it and starts with 4 spaces, since it would read as a footnote definition elsewhere.
+    its title, both as §6.2 writes them. A definition whose first line would read as a footnote definition (§3.4)
+    follows directly after the line before it and starts with 4 spaces.
 
 ```markanto-example
 writing.html-ends-quote
@@ -5011,7 +5036,8 @@ written:
    back (GFM §6.9) and it would without the rules of §4.2 for extended autolinks, so that a link beside `==` or `++`
    keeps its target in other readers; otherwise as `<`, the URL and `>`, where that reads back as the same link with the
    same children (CommonMark §6.5); otherwise as rule 6 says. Links and the constructs of rule 3 choose in one order,
-   that of rule 3. A choice stands when the later ones can still be written so that all of it reads back.
+   that of rule 3; a link chooses only whether it stands bare. A choice stands when the later ones can still be written
+   so that all of it reads back, the constructs of rule 3 also with character references.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.
@@ -5162,12 +5188,12 @@ A `==` or `++` run has only partners that it can pair with (§4.2).
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
-| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); directly before a superscript; in a link's children or an image's `alt`, always | `writing.no-escapes` |
+| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children or an image's `alt`, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
 | `(`, `[` | directly after a shortcut reference or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
 | `!` | before a `[` that begins a link | — |
-| `<` | before an ASCII letter, `/`, `!` or `?` | `metadata.malformed` |
+| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) | `metadata.malformed`, `writing.no-autolink` |
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
@@ -5236,6 +5262,29 @@ document
   paragraph
     text "["
     superscript "b"
+.
+canonical
+```
+
+```markanto-example
+writing.no-definition
+\[`a]: /u`
+.
+document
+  paragraph
+    text "["
+    codeSpan "a]: /u"
+.
+canonical
+```
+
+```markanto-example
+writing.no-autolink
+\<1@localhost>
+.
+document
+  paragraph
+    text "<1@localhost>"
 .
 canonical
 ```
@@ -5480,7 +5529,9 @@ Some trees that the reader gives have no canonical writing that reads back:
   of it ends: the closer would be a line of it;
 - a tight list item with a child that, without a blank line before it, continues or underlines the paragraph before it;
 - a list for which §6.1 rule 8.1 leaves no bullet;
-- a list with an item to which both parts of §6.1 rule 6 apply, when 1 column is not enough;
+- a list or a definition list with an item to which both parts of §6.1 rule 6 apply, when 1 column is not enough;
+- a shortcut reference or a footnote reference directly before a link written with `[`, when the two would read as one
+  reference or the first as text;
 - a construct for which §6.4 rule 5 finds no spelling.
 
 For every other tree the reader gives, such a report is a fault of the writer.

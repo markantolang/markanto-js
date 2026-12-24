@@ -493,9 +493,15 @@
   },
   {
     "id": "definitions.footnote-blocks-in-quote",
-    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text xml:space=\"preserve\">Text</text>\n      <<unknown> />\n      <text xml:space=\"preserve\">.</text>\n    </paragraph>\n  </block_quote>\n  <<unknown>>\n    <paragraph>\n      <text xml:space=\"preserve\">One.</text>\n    </paragraph>\n    <list type=\"bullet\" tight=\"true\">\n      <item>\n        <paragraph>\n          <text xml:space=\"preserve\">Two</text>\n        </paragraph>\n      </item>\n    </list>\n  </<unknown>>\n</document>\n",
-    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text>Text</text>\n      <link destination=\"One.\" title=\"\">\n        <text>^1</text>\n      </link>\n      <text>.</text>\n    </paragraph>\n    <paragraph>\n      <text>- Two</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
-    "source": "> Text[^1].\n>\n> [^1]: One.\n>     - Two\n"
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text xml:space=\"preserve\">Text</text>\n      <<unknown> />\n      <text xml:space=\"preserve\">.</text>\n    </paragraph>\n  </block_quote>\n  <<unknown>>\n    <paragraph>\n      <text xml:space=\"preserve\">One.</text>\n    </paragraph>\n    <paragraph>\n      <text xml:space=\"preserve\">Two.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text>Text</text>\n      <link destination=\"One.\" title=\"\">\n        <text>^1</text>\n      </link>\n      <text>.</text>\n    </paragraph>\n    <code_block>Two.\n</code_block>\n  </block_quote>\n</document>\n",
+    "source": "> Text[^1].\n>\n> [^1]: One.\n>     \n>     Two.\n"
+  },
+  {
+    "id": "definitions.footnote-in-quoted-item",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <list type=\"bullet\" tight=\"false\">\n      <item>\n        <paragraph>\n          <text xml:space=\"preserve\">Text</text>\n          <<unknown> />\n          <text xml:space=\"preserve\">.</text>\n        </paragraph>\n      </item>\n    </list>\n  </block_quote>\n  <<unknown>>\n    <paragraph>\n      <text xml:space=\"preserve\">One.</text>\n    </paragraph>\n    <paragraph>\n      <text xml:space=\"preserve\">Two.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <list type=\"bullet\" tight=\"false\">\n      <item>\n        <paragraph>\n          <text>Text</text>\n          <link destination=\"One.\" title=\"\">\n            <text>^1</text>\n          </link>\n          <text>.</text>\n        </paragraph>\n        <code_block>Two.\n</code_block>\n      </item>\n    </list>\n  </block_quote>\n</document>\n",
+    "source": "> - Text[^1].\n>\n>   [^1]: One.\n>       \n>       Two.\n"
   },
   {
     "id": "definitions.footnote-empty",
@@ -1600,6 +1606,18 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">[^b^</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>[</text>\n    <text>^b^</text>\n  </paragraph>\n</document>\n",
     "source": "\\[^b^\n"
+  },
+  {
+    "id": "writing.no-definition",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">[</text>\n    <code xml:space=\"preserve\">a]: /u</code>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>[</text>\n    <code>a]: /u</code>\n  </paragraph>\n</document>\n",
+    "source": "\\[`a]: /u`\n"
+  },
+  {
+    "id": "writing.no-autolink",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">&lt;1@localhost&gt;</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>&lt;</text>\n    <text>1@localhost&gt;</text>\n  </paragraph>\n</document>\n",
+    "source": "\\<1@localhost>\n"
   },
   {
     "id": "writing.run-cut",

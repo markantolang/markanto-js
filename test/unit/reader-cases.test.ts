@@ -202,6 +202,28 @@ test('a footnote definition continues on a line of spaces or tabs, not on a quot
   assert.deepEqual(blocksOf('> [^f]: a\n> \t\n>     b\n'),
     quote(footnote(paragraph(text('a'))), { type: 'codeBlock', value: 'b\n' }));
   assert.deepEqual(blocksOf('[^f]: a\n \t \n    b\n'), [footnote(paragraph(text('a')), paragraph(text('b')))]);
+  // A `>` line with the indentation of the definition continues it, in a list item or a details too.
+  const both = footnote(paragraph(text('a')), paragraph(text('b')));
+  assert.deepEqual(blocksOf('> [^f]: a\n>     \n>     b\n'), quote(both));
+  assert.deepEqual(blocksOf('> - [^f]: a\n>       \n>       b\n'), quote(
+    { type: 'list', ordered: false, tight: true, children: [{ type: 'listItem', children: [both] }] }));
+  assert.deepEqual(blocksOf('> T\n> : [^f]: a\n>       \n>       b\n'), quote({ type: 'definitionList', children: [{
+    type: 'definitionItem', tight: true, term: [text('T')], children: [{ type: 'definitionDetails', children: [both] }],
+  }] }));
+  // One column less, and the definition ends, also when the blank line before it reached further.
+  assert.deepEqual(blocksOf('> - [^f]: a\n>       \n>      \n>       b\n'), quote({ type: 'list', ordered: false,
+    tight: false, children: [{ type: 'listItem', children: [footnote(paragraph(text('a'))),
+      { type: 'codeBlock', value: 'b\n' }] }] }));
+});
+
+test('a line of spaces in a code or HTML block of an item keeps those beyond the item\'s content (CommonMark §5.2)', () => {
+  // cmark, cmark-gfm and comrak keep them; commonmark.js 0.31.2 takes the whole line.
+  const item = (child: object) => [{ type: 'list', ordered: false, tight: true, children: [
+    { type: 'listItem', children: [child] },
+  ] }];
+  assert.deepEqual(blocksOf('- ```\n  a\n      \n \n\n  b\n  ```\n'),
+    item({ type: 'codeBlock', value: 'a\n    \n\n\nb\n' }));
+  assert.deepEqual(blocksOf('- <!--\n     \n     \n  -->\n'), item({ type: 'htmlBlock', value: '<!--\n   \n   \n-->\n' }));
 });
 
 test('a table in a list item starts on its header row\'s line, so no blank line seems to stand before it', () => {

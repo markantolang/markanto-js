@@ -396,15 +396,16 @@ export function advancePastMarker(parser: BlockParser, markerLength: number): nu
 
 /**
  * A list item, or a definition details (spec §3.5), continues on a line indented to its content column, and on a
- * blank line when it holds a block.
+ * blank line when it holds a block. It leaves what stands right of that column on a blank line too, as cmark 0.31.2
+ * does (`blocks.c:798`): a code block takes those spaces, and a footnote definition in a quote continues on them.
  */
 export function continuesAtColumn(parser: BlockParser, block: BlockNode, column: number): BlockStartResult {
-  if (parser.blank) {
-    // Blank line after empty list item
-    if (block.children.length === 0) return 1;
-    parser.advanceNextNonspace();
-  } else if (parser.indent >= column) {
+  // Blank line after empty list item
+  if (parser.blank && block.children.length === 0) return 1;
+  if (parser.indent >= column) {
     parser.advanceOffset(column, true);
+  } else if (parser.blank) {
+    parser.advanceNextNonspace();
   } else {
     return 1;
   }
@@ -839,10 +840,9 @@ export class BlockParser {
   /** Whether the current line holds only spaces and tabs (CommonMark §2.1), whatever its containers take of it. */
   blankLine = false;
   /**
-   * The first list item or definition details where the descent of the last line found the rest of the line blank, or
-   * null. Either takes all that remains of a blank line (`continuesAtColumn`), so that a blank line that passed it
-   * settled every block inside it: it closed those that a blank line closes, and the others continue on a blank line
-   * with nothing left of it. A footnote definition takes 4 columns of a line, and leaves the blocks inside it what
+   * The first list item or definition details that took all that remained of the last line, a blank one, or null. Such
+   * a line settled every block inside it: it closed those that a blank line closes, and the others continue on a blank
+   * line with nothing left of it. A footnote definition takes 4 columns of a line, and leaves the blocks inside it what
    * depends on how the line is spelled, so that the descent passes it on every line, as cmark-gfm's does.
    */
   private blankRestAt: BlockNode | null = null;
@@ -1053,13 +1053,6 @@ export class BlockParser {
     // every line match without a call, and when every block matches, the last matching block is the tip.
     for (const block of this.conditionalBlocks) {
       this.findNextNonspace();
-      let settled = false;
-      if (
-        this.blank && this.blankRestAt === null && (block.type === 'listItem' || block.type === 'definitionDetails')
-      ) {
-        this.blankRestAt = block;
-        settled = block === blankRestBefore;
-      }
       const result = this.blockTypes[block.type].continue!(this, block);
       if (result === 2) return; // we've hit end of line for fenced code close and can return
       if (result === 1) {
@@ -1068,10 +1061,16 @@ export class BlockParser {
         container = block.parent!;
         break;
       }
-      // When the line before was blank from the same block on, this line changes nothing inside it: the block took
-      // all of it, every block inside it matches, and a code or HTML block at the tip takes an empty line. The descent
-      // stops here (cmark 0.31.2, `blocks.c:912`).
-      if (settled) break;
+      if (
+        this.blank && this.blankRestAt === null && this.offset === this.currentLine.length &&
+        (block.type === 'listItem' || block.type === 'definitionDetails')
+      ) {
+        this.blankRestAt = block;
+        // When the same block took the rest of the line before too, this line changes nothing inside it: every block
+        // inside it matches, and a code or HTML block at the tip takes an empty line. The descent stops here (cmark
+        // 0.31.2, `blocks.c:912`).
+        if (block === blankRestBefore) break;
+      }
     }
     if (allMatched) container = this.tip;
 

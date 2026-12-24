@@ -7,11 +7,11 @@
 // plus m·log m for sorting the m warnings, so that a case checks its work without the charge of that sort.
 //
 // Nested footnote definitions under blank lines are not covered: n blank lines under d of them can cost n·d, unless
-// a list item or definition details around them stops the descent. A footnote definition takes 4 columns of a line,
+// a list item or definition details around them stops the descent at lines that hold no spaces beyond its content. A footnote definition takes 4 columns of a line,
 // so that what it leaves of a blank line to the blocks inside it depends on how the line is spelled, and the descent
 // of a blank line that reaches it passes it, as cmark-gfm's passes every open block. The descent
-// of a blank line stops only at a list item or a definition details, which takes all of the line, as cmark 0.31.2's
-// stops at a list (`blocks.c:912`).
+// of a blank line stops only at a list item or a definition details that takes all that remains of the line, as cmark
+// 0.31.2's stops at a list (`blocks.c:912`).
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 

@@ -147,21 +147,24 @@ export function nestedFootnotesUnderBlankLines(source: string, reading: ParseOk)
   const blank = lines.map((line) => /^[ \t]*$/.test(line));
   if (!blank.includes(true)) return false;
 
-  const stack: { node: Node; inFootnote: boolean }[] = [{ node: reading.document, inFootnote: false }];
+  const stack: { node: Node; inFootnote: boolean; inItem: boolean }[] =
+    [{ node: reading.document, inFootnote: false, inItem: false }];
   while (stack.length > 0) {
-    const { node, inFootnote } = stack.pop()!;
-    // A physical blank line closes a quote. A list item or details takes all of it and can stop the descent.
-    if (node.type === 'blockQuote' || node.type === 'listItem' || node.type === 'definitionDetails') continue;
+    const { node, inFootnote, inItem: isInside } = stack.pop()!;
+    // A physical blank line closes a quote.
+    if (node.type === 'blockQuote') continue;
+    // A list item or details takes all of an empty line and stops the descent, but leaves the spaces beyond its content.
+    const inItem = isInside || node.type === 'listItem' || node.type === 'definitionDetails';
     const isFootnote = node.type === 'footnoteDefinition';
     if (isFootnote && inFootnote) {
       const range = reading.annotations.forNode(node);
       if (range === undefined) throw new Error('the reader gave a footnote definition without a range');
       // The first blank after the range can still reach it: the range ends at the last line with content.
       for (let index = range.start.line; index <= range.end.line; index += 1) {
-        if (blank[index]) return true;
+        if (blank[index] && !(inItem && lines[index] === '')) return true;
       }
     }
-    for (const child of childrenOf(node)) stack.push({ node: child, inFootnote: inFootnote || isFootnote });
+    for (const child of childrenOf(node)) stack.push({ node: child, inFootnote: inFootnote || isFootnote, inItem });
   }
   return false;
 }
