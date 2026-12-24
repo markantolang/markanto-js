@@ -56,13 +56,17 @@ export function firstDifference(written: Document, read: Document): Difference |
   }
 }
 
-/** Whether two blocks of one type have the same fields, their child blocks aside. */
+/** The fields that hold the child blocks of a block, which are compared for themselves. */
+function blockFieldsOf(node: BlockLike): readonly string[] {
+  if (node.type === 'table') return ['head', 'body'];
+  return childBlocks(node).length > 0 ? ['children'] : [];
+}
+
+/** Whether two blocks of one type and with as many child blocks have the same fields, their child blocks aside. */
 function haveSameFields(written: BlockLike, read: BlockLike): boolean {
-  const own = (node: BlockLike): Record<string, unknown> => {
-    const blocks = new Set<unknown>(childBlocks(node));
-    return Object.fromEntries(Object.entries(node).filter(([, value]) =>
-      !blocks.has(value) && !(Array.isArray(value) && value.length > 0 && blocks.has(value[0]))));
-  };
+  const blockFields = blockFieldsOf(written);
+  const own = (node: BlockLike): object =>
+    Object.fromEntries(Object.entries(node).filter(([name]) => !blockFields.includes(name)));
   return areEqual(own(written), own(read));
 }
 
