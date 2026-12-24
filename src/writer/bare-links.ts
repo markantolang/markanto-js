@@ -5,7 +5,8 @@
  */
 
 import { autolinkEnd, findEmailLinks, mayStartWww, schemeAndDomain, wwwDomain } from '../reader/gfm/autolink.ts';
-import { commonMarkFlanking } from '../reader/inlines.ts';
+import { commonMarkFlanking, reEmailAutolink } from '../reader/inlines.ts';
+import type { Conflict, Delimiters } from './delimiters.ts';
 import { angleAutolink, type LinkToken, type Row, type TextToken } from './row.ts';
 import { type BareLink, Role, type WrittenRow } from './written-row.ts';
 
@@ -13,15 +14,17 @@ import { type BareLink, Role, type WrittenRow } from './written-row.ts';
 const TRIMMED = '?!.,:*_~\'")`;';
 
 /**
- * Escape the texts that would read as an extended autolink, and give the candidates that do not read back bare. Of two
- * links that touch, or that only characters stand between which the end of a bare link leaves out, the earlier one
- * stands bare, before the `<` or `[` of the later.
+ * Escape the texts that would read as an extended autolink, and give what keeps the bare links from reading back that
+ * do not: the choices that do not go together. A link that would not read back in any company is told at once, so that
+ * the choices settle after a few conflicts, however many links stand beside each other.
  */
-export function settleAutolinks(row: WrittenRow, { tokens }: Row, isBare: (link: LinkToken) => boolean): Set<number> {
+export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: Delimiters): Conflict[] {
   const { text, bareLinks } = row;
-  const failed = addressesNotFound(tokens, isBare);
-  /** The brackets that are open at the cursor: no `www.` or `://` link stands inside one. */
-  let brackets = 0;
+  const conflicts = addressConflicts(tokens, delimiters);
+  /** The brackets that are open at the cursor, each with the links in it: no `www.` or `://` link stands inside one. */
+  const brackets: LinkToken[][] = [];
+  /** The last `<` of a text, until an address follows it. */
+  let angle = -1;
   /** The characters `=` and `+` that have an open run at the cursor (§4.2). */
   let openRuns = '';
   let nextLink = 0;
@@ -30,48 +33,72 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, isBare: (link:
     if (bare?.start === i) {
       nextLink += 1;
       const { link, end } = bare;
-      const previous = bareLinks[nextLink - 2];
-      const touchesPrevious = previous?.end === i;
-      if (touchesPrevious && previous.link.form === 'email') {
-        if (hasEscape(row, previous)) failed.add(previous.link.candidate);
-        if (!failed.has(previous.link.candidate)) failed.add(link.candidate);
-      }
-      if (link.form !== 'email') {
-        const trimmedEnd = endOfTrimmed(row, end);
-        const following = bareLinks[nextLink]?.start === trimmedEnd ? bareLinks[nextLink] : undefined;
-        if (!failed.has(link.candidate)) {
-          const before = touchesPrevious ? '>' : text.slice(Math.max(0, i - 2), i);
-          const next = following === undefined ? characterAfter(row, trimmedEnd) : openerOf(following);
-          const isRead = brackets === 0 && readsBare(link, before, text.slice(end, trimmedEnd), next, openRuns);
-          if (!isRead) failed.add(link.candidate);
-          else if (following !== undefined) failed.add(following.link.candidate);
-        }
+      if (link.form === 'email') {
+        if (angle !== -1 && startsAngleAutolink(text, angle)) conflicts.push({ link, other: null });
+        angle = -1;
+      } else {
+        const holder = brackets.at(-1);
+        const other = holder === undefined ? obstacleAfter(row, bare, bareLinks[nextLink], openRuns) : undefined;
+        if (other !== undefined) conflicts.push({ link, other });
+        holder?.push(link);
         i = end - 1;
         continue;
       }
     }
+    if (row.isEscaped(i)) {
+      // A backslash is no character of an address.
+      angle = -1;
+      continue;
+    }
     const role = row.roleAt(i);
-    if (role === Role.fixed || role === Role.bracketed || row.isEscaped(i)) continue;
+    if (role === Role.fixed || role === Role.bracketed) continue;
     const character = text.charAt(i);
-    if (character === '[') brackets += 1;
-    else if (character === ']') brackets = Math.max(0, brackets - 1);
-    else if (character === '=' || character === '+') openRuns = afterRun(row, i, openRuns);
-    else if (character === ':' && brackets === 0 && schemeAndDomain(text, i) !== null) row.escape(i);
-    else if (character === 'w' && brackets === 0 && startsWww(row, i)) row.escape(i + 3);
+    if (character === '[') {
+      brackets.push([]);
+    } else if (character === ']') {
+      // The bracket would be escaped before the `[` of a link that stands bare here (§6.3).
+      const following = bareLinks[nextLink];
+      const other = following?.start === i + 1 && openerOf(following) === '[' ? following.link : null;
+      for (const link of brackets.pop() ?? []) conflicts.push({ link, other });
+    } else if (character === '<') {
+      angle = i;
+    } else if (character === '=' || character === '+') {
+      openRuns = afterRun(row, i, openRuns);
+    } else if (character === ':' && brackets.length === 0 && schemeAndDomain(text, i) !== null) {
+      row.escape(i);
+    } else if (character === 'w' && brackets.length === 0 && startsWww(row, i)) {
+      row.escape(i + 3);
+    }
   }
+  for (const link of brackets.flat()) conflicts.push({ link, other: null });
   for (const bare of bareLinks) {
-    if (hasEscape(row, bare)) failed.add(bare.link.candidate);
+    const escape = escapeWithin(row, bare);
+    if (escape !== -1) conflicts.push({ link: bare.link, other: choiceBehind(row, escape, bare.link) });
   }
-  return failed;
+  return conflicts;
 }
 
-/** Whether the text of an e-mail address needs an escape; no other bare link has one. */
-function hasEscape(row: WrittenRow, { link, start, end }: BareLink): boolean {
-  if (link.form !== 'email') return false;
+/** The choice behind the escape or the delimiter at `index`, beside `link` or in it, or null when it is a text. */
+function choiceBehind(row: WrittenRow, index: number, link: LinkToken): Conflict['other'] {
+  const partner = row.partners.get(index);
+  const choice = row.choiceAt(partner?.position ?? index);
+  // Each construct after the link that is written with the character would be such a partner.
+  const isOneOfMany = choice?.kind === 'wrapper' && choice.order > link.order && partner?.joins === false;
+  return isOneOfMany ? row.text.charAt(index) : choice;
+}
+
+/** The first escape in the text of a bare link, or -1: only an e-mail address can hold one. */
+function escapeWithin(row: WrittenRow, { start, end }: BareLink): number {
   for (let i = start; i < end; i += 1) {
-    if (row.isEscaped(i)) return true;
+    if (row.isEscaped(i)) return i;
   }
-  return false;
+  return -1;
+}
+
+/** Whether the `<` at `start` begins an e-mail autolink (CommonMark §6.5). */
+function startsAngleAutolink(text: string, start: number): boolean {
+  reEmailAutolink.lastIndex = start;
+  return reEmailAutolink.test(text);
 }
 
 /** `openRuns` after the run of 2 `=` or `+` that starts at `start`; any other run of them is text. */
@@ -102,26 +129,32 @@ function openerOf({ link }: BareLink): string {
   return angleAutolink(link.node) === null ? '[' : '<';
 }
 
-/** The end of the characters from `start` on that the end of a bare link leaves out. */
-function endOfTrimmed(row: WrittenRow, start: number): number {
-  let end = start;
-  while (end < row.text.length && TRIMMED.includes(row.text.charAt(end)) && !row.isEscaped(end)) end += 1;
-  return end;
-}
-
-/** The character of the written text at `index`, or the empty text at its end. */
-function characterAfter(row: WrittenRow, index: number): string {
-  return row.isEscaped(index) ? '\\' : row.text.charAt(index);
-}
-
 /**
- * Whether the reader finds a `www.` or `://` link between `before` and what follows it, the characters `trimmed` that
- * its end leaves out and the character `next`: with the rules of §4.2 and without them.
+ * The choice that keeps a bare `www.` or `://` link from ending where it does: the bare link `following`, or one behind
+ * an escape or a delimiter; null when it is none. Undefined when the link reads back.
  */
-function readsBare({ text, form }: LinkToken, before: string, trimmed: string, next: string,
-  openRuns: string): boolean {
-  if (!['', ' ', '\t', '\n', '<'].includes(next)) return false;
-  const written = before + text + trimmed + next;
+function obstacleAfter(row: WrittenRow, { link, end }: BareLink, following: BareLink | undefined,
+  openRuns: string): Conflict['other'] | undefined {
+  const { text } = row;
+  const limit = following?.start ?? text.length;
+  let stop = end;
+  while (stop < limit && TRIMMED.includes(text.charAt(stop)) && !row.isEscaped(stop)) stop += 1;
+  // The reader does not look at the last character of the text for a domain (`check_domain`).
+  const after = text.slice(end, stop) + (stop < text.length ? ' ' : '');
+  // A `_` directly after a domain would belong to it.
+  if (!readsBare(link, '', after, openRuns)) return choiceBehind(row, end, link);
+  if (!row.isEscaped(stop) && ['', ' ', '\t', '\n', '<'].includes(text.charAt(stop))) return undefined;
+  if (following !== undefined) {
+    // If the link after it did not stand bare, its own `<` would end this one, or a `<` that needs no escape then.
+    const between = text.slice(stop, following.start);
+    if (between === '<' || between === (openerOf(following) === '<' ? '' : '<!')) return following.link;
+  }
+  return choiceBehind(row, stop, link);
+}
+
+/** Whether the reader finds a `www.` or `://` link between `before` and `after`: with the rules of §4.2 and without. */
+export function readsBare({ text, form }: LinkToken, before: string, after: string, openRuns: string): boolean {
+  const written = before + text + after;
   const start = before.length;
   const end = start + text.length;
   if (form === 'www') {
@@ -134,44 +167,57 @@ function readsBare({ text, form }: LinkToken, before: string, trimmed: string, n
     ['', openRuns].every((runs) => autolinkEnd(written, colon, found.length, runs) === end);
 }
 
-/** The e-mail addresses that postprocessing does not find in the texts around them (§1.5 step 1), as candidates. */
-function addressesNotFound(tokens: Row['tokens'], isBare: (link: LinkToken) => boolean): Set<number> {
-  const failed = new Set<number>();
-  /** The texts and addresses that follow each other up to the cursor, and where each address stands in them. */
-  let joined: string[] = [];
-  let length = 0;
-  let expected: { readonly link: LinkToken; readonly start: number }[] = [];
+/** An e-mail address that stands bare, in the text that postprocessing finds it in (§1.5 step 1). */
+interface Address {
+  readonly link: LinkToken;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** What keeps bare e-mail addresses from reading back: postprocessing does not find them in the texts around them. */
+function addressConflicts(tokens: Row['tokens'], delimiters: Delimiters): Conflict[] {
+  const conflicts: Conflict[] = [];
+  /** The texts and addresses that follow each other up to the cursor. */
+  let joined = '';
+  let addresses: Address[] = [];
   const settle = (): void => {
-    if (expected.length > 0) {
-      const found = new Map(findEmailLinks(joined.join('')).map((link) => [link.start, link]));
-      for (const { link, start } of expected) {
-        const match = found.get(start);
-        if (match?.end !== start + link.text.length || match.url !== link.node.url) failed.add(link.candidate);
-      }
+    const isFound = addresses.length === 0 ? undefined : foundIn(joined);
+    for (const [index, address] of addresses.entries()) {
+      if (!isFound?.(address, 0)) conflicts.push({ link: address.link, other: rivalAddress(joined, addresses, index) });
     }
-    joined = [];
-    length = 0;
-    expected = [];
+    joined = '';
+    addresses = [];
   };
-  for (const [index, token] of tokens.entries()) {
-    const isAddress = token.kind === 'link' && token.form === 'email' && isBare(token);
-    const previous = expected.at(-1)?.link;
-    if (isAddress && previous !== undefined && tokens[index - 1] === previous) {
-      settle();
-      if (!failed.has(previous.candidate)) {
-        failed.add(token.candidate);
-        continue;
-      }
-    }
+  for (const token of tokens) {
+    const isAddress = token.kind === 'link' && token.form === 'email' && delimiters.isBare(token);
     if (token.kind !== 'text' && !isAddress) {
       settle();
       continue;
     }
-    if (isAddress) expected.push({ link: token, start: length });
-    const value = isAddress ? token.text : (token as TextToken).value;
-    joined.push(value);
-    length += value.length;
+    const start = joined.length;
+    joined += isAddress ? token.text : (token as TextToken).value;
+    if (isAddress) addresses.push({ link: token, start, end: joined.length });
   }
   settle();
-  return failed;
+  return conflicts;
+}
+
+/** Whether the reader finds an address in `text`, which begins at `from` of the text that the address stands in. */
+function foundIn(text: string): (address: Address, from: number) => boolean {
+  const found = new Map(findEmailLinks(text).map((link) => [link.start, link]));
+  return ({ link, start, end }, from) => {
+    const match = found.get(start - from);
+    return match?.end === end - from && match.url === link.node.url;
+  };
+}
+
+/** The address beside the one at `index` that keeps it from reading back, or null when the texts beside it do. */
+function rivalAddress(text: string, addresses: readonly Address[], index: number): LinkToken | null {
+  const address = addresses[index]!;
+  const previous = addresses[index - 1];
+  const next = addresses[index + 1];
+  const from = previous?.end ?? 0;
+  const isFoundUpTo = (end: number | undefined): boolean => foundIn(text.slice(from, end))(address, from);
+  if (!isFoundUpTo(next?.start)) return null;
+  return next !== undefined && !isFoundUpTo(next.end) ? next.link : previous?.link ?? null;
 }

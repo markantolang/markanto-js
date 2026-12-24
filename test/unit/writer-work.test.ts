@@ -35,6 +35,7 @@ interface Family {
 
 const emphasis = (children: Inline[]): Inline => ({ type: 'emphasis', children });
 const strong = (children: Inline[]): Inline => ({ type: 'strong', children });
+const link = (value: string, url = value): Inline => ({ type: 'link', url, children: [text(value)] });
 
 const families: readonly Family[] = [
   ...['[a]((', '![', '[', '<', '*a ', '_a_', '==a', '$a', '\\', '&amp;', '^a', '~a', 'http://a', 'www.a.b '].map((unit) =>
@@ -71,7 +72,17 @@ const families: readonly Family[] = [
   { name: 'soft breaks in a paragraph',
     tree: (size) => inParagraph([...times(size, (): Inline[] => [text('- a'), { type: 'softBreak' }]).flat(), text('b')]) },
   { name: 'links that stand bare', tree: (size) => inParagraph(times(size, (): Inline[] =>
-    [{ type: 'link', url: 'https://a.de', children: [text('https://a.de')] }, text(' a ')]).flat().slice(0, -1)) },
+    [link('https://a.de'), text(' a ')]).flat().slice(0, -1)) },
+  // Of links that keep each other from standing bare, all are settled at once.
+  { name: 'links that touch', tree: (size) => inParagraph(times(size, () => link('https://a.de'))) },
+  { name: 'links and addresses that touch',
+    tree: (size) => inParagraph(times(size, () => [link('https://a.de'), link('a@b.de', 'mailto:a@b.de')]).flat()) },
+  { name: 'addresses with a `.` between them',
+    tree: (size) => inParagraph(times(size, () => [link('a@b.de', 'mailto:a@b.de'), text('.')]).flat()) },
+  // Each emphasis would keep the link from standing bare.
+  { name: 'a link before a `*` and emphases that could pair with it', tree: (size) => inParagraph([
+    link('https://a.de'), text('.*'), { type: 'htmlInline', value: '<b>' },
+    ...times(size, () => [text(' '), emphasis([text('c')])]).flat()]) },
 ];
 
 // A tree n times as large may cost at most this multiple of n times the work.

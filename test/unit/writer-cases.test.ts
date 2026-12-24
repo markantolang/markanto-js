@@ -39,7 +39,7 @@ test('a run that a line start escapes keeps its length for the rows of the other
   assertCanonical('\\~~~\n', '\\```\n', 'a\\`\\`\\`\n\\```\n', 'a``\n\\```\n', '\\***\n');
 });
 
-test('two extended autolinks that touch: the earlier one stands bare', () => {
+test('links and constructs choose in the order of the document (§6.2 rules 3 and 5)', () => {
   assertWritten({
     '<https://a.de><https://b.de>': 'https://a.de<https://b.de>\n',
     '<https://a.de><https://b.de><https://c.de>': 'https://a.de<https://b.de>https://c.de\n',
@@ -48,9 +48,43 @@ test('two extended autolinks that touch: the earlier one stands bare', () => {
     '<a@b.de><https://c.de>': 'a@b.de<https://c.de>\n',
     // Before a `[`, a bare link would go on: the later link has no form that begins with `<`.
     '<https://a.de>[www.b.de](http://www.b.de)': '<https://a.de>[www.b.de](http://www.b.de)\n',
+    // A `<` ends the first also behind a delimiter, and whitespace lets both stand bare.
+    '**<https://a.de>**<https://b.de>': '**https://a.de**<https://b.de>\n',
+    '<https://a.de>~<a@b.de>': 'https://a.de~<a@b.de>\n',
+    '<https://a.de> <a@b.de>': 'https://a.de a@b.de\n',
     // The first cannot stand bare after a letter, so that the second can.
     'x<https://a.de><https://b.de>': 'x<https://a.de>https://b.de\n',
+    // The later link would have the `<` before it escaped if it stood bare, and a bare link goes on through a backslash.
+    '<https://a.de>\\<https://b.de': 'https://a.de<<https://b.de>\n',
+    '<https://a.de>\\<!https://b.de/>c': 'https://a.de<\\![https://b.de/>c](https://b.de/>c)\n',
+    // The later address would belong to the text that the earlier one is found in.
+    'a@b.de.<c@d.de>': 'a@b.de.<c@d.de>\n',
+    '<https://a.de><a@b.de><c@d.de>': 'https://a.de<a@b.de>c@d.de\n',
+    '_<a@b.de><c@d.de>': '_<a@b.de>c@d.de\n',
+    // A bracket is escaped before the `[` of the link after it, and one that stays open holds no bare link.
+    '\\[<https://a.de> ][www.b.de](http://www.b.de)': '\\[https://a.de ][www.b.de](http://www.b.de)\n',
+    '\\[<https://a.de> ]https://b.de/>c': '\\[https://a.de ][https://b.de/>c](https://b.de/>c)\n',
+    '\\[<https://a.de>': '[<https://a.de>\n',
   });
+  // A construct after the link gives way, and one before it does not.
+  assertCanonical('https://a.de.*<b> _c_\n', '*c* <https://a.de>.\\*<b> *d*\n', 'https://a.de*_b_\n', '*b* <https://a.de>\\* c\n');
+  assertCanonical('https://a.de__*__\n', 'https://a.de__*~__\n', 'https://a.de*_*<https://b.de>*_\n', '<https://a.de>==b==\n');
+  // A construct before a link takes its first spelling again once the link does not stand bare.
+  assertCanonical('https://a.de/_* \\__**https://b.de**\n', '\\*<https://a.de>\\***https://b.de**\n');
+  // The address holds a run that has a partner in a text, in a construct before it, or in another address.
+  assertCanonical('<_a@b.de>._ c\n', '*_<_a@b.de>_*\n', '_a@b.de <x_@b.de>\n', '_a@b.de *c*\n');
+  // A run inside a word has no partner of its own.
+  assertCanonical('a@b.de==x_==\n', '==_a@b.de==x\n');
+  // A `_` directly after a domain belongs to it, unless it is the last character of the text.
+  assertCanonical('<https://a.de>_ b\n', 'https://a.de_\n', 'https://a.de/_ b\n', '~~https://a.de~~\n');
+  // A backslash at the end of an address escapes nothing.
+  assertCanonical('https://a.de/\\<\n', 'https://a.de/\\*\n');
+  // Between a `<` and a `>`, an address is an autolink with all that stands there.
+  assertCanonical('<~<a@b.de>>\n', '<\\*a@b.de>\\*\n');
+  // What only a text or a bracket keeps from standing bare changes no link after it, nor a `*` beside that.
+  assertCanonical('[<https://a.de> b]a@b.de*! https://c.de* x\n', 'x<a@b.de>!c@d.de*! https://c.de* x\n');
+  assertCanonical('_a@b.de ~~<https://c.de>~~!_www.d.de\n');
+  assertCanonical('<_a@b.de>_c@d.de _\\![https://e.de/>f](https://e.de/>f)_https://g.de\n');
 });
 
 test('a link stands bare where it and what is beside it read back (§6.2 rule 5)', () => {

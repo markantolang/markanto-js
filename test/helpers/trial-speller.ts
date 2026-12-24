@@ -1,16 +1,19 @@
 /**
- * The canonical spelling of a small paragraph by its definition (spec §6.2 rule 3, §6.4 rule 5): every way to write its
- * constructs, in the order of the specification, is given to the reader, and the first that reads back is canonical.
+ * The canonical spelling of a small paragraph by its definition (spec §6.2 rules 3 and 5, §6.4 rule 5): every way to
+ * write its constructs and links, in the order of the specification, is given to the reader, and the first that reads
+ * back is canonical.
  * This needs a reading for each candidate, so that it fits small paragraphs only; the writer decides without one
  * (`src/writer/delimiters.ts`), and shares nothing with this helper.
  *
  * The texts of a candidate are written with each of their delimiter characters escaped: whether an escape is needed is
- * no question of the spelling, since a backslash and the character it escapes are both punctuation.
+ * no question of the spelling, since a backslash and the character it escapes are both punctuation. Beside a link that
+ * stands bare it is one, as the link goes on through a backslash: a paragraph with links has no such character in a
+ * text here, and no `]`, which would make an escape of a `[` before it a question too.
  */
 
 import { isDeepStrictEqual } from 'node:util';
 
-import type { Document, Inline } from '../../src/ast.ts';
+import type { Document, Inline, Link } from '../../src/ast.ts';
 import { parse } from '../../src/index.ts';
 
 export type Wrapper = 'emphasis' | 'strong' | 'strikethrough' | 'mark' | 'insert';
@@ -22,6 +25,12 @@ export interface TrialSpelling {
   readonly closer: number;
 }
 
+/** How a link is written (§6.2 rule 5): as its text, that between `<` and `>`, or with brackets. */
+export type LinkForm = 'bare' | 'angle' | 'brackets';
+
+/** How each construct and each link of a paragraph is written, in the order in which they begin. */
+export type Spellings = readonly (TrialSpelling | LinkForm)[];
+
 const plainDelimiters: Readonly<Record<Wrapper, readonly string[]>> = {
   emphasis: ['*', '_'],
   strong: ['**', '__'],
@@ -30,21 +39,28 @@ const plainDelimiters: Readonly<Record<Wrapper, readonly string[]>> = {
   insert: ['++'],
 };
 
-/** What stands in the paragraph: a character of a text, a line ending, or one side of a construct. */
+/** What stands in the paragraph: a character of a text, a line ending, one side of a construct, or a link. */
 type Part =
   | { readonly kind: 'character'; readonly character: string }
   | { readonly kind: 'lineEnding' }
-  | { readonly kind: 'side'; readonly construct: number; readonly isOpener: boolean };
+  | { readonly kind: 'side'; readonly choice: number; readonly isOpener: boolean }
+  | { readonly kind: 'link'; readonly choice: number; readonly url: string; readonly text: string };
 
-/** The parts of a paragraph, and the types of its constructs in the order in which they open. */
+/** The parts of a paragraph, and its constructs and links in the order in which they begin. */
 interface Paragraph {
   readonly parts: readonly Part[];
-  readonly constructs: readonly Wrapper[];
+  readonly choices: readonly (Wrapper | Link)[];
+}
+
+/** The text of a link that holds nothing else. */
+function textOf({ children: [text] }: Link): string {
+  if (text?.type !== 'text') throw new Error('the trial speller writes links of one text');
+  return text.value;
 }
 
 function partsOf(nodes: readonly Inline[]): Paragraph {
   const parts: Part[] = [];
-  const constructs: Wrapper[] = [];
+  const choices: (Wrapper | Link)[] = [];
   const visit = (siblings: readonly Inline[]): void => {
     for (const node of siblings) {
       switch (node.type) {
@@ -59,20 +75,24 @@ function partsOf(nodes: readonly Inline[]): Paragraph {
         case 'strikethrough':
         case 'mark':
         case 'insert': {
-          const construct = constructs.length;
-          constructs.push(node.type);
-          parts.push({ kind: 'side', construct, isOpener: true });
+          const choice = choices.length;
+          choices.push(node.type);
+          parts.push({ kind: 'side', choice, isOpener: true });
           visit(node.children);
-          parts.push({ kind: 'side', construct, isOpener: false });
+          parts.push({ kind: 'side', choice, isOpener: false });
           break;
         }
+        case 'link':
+          parts.push({ kind: 'link', choice: choices.length, url: node.url, text: textOf(node) });
+          choices.push(node);
+          break;
         default:
           throw new Error(`the trial speller writes no ${node.type}`);
       }
     }
   };
   visit(nodes);
-  return { parts, constructs };
+  return { parts, choices };
 }
 
 function isWhitespace(character: string): boolean {
@@ -83,13 +103,19 @@ function reference(character: string): string {
   return `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
 }
 
-/** The text of a paragraph with one spelling for each construct. */
-function spell({ parts }: Paragraph, spellings: readonly TrialSpelling[]): string {
+const linkAs: Readonly<Record<LinkForm, (text: string, url: string) => string>> = {
+  bare: (text) => text,
+  angle: (text) => `<${text}>`,
+  brackets: (text, url) => `[${text}](${url})`,
+};
+
+/** The text of a paragraph with one spelling for each construct and each link. */
+function spell({ parts }: Paragraph, spellings: Spellings): string {
   // §6.4 rule 5: 1. whitespace directly inside a delimiter; 2. the character directly outside it.
   const referred = new Set<number>();
   for (const [index, part] of parts.entries()) {
     if (part.kind !== 'side') continue;
-    const { opener, closer } = spellings[part.construct]!;
+    const { opener, closer } = spellings[part.choice] as TrialSpelling;
     const reach = part.isOpener ? opener : closer;
     const inside = part.isOpener ? index + 1 : index - 1;
     const outside = part.isOpener ? index - 1 : index + 1;
@@ -97,16 +123,24 @@ function spell({ parts }: Paragraph, spellings: readonly TrialSpelling[]): strin
     if (reach >= 1 && within?.kind === 'character' && isWhitespace(within.character)) referred.add(inside);
     if (reach >= 2) referred.add(outside);
   }
-  return parts.map((part, index) => {
+  // From the end, since a `!` or `<` of a text is escaped by what follows it (§6.3).
+  let written = '';
+  for (const [index, part] of [...parts.entries()].reverse()) written = writePart(part, index, written) + written;
+  return written;
+
+  function writePart(part: Part, index: number, next: string): string {
     if (part.kind === 'lineEnding') return '\n';
-    if (part.kind === 'side') return spellings[part.construct]!.delimiter;
+    if (part.kind === 'side') return (spellings[part.choice] as TrialSpelling).delimiter;
+    if (part.kind === 'link') return linkAs[spellings[part.choice] as LinkForm](part.text, part.url);
     const { character } = part;
     if (referred.has(index) && character !== '\n') return reference(character);
     // §6.4 rule 1: a space at the start or the end of a line of text.
     const isEdge = [parts[index - 1], parts[index + 1]].some((beside) => beside === undefined || beside.kind === 'lineEnding');
     if ((character === ' ' || character === '\t') && isEdge) return reference(character);
-    return '*_~=+'.includes(character) ? '\\' + character : character;
-  }).join('');
+    const isEscaped = '*_~=+'.includes(character) || (character === '<' && /^[A-Za-z/!?]/.test(next)) ||
+      (character === '!' && next.startsWith('[') && parts[index + 1]!.kind === 'link');
+    return isEscaped ? '\\' + character : character;
+  }
 }
 
 /** §6.2 rule 3: `*` before `_`, both without references before both with them; an opener's reach before a closer's. */
@@ -117,25 +151,53 @@ function spellingsOf(type: Wrapper): TrialSpelling[] {
   return [...plain, ...referring.filter(({ opener, closer }) => opener + closer > 0)];
 }
 
+/** The forms of a link: bare, or the one that it has where it does not stand bare. */
+function formsOf(link: Link): LinkForm[] {
+  const reading = parse(linkAs.angle(textOf(link), link.url));
+  const isAngle = reading.status === 'ok' && isDeepStrictEqual(reading.document, paragraphOf([link]));
+  return ['bare', isAngle ? 'angle' : 'brackets'];
+}
+
+function paragraphOf(children: readonly Inline[]): Document {
+  return { type: 'document', children: [{ type: 'paragraph', children: [...children] }] };
+}
+
+/** The targets of the links of `document`, in its order. */
+function targetsOf(document: Document): string[] {
+  return [...JSON.stringify(document).matchAll(/"url":"([^"]*)"/g)].map(([, url]) => url!);
+}
+
 /**
- * The first spelling of the constructs of `children` that reads back, in the order in which they open, or null when
- * there is none. An outer construct opens before the ones inside it and an earlier one before a later, so that the
- * first construct changes slowest.
+ * Whether each link keeps its target for a reader without the rules of §4.2: a `==` or `++` is no delimiter to it, but
+ * two characters as the `%%` here, which reads as a text with those rules as well.
  */
-export function firstSpelling(children: readonly Inline[]): TrialSpelling[] | null {
+function keepsTargets(source: string, document: Document): boolean {
+  const targets = targetsOf(document);
+  if (targets.length === 0) return true;
+  const reading = parse(source.replace(/==|\+\+/g, '%%'));
+  return reading.status === 'ok' && isDeepStrictEqual(targetsOf(reading.document), targets);
+}
+
+/**
+ * The first spelling of the constructs and the links of `children` that reads back, in the order in which they begin,
+ * or null when there is none. An outer construct begins before what is inside it and an earlier one before a later, so
+ * that the first of them changes slowest.
+ */
+export function firstSpelling(children: readonly Inline[]): Spellings | null {
   const paragraph = partsOf(children);
-  const document: Document = { type: 'document', children: [{ type: 'paragraph', children: [...children] }] };
-  const candidates = paragraph.constructs.map(spellingsOf);
+  const document = paragraphOf(children);
+  const candidates = paragraph.choices.map((choice) => (typeof choice === 'string' ? spellingsOf(choice) : formsOf(choice)));
   const tried = new Set<string>();
   const chosen = candidates.map(() => 0);
   for (;;) {
-    const spellings = chosen.map((index, construct) => candidates[construct]![index]!);
+    const spellings = chosen.map((index, choice) => candidates[choice]![index]!);
     const source = spell(paragraph, spellings);
     // A spelling whose references stand where another's do writes the same text.
     if (!tried.has(source)) {
       tried.add(source);
       const reading = parse(source);
-      if (reading.status === 'ok' && isDeepStrictEqual(reading.document, document)) return spellings;
+      const readsBack = reading.status === 'ok' && isDeepStrictEqual(reading.document, document);
+      if (readsBack && keepsTargets(source, document)) return spellings;
     }
     let last = chosen.length - 1;
     while (last >= 0 && chosen[last] === candidates[last]!.length - 1) last -= 1;
@@ -146,6 +208,6 @@ export function firstSpelling(children: readonly Inline[]): TrialSpelling[] | nu
 }
 
 /** The text of `children` with `spellings`, each delimiter character of a text escaped. */
-export function spelled(children: readonly Inline[], spellings: readonly TrialSpelling[]): string {
+export function spelled(children: readonly Inline[], spellings: Spellings): string {
   return spell(partsOf(children), spellings);
 }

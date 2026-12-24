@@ -213,20 +213,37 @@ function escapeDelimiterRuns(row: WrittenRow): void {
     if (!row.text.includes(character)) continue;
     const runs = runsOf(row, character);
     // A run inside a word pairs only with the run directly before or after it (§4.2).
-    let firstOpener = runs.length;
-    let lastCloser = -1;
-    for (const [index, { canOpen, canClose, wordBound }] of runs.entries()) {
-      if (canOpen && !wordBound) firstOpener = Math.min(firstOpener, index);
-      if (canClose && !wordBound) lastCloser = index;
-    }
+    const freePartner = freePartners(runs, () => true);
+    const textPartner = freePartners(runs, ({ position }) => row.isText(position));
     for (const [index, run] of runs.entries()) {
       if (!run.isText) continue;
-      const pairsFreely = !run.wordBound && (run.canOpen && lastCloser > index || run.canClose && firstOpener < index);
-      const hasPartner = pairsFreely || pairsWithinWord(row, run, runs[index + 1]) ||
+      const partner = freePartner(run, index);
+      const hasPartner = partner !== undefined || pairsWithinWord(row, run, runs[index + 1]) ||
         pairsWithinWord(row, runs[index - 1], run);
-      if (hasPartner) escapeRun(row, run.position, run.position + run.origdelims);
+      if (!hasPartner) continue;
+      escapeRun(row, run.position, run.position + run.origdelims);
+      if (partner !== undefined && textPartner(run, index) === undefined) {
+        row.partners.set(run.position, { position: partner.position, joins: false });
+      }
     }
   }
+}
+
+/** Gives a run at its place among `runs` a partner that `isCounted`, if it has one, where neither is inside a word. */
+function freePartners(runs: readonly CharacterRun[], isCounted: (run: CharacterRun) => boolean):
+  (run: CharacterRun, index: number) => CharacterRun | undefined {
+  let firstOpener = runs.length;
+  let lastCloser = -1;
+  for (const [index, run] of runs.entries()) {
+    if (run.wordBound || !isCounted(run)) continue;
+    if (run.canOpen) firstOpener = Math.min(firstOpener, index);
+    if (run.canClose) lastCloser = index;
+  }
+  return ({ canOpen, canClose, wordBound }, index) => {
+    if (wordBound) return undefined;
+    if (canOpen && lastCloser > index) return runs[lastCloser];
+    return canClose && firstOpener < index ? runs[firstOpener] : undefined;
+  };
 }
 
 function escapeRun(row: WrittenRow, start: number, end: number): void {
@@ -260,6 +277,7 @@ function runsOf(row: WrittenRow, character: string): CharacterRun[] {
     const joinsBefore = text.charAt(start - 1) === character && !row.isEscaped(start - 1);
     if (isText && (joinsBefore || text.charAt(end) === character)) {
       escapeRun(row, start, end);
+      row.partners.set(start, { position: joinsBefore ? start - 1 : end, joins: true });
     } else if (row.roleAt(start) !== Role.fixed && (isEmphasis || end - start === 2)) {
       const run = scanDelims(text, start, flanking);
       runs.push({

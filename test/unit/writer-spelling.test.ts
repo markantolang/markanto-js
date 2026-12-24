@@ -1,7 +1,7 @@
 // The writer chooses the delimiters and character references of a paragraph without giving a candidate to the reader
-// (`src/writer/delimiters.ts`); the trial speller finds them by the definition, as the first candidate in the order of
-// the specification (§6.2 rule 3, §6.4 rule 5) that the reader reads back. The two agree on every small paragraph here:
-// on the spelling, and on whether there is one.
+// (`src/writer/delimiters.ts`), and whether a link stands bare; the trial speller finds them by the definition, as the
+// first candidate in the order of the specification (§6.2 rules 3 and 5, §6.4 rule 5) that the reader reads back. The
+// two agree on every small paragraph here: on the spelling, and on whether there is one.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -79,6 +79,50 @@ function* builtParagraphs(count: number): Iterable<Inline[]> {
   }
 }
 
+const link = (value: string, url = value): Inline => ({ type: 'link', url, children: [{ type: 'text', value }] });
+
+/** Links of each form that may stand bare: also ones without a form between `<` and `>`, and one that is never bare. */
+const links: readonly Inline[] = [
+  link('https://a.de'),
+  link('www.b.de', 'http://www.b.de'),
+  link('c@d.de', 'mailto:c@d.de'),
+  link('https://e.de/x>y'),
+  link('https://f.de.'),
+];
+
+/**
+ * A text whose `<` or `!` is escaped for its last character, before a construct. The trial speller would write that
+ * character as a reference so that a link before it stands bare; §6.4 rule 5 has none where the delimiter reads back.
+ */
+const endsWithEscapeBeforeConstruct = /"value":"<[a!]"\},\{"type":"(?!link)/;
+
+/** Paragraphs of one to three links that stand bare beside each other, beside texts and beside or in a construct. */
+function* paragraphsWithLinks(count: number): Iterable<Inline[]> {
+  const characters = ['a', '1', '字', '.', ')', '!', ';', '"', '(', '<', '[', ' ', ' '];
+  const next = seeded(7);
+  while (count > 0) {
+    const nodes: Inline[] = [];
+    let left = 1 + (next() % 3);
+    let constructs = next() % 2;
+    while (left > 0 || next() % 2 === 0) {
+      if (left > 0 && next() % 2 === 0) {
+        left -= 1;
+        nodes.push(links[next() % links.length]!);
+      } else if (nodes.at(-1)?.type !== 'text') {
+        nodes.push({ type: 'text', value: characters[next() % characters.length]! + (next() % 2 === 0 ? '' : characters[next() % characters.length]!) });
+      }
+      if (constructs > 0 && nodes.length > 0 && next() % 2 === 0) {
+        constructs -= 1;
+        const from = next() % nodes.length;
+        nodes.push({ type: wrapperTypes[next() % wrapperTypes.length]!, children: nodes.splice(from) });
+      }
+    }
+    if (endsWithEscapeBeforeConstruct.test(JSON.stringify(nodes))) continue;
+    count -= 1;
+    yield nodes;
+  }
+}
+
 /**
  * Every arrangement of one to three emphases and strong emphases with an `a` or nothing before, between and after them:
  * the runs that the reader cuts into the delimiters of several constructs.
@@ -120,6 +164,7 @@ for (const { name, paragraphs, leastUnwritable } of [
   { name: 'read from small sources', paragraphs: () => readParagraphs(12_000), leastUnwritable: 0 },
   { name: 'built of constructs', paragraphs: () => builtParagraphs(12_000), leastUnwritable: 500 },
   { name: 'built of emphases that touch', paragraphs: touchingEmphases, leastUnwritable: 1 },
+  { name: 'with links that may stand bare', paragraphs: () => paragraphsWithLinks(12_000), leastUnwritable: 0 },
 ]) {
   test(`the writer spells each paragraph as the definition says: paragraphs ${name}`, () => {
     const disagreements: string[] = [];

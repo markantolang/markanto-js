@@ -10,7 +10,8 @@
  * back, and a choice is made again only when it had a part in the fault.
  *
  * The texts of the row take no part: §6.3 escapes a run in a text that could pair, and a backslash before a character
- * of a run is punctuation as the character is.
+ * of a run is punctuation as the character is. Whether a bare link ends where it should depends on those escapes: it
+ * shows only in the written row, which gives the choices that do not go together (`avoid`).
  */
 
 import { cjkFriendlyFlanking } from '../reader/own/flanking.ts';
@@ -24,6 +25,7 @@ import {
 } from '../reader/inlines.ts';
 import { isTextVariationSelector, isUnicodeWhitespace } from '../reader/unicode.ts';
 import { ResourceExceeded } from '../shared/resource.ts';
+import { readsBare } from './bare-links.ts';
 import type { Choice, DelimiterToken, LinkToken, Row, TextToken, Token, Wrapper, WrapperType } from './row.ts';
 
 /**
@@ -62,6 +64,26 @@ const flankingOf: Readonly<Record<string, FlankingRule>> = {
  */
 const MAX_LOOKS_PER_CHOICE = 1000;
 const SPARE_CHOICES = 100;
+
+/**
+ * Choices that do not go together: that `link` stands bare, and that the link `other` does, that the construct `other`
+ * is written with the character it has now, or that any construct after the link is written with the character `other`.
+ * Null is a link that does not read back bare whatever the others are.
+ *
+ * A conflict is kept for good, so it names only what keeps the link from reading back as the row stands: one with a
+ * choice that has no part in it would lead through a row that is never written, and to conflicts that hold only there.
+ */
+export interface Conflict {
+  readonly link: LinkToken;
+  readonly other: Choice | string | null;
+}
+
+/** A conflict as the later of its choices has it: written as `own`, it does not go with `order` written as `other`. */
+interface Rival {
+  readonly own: string | null;
+  readonly order: number;
+  readonly other: string | null;
+}
 
 /** A choice while the row is decided. */
 interface Decision {
@@ -121,6 +143,12 @@ function latestOf(choices: ReadonlySet<number>): number {
   return latest;
 }
 
+function addTo<K, V>(lists: Map<K, V[]>, key: K, value: V): void {
+  const list = lists.get(key);
+  if (list === undefined) lists.set(key, [value]);
+  else list.push(value);
+}
+
 export class Delimiters {
   private readonly tokens: readonly Token[];
   private readonly choices: readonly Choice[];
@@ -132,6 +160,11 @@ export class Delimiters {
    * can go that far.
    */
   private readonly innerEnds: number[] = [];
+  /** The conflicts of each choice with one before it, or with itself. */
+  private readonly rivals = new Map<number, Rival[]>();
+  /** The links that do not stand bare before a construct that is written with the character. */
+  private readonly barring = new Map<string, number[]>();
+  private hasWriting = true;
   private trials = 0;
   private looks = 0;
 
@@ -156,6 +189,28 @@ export class Delimiters {
     for (let i = tokens.length - 1; i >= 0; i -= 1) {
       if (isInner(tokens[i], false)) innerEnds[i] = isInner(tokens[i + 1], false) ? innerEnds[i + 1]! : i + 1;
     }
+  }
+
+  /** Make the choices again without `conflicts`; false when there are none, or no writing at all (§6.4 rule 5). */
+  avoid(conflicts: readonly Conflict[]): boolean {
+    if (conflicts.length === 0 || !this.hasWriting) return false;
+    for (const { link, other } of conflicts) {
+      if (typeof other === 'string') {
+        addTo(this.barring, other, link.order);
+        continue;
+      }
+      const [earlier, later] = other !== null && other.order > link.order ? [link, other] : [other ?? link, link];
+      addTo(this.rivals, later.order, { own: this.wayOf(later), order: earlier.order, other: this.wayOf(earlier) });
+    }
+    for (const decision of this.decisions) this.reopen(decision);
+    this.decide();
+    return true;
+  }
+
+  /** How a choice is made, as far as conflicts ask for it: the character of a construct, or whether a link is bare. */
+  private wayOf(choice: Choice): string | null {
+    if (choice.kind === 'wrapper') return this.characterOf(choice);
+    return this.isBare(choice) ? 'bare' : null;
   }
 
   /** The spelling chosen for a construct. */
@@ -263,6 +318,7 @@ export class Delimiters {
 
   /** §6.4 rule 6: no writing reads back; the first spellings show the reading where the tree differs. */
   private takeFirstSpellings(): void {
+    this.hasWriting = false;
     for (const decision of this.decisions) decision.tried = 0;
   }
 
@@ -277,11 +333,41 @@ export class Delimiters {
   /** The choices that a fault of the choice `order` depends on, or null when all that it decides reads back. */
   private faultOf(order: number): ReadonlySet<number> | null {
     const choice = this.choices[order]!;
-    if (choice.kind === 'link') return this.faultNear(choice.index, order);
+    const rival = this.rivalOf(choice);
+    if (rival !== null) return new Set([rival]);
+    if (choice.kind === 'link') return this.faultBefore(choice) ?? this.faultNear(choice.index, order);
     const { outer } = choice;
     if (outer !== null && this.makesStrong(outer, choice)) return new Set([outer.order]);
     return this.faultOutside(choice.open) ?? this.faultOutside(choice.close) ??
       this.faultNear(choice.open, order) ?? this.faultNear(choice.close, order);
+  }
+
+  /** The choice, itself or an earlier one, that does not go together with how `choice` is written, or null. */
+  private rivalOf(choice: Choice): number | null {
+    const way = this.wayOf(choice);
+    if (way === null) return null;
+    const rival = this.rivals.get(choice.order)?.find(({ own, order, other }) =>
+      own === way && this.wayOf(this.choices[order]!) === other);
+    if (rival !== undefined) return rival.order;
+    return this.barring.get(way)?.find((link) => this.wayOf(this.choices[link]!) === 'bare') ?? null;
+  }
+
+  /**
+   * The fault of a bare link that does not begin after what stands before it. The written row would show the fault of a
+   * `www.` or `://` link before it as well, but only one of many such links in a row each time.
+   */
+  private faultBefore(link: LinkToken): ReadonlySet<number> | null {
+    if (!this.isBare(link)) return null;
+    const { tokens } = this;
+    const token = tokens[link.index - 1];
+    // Only whitespace or a `<` ends such a link.
+    const previous = token?.kind === 'text' && !/[\s<]/.test(token.value) ? tokens[link.index - 2] : token;
+    const goesOn = previous?.kind === 'link' && previous.form !== 'email' && this.isBare(previous);
+    if (goesOn) return new Set([previous.order]);
+    if (link.form === 'email') return null;
+    const choices = new Set([link.order]);
+    const before = this.beside(link.index - 1, 'last', '', choices)!;
+    return readsBare(link, before, '', '') ? null : choices;
   }
 
   /**

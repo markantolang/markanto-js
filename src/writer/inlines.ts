@@ -14,20 +14,15 @@ const BYTE_ORDER_MARK = '\uFEFF';
 
 /** The written text of `nodes` at `place`, without the ID brace that may follow it. */
 export function writeInlines(nodes: readonly Inline[], place: Place, definitions: Definitions): string {
-  // A link that does not read back bare may change the text around it, which is then written again without it bare.
-  const notBare = new Set<number>();
+  const row = rowOf(nodes, definitions);
+  const first = row.tokens[0];
+  if (place.startsText && first?.kind === 'text' && first.value.startsWith(BYTE_ORDER_MARK)) first.refersFirst = true;
+  const delimiters = new Delimiters(row);
   for (;;) {
-    const row = rowOf(nodes, definitions, notBare);
-    const first = row.tokens[0];
-    if (place.startsText && first?.kind === 'text' && first.value.startsWith(BYTE_ORDER_MARK)) first.refersFirst = true;
-    const delimiters = new Delimiters(row);
     const written = new WrittenRow(row, delimiters);
     setEscapes(written, place, definitions);
-    const failed = settleAutolinks(written, row, (link) => delimiters.isBare(link));
-    if (failed.size > 0) {
-      for (const candidate of failed) notBare.add(candidate);
-      continue;
-    }
+    // Whether a link reads back bare shows in the text with its escapes: the choices are made again without a conflict.
+    if (delimiters.avoid(settleAutolinks(written, row, delimiters))) continue;
     if (place.form === 'lines') settleLines(written, place);
     const source = written.source(0, written.text.length, place.form === 'cell' || place.hasId ? ' ' : '\n');
     // §6.1 rule 9

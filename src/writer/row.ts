@@ -79,8 +79,6 @@ export interface LinkToken {
   readonly order: number;
   /** Its place among the tokens. */
   readonly index: number;
-  /** Its number among the links of the row that could stand bare. */
-  readonly candidate: number;
 }
 
 export type Token = TextToken | FixedToken | FormulaToken | DelimiterToken | LinkToken;
@@ -157,11 +155,9 @@ function fixed(source: string): FixedToken {
   return { kind: 'fixed', source };
 }
 
-/** The row of `nodes`; `notBare` are the candidates that were found not to read back bare (§6.2 rule 5). */
-export function rowOf(nodes: readonly Inline[], definitions: Definitions, notBare: ReadonlySet<number>): Row {
+export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
   const tokens: Token[] = [];
   const choices: Choice[] = [];
-  let candidates = 0;
   const stack: Frame[] = [{ nodes, index: 0, outer: null, bracketed: false, inLink: false, end: null }];
   const put = (source: string): void => {
     tokens.push(fixed(source));
@@ -246,15 +242,11 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions, notBar
           const form = inLink ? null : bareFormOf(node);
           // Inside brackets only the e-mail addresses that postprocessing finds stand bare (§1.5 step 1).
           if (form !== null && (form === 'email' || !bracketed)) {
-            const candidate = candidates;
-            candidates += 1;
-            if (!notBare.has(candidate)) {
-              const places = { order: choices.length, index: tokens.length, candidate };
-              const link: LinkToken = { kind: 'link', node, text: autolinkText(node)!, form, ...places };
-              choices.push(link);
-              tokens.push(link);
-              break;
-            }
+            const places = { order: choices.length, index: tokens.length };
+            const link: LinkToken = { kind: 'link', node, text: autolinkText(node)!, form, ...places };
+            choices.push(link);
+            tokens.push(link);
+            break;
           }
           const angle = angleAutolink(node);
           if (angle !== null) {

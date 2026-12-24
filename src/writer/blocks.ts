@@ -442,7 +442,8 @@ export class BlockWriter {
    */
   private linesAfter(previous: ChildNode | undefined, nodes: readonly Inline[], place: Place, id?: string): string {
     const text = this.inlineText(nodes, place, id);
-    const goesOn = this.isBlankDue && previous?.type === 'definition' && htmlStartCondition(text.split('\n', 1)[0]!) > 0;
+    const firstLine = text.split('\n', 1)[0]!;
+    const goesOn = this.isBlankDue && previous?.type === 'definition' && htmlStartCondition(firstLine) > 0;
     if (!goesOn) return text;
     this.isBlankDue = false;
     return this.inlineText(nodes, { ...place, continues: 'definition' }, id);

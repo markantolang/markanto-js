@@ -33,6 +33,7 @@ export const writingFaults: readonly WritingFault[] = [
   { item: 'indented-html', source: ' -\n    <div>\n\n  <p>', written: '-\n    <div>\n\n  <p>\n' },
   { item: 'indented-html', source: 'T\n :\n     <div>\n\n  <p>', written: 'T\n:\n     <div>\n\n  <p>\n' },
   { item: 'no-spelling', source: '*___>_"_*', written: '*_**>*"**\n' },
+  { item: 'no-spelling', source: '[<https://a.de>] *___>_"_*', written: '[https://a.de] *_**>*"**\n' },
   { item: 'no-spelling', source: '____.*&#32;a*b_**_~~', written: '__**.* a*b*\\*\\**~~\n' },
   { item: 'no-spelling', source: '**字****&#32;*&#46;*.***', written: '\\**字**** *.*.***\n' },
 ];

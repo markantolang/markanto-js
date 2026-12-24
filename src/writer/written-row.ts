@@ -5,7 +5,7 @@
 
 import { scanFormula } from '../reader/own/inline-math.ts';
 import type { Delimiters } from './delimiters.ts';
-import { angleAutolink, bracketTail, type LinkToken, type OpenReference, type Row } from './row.ts';
+import { angleAutolink, bracketTail, type Choice, type LinkToken, type OpenReference, type Row } from './row.ts';
 import { characterReference, codeSpan, INDENTATION, isAsciiPunctuation, isSpaceOrTab } from './strings.ts';
 
 /** What a character of the written row is. */
@@ -44,6 +44,12 @@ export interface BareLink {
   readonly end: number;
 }
 
+/** A run at `position` that a construct or a bare link writes, and whether a run of a text beside it would join it. */
+export interface ChosenPartner {
+  readonly position: number;
+  readonly joins: boolean;
+}
+
 /** A shortcut or a footnote reference of the row. */
 export interface WrittenReference {
   readonly type: OpenReference['type'];
@@ -60,7 +66,11 @@ export class WrittenRow {
   readonly text: string;
   readonly bareLinks: BareLink[] = [];
   readonly references: WrittenReference[] = [];
+  /** The partners that choices of the row write, by the start of the run that is escaped for them alone (§6.3). */
+  readonly partners = new Map<number, ChosenPartner>();
   private readonly roles: Uint8Array;
+  /** The choice that writes each character of a delimiter and of a bare address. */
+  private readonly owners = new Map<number, Choice>();
   private readonly marks: Uint8Array;
 
   constructor(row: Row, delimiters: Delimiters) {
@@ -73,6 +83,10 @@ export class WrittenRow {
       parts.push(source);
       stretches.push({ length: source.length, role });
       length += source.length;
+    };
+    const putChosen = (source: string, role: Role, choice: Choice): void => {
+      for (let i = 0; i < source.length; i += 1) this.owners.set(length + i, choice);
+      put(source, role);
     };
     for (const [index, token] of row.tokens.entries()) {
       starts.push(length);
@@ -89,12 +103,14 @@ export class WrittenRow {
           put(formulaBefore(token.value, firstCharacter(row, delimiters, index + 1)), Role.fixed);
           break;
         case 'delimiter':
-          put(delimiters.spellingOf(token.wrapper).delimiter, token.closes ? Role.closer : Role.opener);
+          putChosen(delimiters.spellingOf(token.wrapper).delimiter, token.closes ? Role.closer : Role.opener,
+            token.wrapper);
           break;
         case 'link':
           if (delimiters.isBare(token)) {
             this.bareLinks.push({ link: token, start: length, end: length + token.text.length });
-            put(token.text, token.form === 'email' ? Role.address : Role.fixed);
+            if (token.form === 'email') putChosen(token.text, Role.address, token);
+            else put(token.text, Role.fixed);
           } else {
             const angle = angleAutolink(token.node);
             if (angle === null) {
@@ -122,12 +138,24 @@ export class WrittenRow {
       this.roles.fill(stretch.role, start, start + stretch.length);
       start += stretch.length;
     }
-    // A backslash of a fixed string and the character after it belong together, unless that is a line ending.
+    // A backslash of a fixed string and the character after it belong together, unless that is a line ending. In a bare
+    // link, a backslash is a character as any other.
+    let nextLink = 0;
     for (let i = 0; i + 1 < length; i += 1) {
+      if (this.bareLinks[nextLink]?.start === i) {
+        i = this.bareLinks[nextLink]!.end - 1;
+        nextLink += 1;
+        continue;
+      }
       if (this.roles[i] !== Role.fixed || this.text.charCodeAt(i) !== C_BACKSLASH) continue;
       if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.marks[i + 1] = OWN;
       i += 1;
     }
+  }
+
+  /** The construct or the bare address that writes the character at `index`, or null for any other. */
+  choiceAt(index: number): Choice | null {
+    return this.owners.get(index) ?? null;
   }
 
   roleAt(index: number): Role | undefined {
