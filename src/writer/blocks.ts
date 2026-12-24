@@ -336,10 +336,10 @@ export class BlockWriter {
     }
   }
 
-  /** The first line of the item `parent`, when the block being written stands first in it. */
-  private firstLineOf(parent: Frame, line: string): void {
+  /** Keep the first line of `text`, the block being written, when it stands first in the item `parent`. */
+  private firstLineOf(parent: Frame, text: string): void {
     if (parent.node.type === 'listItem' && parent.index === 1 && parent.node.checked === undefined) {
-      parent.firstLine = breakLineOf(line);
+      parent.firstLine = breakLineOf(text.split('\n', 1)[0]!);
     }
   }
 
@@ -374,7 +374,7 @@ export class BlockWriter {
         around.attribution === undefined && (around.id === undefined || node.id === undefined),
       mayBeMath: !isTask,
     }, node.id);
-    this.firstLineOf(parent, text.split('\n', 1)[0]!);
+    this.firstLineOf(parent, text);
     // §3.8 rule 3: the marker of an alert is no text here, but a shortcut reference.
     if (around.type === 'blockQuote' && index === 1 && reAlertMarker.test(text.split('\n', 1)[0]!)) {
       this.parts[this.parts.length - 1] = '>';
@@ -416,7 +416,9 @@ export class BlockWriter {
       return;
     }
     const previous = childrenOf(parent.node)[parent.index - 2];
-    this.lines(this.inlineText(children, this.linesPlace(previous, parent.isLoose), id));
+    const lines = this.inlineText(children, this.linesPlace(previous, parent.isLoose), id);
+    this.firstLineOf(parent, lines);
+    this.lines(lines);
     this.line(level === 1 ? '===' : '---');
   }
 
@@ -520,7 +522,7 @@ export class BlockWriter {
     const outer = this.stack[this.stack.length - 2]!;
     const place = this.linesPlace(childrenOf(outer.node)[outer.index - 2], outer.isLoose);
     const text = this.inlineText(node.term, { ...place, followsTerm: list.index > 1 || place.followsTerm }, node.id);
-    if (list.index === 1) this.firstLineOf(outer, text.split('\n', 1)[0]!);
+    if (list.index === 1) this.firstLineOf(outer, text);
     this.lines(text);
     if (!node.tight) this.emptyLine();
     this.push(node, false);
