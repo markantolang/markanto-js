@@ -79,8 +79,6 @@ test('links and constructs choose in the order of the document (§6.2 rules 3 an
   assertCanonical('<https://a.de>_ b\n', 'https://a.de_\n', 'https://a.de/_ b\n', '~~https://a.de~~\n');
   // A backslash at the end of an address escapes nothing.
   assertCanonical('https://a.de/\\<\n', 'https://a.de/\\*\n');
-  // Between a `<` and a `>`, an address is an autolink with all that stands there.
-  assertCanonical('<~<a@b.de>>\n', '<\\*a@b.de>\\*\n');
   // What only a text or a bracket keeps from standing bare changes no link after it, nor a `*` beside that.
   assertCanonical('[<https://a.de> b]a@b.de*! https://c.de* x\n', 'x<a@b.de>!c@d.de*! https://c.de* x\n');
   assertCanonical('_a@b.de ~~<https://c.de>~~!_www.d.de\n');
@@ -172,6 +170,50 @@ test('a line of spaces in a code block of an item keeps the spaces beyond the co
     'a\n: ```\n     \n\n  ```\n',
     '> - ```\n>    \n>   ```\n',
     '> [^1]: ```\n>       \n>     \n>     ```\n',
+  );
+});
+
+test('a `[` that would begin a definition at a line start is escaped (§6.3)', () => {
+  assertCanonical(
+    '\\[`a]: /u`\n',
+    '- \\[`a]: /u`\n',
+    '> [!NOTE]\n> \\[`a]: /u`\n',
+    '[^1]: \\[`a]: /u`\n',
+    'a\n: \\[`a]: /u`\n',
+    '[a]: /u\n\n\\[`b]: /v`\n',
+    '\\[`a]: /u`\nb\n===\n',
+    '\\[`a]: /u`\n: b\n',
+    '\\[ \\[^a^ `b]: c`\n',
+    '\\[\\[^`a]: `]\n',
+    '\\[https://a.de/]: b\n',
+    '\\[^`a]: `\n',
+    '- a\n  \\[^`b]: `\n',
+    '\\[^[^1]: a\n\n[^1]: b\n',
+  );
+  assertWritten({ '\\[^[b]: x': '\\[^\\[b]: x\n' });
+  // No definition begins there: it stands inside a line, after other text or a box, or before an ID.
+  assertCanonical(
+    'a\n[`b]: c`\n',
+    'a [^`b]: `\n',
+    '- [ ] [`a]: /u`\n',
+    '# [`a]: /u`\n',
+    '[`a]: /u b`\n',
+    '[`a]: /u` {#x}\n',
+    '| [^`a]: ` |\n| --- |\n',
+  );
+});
+
+test('a `<` that would begin an autolink is escaped, also for an address that stands bare in it (§6.3)', () => {
+  assertCanonical(
+    '\\<1@b>\n',
+    '\\<~a@b.de>\n',
+    // Another escape, or a link that is written with a `<`, keeps it from one.
+    '<\\*a@b.de>\\*\n',
+    '<\\*1@b>\\*\n',
+    '<1@b\n',
+    // The link before the `<` chooses first.
+    'https://a.de<~<a@b.de>>\n',
+    '\\<1*a*@b>\n',
   );
 });
 

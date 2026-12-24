@@ -173,6 +173,14 @@ export class WrittenRow {
     return this.marks[index] === SET || this.marks[index] === OWN;
   }
 
+  /** The first character from `start` to `end` that is escaped, or -1. */
+  firstEscape(start: number, end: number): number {
+    for (let i = start; i < end; i += 1) {
+      if (this.isEscaped(i)) return i;
+    }
+    return -1;
+  }
+
   escape(index: number): void {
     this.marks[index] = SET;
   }

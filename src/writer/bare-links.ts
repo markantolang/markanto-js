@@ -5,7 +5,7 @@
  */
 
 import { autolinkEnd, findEmailLinks, mayStartWww, schemeAndDomain, wwwDomain } from '../reader/gfm/autolink.ts';
-import { commonMarkFlanking, reEmailAutolink } from '../reader/inlines.ts';
+import { commonMarkFlanking } from '../reader/inlines.ts';
 import type { Conflict, Delimiters } from './delimiters.ts';
 import { angleAutolink, type LinkToken, type Row, type TextToken } from './row.ts';
 import { type BareLink, Role, type WrittenRow } from './written-row.ts';
@@ -23,8 +23,6 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: De
   const conflicts = addressConflicts(tokens, delimiters);
   /** The brackets that are open at the cursor, each with the links in it: no `www.` or `://` link stands inside one. */
   const brackets: LinkToken[][] = [];
-  /** The last `<` of a text, until an address follows it. */
-  let angle = -1;
   /** The characters `=` and `+` that have an open run at the cursor (§4.2). */
   let openRuns = '';
   let nextLink = 0;
@@ -33,10 +31,7 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: De
     if (bare?.start === i) {
       nextLink += 1;
       const { link, end } = bare;
-      if (link.form === 'email') {
-        if (angle !== -1 && startsAngleAutolink(text, angle)) conflicts.push({ link, other: null });
-        angle = -1;
-      } else {
+      if (link.form !== 'email') {
         const holder = brackets.at(-1);
         const other = holder === undefined ? obstacleAfter(row, bare, bareLinks[nextLink], openRuns) : undefined;
         if (other !== undefined) conflicts.push({ link, other });
@@ -45,13 +40,8 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: De
         continue;
       }
     }
-    if (row.isEscaped(i)) {
-      // A backslash is no character of an address.
-      angle = -1;
-      continue;
-    }
     const role = row.roleAt(i);
-    if (role === Role.fixed || role === Role.bracketed) continue;
+    if (role === Role.fixed || role === Role.bracketed || row.isEscaped(i)) continue;
     const character = text.charAt(i);
     if (character === '[') {
       brackets.push([]);
@@ -60,8 +50,6 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: De
       const following = bareLinks[nextLink];
       const other = following?.start === i + 1 && openerOf(following) === '[' ? following.link : null;
       for (const link of brackets.pop() ?? []) conflicts.push({ link, other });
-    } else if (character === '<') {
-      angle = i;
     } else if (character === '=' || character === '+') {
       openRuns = afterRun(row, i, openRuns);
     } else if (character === ':' && brackets.length === 0 && schemeAndDomain(text, i) !== null) {
@@ -71,9 +59,10 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: De
     }
   }
   for (const link of brackets.flat()) conflicts.push({ link, other: null });
-  for (const bare of bareLinks) {
-    const escape = escapeWithin(row, bare);
-    if (escape !== -1) conflicts.push({ link: bare.link, other: choiceBehind(row, escape, bare.link) });
+  for (const { link, start, end } of bareLinks) {
+    // Only an e-mail address can hold an escape.
+    const escape = row.firstEscape(start, end);
+    if (escape !== -1) conflicts.push({ link, other: choiceBehind(row, escape, link) });
   }
   return conflicts;
 }
@@ -85,20 +74,6 @@ function choiceBehind(row: WrittenRow, index: number, link: LinkToken): Conflict
   // Each construct after the link that is written with the character would be such a partner.
   const isOneOfMany = choice?.kind === 'wrapper' && choice.order > link.order && partner?.joins === false;
   return isOneOfMany ? row.text.charAt(index) : choice;
-}
-
-/** The first escape in the text of a bare link, or -1: only an e-mail address can hold one. */
-function escapeWithin(row: WrittenRow, { start, end }: BareLink): number {
-  for (let i = start; i < end; i += 1) {
-    if (row.isEscaped(i)) return i;
-  }
-  return -1;
-}
-
-/** Whether the `<` at `start` begins an e-mail autolink (CommonMark §6.5). */
-function startsAngleAutolink(text: string, start: number): boolean {
-  reEmailAutolink.lastIndex = start;
-  return reEmailAutolink.test(text);
 }
 
 /** `openRuns` after the run of 2 `=` or `+` that starts at `start`; any other run of them is text. */

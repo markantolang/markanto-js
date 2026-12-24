@@ -1,20 +1,32 @@
 /**
  * The escapes of a text (spec §6.3). Each function is one row of the table there, or the rows that one scan decides
  * together, and escapes a character for the reason its row gives and for no other. The rows of a line start come
- * first, since an escape there cuts the first character from a run; the brackets come before `^`, which is text after
- * an open one, and the backticks before `$`, whose scan stops at one. The rows of the extended autolinks stand in
- * `bare-links.ts`, beside the links that stand bare.
+ * first, since an escape there cuts the first character from a run; the brackets come before a definition, whose label
+ * may hold them, and before `^`, which is text after an open one; and the backticks before `$`, whose scan stops at
+ * one. The `<` of an autolink comes last, since any escape in it keeps it from one. The rows of the extended autolinks
+ * stand in `bare-links.ts`, beside the links that stand bare.
  */
 
 import { normalizeLabel } from '../reader/common.ts';
+import { syntax } from '../reader/extensions.ts';
 import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { rowFromString, scanTableStart } from '../reader/gfm/table.ts';
-import { canPair, characterAt, characterBefore, commonMarkFlanking, scanDelims } from '../reader/inlines.ts';
+import {
+  canPair,
+  characterAt,
+  characterBefore,
+  commonMarkFlanking,
+  InlineParser,
+  reEmailAutolink,
+  scanDelims,
+} from '../reader/inlines.ts';
 import { reAlertMarker } from '../reader/own/alerts.ts';
 import { blockIdLineBrace } from '../reader/own/block-id.ts';
 import { cjkFriendlyFlanking } from '../reader/own/flanking.ts';
 import { trimmedFormula } from '../reader/own/inline-math.ts';
+import { Reading } from '../reader/reading.ts';
 import { isLetter } from '../reader/unicode.ts';
+import { limitsOf } from '../shared/resource.ts';
 import { htmlStartCondition } from './html-blocks.ts';
 import type { Definitions } from './row.ts';
 import { beginsReference, isSpaceOrTab } from './strings.ts';
@@ -78,11 +90,13 @@ export function setEscapes(row: WrittenRow, place: Place, definitions: Definitio
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
   escapeBrackets(row, definitions);
+  if (place.startsLine) escapeDefinition(row, place);
   escapeBackticks(row);
   escapeMarkers(row, '^');
   escapeMarkers(row, '~');
   escapeDollars(row);
   if (place.mayBeMath) escapeMathBlock(row);
+  escapeEmailAutolinks(row);
 }
 
 function forEachLine(text: string, visit: (start: number, end: number) => void): void {
@@ -120,8 +134,8 @@ const reSetextUnderline = /^(?:=+|-+)[ \t]*$/;
 const reCredit = /^--[ \t]/;
 
 /**
- * The rows "at a line start": of `#`, `>`, `-`, `+`, `*`, `=`, `_`, `:`, `` ` `` and `~`, and of the `.` or `)` after
- * digits.
+ * The rows "at a line start": of `#`, `>`, `-`, `+`, `*`, `=`, `_`, `:`, `` ` `` and `~`, of the `[` of a footnote
+ * definition, and of the `.` or `)` after digits.
  */
 function escapeLineStart(row: WrittenRow, place: Place, start: number, end: number): void {
   if (!row.isText(start)) return;
@@ -133,7 +147,8 @@ function escapeLineStart(row: WrittenRow, place: Place, start: number, end: numb
     (reMarker.test(line) && (!line.startsWith(':') || continuesParagraph || place.followsTerm)) ||
     reThematicBreak.test(line) ||
     (continuesParagraph && reSetextUnderline.test(line)) ||
-    (isFirst && place.mayBeCredit && reCredit.test(line));
+    (isFirst && place.mayBeCredit && reCredit.test(line)) ||
+    scanFootnoteDefinition(line, 0) !== null;
   if (begins) row.escape(start);
   const ordered = reOrderedMarker.exec(line);
   if (ordered !== null) escapeText(row, start + ordered[1]!.length);
@@ -167,13 +182,14 @@ function escapeIdBraces(row: WrittenRow, place: Place): void {
   }
 }
 
-/** The rows of `!`, `<` and `&`, which the characters after them decide. */
+/** The rows of `!`, `<`, `&` and of `[` before a superscript, which the characters after them decide. */
 function escapeBeforeNext(row: WrittenRow): void {
   const { text } = row;
   escapeEach(row, '!', (index) => opensLink(row, index + 1));
   // After the `!`, since a backslash before it keeps it from the `<`.
   escapeEach(row, '<', (index) => /[A-Za-z/!?]/.test(text.charAt(index + 1)) && !row.isEscaped(index + 1));
   escapeEach(row, '&', (index) => beginsReference(text, index));
+  escapeEach(row, '[', (index) => text.charAt(index + 1) === '^' && row.roleAt(index + 1) === Role.fixed);
 }
 
 /** The rows of `(`, `[` and `:` directly after a shortcut or a footnote reference. */
@@ -332,8 +348,7 @@ function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
   for (let i = 0; i < text.length; i += 1) {
     const character = text.charAt(i);
     if ((character !== '[' && character !== ']') || !row.isText(i) || row.isEscaped(i)) continue;
-    const isBeforeSuperscript = text.charAt(i + 1) === '^' && row.roleAt(i + 1) === Role.fixed;
-    if (row.roleAt(i) === Role.bracketed || (character === '[' && isBeforeSuperscript)) {
+    if (row.roleAt(i) === Role.bracketed) {
       row.escape(i);
     } else if (character === '[') {
       open.push({ at: i, holdsPair: false });
@@ -349,6 +364,17 @@ function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
       }
     }
   }
+}
+
+/**
+ * The row of `[` where it would begin a link reference definition, which interrupts no paragraph (CommonMark §4.7): its
+ * `]` stands in a code span or another construct. The escapes of the brackets in the label count.
+ */
+function escapeDefinition(row: WrittenRow, { hasId }: Place): void {
+  if (!row.text.startsWith('[')) return;
+  const source = row.source(0, row.text.length, '\n') + (hasId ? ' {#' : '');
+  const reader = new InlineParser(syntax, new Reading(source, limitsOf()));
+  if (reader.parseReference(source, 0) !== null) escapeText(row, 0);
 }
 
 /**
@@ -496,6 +522,21 @@ function escapeMathBlock(row: WrittenRow): void {
       return;
     }
   }
+}
+
+/**
+ * The row of `<` where it begins an autolink: one of an e-mail address, since a URI begins with a letter. An address
+ * that stands bare in it is what the `<` is escaped for.
+ */
+function escapeEmailAutolinks(row: WrittenRow): void {
+  const { text } = row;
+  escapeEach(row, '<', (index) => {
+    reEmailAutolink.lastIndex = index;
+    const match = reEmailAutolink.exec(text);
+    if (match === null || row.firstEscape(index, index + match[0].length) !== -1) return false;
+    row.partners.set(index, { position: text.indexOf('@', index), joins: false });
+    return true;
+  });
 }
 
 /**
