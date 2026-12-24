@@ -94,10 +94,10 @@ const reEscapable = new RegExp(ESCAPABLE);
 
 const reEntityHere = new RegExp(ENTITY, 'iy');
 
-const reEmailAutolink =
+export const reEmailAutolink =
   /<([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>/y;
 
-const reAutolink = /<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20\x7f]*>/iy;
+export const reAutolink = /<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20\x7f]*>/iy;
 
 const reOpenOrCloseTag = new RegExp('(?:' + OPENTAG + '|' + CLOSETAG + ')', 'y');
 
@@ -238,12 +238,51 @@ export const commonMarkFlanking: FlankingRule = (subject, start, end) => {
   };
 };
 
+/** The length of the run of one character that starts at `start` of `subject`. */
+function runLength(subject: string, start: number): number {
+  const c = subject.charCodeAt(start);
+  let end = start + 1;
+  while (subject.charCodeAt(end) === c) end += 1;
+  return end - start;
+}
+
+// Scan the run of one character at `start` of the subject, and return information about the number of delimiters and
+// whether they are positioned such that they can open and/or close emphasis or strong emphasis. A utility function for
+// strong/emph parsing.
+export function scanDelims(subject: string, start: number, flankingOf: FlankingRule): DelimiterRun {
+  const numdelims = runLength(subject, start);
+  const flanking = flankingOf(subject, start, start + numdelims);
+  const { wordBound } = flanking;
+  if (subject.charCodeAt(start) !== C_UNDERSCORE) {
+    return { numdelims, canOpen: flanking.left, canClose: flanking.right, wordBound };
+  }
+  return {
+    numdelims,
+    canOpen: flanking.left && (!flanking.right || flanking.beforeIsPunctuation),
+    canClose: flanking.right && (!flanking.left || flanking.afterIsPunctuation),
+    wordBound,
+  };
+}
+
+/** The rule of 3 (CommonMark §6.2, rules 9 and 10): whether the lengths of the two runs keep them from pairing. */
+export function isOddMatch(
+  opener: Pick<Delimiter, 'origdelims' | 'canClose'>,
+  closer: Pick<Delimiter, 'origdelims' | 'canOpen'>,
+): boolean {
+  return (closer.canOpen || opener.canClose) && closer.origdelims % 3 !== 0 &&
+    (opener.origdelims + closer.origdelims) % 3 === 0;
+}
+
 /**
  * Whether an opener and a closer of `~~`, `==` or `++` can pair: when one of them pairs only within its word, word
  * characters alone stand between the two (spec §4.2). A run is punctuation, so such an opener is the entry directly
  * below the closer, and a closer looks back over the text at most once, to the nearest punctuation or whitespace.
  */
-function canPair(subject: string, opener: Delimiter, closer: Delimiter): boolean {
+export function canPair(
+  subject: string,
+  opener: Pick<Delimiter, 'wordBound' | 'position' | 'origdelims'>,
+  closer: Pick<Delimiter, 'wordBound' | 'position'> & { readonly previous: unknown },
+): boolean {
   if (!opener.wordBound && !closer.wordBound) return true;
   if (opener !== closer.previous) return false;
   const openerEnd = opener.position + opener.origdelims;
@@ -401,10 +440,7 @@ export class InlineParser {
 
   /** The length of the run of one character that starts at `start`. */
   runLength(start: number): number {
-    const c = this.subject.charCodeAt(start);
-    let end = start + 1;
-    while (this.subject.charCodeAt(end) === c) end += 1;
-    return end - start;
+    return runLength(this.subject, start);
   }
 
   /** Add the next `length` characters as they are; the inline that a run which starts nothing leaves. */
@@ -544,25 +580,9 @@ export class InlineParser {
     return m === null ? -1 : start + m[0].length;
   }
 
-  // Scan a sequence of characters with code cc, and return information about the number of delimiters and whether
-  // they are positioned such that they can open and/or close emphasis or strong emphasis. A utility function for
-  // strong/emph parsing.
-  private scanDelims(cc: number, flankingOf: FlankingRule): DelimiterRun {
-    const numdelims = this.runLength(this.pos);
-    const flanking = flankingOf(this.subject, this.pos, this.pos + numdelims);
-    const { wordBound } = flanking;
-    if (cc !== C_UNDERSCORE) return { numdelims, canOpen: flanking.left, canClose: flanking.right, wordBound };
-    return {
-      numdelims,
-      canOpen: flanking.left && (!flanking.right || flanking.beforeIsPunctuation),
-      canClose: flanking.right && (!flanking.left || flanking.afterIsPunctuation),
-      wordBound,
-    };
-  }
-
   // Handle a delimiter marker for emphasis, or for an extension that pairs like it.
   handleDelim(cc: number, flankingOf: FlankingRule): boolean {
-    const res = this.scanDelims(cc, flankingOf);
+    const res = scanDelims(this.subject, this.pos, flankingOf);
     const startpos = this.pos;
     this.pos += res.numdelims;
     const piece = this.appendText(this.subject.slice(startpos, this.pos), startpos, this.pos, true);
@@ -633,10 +653,8 @@ export class InlineParser {
       let opener = closer.previous;
       let openerFound = false;
       while (opener !== null && opener !== stackBottom && opener.position >= bottom) {
-        const oddMatch = (closer.canOpen || opener.canClose) && closer.origdelims % 3 !== 0 &&
-          (opener.origdelims + closer.origdelims) % 3 === 0;
         if (
-          opener.cc === closer.cc && opener.canOpen && !oddMatch &&
+          opener.cc === closer.cc && opener.canOpen && !isOddMatch(opener, closer) &&
           (emphasis || canPair(this.subject, opener, closer))
         ) {
           openerFound = true;

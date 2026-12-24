@@ -9,7 +9,7 @@ import { unescapeString } from '../common.ts';
 import type { ParagraphFinalisation } from '../extensions.ts';
 
 /** An alert marker at the start of a line. */
-const reAlertMarker = /^\[!(note|tip|important|warning|caution)\](?:[ \t]|$)/i;
+export const reAlertMarker = /^\[!(note|tip|important|warning|caution)\](?:[ \t]|$)/i;
 
 /** Steps 1 to 5, before the link reference definitions of the paragraph are taken. */
 export const alertMarker: ParagraphFinalisation = (parser, paragraph) => {

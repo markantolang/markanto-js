@@ -52,7 +52,7 @@ function blockChildrenOf(node: BlockLike): Block[] | undefined {
 }
 
 /** What a block holds, in source order: the blocks it holds, and its fields that hold inlines, each as one list. */
-function partsOf(node: BlockLike): readonly (BlockLike | Inline[])[] {
+export function partsOf(node: BlockLike): readonly (BlockLike | Inline[])[] {
   switch (node.type) {
     case 'paragraph':
     case 'heading':
@@ -116,22 +116,28 @@ export function inlinesIn(node: Inline): Inline[] | undefined {
   }
 }
 
-/**
- * The lists of blocks of the document (`blockChildrenOf`), in document order: each list before the lists inside it.
- * The walk passes the blocks only.
- */
-export function blockLists(document: Document): Block[][] {
-  const lists: Block[][] = [];
+/** The document and the blocks it holds, in document order: each before the blocks inside it. */
+export function blocksInOrder(document: Document): BlockLike[] {
+  const blocks: BlockLike[] = [];
   const stack: BlockLike[] = [document];
   while (stack.length > 0) {
     const node = stack.pop()!;
-    const children = blockChildrenOf(node);
-    if (children !== undefined) lists.push(children);
+    blocks.push(node);
     const parts = partsOf(node);
     for (let i = parts.length - 1; i >= 0; i -= 1) {
       const part = parts[i]!;
       if (!Array.isArray(part)) stack.push(part);
     }
+  }
+  return blocks;
+}
+
+/** The lists of blocks of the document (`blockChildrenOf`), in document order: each list before the lists inside it. */
+export function blockLists(document: Document): Block[][] {
+  const lists: Block[][] = [];
+  for (const node of blocksInOrder(document)) {
+    const children = blockChildrenOf(node);
+    if (children !== undefined) lists.push(children);
   }
   return lists;
 }

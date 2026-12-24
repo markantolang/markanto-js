@@ -41,7 +41,7 @@ function isSpaceOrTab(code: number): boolean {
 }
 
 /** A TYPE character: not Unicode whitespace, not of general category Cc, and none of `<>[]{}|\` and `` ` ``. */
-function isTypeCharacter(codePoint: number): boolean {
+export function isTypeCharacter(codePoint: number): boolean {
   switch (codePoint) {
     case 0x3c: // <
     case 0x3e: // >

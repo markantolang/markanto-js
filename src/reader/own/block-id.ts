@@ -65,7 +65,7 @@ function onlySpacesAndTabs(text: string, from: number, to: number): boolean {
  * The ID brace of a block-ID line [start, lineEnd) of `text` that starts after its indentation: an ID brace and
  * optional spaces or tabs. Null for another line.
  */
-function blockIdLineBrace(text: string, start: number, lineEnd: number): Span | null {
+export function blockIdLineBrace(text: string, start: number, lineEnd: number): Span | null {
   const end = idBraceEnd(text, start, lineEnd);
   return end >= 0 && onlySpacesAndTabs(text, end, lineEnd) ? { start, end } : null;
 }

@@ -67,7 +67,7 @@ function scanTableRowEnd(s: string, offset: number): number {
 }
 
 /** `scan_table_start`: a delimiter row, `[|]? table_marker ([|] table_marker)* [|]? spacechar* newline`. */
-function scanTableStart(s: string, offset: number): boolean {
+export function scanTableStart(s: string, offset: number): boolean {
   let i = offset;
   if (s.charCodeAt(i) === C_PIPE) i += 1;
   let markers = 0;
@@ -109,7 +109,7 @@ interface Row {
 }
 
 /** `row_from_string`: the cells of the last line of `s`, which ends with a line feed, or null. */
-function rowFromString(s: string): Row | null {
+export function rowFromString(s: string): Row | null {
   let cells: RowCell[] = [];
   let paragraphOffset = 0;
   // Scan past the (optional) leading pipe.

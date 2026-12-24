@@ -37,7 +37,7 @@ export const ENTITY = '&(?:#x[a-f0-9]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,31});';
 const WHITESPACE = '[ \\t\\n]';
 const TAGNAME = '[A-Za-z][A-Za-z0-9-]*';
 const ATTRIBUTENAME = '[a-zA-Z_:][a-zA-Z0-9:._-]*';
-const UNQUOTEDVALUE = "[^\"'=<>`\\x00-\\x20]+";
+export const UNQUOTEDVALUE = "[^\"'=<>`\\x00-\\x20]+";
 const SINGLEQUOTEDVALUE = "'[^']*'";
 const DOUBLEQUOTEDVALUE = '"[^"]*"';
 const ATTRIBUTEVALUE = '(?:' + UNQUOTEDVALUE + '|' + SINGLEQUOTEDVALUE + '|' + DOUBLEQUOTEDVALUE + ')';

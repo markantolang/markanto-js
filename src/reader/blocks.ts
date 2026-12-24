@@ -94,7 +94,7 @@ const C_ASTERISK = 42;
 const C_UNDERSCORE = 95;
 const C_HYPHEN = 45;
 
-const reHtmlBlockOpen = [
+export const reHtmlBlockOpen = [
   /./, // dummy for 0
   /<(?:script|pre|textarea|style)(?:[ \t]|>|$)/iy,
   /<!--/y,

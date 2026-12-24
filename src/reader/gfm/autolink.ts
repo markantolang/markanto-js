@@ -161,14 +161,22 @@ function appendLink(parser: InlineParser, url: string, start: number, end: numbe
   appendPiece(piece, text);
 }
 
-/** Whether a `www.` link may start at the cursor, by what stands directly before it. */
-function mayStartWww(parser: InlineParser): boolean {
-  const start = parser.pos;
-  if (start === 0 || '*_~('.includes(parser.subject.charAt(start - 1))) return true;
-  if (isSpace(parser.subject.charCodeAt(start - 1))) return true;
-  // A run of 2 `=` or `+` that is not inside a word (spec §4.2): before a `w` it can open, so that it is on the stack.
-  const run = parser.delimiters;
-  return run !== null && run.position + run.origdelims === start && !run.wordBound;
+/**
+ * Whether a `www.` link may start at `start`, by what stands directly before it; `followsRun` says that this is a run
+ * of 2 `=` or `+` that is not inside a word (spec §4.2).
+ */
+export function mayStartWww(text: string, start: number, followsRun: boolean): boolean {
+  return followsRun || start === 0 || '*_~('.includes(text.charAt(start - 1)) || isSpace(text.charCodeAt(start - 1));
+}
+
+/** The length of a `www.` link's domain at `start`, or 0 when no link starts there. */
+export function wwwDomain(text: string, start: number): number {
+  return text.startsWith('www.', start) ? checkDomain(text, start, text.length - start, false) : 0;
+}
+
+/** The end of the link that starts with `length` characters at `start`, of its `www.` or of its `:`. */
+export function autolinkEnd(text: string, start: number, length: number, openRuns: string): number {
+  return start + autolinkDelim(text, start, extendToSpace(text, start, length), openRuns);
 }
 
 /** `www_match`, at a `w`; like every extended autolink, not inside brackets. */
@@ -176,13 +184,26 @@ function parseWww(parser: InlineParser): boolean {
   if (parser.brackets !== null) return false;
   const text = parser.subject;
   const start = parser.pos;
-  if (!text.startsWith('www.', start) || !mayStartWww(parser)) return false;
-  let linkEnd = checkDomain(text, start, text.length - start, false);
-  if (linkEnd === 0) return false;
-  linkEnd = autolinkDelim(text, start, extendToSpace(text, start, linkEnd), parser.openRuns());
-  parser.pos = start + linkEnd;
-  appendLink(parser, 'http://' + text.slice(start, start + linkEnd), start, start + linkEnd);
+  // A run of 2 `=` or `+` before a `w` can open, unless it is inside a word, so that it is on the stack.
+  const run = parser.delimiters;
+  const followsRun = run !== null && run.position + run.origdelims === start && !run.wordBound;
+  if (!mayStartWww(text, start, followsRun)) return false;
+  const domainLength = wwwDomain(text, start);
+  if (domainLength === 0) return false;
+  parser.pos = autolinkEnd(text, start, domainLength, parser.openRuns());
+  appendLink(parser, 'http://' + text.slice(start, parser.pos), start, parser.pos);
   return true;
+}
+
+/** The start of the scheme before the `:` at `colon` and the length of what follows, or null when no link starts. */
+export function schemeAndDomain(text: string, colon: number): { start: number; length: number } | null {
+  const size = text.length - colon;
+  if (size < 4 || text.charCodeAt(colon + 1) !== C_SLASH || text.charCodeAt(colon + 2) !== C_SLASH) return null;
+  let start = colon;
+  while (start > 0 && isAsciiAlpha(text.charCodeAt(start - 1))) start -= 1;
+  if (!isSafe(text, start)) return null;
+  const domainLength = checkDomain(text, colon + 3, size - 3, true);
+  return domainLength === 0 ? null : { start, length: 3 + domainLength };
 }
 
 /** `url_match`, at a `:`. */
@@ -190,17 +211,11 @@ function parseUrl(parser: InlineParser): boolean {
   if (parser.brackets !== null) return false;
   const text = parser.subject;
   const colon = parser.pos;
-  const size = text.length - colon;
-  if (size < 4 || text.charCodeAt(colon + 1) !== C_SLASH || text.charCodeAt(colon + 2) !== C_SLASH) return false;
-  let rewind = 0;
-  while (rewind < colon && isAsciiAlpha(text.charCodeAt(colon - rewind - 1))) rewind += 1;
-  if (!isSafe(text, colon - rewind)) return false;
-  const domainLength = checkDomain(text, colon + 3, size - 3, true);
-  if (domainLength === 0) return false;
-  const linkEnd = autolinkDelim(text, colon, extendToSpace(text, colon, 3 + domainLength), parser.openRuns());
-  parser.pos = colon + linkEnd;
-  unput(parser, rewind);
-  appendLink(parser, text.slice(colon - rewind, colon + linkEnd), colon - rewind, colon + linkEnd);
+  const found = schemeAndDomain(text, colon);
+  if (found === null) return false;
+  parser.pos = autolinkEnd(text, colon, found.length, parser.openRuns());
+  unput(parser, colon - found.start);
+  appendLink(parser, text.slice(found.start, parser.pos), found.start, parser.pos);
   return true;
 }
 
@@ -239,7 +254,7 @@ interface EmailLink {
 }
 
 /** `postprocess_text`: the e-mail links of one text value. */
-function findEmailLinks(data: string): EmailLink[] {
+export function findEmailLinks(data: string): EmailLink[] {
   const links: EmailLink[] = [];
   let start = 0;
   let offset = 0;
