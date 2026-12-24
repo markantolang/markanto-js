@@ -78,7 +78,8 @@ function hasEscape(row: WrittenRow, { link, start, end }: BareLink): boolean {
 function afterRun(row: WrittenRow, start: number, openRuns: string): string {
   const { text } = row;
   const character = text.charAt(start);
-  if ((text.charAt(start - 1) === character && !row.isEscaped(start)) || row.runEnd(start) !== start + 2) return openRuns;
+  const continuesRun = text.charAt(start - 1) === character && !row.isEscaped(start);
+  if (continuesRun || row.runEnd(start) !== start + 2) return openRuns;
   const { left, right, wordBound } = commonMarkFlanking(text, start, start + 2);
   if (!left && !right) return openRuns;
   const others = openRuns.replace(character, '');
@@ -117,7 +118,8 @@ function characterAfter(row: WrittenRow, index: number): string {
  * Whether the reader finds a `www.` or `://` link between `before` and what follows it, the characters `trimmed` that
  * its end leaves out and the character `next`: with the rules of §4.2 and without them.
  */
-function readsBare({ text, form }: LinkToken, before: string, trimmed: string, next: string, openRuns: string): boolean {
+function readsBare({ text, form }: LinkToken, before: string, trimmed: string, next: string,
+  openRuns: string): boolean {
   if (!['', ' ', '\t', '\n', '<'].includes(next)) return false;
   const written = before + text + trimmed + next;
   const start = before.length;
@@ -132,7 +134,7 @@ function readsBare({ text, form }: LinkToken, before: string, trimmed: string, n
     ['', openRuns].every((runs) => autolinkEnd(written, colon, found.length, runs) === end);
 }
 
-/** The candidates among the e-mail addresses that postprocessing does not find in the texts around them (§1.5 step 1). */
+/** The e-mail addresses that postprocessing does not find in the texts around them (§1.5 step 1), as candidates. */
 function addressesNotFound(tokens: Row['tokens'], isBare: (link: LinkToken) => boolean): Set<number> {
   const failed = new Set<number>();
   /** The texts and addresses that follow each other up to the cursor, and where each address stands in them. */

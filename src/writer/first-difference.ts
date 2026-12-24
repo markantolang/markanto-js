@@ -87,10 +87,8 @@ function areEqual(written: unknown, read: unknown): boolean {
     const others = isOrdered ? Object.keys(b) : fieldsOf(b);
     if (names.length !== others.length) return false;
     if (isOrdered && names.some((name, index) => name !== others[index])) return false;
-    for (const name of names) {
-      const isAttrs = name === 'attrs';
-      pairs.push({ a: (a as Record<string, unknown>)[name], b: (b as Record<string, unknown>)[name], isOrdered: isAttrs });
-    }
+    const [left, right] = [a, b] as [Record<string, unknown>, Record<string, unknown>];
+    for (const name of names) pairs.push({ a: left[name], b: right[name], isOrdered: name === 'attrs' });
   }
   return true;
 }

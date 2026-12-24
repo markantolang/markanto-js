@@ -351,6 +351,7 @@ function isLetterOrDigit(codePoint: number): boolean {
 function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
   const { text } = row;
   if (!text.includes(marker)) return;
+  const isMarker = (index: number): boolean => text.charAt(index) === marker && !row.isEscaped(index);
   /** The length of the run that a scan from the cursor stops at, or 0 when it stops at a space or a line ending. */
   let stopsAt = 0;
   for (let i = text.length - 1; i >= 0; i -= 1) {
@@ -362,9 +363,9 @@ function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
     if (character !== marker) continue;
     const isText = row.isText(i);
     let start = i;
-    while (text.charAt(start - 1) === marker && !row.isEscaped(start - 1) && row.isText(start - 1) === isText) start -= 1;
+    while (isMarker(start - 1) && row.isText(start - 1) === isText) start -= 1;
     const length = i + 1 - start;
-    const joins = [start - 1, i + 1].some((beside) => text.charAt(beside) === marker && !row.isEscaped(beside));
+    const joins = isMarker(start - 1) || isMarker(i + 1);
     const opens = length === 1 && stopsAt === 1 &&
       !(marker === '^' && text.charAt(i - 1) === '[' && !row.isEscaped(i - 1));
     const standsInWord = marker === '~' && length === 1 && isLetterOrDigit(characterBefore(text, i)) &&

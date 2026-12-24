@@ -57,8 +57,8 @@ const flankingOf: Readonly<Record<string, FlankingRule>> = {
 };
 
 /**
- * The most delimiters that the writer looks at in a row of n choices, 1000·(n + 100): far more than the tree of a
- * reading needs, and enough to try every spelling of a few constructs that have none.
+ * The most delimiters that the writer looks at in a row of n choices, 1000·(n + 100). A tree that has a writing finds
+ * it long before; of the trees of random sources, only ones without a writing came to it.
  */
 const MAX_LOOKS_PER_CHOICE = 1000;
 const SPARE_CHOICES = 100;
@@ -208,7 +208,8 @@ export class Delimiters {
     const reaches: Reach[] = [0];
     const inside = closes ? before : after;
     const outside = closes ? after : before;
-    if (inside?.kind === 'text' && isUnicodeWhitespace(edgeOf(inside.value, closes ? 'last' : 'first'))) reaches.push(1);
+    const insideEdge = closes ? 'last' : 'first';
+    if (inside?.kind === 'text' && isUnicodeWhitespace(edgeOf(inside.value, insideEdge))) reaches.push(1);
     if (outside?.kind === 'text') reaches.push(2);
     return reaches;
   }
@@ -331,7 +332,7 @@ export class Delimiters {
     return null;
   }
 
-  /** The choices that the fault of a decided run depends on, or null when its delimiters read back as they are meant. */
+  /** The choices that the fault of a decided run depends on, or null when its delimiters read back as meant. */
   private faultIn(run: Run): ReadonlySet<number> | null {
     const isDouble = run.character !== '*' && run.character !== '_';
     if (run.isJoined || (isDouble && run.length !== 2)) return run.choices;
@@ -357,7 +358,8 @@ export class Delimiters {
 
   /** Whether the run of an opener and the run of a closer can pair, by the tokens where they stand. */
   private canMeet(openers: Run, open: number, closers: Run, close: number): boolean {
-    const opener = { origdelims: openers.length, canClose: openers.canClose, wordBound: openers.wordBound, position: 0 };
+    const { length, canClose, wordBound } = openers;
+    const opener = { origdelims: length, canClose, wordBound, position: 0 };
     if (isOddMatch(opener, { origdelims: closers.length, canOpen: closers.canOpen })) return false;
     if (!openers.wordBound && !closers.wordBound) return true;
     // Every token but a text holds punctuation or whitespace, and so does a reference.
@@ -396,10 +398,14 @@ export class Delimiters {
     if (before === null || after === null) return null;
 
     let length = 0;
-    for (let i = first; i < end; i += 1) length += this.spellingOf((this.tokens[i] as DelimiterToken).wrapper).delimiter.length;
+    for (let i = first; i < end; i += 1) {
+      const { wrapper } = this.tokens[i] as DelimiterToken;
+      length += this.spellingOf(wrapper).delimiter.length;
+    }
     this.look(end - first);
     const { canOpen, canClose, wordBound } = flankedRun(before, character, after);
-    const isJoined = this.isAtom(first - 1) && before.endsWith(character) || this.isAtom(end) && after.startsWith(character);
+    const isJoined = this.isAtom(first - 1) && before.endsWith(character) ||
+      this.isAtom(end) && after.startsWith(character);
     const last = latestOf(choices);
     const { trial } = this.decisions[last]!;
     const run: Run = { character, first, end, length, canOpen, canClose, wordBound, isJoined, choices, last, trial };
@@ -461,11 +467,13 @@ export class Delimiters {
     const written = characters.map((each, at) => {
       const isFirst = at === 0 && (edge === 'first' || isWhole);
       const isLast = at === characters.length - 1 && (edge === 'last' || isWhole);
-      const refers = isLineEnding(each) || (isFirst && this.refers(index, 'first')) || (isLast && this.refers(index, 'last'));
+      const refers = isLineEnding(each) || (isFirst && this.refers(index, 'first')) ||
+        (isLast && this.refers(index, 'last'));
       return refers ? (edge === 'first' ? '&' : ';') : each;
     });
     const text = written.join('');
-    if (edge === 'first' || !isWhole || characters.length > 1 || !isTextVariationSelector(text.charCodeAt(0))) return text;
+    const isOneCharacter = isWhole && characters.length === 1;
+    if (edge === 'first' || !isOneCharacter || !isTextVariationSelector(text.charCodeAt(0))) return text;
     // A variation selector alone in its text stands after the token before it.
     const before = this.beside(index - 1, 'last', character, choices);
     return before === null ? null : before + text;

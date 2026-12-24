@@ -88,6 +88,8 @@ A test file is `test/**/*.test.ts` or `test/**/*.test.mjs` (no dot directory), t
   GFM suites, the specification's examples and `test/corpus-realistic/`. `scripts/record-oracles.ts` makes them on a
   machine with both oracles; the gate only reads them.
 - Every example of `vendor/spec/spec.md` runs: its tree, its warnings and its outcome.
+- The writing of every reading reads back. An input whose writing the specification gets wrong stands in the closed list
+  of `test/spec/writing-faults.ts` with the rule at fault; a fault of the writer never does.
 - A feature adds the reading it decides, a warning with its range where the specification names one, and a boundary
   case. A writer feature adds its written form and a read-back of it.
 - The reader's growth search runs a fixed slice on Node and Bun in the gate. `./check.sh --release` also runs the
