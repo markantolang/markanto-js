@@ -1370,7 +1370,8 @@ x
 
 A fenced container is **headless** when it has no `containerType`, `title`, `id` or `attrs`. The **fence length** of
 a fenced container is 1 more than the greatest fence length of the headless fenced containers whose nearest enclosing
-fenced container it is, or 3 when it has none.
+fenced container it is, or 3 when it has none. A headless fenced container whose opener stands on a line that opens a
+block quote or a list item does not count.
 
 1. The opener is `:` repeated the fence length, then 1 space and the `containerType`, if there is one.
 2. A `title` follows after 1 space. Each `{` in it is written `\{`, and each other character that would read otherwise
@@ -1380,7 +1381,8 @@ fenced container it is, or 3 when it has none.
 4. `id` and `attrs` follow after 1 space, as one brace group: the `#` field first, then the other fields in their
    order, separated by 1 space. A value is bare when it can be, and quoted otherwise.
 5. The content follows on the next line, at the opener's indentation.
-6. The closer is `:` repeated the fence length, at the opener's indentation.
+6. The closer is `:` repeated the fence length, at the opener's indentation. When the last child is an `htmlBlock` that
+   only a blank line ends (CommonMark §4.6, conditions 6 and 7), a blank line stands before the closer.
 
 ```markanto-example
 fenced.title-escaped
@@ -1391,6 +1393,23 @@ document
   container form="fenced" title="!"
 .
 canonical
+```
+
+```markanto-example
+fenced.html-last
+:::
+<div>
+.
+document
+  container form="fenced"
+    htmlBlock "<div>\n"
+.
+warning container/unclosed
+written:
+:::
+<div>
+
+:::
 ```
 
 ### 3.3 Lined containers
@@ -1660,7 +1679,7 @@ Body.
 1. The header line is the `containerType`, then the `title`, `id` and `attrs` as in a fenced opener (§3.2).
 2. `___` follows on the next line.
 3. A blank line and the children follow, if there are any.
-4. The closer `___` follows directly after the last child.
+4. The closer `___` follows directly after the last child, or after a blank line where §3.2 rule 6 puts one.
 5. The `containerType` of a lined container starts with a letter.
 
 ### 3.4 Definitions
@@ -1677,7 +1696,8 @@ a link label. A definition **binds** when no definition of the same kind and key
 
 **Reading.** When a line continues the open blocks:
 
-1. A line of only spaces or tabs continues an open footnote definition, as an empty line does.
+1. A line of only spaces or tabs continues an open footnote definition, as an empty line does. A line that holds the
+   marker of a block quote is neither.
 
 In postprocessing (§1.5):
 
@@ -1731,6 +1751,30 @@ document
       listItem
         paragraph
           text "Two"
+.
+canonical
+```
+
+```markanto-example
+definitions.footnote-blocks-in-quote
+> Text[^1].
+>
+> [^1]: One.
+>     - Two
+.
+document
+  blockQuote
+    paragraph
+      text "Text"
+      footnoteReference label="1"
+      text "."
+    footnoteDefinition label="1"
+      paragraph
+        text "One."
+      list ordered=false tight=true
+        listItem
+          paragraph
+            text "Two"
 .
 canonical
 ```
@@ -1979,7 +2023,8 @@ written:
 
 1. A footnote definition is `[^`, its label as stored, and `]:`.
 2. Its children follow after 1 space, from the same line on.
-3. Every further line of the children is indented 4 spaces, and a blank line separates two children.
+3. Every further line of the children is indented 4 spaces, and a blank line separates two children. In a block quote
+   or an alert, no blank line separates them, since it would end the footnote definition.
 4. A link reference definition is written as chapter 6 says.
 5. A footnote reference is `[^`, its `label` written as a `text` is (§6.2), and `]`.
 
@@ -3108,8 +3153,8 @@ canonical
 
 1. An alert writes as a block quote whose first line is the marker, with its word in uppercase. A `title` follows after
    1 space, and each character of it that would read otherwise is escaped.
-2. Its first child follows on the next line when it is a paragraph and reads back there. Every other first child
-   follows after a line `>`.
+2. Its first child follows on the next line when it is a paragraph and reads back there, or a definition that §6.1
+   rule 10 indents. Every other first child follows after a line `>`.
 3. When a block quote begins with a paragraph whose first line would start with an alert marker, the `[` writes as `\[`
    when it is text. When it is the `[` of a shortcut reference, the paragraph follows after a line `>`.
 
@@ -4422,11 +4467,16 @@ at that place; otherwise the rule's other spelling is used.
 ### 6.1 Blocks
 
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
-   each other, and the blocks of an item follow each other, without a blank line. After an `htmlBlock` that one of
-   the start conditions 1 to 5 of CommonMark §4.6 begins, and that is the last block of its parent, the next block
-   follows without a blank line, unless the `htmlBlock` stands in a block quote or an alert that ends before that block:
-   the blank line then ends the quote and is no line of the `htmlBlock`.
-2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation.
+   each other, and the blocks of an item follow each other, without a blank line. Two more places have none:
+   1. after an `htmlBlock` that is the last block of its parent, that one of the start conditions 1 to 5 of CommonMark
+      §4.6 begins and that no line of it ends, unless it stands in a block quote or an alert that ends before the next
+      block: the blank line then ends the quote and is no line of the `htmlBlock`;
+   2. between a link reference definition and a paragraph, or a heading written in setext, whose first line would begin
+      an HTML block after a blank line.
+2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation. A line on which
+   another block would begin, or which would underline the lines before it, starts with 4 spaces when its first
+   character is no text, which §6.3 escapes. The lines of a heading written in setext, of a term and of an attribution
+   are written the same way.
 3. **Heading.** `#` as often as its level, a space and its inlines; an empty heading is the `#` run alone. A heading
    of level 1 or 2 whose written inlines take more than one line is written as its lines and a line `===` or `---`
    (CommonMark §4.3).
@@ -4437,6 +4487,11 @@ at that place; otherwise the rule's other spelling is used.
    rule for tildes. A code block read from indentation is written fenced. The info string writes `\` and
    `&` as a destination does (§6.2).
 6. **HTML block.** Its value unchanged.
+   1. When the value begins with a space and the block is the first child of a list item, a footnote definition or a
+      definition details, it starts on the line after the marker, and no space follows the marker.
+   2. When the value begins with n spaces and the block directly follows a list or a definition list without an `id`,
+      at least n + 1 columns lie between the start of each marker of that list and the content after it: as many spaces
+      follow the marker as that takes.
 7. **Block quote.** Each line of its content after `> `; an empty line of it is `>`.
 8. **List.**
    1. A bullet list uses the first of `-`, `*` and `+` that differs from the bullet of a bullet list it directly
@@ -4447,14 +4502,18 @@ at that place; otherwise the rule's other spelling is used.
    4. An empty item that is not a task item is its marker alone.
    5. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
       is not a paragraph, an image block or a resource block, that is the whole line, ending with that space, and its
-      children start on the next line, or after a blank line when the list is loose. If its first children are link reference definitions, they come first, the
-      first of them after the marker's space, and the box and its space start the line after the last of them; the
-      rule above then applies to the child after them.
+      children start on the next line, or after a blank line when the list is loose. If its first children are link
+      reference definitions, they come first, without a blank line between them, the first of them after the marker's
+      space, and the box and its space start the line after the last of them; the rule above then applies to the child
+      after them. In a loose list of one item that has one child besides these definitions, the box is the whole line
+      also before a paragraph, an image block or a resource block, since only the blank line after it makes the list
+      loose.
 9. **Table.** Each row is `| `, its cells separated by ` | `, and ` |`. In the written inlines of a cell, each `|` is
    written `\|`. The delimiter row writes `---`, `:--`, `--:` or `:-:` for no, left, right and centre alignment.
    Columns are not padded to a common width.
 10. **Link reference definition.** `[`, its label as stored, `]: `, its destination and, if it has one, a space and
-    its title, both as §6.2 writes them.
+    its title, both as §6.2 writes them. A definition whose label begins with `^` follows directly after the line before
+    it and starts with 4 spaces, since it would read as a footnote definition elsewhere.
 
 ```markanto-example
 writing.html-ends-quote
@@ -4470,6 +4529,94 @@ document
       text "a"
 .
 canonical
+```
+
+```markanto-example
+writing.html-loose-item
+- <!-- a -->
+
+- b
+.
+document
+  list ordered=false tight=false
+    listItem
+      htmlBlock "<!-- a -->\n"
+    listItem
+      paragraph
+        text "b"
+.
+canonical
+```
+
+```markanto-example
+writing.html-after-definition
+[a]: /u
+<b>
+.
+document
+  definition label="a" url="/u"
+  paragraph
+    htmlInline "<b>"
+.
+warning definition/unused
+canonical
+```
+
+```markanto-example
+writing.html-in-paragraph
+Join the call:
+        <center>Tuesday</center>
+.
+document
+  paragraph
+    text "Join the call:"
+    softBreak
+    htmlInline "<center>"
+    text "Tuesday"
+    htmlInline "</center>"
+.
+written:
+Join the call:
+    <center>Tuesday</center>
+```
+
+```markanto-example
+writing.html-indented-first
+- 
+   <!-- a -->
+.
+document
+  list ordered=false tight=true
+    listItem
+      htmlBlock " <!-- a -->\n"
+.
+written:
+-
+   <!-- a -->
+```
+
+```markanto-example
+writing.html-after-list
+<div>
+
+-   a
+
+  </div>
+.
+document
+  htmlBlock "<div>\n"
+  list ordered=false tight=true
+    listItem
+      paragraph
+        text "a"
+  htmlBlock "  </div>\n"
+.
+written:
+<div>
+
+-  a
+
+  </div>
 ```
 
 ```markanto-example
@@ -4778,6 +4925,44 @@ canonical
 ```
 
 ```markanto-example
+writing.task-definitions-loose
+- [a]: /u
+  [b]: /v
+  [x] c
+
+  d
+.
+document
+  list ordered=false tight=false
+    listItem checked=true
+      definition label="a" url="/u"
+      definition label="b" url="/v"
+      paragraph
+        text "c"
+      paragraph
+        text "d"
+.
+warning definition/unused
+warning definition/unused
+canonical
+```
+
+```markanto-example
+writing.task-box-alone
+- [ ] 
+
+  a
+.
+document
+  list ordered=false tight=false
+    listItem checked=false
+      paragraph
+        text "a"
+.
+canonical
+```
+
+```markanto-example
 writing.setext-html
 a <i
 title=x> z
@@ -4790,6 +4975,22 @@ document
     text " z"
 .
 canonical
+```
+
+```markanto-example
+writing.definition-caret
+[a]: /u
+     [^1]: /v
+.
+document
+  definition label="a" url="/u"
+  definition label="^1" url="/v"
+.
+warning definition/unused
+warning definition/unused
+written:
+[a]: /u
+    [^1]: /v
 ```
 
 ### 6.2 Inlines
@@ -4809,7 +5010,8 @@ canonical
    text is an e-mail address, is written as that text, bare, where it and a delimiter of rule 3 directly before it read
    back (GFM §6.9) and it would without the rules of §4.2 for extended autolinks, so that a link beside `==` or `++`
    keeps its target in other readers; otherwise as `<`, the URL and `>`, where that reads back as the same link with the
-   same children (CommonMark §6.5); otherwise as rule 6 says.
+   same children (CommonMark §6.5); otherwise as rule 6 says. Links and the constructs of rule 3 choose in one order,
+   that of rule 3. A choice stands when the later ones can still be written so that all of it reads back.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.
@@ -4878,6 +5080,21 @@ canonical
 ```
 
 ```markanto-example
+writing.autolink-order
+<https://a.de><a@b.de>
+.
+document
+  paragraph
+    link url="https://a.de"
+      text "https://a.de"
+    link url="mailto:a@b.de"
+      text "a@b.de"
+.
+written:
+https://a.de<a@b.de>
+```
+
+```markanto-example
 writing.link
 [a](<my file.pdf> 'The "best" one')
 .
@@ -4928,8 +5145,8 @@ A character in text is escaped with a backslash where its neighbours in the writ
 belong to a construct, and nowhere else. "At a line start" means first on a line of a paragraph or of a heading
 written in setext, after the prefixes of its containers.
 
-A delimiter run **has a partner** when one of these holds in the inline content of its block, written without the
-escapes of this table:
+A delimiter run **has a partner** when one of these holds in the inline content of its block, written with the escapes
+that this table gives a line start and without its others:
 
 1. it can open, and a run of the same character that can close follows it;
 2. it can close, and a run of the same character that can open precedes it.
@@ -4941,18 +5158,20 @@ A `==` or `++` run has only partners that it can pair with (§4.2).
 | `\` | it is followed by an ASCII punctuation character or a line ending | `writing.escapes` |
 | `*`, `_` | each character of a delimiter run that has a partner (CommonMark §6.2, with §4.5) | `writing.escapes` |
 | `~` | each character of a run of 2 that has a partner; a single `~` that §4.3 would read as a marker, or that stands between two letters or digits | `strikethrough.text-tildes` |
-| `^` | a single `^` that §4.3 would read as a marker | `superscript.literal` |
+| `^` | a single `^` that §4.3 would read as a marker; first in an image's `alt` | `superscript.literal` |
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
-| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); in a link's children or an image's `alt`, always | `writing.no-escapes` |
+| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); directly before a superscript; in a link's children or an image's `alt`, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
+| `(`, `[` | directly after a shortcut reference or a footnote reference | `writing.after-reference` |
+| `:` | directly after a shortcut reference that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
 | `!` | before a `[` that begins a link | — |
 | `<` | before an ASCII letter, `/`, `!` or `?` | `metadata.malformed` |
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
-| `{` | where it begins an ID brace that §3.1 would read | `block-id.malformed-heading` |
+| `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading, a run at the end after a space | `writing.escapes` |
 | `>` | at a line start | — |
@@ -4983,6 +5202,54 @@ writing.no-escapes
 document
   paragraph
     text "2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut."
+.
+canonical
+```
+
+```markanto-example
+writing.after-reference
+[a]\: b [a]\(c) [a]\[d]
+
+[a]: /u
+.
+document
+  paragraph
+    link url="/u" reference={"kind":"shortcut","label":"a"}
+      text "a"
+    text ": b "
+    link url="/u" reference={"kind":"shortcut","label":"a"}
+      text "a"
+    text "(c) "
+    link url="/u" reference={"kind":"shortcut","label":"a"}
+      text "a"
+    text "[d]"
+  definition label="a" url="/u"
+.
+canonical
+```
+
+```markanto-example
+writing.bracket-superscript
+\[^b^
+.
+document
+  paragraph
+    text "["
+    superscript "b"
+.
+canonical
+```
+
+```markanto-example
+writing.run-cut
+\*\*\*a
+\*\*\*
+.
+document
+  paragraph
+    text "***a"
+    softBreak
+    text "***"
 .
 canonical
 ```
@@ -5205,8 +5472,23 @@ them.
 A writer must read its writing back in normal mode and compare the tree it reads with the tree it wrote, without
 ranges. When they differ, it reports `writing/differs` and gives no writing. The report names the first block, in
 document order, whose tree differs and none of whose child blocks differs: by its path of child indexes from the
-document, and by its range when the tree it wrote has ranges. For a tree the reader gives, such a report is a fault of
-the writer.
+document, and by its range when the tree it wrote has ranges.
+
+Some trees that the reader gives have no canonical writing that reads back:
+
+- a fenced container whose last child is an `htmlBlock` of the start conditions 1 to 5 of CommonMark §4.6 that no line
+  of it ends: the closer would be a line of it;
+- a tight list item with a child that, without a blank line before it, continues or underlines the paragraph before it;
+- a list for which §6.1 rule 8.1 leaves no bullet;
+- a list with an item to which both parts of §6.1 rule 6 apply, when 1 column is not enough;
+- a construct for which §6.4 rule 5 finds no spelling.
+
+For every other tree the reader gives, such a report is a fault of the writer.
+
+A tree that is read from no source can also hold constructs that no writing separates, such as two `mark`s side by
+side.
+
+The conditions are:
 
 1. Each field holds what §7.1 names: blocks where blocks stand, inlines where inlines stand.
 2. A `paragraph`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an `inlineMath`, a `definitionItem` term

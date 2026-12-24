@@ -117,9 +117,11 @@ export const deviations: readonly Deviation[] = [
   { id: 'baseline.footnote-empty-first-line', row: 'footnote-empty-first-line',
     expected: { by: 'spec-example', example: 'baseline.footnote-empty-first-line' } },
   // cmark-gfm finds no list marker on the line of the task list item marker after the definition.
-  ...asTheirExamples('task-marker-alone', ['writing.task-heading-loose']),
+  ...asTheirExamples('task-marker-alone', ['writing.task-heading-loose', 'writing.task-box-alone']),
   { id: 'writing.task-definition-first', row: 'task-marker-place',
     expected: { by: 'spec-example', example: 'writing.task-definition-first' } },
+  { id: 'writing.task-definitions-loose', row: 'task-marker-place',
+    expected: { by: 'spec-example', example: 'writing.task-definitions-loose' } },
   // A newer `[` clears cmark-gfm's `no_link_openers` (`inlines.c:564`), and the brackets form a footnote reference.
   { id: 'baseline.footnote-around-link', row: 'footnote-around-link',
     expected: { by: 'spec-example', example: 'baseline.footnote-around-link' } },
@@ -235,9 +237,10 @@ export const deviations: readonly Deviation[] = [
     'image-block.not-caption',
   ]),
   ...asTheirExamples('fenced-container', [
-    'fenced.anonymous', 'fenced.bracket-title', 'fenced.closer-outside-item', 'fenced.empty', 'fenced.id-line-after',
-    'fenced.in-list-item', 'fenced.interrupts-paragraph', 'fenced.nested', 'fenced.nested-longer', 'fenced.no-space',
-    'fenced.opener-in-new-quote', 'fenced.title', 'fenced.title-escaped', 'fenced.typed', 'fenced.unclosed',
+    'fenced.anonymous', 'fenced.bracket-title', 'fenced.closer-outside-item', 'fenced.empty', 'fenced.html-last',
+    'fenced.id-line-after', 'fenced.in-list-item', 'fenced.interrupts-paragraph', 'fenced.nested',
+    'fenced.nested-longer', 'fenced.no-space', 'fenced.opener-in-new-quote', 'fenced.title', 'fenced.title-escaped',
+    'fenced.typed', 'fenced.unclosed',
   ]),
   ...asTheirExamples('container-attributes', [
     'fenced.attributes', 'fenced.attributes-malformed', 'fenced.attributes-no-space', 'fenced.braces-first',
@@ -275,7 +278,9 @@ export const deviations: readonly Deviation[] = [
   ]),
   ...asTheirExamples('insertion', ['writing.delimiter-both-sides']),
   ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word']),
-  ...asTheirExamples('superscript', ['superscript.basic', 'superscript.escaped-space', 'superscript.literal']),
+  ...asTheirExamples('superscript', [
+    'superscript.basic', 'superscript.escaped-space', 'superscript.literal', 'writing.bracket-superscript',
+  ]),
   ...asTheirExamples('subscript', [
     'strikethrough.subscript-inside', 'strikethrough.text-tildes', 'subscript.basic', 'subscript.space',
   ]),
