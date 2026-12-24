@@ -142,19 +142,37 @@ test('a blank line ends an HTML block before the closer of a container (§3.2 ru
   );
 });
 
-test('no blank line separates the blocks of a footnote definition in a block quote or an alert (§3.4 rule 3)', () => {
+test('the blank lines of a footnote definition in a block quote or an alert are indented (§3.4 rule 3)', () => {
   assertCanonical(
-    '> [^1]: # a\n>     - b\n>       - c\n>     ***\n',
-    '- > [^1]: a\n  >     # b\n',
-    '[^1]: > [^2]: a\n    >     # b\n',
-    '> [^1]: a\n>     : b\n>       # c\n',
-    '> [^1]: :::\n>     # a\n>     # b\n>     :::\n',
-    // A quote in the footnote writes its own `>` after the indentation, which goes on with the footnote.
-    '> [^1]: > a\n>     >\n>     > b\n>     # c\n',
+    '> [^1]: a\n>     \n>     b\n',
+    '> [^1]: ```\n>     a\n>     \n>     b\n>     ```\n',
+    '> [^1]: - a\n>     \n>       b\n>     \n>     - ```\n>       c\n>     \n>       ```\n',
+    '> [^1]: a\n>     \n>     : b\n>     \n>       c\n',
+    '> [^1]: [^2]: a\n>         \n>         b\n>     \n>     c\n',
+    '> [^1]: :::\n>     <div>\n>     \n>     :::\n',
+    '> [^1]: <div>\n>     \n>     <!-- a\n>     \n>     -->\n',
+    // In an item of the quote, and with a quote or an item inside it.
+    '> - a\n>\n>   [^1]: b\n>       \n>       c\n>\n> - d\n',
+    '> [^1]: > a\n>     >\n>     > b\n>     \n>     c\n',
+    '> [^1]: - [^2]: a\n>           \n>           b\n>     \n>     - c\n',
+    '[^1]: > [^2]: a\n    >     \n    >     b\n\n    c\n',
+    'a\n: > [^1]: b\n  >     \n  >     c\n',
   );
-  assertWritten({ '> [!NOTE]\n> [^1]: a\n>     # b': '> [!NOTE]\n>\n> [^1]: a\n>     # b\n' });
-  // Outside of the footnote and without a quote around it, the blank lines stand.
+  assertWritten({
+    '> [!NOTE]\n> [^1]: a\n>     # b': '> [!NOTE]\n>\n> [^1]: a\n>     \n>     # b\n',
+    '> [^1]: :::\n>     <div>': '> [^1]: :::\n>     <div>\n>     \n>     :::\n',
+  });
+  // After the footnote and without a quote around it, a blank line has no indentation of its own.
   assertCanonical('> [^1]: a\n>\n> # b\n', '[^1]: a\n\n    # b\n', '- [^1]: a\n\n      # b\n');
+});
+
+test('a line of spaces in a code block of an item keeps the spaces beyond the content of the item', () => {
+  assertCanonical(
+    '- ```\n    \n  ```\n',
+    'a\n: ```\n     \n\n  ```\n',
+    '> - ```\n>    \n>   ```\n',
+    '> [^1]: ```\n>       \n>     \n>     ```\n',
+  );
 });
 
 test('a blank line follows an HTML block that one of its own lines has ended (§6.1 rule 1)', () => {

@@ -63,10 +63,8 @@ const EMPTY_LINE: BreakLine = { character: '', count: 0 };
 /** What stands before each line of the open containers. */
 interface Prefix {
   readonly line: string;
-  /** The same before a blank line. */
+  /** What stands in a blank line. */
   readonly blank: string;
-  /** Whether a blank line would end the footnote definition around it, since it holds the `>` of a quote (§3.4). */
-  readonly endsFootnote: boolean;
 }
 
 /** A container whose children are being written. */
@@ -168,7 +166,7 @@ export class BlockWriter {
   private readonly parts: string[] = [];
   private readonly stack: Frame[] = [];
   private readonly definitions: Definitions;
-  private readonly prefixes: Prefix[] = [{ line: '', blank: '', endsFootnote: false }];
+  private readonly prefixes: Prefix[] = [{ line: '', blank: '' }];
   /** Whether a line is begun: by the marker of a container, whose first block goes on in it. */
   private isLineOpen = false;
   /** Whether the open line opens a block quote or a list item. */
@@ -212,7 +210,7 @@ export class BlockWriter {
     const frame: Frame = {
       node,
       index: 0,
-      isLoose: isLoose && !this.prefixes.at(-1)!.endsFootnote,
+      isLoose,
       fenced: around,
       slots: [],
       innerFence: 0,
@@ -269,14 +267,17 @@ export class BlockWriter {
   /** Write the `> ` of a block quote or an alert before each further line, until it closes. */
   private quote(): void {
     const { line } = this.prefixes.at(-1)!;
-    this.prefixes.push({ line: `${line}> `, blank: `${line}>`, endsFootnote: false });
+    this.prefixes.push({ line: `${line}> `, blank: `${line}>` });
   }
 
-  /** Indent each further line by `width`, until the container closes. */
+  /**
+   * Indent each further line by `width`, until the container closes. The blank lines of a footnote definition in a
+   * block quote or an alert are indented as well, since `>` alone would end it (§3.4 rule 3).
+   */
   private indent(width: number, isFootnote: boolean): void {
     const around = this.prefixes.at(-1)!;
-    const endsFootnote = around.endsFootnote || (isFootnote && around.blank !== '');
-    this.prefixes.push({ line: around.line + ' '.repeat(width), blank: around.blank, endsFootnote });
+    const line = around.line + ' '.repeat(width);
+    this.prefixes.push({ line, blank: isFootnote && around.blank !== '' ? line : around.blank });
   }
 
   /** A block-ID line directly after the block (§3.1 rule 3). */
