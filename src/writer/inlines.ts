@@ -7,20 +7,20 @@ import type { Inline } from '../ast.ts';
 import { settleAutolinks } from './bare-links.ts';
 import { Delimiters } from './delimiters.ts';
 import { type Place, setEscapes, settleLines } from './escapes.ts';
-import { type Definitions, rowOf } from './row.ts';
+import { rowOf } from './row.ts';
 import { WrittenRow } from './written-row.ts';
 
 const BYTE_ORDER_MARK = '\uFEFF';
 
 /** The written text of `nodes` at `place`, without the ID brace that may follow it. */
-export function writeInlines(nodes: readonly Inline[], place: Place, definitions: Definitions): string {
-  const row = rowOf(nodes, definitions);
+export function writeInlines(nodes: readonly Inline[], place: Place, definitionKeys: ReadonlySet<string>): string {
+  const row = rowOf(nodes);
   const first = row.tokens[0];
   if (place.startsText && first?.kind === 'text' && first.value.startsWith(BYTE_ORDER_MARK)) first.refersFirst = true;
   const delimiters = new Delimiters(row);
   for (;;) {
     const written = new WrittenRow(row, delimiters);
-    setEscapes(written, place, definitions);
+    setEscapes(written, place, definitionKeys);
     // Whether a link reads back bare shows in the text with its escapes: the choices are made again without a conflict.
     if (delimiters.avoid(settleAutolinks(written, row, delimiters))) continue;
     if (place.form === 'lines') settleLines(written, place);

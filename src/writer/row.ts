@@ -5,7 +5,6 @@
  */
 
 import type { Image, Inline, Link, Reference } from '../ast.ts';
-import { normalizeLabel } from '../reader/common.ts';
 import { reAutolink, reEmailAutolink } from '../reader/inlines.ts';
 import {
   codeSpan,
@@ -90,9 +89,6 @@ export interface Row {
   readonly choices: readonly Choice[];
 }
 
-/** The definitions that bind (§3.4), by their key. */
-export type Definitions = ReadonlyMap<string, { readonly url: string; readonly title?: string }>;
-
 /** The text of a link that names its own target, when it has neither a title nor a `reference`. */
 function autolinkText({ title, reference, children }: Link): string | null {
   const [only] = children;
@@ -127,17 +123,9 @@ export function angleAutolink(link: Link): string | null {
   return isRead ? written : null;
 }
 
-/** The `reference` of a link or image whose definition gives its URL and title (§6.2 rule 6); otherwise null. */
-function boundReference({ url, title, reference }: Link | Image, definitions: Definitions): Reference | null {
-  if (reference === undefined) return null;
-  const definition = definitions.get(normalizeLabel(reference.label));
-  const isBound = definition !== undefined && definition.url === url && (definition.title ?? '') === (title ?? '');
-  return isBound ? reference : null;
-}
-
 /** What follows the children of a link, or the `alt` of an image. */
-export function bracketTail({ url, title }: Link | Image, reference: Reference | null): string {
-  return reference === null ? `](${destinationAndTitle(url, title, ')')})` : `][${reference.label}]`;
+export function bracketTail({ url, title }: Link | Image, reference: Reference | undefined): string {
+  return reference === undefined ? `](${destinationAndTitle(url, title, ')')})` : `][${reference.label}]`;
 }
 
 /** A list of nodes that the row is being built from. */
@@ -155,7 +143,7 @@ function fixed(source: string): FixedToken {
   return { kind: 'fixed', source };
 }
 
-export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
+export function rowOf(nodes: readonly Inline[]): Row {
   const tokens: Token[] = [];
   const choices: Choice[] = [];
   const stack: Frame[] = [{ nodes, index: 0, outer: null, bracketed: false, inLink: false, end: null }];
@@ -226,7 +214,7 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
       }
       case 'link':
       case 'image': {
-        const reference = boundReference(node, definitions);
+        const { reference } = node;
         const bang = node.type === 'image' ? '!' : '';
         // The label of a shortcut or collapsed reference is its text as written (§3.4).
         if (reference?.kind === 'collapsed') {

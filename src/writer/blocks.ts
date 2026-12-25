@@ -38,7 +38,6 @@ import { blocksInOrder } from '../reader/walk.ts';
 import { CELL, type Place, settleDefinition } from './escapes.ts';
 import { endOfHtmlBlock, htmlStartCondition } from './html-blocks.ts';
 import { writeInlines } from './inlines.ts';
-import type { Definitions } from './row.ts';
 import { alertMarkerLine, codeFences, containerHeader, destinationAndTitle, INDENTATION } from './strings.ts';
 
 type ContainerNode = Document | BlockQuote | List | ListItem | FootnoteDefinition | Container | DefinitionList |
@@ -186,21 +185,17 @@ function inlinesOf(block: ParagraphBlock): readonly Inline[] {
   return [span];
 }
 
-/** The definitions that bind: the first of each key (§3.4). */
-export function bindingDefinitions(document: Document): Definitions {
-  const definitions = new Map<string, { readonly url: string; readonly title?: string }>();
-  for (const block of blocksInOrder(document)) {
-    if (block.type !== 'definition') continue;
-    const key = normalizeLabel(block.label);
-    if (!definitions.has(key)) definitions.set(key, block);
-  }
-  return definitions;
+/** The keys of the link reference definitions (§3.4). */
+function definitionKeysOf(document: Document): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const block of blocksInOrder(document)) if (block.type === 'definition') keys.add(normalizeLabel(block.label));
+  return keys;
 }
 
 export class BlockWriter {
   private readonly parts: string[] = [];
   private readonly stack: Frame[] = [];
-  private readonly definitions: Definitions;
+  private readonly definitionKeys: ReadonlySet<string>;
   private readonly prefixes: Prefix[] = [{ line: '', blank: '' }];
   /** Whether a line is begun: by the marker of a container, whose first block goes on in it. */
   private isLineOpen = false;
@@ -216,7 +211,7 @@ export class BlockWriter {
   private isBlankDue = false;
 
   constructor(document: Document) {
-    this.definitions = bindingDefinitions(document);
+    this.definitionKeys = definitionKeysOf(document);
     this.push(document, true);
   }
 
@@ -491,7 +486,7 @@ export class BlockWriter {
 
   /** The inlines of a block with its line-end ID (§3.1 rule 2). */
   private inlineText(nodes: readonly Inline[], place: Place, id: string | undefined): string {
-    const text = writeInlines(nodes, { ...place, hasId: id !== undefined }, this.definitions);
+    const text = writeInlines(nodes, { ...place, hasId: id !== undefined }, this.definitionKeys);
     return id === undefined ? text : `${text} {#${id}}`;
   }
 
@@ -526,7 +521,7 @@ export class BlockWriter {
   private writeTable({ align, head, body, id }: Table): void {
     const row = (cells: readonly string[]): void => this.line(`| ${cells.join(' | ')} |`);
     const cellsOf = ({ children }: TableRow): string[] =>
-      children.map((cell) => writeInlines(cell.children, CELL, this.definitions));
+      children.map((cell) => writeInlines(cell.children, CELL, this.definitionKeys));
     row(cellsOf(head));
     row(align.map((alignment) => delimiterCells[alignment]));
     for (const each of body) row(cellsOf(each));
@@ -669,7 +664,7 @@ export class BlockWriter {
     if (attribution !== undefined) {
       if (!this.wouldExtendHtml) this.emptyLine();
       const place: Place = { ...CELL, form: 'lines', before: '-- ' };
-      this.lines(place.before + writeInlines(attribution, place, this.definitions));
+      this.lines(place.before + writeInlines(attribution, place, this.definitionKeys));
     }
     this.closeQuoteLines(id);
   }

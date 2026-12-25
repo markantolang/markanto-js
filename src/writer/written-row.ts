@@ -132,7 +132,7 @@ export class WrittenRow {
             if (angle === null) {
               openBracket('[');
               put(token.text, Role.text);
-              closeBracket(bracketTail(token.node, null));
+              closeBracket(bracketTail(token.node, undefined));
             } else {
               put(angle, Role.fixed);
             }

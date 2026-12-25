@@ -29,7 +29,6 @@ import { isLetter } from '../reader/unicode.ts';
 import { limitsOf } from '../shared/resource.ts';
 import { addTo } from './delimiters.ts';
 import { htmlStartCondition } from './html-blocks.ts';
-import type { Definitions } from './row.ts';
 import { beginsReference, INDENTATION, isSpaceOrTab } from './strings.ts';
 import { Role, type WrittenRow } from './written-row.ts';
 
@@ -78,7 +77,7 @@ export const CELL: Place = {
 const MAX_LABEL_LENGTH = 2000;
 
 /** Set the escapes of §6.3, but for those of extended autolinks and those that `settleLines` sets. */
-export function setEscapes(row: WrittenRow, place: Place, definitions: Definitions): void {
+export function setEscapes(row: WrittenRow, place: Place, definitionKeys: ReadonlySet<string>): void {
   if (place.form === 'lines') {
     forEachLine(row.text, (start, end) => escapeLineStart(row, place, start, end));
   }
@@ -88,7 +87,7 @@ export function setEscapes(row: WrittenRow, place: Place, definitions: Definitio
   escapeAfterReferences(row, place);
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
-  escapeBrackets(row, definitions);
+  escapeBrackets(row, definitionKeys);
   if (startsLine(place)) escapeDefinition(row, place);
   escapeBackticks(row);
   escapeMarkers(row, '^');
@@ -346,7 +345,7 @@ function escapeMarkerBox(row: WrittenRow, { marker }: Place): void {
 }
 
 /** The rows of `[` and `]`, but for the markers. */
-function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
+function escapeBrackets(row: WrittenRow, definitionKeys: ReadonlySet<string>): void {
   const { text } = row;
   if (!text.includes('[') && !text.includes(']')) return;
   /** The open brackets, and whether each holds a pair of brackets, so that its text is no label. */
@@ -355,7 +354,7 @@ function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
     if ('([:'.includes(text.charAt(close + 1)) && close + 1 < text.length) return true;
     if (text.charAt(at + 1) === '^') return true;
     if (holdsPair || close - at > MAX_LABEL_LENGTH) return false;
-    return definitions.has(normalizeLabel(row.source(at + 1, close, ']')));
+    return definitionKeys.has(normalizeLabel(row.source(at + 1, close, ']')));
   };
   for (let i = 0; i < text.length; i += 1) {
     const character = text.charAt(i);
