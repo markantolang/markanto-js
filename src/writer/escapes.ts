@@ -76,6 +76,8 @@ export const CELL: Place = {
 /** More code units than a label has that the reader takes, which is of 999 characters at most (CommonMark §4.7). */
 const MAX_LABEL_LENGTH = 2000;
 
+const noKeys: ReadonlySet<string> = new Set();
+
 /** Set the escapes of §6.3, but for those of extended autolinks and those that `settleLines` sets. */
 export function setEscapes(row: WrittenRow, place: Place, definitionKeys: ReadonlySet<string>): void {
   if (place.form === 'lines') {
@@ -87,14 +89,18 @@ export function setEscapes(row: WrittenRow, place: Place, definitionKeys: Readon
   escapeAfterReferences(row, place);
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
-  escapeBrackets(row, definitionKeys);
-  if (startsLine(place)) escapeDefinition(row, place);
+  escapeBrackets(row, noKeys);
   escapeBackticks(row);
   escapeMarkers(row, '^');
   escapeMarkers(row, '~');
   escapeDollars(row);
   if (place.mayBeMath) escapeMathBlock(row);
   escapeEmailAutolinks(row);
+  // A label and a destination are compared as they are written, so with every escape in them.
+  escapeBrackets(row, definitionKeys);
+  if (startsLine(place)) escapeDefinition(row, place);
+  // A `^` begins a superscript once the `[` before it is escaped.
+  escapeMarkers(row, '^');
 }
 
 /** Whether the content starts a line of its container. */

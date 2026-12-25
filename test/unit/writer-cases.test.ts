@@ -574,3 +574,15 @@ test('a thematic break is `---`, but `***` first in the document and in an item 
     '[^a]\n\n[^a]: ---\n', '[a]: /u\n\n---\n\n[a]\n');
   assertWritten({ '---': '***\n', 'a\n***\n___': 'a\n\n---\n\n---\n', '- - -\n* * *': '***\n\n---\n' });
 });
+
+test('the brackets of a text are compared as they are written, with every other escape (§6.3)', () => {
+  assertCanonical(
+    '\\[a]: \\<1@b>z\n',
+    'x \\[a\\~b]: z\n\n[a\\~b]: /u\n',
+    'x [a\\~b]: z\n\n[a~b]: /u\n',
+    'x \\[a\\`b] z`\n\n[a\\`b]: /u\n',
+    'x \\[a\\^b^]\n\n[a\\^b^]: /u\n',
+    // The `^` could begin a superscript only once both brackets before it are escaped.
+    'x \\[\\^\\[a\\~b]c^\n\n[a\\~b]: /u\n',
+  );
+});
