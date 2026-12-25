@@ -26,8 +26,7 @@ With mise activated in your shell (`mise activate`), you can omit the `mise exec
 
 [`mise.toml`](mise.toml) pins the tools for local development and CI. The package requires Node.js 24.18.0 or later and
 runs on Bun as well; `src/` is the package, `test/` its tests and recordings, `scripts/` the tools of the
-repository, and `docs/` what the implementation promises ([docs/PARSER_CONTRACT.md](docs/PARSER_CONTRACT.md),
-[docs/INVARIANTS.md](docs/INVARIANTS.md), [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
+repository, and `docs/` its coding style and the facts that are measured (`docs/facts.lima`).
 
 ## The gate
 

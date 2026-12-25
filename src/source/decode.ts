@@ -7,8 +7,6 @@
  * warn `encoding/ill-formed` for it.
  */
 
-import { firstLoneSurrogate } from './transport.ts';
-
 /** A run of U+FFFD that decoding inserted, as [start, end) code-unit offsets into the text. */
 export interface InsertedRun {
   readonly start: number;
@@ -23,6 +21,18 @@ export interface DecodedSource {
 }
 
 const REPLACEMENT = 0xfffd;
+
+/** The code-unit offset of the first unpaired surrogate, or -1. */
+export function firstLoneSurrogate(text: string): number {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0xd800 || code > 0xdfff) continue;
+    const next = text.charCodeAt(index + 1);
+    if (code > 0xdbff || !(next >= 0xdc00 && next <= 0xdfff)) return index;
+    index += 1;
+  }
+  return -1;
+}
 
 export function decodeSource(source: string | Uint8Array): DecodedSource {
   return typeof source === 'string' ? decodeCodeUnits(source) : decodeBytes(source);
