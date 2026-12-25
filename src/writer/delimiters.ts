@@ -143,7 +143,7 @@ function latestOf(choices: ReadonlySet<number>): number {
   return latest;
 }
 
-function addTo<K, V>(lists: Map<K, V[]>, key: K, value: V): void {
+export function addTo<K, V>(lists: Map<K, V[]>, key: K, value: V): void {
   const list = lists.get(key);
   if (list === undefined) lists.set(key, [value]);
   else list.push(value);

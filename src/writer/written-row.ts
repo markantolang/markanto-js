@@ -12,15 +12,13 @@ import { characterReference, codeSpan, INDENTATION, isAsciiPunctuation, isSpaceO
 export const Role = {
   /** A character of a text. */
   text: 0,
-  /** One of a text in the children of a link or in an image's `alt`. */
-  bracketed: 1,
   /** One of an e-mail address that stands bare: the reader reads it as text first (§1.5 step 1). */
-  address: 2,
+  address: 1,
   /** One of a delimiter that opens or closes a construct. */
-  opener: 3,
-  closer: 4,
+  opener: 2,
+  closer: 3,
   /** Any other: it reads as it is. */
-  fixed: 5,
+  fixed: 4,
 } as const;
 
 export type Role = (typeof Role)[keyof typeof Role];
@@ -69,20 +67,36 @@ export class WrittenRow {
   /** The partners that choices of the row write, by the start of the run that is escaped for them alone (§6.3). */
   readonly partners = new Map<number, ChosenPartner>();
   private readonly roles: Uint8Array;
+  /** The number of the innermost brackets around each character, or 0 outside of all. */
+  private readonly brackets: Uint32Array;
   /** The choice that writes each character of a delimiter and of a bare address. */
   private readonly owners = new Map<number, Choice>();
   private readonly marks: Uint8Array;
 
   constructor(row: Row, delimiters: Delimiters) {
     const parts: string[] = [];
-    const stretches: { readonly length: number; readonly role: Role }[] = [];
+    const stretches: { readonly length: number; readonly role: Role; readonly bracket: number }[] = [];
     /** The place of each token. */
     const starts: number[] = [];
     let length = 0;
+    /** The number of the brackets at the cursor, those around it, and the last number given. */
+    let bracket = 0;
+    const around: number[] = [];
+    let lastBracket = 0;
     const put = (source: string, role: Role): void => {
       parts.push(source);
-      stretches.push({ length: source.length, role });
+      stretches.push({ length: source.length, role, bracket });
       length += source.length;
+    };
+    const openBracket = (source: string): void => {
+      put(source, Role.fixed);
+      around.push(bracket);
+      lastBracket += 1;
+      bracket = lastBracket;
+    };
+    const closeBracket = (source: string): void => {
+      bracket = around.pop()!;
+      put(source, Role.fixed);
     };
     const putChosen = (source: string, role: Role, choice: Choice): void => {
       for (let i = 0; i < source.length; i += 1) this.owners.set(length + i, choice);
@@ -92,8 +106,10 @@ export class WrittenRow {
       starts.push(length);
       switch (token.kind) {
         case 'fixed': {
-          put(token.source, Role.fixed);
           const { reference } = token;
+          if (token.bracket === 'opens') openBracket(token.source);
+          else if (token.bracket === 'closes') closeBracket(token.source);
+          else put(token.source, Role.fixed);
           if (reference !== undefined) {
             this.references.push({ type: reference.type, start: starts[reference.from]!, end: length });
           }
@@ -114,17 +130,18 @@ export class WrittenRow {
           } else {
             const angle = angleAutolink(token.node);
             if (angle === null) {
-              put('[', Role.fixed);
-              put(token.text, Role.bracketed);
+              openBracket('[');
+              put(token.text, Role.text);
+              closeBracket(bracketTail(token.node, null));
+            } else {
+              put(angle, Role.fixed);
             }
-            put(angle ?? bracketTail(token.node, null), Role.fixed);
           }
           break;
         case 'text': {
-          const role = token.bracketed ? Role.bracketed : Role.text;
           const refersFirst = delimiters.refers(index, 'first');
           for (const piece of piecesOf(token.value, refersFirst, delimiters.refers(index, 'last'))) {
-            put(piece.source, piece.isReference ? Role.fixed : role);
+            put(piece.source, piece.isReference ? Role.fixed : Role.text);
           }
           break;
         }
@@ -132,10 +149,12 @@ export class WrittenRow {
     }
     this.text = parts.join('');
     this.roles = new Uint8Array(length);
+    this.brackets = new Uint32Array(length);
     this.marks = new Uint8Array(length);
     let start = 0;
     for (const stretch of stretches) {
       this.roles.fill(stretch.role, start, start + stretch.length);
+      this.brackets.fill(stretch.bracket, start, start + stretch.length);
       start += stretch.length;
     }
     // A backslash of a fixed string and the character after it belong together, unless that is a line ending. In a bare
@@ -162,10 +181,14 @@ export class WrittenRow {
     return this.roles[index] as Role | undefined;
   }
 
+  /** The number of the link or image in whose children or `alt` the character at `index` stands, or 0 for none. */
+  bracketAt(index: number): number {
+    return this.brackets[index]!;
+  }
+
   /** Whether the character at `index` is of a text, so that a backslash can escape it. */
   isText(index: number): boolean {
-    const role = this.roles[index];
-    return role === Role.text || role === Role.bracketed;
+    return this.roles[index] === Role.text;
   }
 
   /** Whether a backslash that belongs to the character at `index` stands before it. */

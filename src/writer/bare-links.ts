@@ -40,8 +40,7 @@ export function settleAutolinks(row: WrittenRow, { tokens }: Row, delimiters: De
         continue;
       }
     }
-    const role = row.roleAt(i);
-    if (role === Role.fixed || role === Role.bracketed || row.isEscaped(i)) continue;
+    if (row.roleAt(i) === Role.fixed || row.bracketAt(i) !== 0 || row.isEscaped(i)) continue;
     const character = text.charAt(i);
     if (character === '[') {
       brackets.push([]);

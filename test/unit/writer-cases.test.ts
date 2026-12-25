@@ -37,6 +37,35 @@ test('a text beside a construct is escaped where the run of the construct could 
   assertCanonical('==a:\\=\\=b.c==\\=\\=x\n', '~~a:\\~\\~b.c~~\\~\\~x\n');
 });
 
+test('a run has no partner across the brackets of a link or of an image (§6.3)', () => {
+  assertCanonical(
+    '*[a*](/u)\n',
+    '[*a](/u)*\n',
+    '_[a_](/u)\n',
+    '[\\*a\\*](/u)\n',
+    '\\*[a*](/u) b\\*\n',
+    '*![a*](/u)\n',
+    '![\\*a\\*](/u)\n',
+    '[*a ![b*](/u) c](/v)\n',
+    '[\\*a ![b*](/u) c\\*](/v)\n',
+    '*[https://b.de/>c*](https://b.de/>c*)\n',
+    '==[a==](/u)\n',
+    '[==a](/u) b==\n',
+    '[\\=\\=a\\=\\=](/u)\n',
+    '[*a](/u)[b*](/v)\n',
+    '[*a][b] c*\n\n[b]: /u\n',
+    // The label of a shortcut reference stands as stored, and its runs are none for those outside.
+    '*[a*]\n\n[a*]: /u\n',
+    '[*a] b*\n\n[*a]: /u\n',
+    // A link without brackets around its text has none to keep a run in.
+    '\\*https://a.de b\\*\n',
+  );
+});
+
+test('a run of 2 `=` in a link does not close the one before it for a link that stands bare (§4.2)', () => {
+  assertCanonical('==a [==b==](/u) <https://c.de/d==> e==\n');
+});
+
 test('a run that a line start escapes keeps its length for the rows of the other runs', () => {
   assertCanonical('\\~~~\n', '\\```\n', 'a\\`\\`\\`\n\\```\n', 'a``\n\\```\n', '\\***\n');
 });
@@ -288,6 +317,10 @@ test('an HTML block that begins with spaces stands on the line after a marker (�
     '[^1]:\n     <div>\n',
     'a\n:\n    <div>\n',
     '- # a\n  -\n     <div>\n',
+    '-\n  \t<div>\n',
+    '1.\n   \t<div>\n',
+    'a\n:\n  \t<div>\n',
+    '> [^1]:\n>     \t<div>\n',
   );
 });
 
@@ -302,6 +335,12 @@ test('a list before an HTML block that begins with spaces has its content to the
     '- -  a\n\n    <div>\n',
     '> -  a\n>\n>   <div>\n',
     '-  [ ] a\n\n  <div>\n',
+    // An item that begins with such a block has it 1 column after its marker (rule 6.1).
+    '-\n   <div>\n-   b\n\n   <p>\n',
+    '1.\n    <div>\n2.  b\n\n   <p>\n',
+    '-\n   <div>\n\n  b\n\n-   c\n\n   <p>\n',
+    'a\n:\n   <div>\n:   b\n\n   <p>\n',
+    '[^1]: -\n       <div>\n    -   b\n\n       <p>\n',
     // An ID line ends the list.
     '- a\n{#x}\n\n  <div>\n',
   );
@@ -317,10 +356,6 @@ test('the box of a task item stands alone where only the blank line after it mak
     '- - [ ] \n\n    a\n',
     '- [ ] \n\n  \\# a\n',
     // Another blank line makes it loose.
-    '-\n  \t<div>\n',
-    '1.\n   \t<div>\n',
-    'a\n:\n  \t<div>\n',
-    '> [^1]:\n>     \t<div>\n',
     '- [ ] a\n\n  b\n',
     '- [ ] a\n\n- b\n',
     '- [a]: /u\n  [b]: /v\n  [ ] c\n\n- d\n',
@@ -335,15 +370,23 @@ test('a definition that would read as a footnote definition goes on from the lin
     '[^1]: [a]: /u\n        [^b]: /v\n        [^c]: /w\n',
     'a\n: [a]: /u\n      [^b]: /v\n',
     // These are no footnote definitions.
-    // An item that begins with such a block has it 1 column after its marker (rule 6.1).
-    '-\n   <div>\n-   b\n\n   <p>\n',
-    '1.\n    <div>\n2.  b\n\n   <p>\n',
-    '-\n   <div>\n\n  b\n\n-   c\n\n   <p>\n',
-    'a\n:\n   <div>\n:   b\n\n   <p>\n',
-    '[^1]: -\n       <div>\n    -   b\n\n       <p>\n',
     '[^]: /u\n',
     '[^a b]: /u\n',
     '[a]: /u\n\n[^b\\]c]: /v\n',
+  );
+});
+
+test('a further line of a label on which a block would begin is indented (§6.1 rule 10)', () => {
+  const lines = [': b', '- b', '1. b', '# b', '> b', '<div>', '::: b', '```', '***', '-', '===', '| - |'];
+  assertCanonical(...lines.map((line) => `[a\n    ${line}\nc]: /u\n`));
+  const others = ['b', '-b', '2. b', '<b>', '{#x}', '| - | - |'];
+  assertCanonical(...others.map((line) => `[a\n${line}\nc]: /u\n`));
+  assertCanonical(
+    '- [a\n      - b]: /u\n',
+    '> [a\n>     : b]: /u\n',
+    '[^1]: [a\n        # b]: /u\n',
+    'a\n: [b\n      # c]: /u\n',
+    '[a]: /u\n\n[b\n    - c]: /v\n',
   );
 });
 
@@ -376,20 +419,6 @@ test('U+FEFF at the start of the text is a reference, and nowhere else (§2.3)',
 });
 
 test('an empty document has an empty writing', () => {
-test('a further line of a label on which a block would begin is indented (§6.1 rule 10)', () => {
-  const lines = [': b', '- b', '1. b', '# b', '> b', '<div>', '::: b', '```', '***', '-', '===', '| - |'];
-  assertCanonical(...lines.map((line) => `[a\n    ${line}\nc]: /u\n`));
-  const others = ['b', '-b', '2. b', '<b>', '{#x}', '| - | - |'];
-  assertCanonical(...others.map((line) => `[a\n${line}\nc]: /u\n`));
-  assertCanonical(
-    '- [a\n      - b]: /u\n',
-    '> [a\n>     : b]: /u\n',
-    '[^1]: [a\n        # b]: /u\n',
-    'a\n: [b\n      # c]: /u\n',
-    '[a]: /u\n\n[b\n    - c]: /v\n',
-  );
-});
-
   assert.equal(writingOf(''), '');
   assert.equal(writingOf('\n\n'), '');
 });

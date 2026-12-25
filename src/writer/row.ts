@@ -18,8 +18,6 @@ import {
 export interface TextToken {
   readonly kind: 'text';
   readonly value: string;
-  /** In the children of a link or in an image's `alt`, where §6.3 escapes every bracket. */
-  readonly bracketed: boolean;
   /** Whether its first and its last character are written as references wherever its neighbours stand (§6.4 1, 2). */
   refersFirst: boolean;
   refersLast: boolean;
@@ -29,6 +27,8 @@ export interface TextToken {
 export interface FixedToken {
   readonly kind: 'fixed';
   readonly source: string;
+  /** Of the brackets around the children of a link or the `alt` of an image: which of the two it is. */
+  readonly bracket?: 'opens' | 'closes';
   /** The reference that ends with it, if text after that could belong to it. */
   readonly reference?: OpenReference;
 }
@@ -162,8 +162,7 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
   const put = (source: string): void => {
     tokens.push(fixed(source));
   };
-  const text = (value: string, bracketed: boolean): TextToken =>
-    ({ kind: 'text', value, bracketed, refersFirst: false, refersLast: false });
+  const text = (value: string): TextToken => ({ kind: 'text', value, refersFirst: false, refersLast: false });
   while (stack.length > 0) {
     const frame = stack[stack.length - 1]!;
     const node = frame.nodes[frame.index];
@@ -179,7 +178,7 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
     const { outer, bracketed, inLink } = frame;
     switch (node.type) {
       case 'text':
-        tokens.push(text(node.value, bracketed));
+        tokens.push(text(node.value));
         break;
       case 'softBreak':
         put('\n');
@@ -204,7 +203,7 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
         break;
       case 'footnoteReference': {
         const reference: OpenReference = { type: 'footnote', from: tokens.length };
-        tokens.push(fixed('[^'), text(node.label, bracketed), { kind: 'fixed', source: ']', reference });
+        tokens.push(fixed('[^'), text(node.label), { kind: 'fixed', source: ']', reference });
         break;
       }
       case 'metadataSpan':
@@ -254,14 +253,14 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
             break;
           }
         }
-        put(bang + '[');
+        tokens.push({ kind: 'fixed', source: bang + '[', bracket: 'opens' });
         stack.push({
           nodes: node.type === 'image' ? node.alt : node.children,
           index: 0,
           outer: null,
           bracketed: true,
           inLink: inLink || node.type === 'link',
-          end: fixed(bracketTail(node, reference)),
+          end: { kind: 'fixed', source: bracketTail(node, reference), bracket: 'closes' },
         });
         break;
       }

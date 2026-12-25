@@ -27,6 +27,7 @@ import { trimmedFormula } from '../reader/own/inline-math.ts';
 import { Reading } from '../reader/reading.ts';
 import { isLetter } from '../reader/unicode.ts';
 import { limitsOf } from '../shared/resource.ts';
+import { addTo } from './delimiters.ts';
 import { htmlStartCondition } from './html-blocks.ts';
 import type { Definitions } from './row.ts';
 import { beginsReference, INDENTATION, isSpaceOrTab } from './strings.ts';
@@ -227,20 +228,27 @@ interface CharacterRun {
 function escapeDelimiterRuns(row: WrittenRow): void {
   for (const character of '*_~=+') {
     if (!row.text.includes(character)) continue;
-    const runs = runsOf(row, character);
-    // A run inside a word pairs only with the run directly before or after it (§4.2).
-    const freePartner = freePartners(runs, () => true);
-    const textPartner = freePartners(runs, ({ position }) => row.isText(position));
-    for (const [index, run] of runs.entries()) {
-      if (!run.isText) continue;
-      const partner = freePartner(run, index);
-      const hasPartner = partner !== undefined || pairsWithinWord(row, run, runs[index + 1]) ||
-        pairsWithinWord(row, runs[index - 1], run);
-      if (!hasPartner) continue;
-      escapeRun(row, run.position, run.position + run.origdelims);
-      if (partner !== undefined && textPartner(run, index) === undefined) {
-        row.partners.set(run.position, { position: partner.position, joins: false });
-      }
+    // Those in the children of a link or in the `alt` of an image pair only there, and none from outside with them.
+    const runsByBracket = new Map<number, CharacterRun[]>();
+    for (const run of runsOf(row, character)) addTo(runsByBracket, row.bracketAt(run.position), run);
+    for (const runs of runsByBracket.values()) escapePartners(row, runs);
+  }
+}
+
+/** Escape each of `runs` that has a partner among them. */
+function escapePartners(row: WrittenRow, runs: readonly CharacterRun[]): void {
+  // A run inside a word pairs only with the run directly before or after it (§4.2).
+  const freePartner = freePartners(runs, () => true);
+  const textPartner = freePartners(runs, ({ position }) => row.isText(position));
+  for (const [index, run] of runs.entries()) {
+    if (!run.isText) continue;
+    const partner = freePartner(run, index);
+    const hasPartner = partner !== undefined || pairsWithinWord(row, run, runs[index + 1]) ||
+      pairsWithinWord(row, runs[index - 1], run);
+    if (!hasPartner) continue;
+    escapeRun(row, run.position, run.position + run.origdelims);
+    if (partner !== undefined && textPartner(run, index) === undefined) {
+      row.partners.set(run.position, { position: partner.position, joins: false });
     }
   }
 }
@@ -349,7 +357,7 @@ function escapeBrackets(row: WrittenRow, definitions: Definitions): void {
   for (let i = 0; i < text.length; i += 1) {
     const character = text.charAt(i);
     if ((character !== '[' && character !== ']') || !row.isText(i) || row.isEscaped(i)) continue;
-    if (row.roleAt(i) === Role.bracketed) {
+    if (row.bracketAt(i) !== 0) {
       row.escape(i);
     } else if (character === '[') {
       open.push({ at: i, holdsPair: false });
@@ -575,9 +583,6 @@ export function settleLines(row: WrittenRow, { lineAbove, continues, hasId }: Pl
   });
 }
 
-function cellCount(line: string): number | undefined {
-  return rowFromString(line + '\n')?.cells.length;
-}
 /**
  * The lines of a link reference definition: a further line of its label on which another block would begin, or which
  * would underline the lines before it, starts with 4 spaces (§6.1 rule 10).
@@ -594,3 +599,6 @@ function isDelimiterRow(line: string, above: string): boolean {
   return scanTableStart(line + '\n', 0) && cellCount(above) === cellCount(line);
 }
 
+function cellCount(line: string): number | undefined {
+  return rowFromString(line + '\n')?.cells.length;
+}
