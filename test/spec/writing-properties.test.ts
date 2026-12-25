@@ -1,6 +1,6 @@
 // What the specification says of every canonical writing (spec §7.2), over every recorded, enumerated and seeded input
 // of the tests: it reads as the tree that was written, which `format` checks itself, and written again it is the same
-// text. The trees without such a writing (§7.2) stand in the closed list of writing-faults.ts.
+// text. The trees of these inputs without such a writing (§7.2) stand in writing-faults.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

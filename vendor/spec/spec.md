@@ -5294,7 +5294,8 @@ written:
 
 A character in text is escaped with a backslash where its neighbours in the written text could make it begin, end or
 belong to a construct, and nowhere else. "At a line start" means first on a line of a paragraph or of a heading
-written in setext, after the prefixes of its containers.
+written in setext, after the prefixes of its containers. The box of a task item (§6.1 rule 8.5) and the `-- ` of an
+attribution (§3.6) belong to their line, and "the first" of such a line is its first character of text.
 
 A delimiter run **has a partner** when one of these holds in the inline content of its block, written with the escapes
 that this table gives a line start and without its others:
@@ -5739,7 +5740,7 @@ ranges. When they differ, it reports `writing/differs` and gives no writing. The
 document order, whose tree differs and none of whose child blocks differs: by its path of child indexes from the
 document, and by its range when the tree it wrote has ranges.
 
-Some trees that the reader gives have no canonical writing that reads back:
+Some trees that the reader gives have no canonical writing that reads back. Among them are:
 
 - a fenced container whose last child is an `htmlBlock` of the start conditions 1 to 5 of CommonMark §4.6 that no line
   of it ends: the closer would be a line of it;
@@ -5748,15 +5749,9 @@ Some trees that the reader gives have no canonical writing that reads back:
 - a list for which §6.1 rule 8.1 leaves no bullet;
 - a list or a definition list whose last item is empty, or one to which both parts of §6.1 rule 6 apply, when 1 column
   is not enough;
-- an `htmlBlock` whose value begins with a tab, or with spaces and a tab, when the tab reaches another column there than
-  in the source, or when the block directly follows a list or a definition list whose last item would take it in;
 - a shortcut reference or a footnote reference directly before a link written with `[`, when the two would read as one
   reference or the first as text;
-- a footnote reference whose `[^`, label and `]` match a link reference definition (`[^a ]: /u`);
-- a loose list of one task item whose children are all link reference definitions;
 - a construct for which §6.4 rule 5 finds no spelling.
-
-For every other tree the reader gives, such a report is a fault of the writer.
 
 A tree that is read from no source can also hold constructs that no writing separates, such as two `mark`s side by
 side.
