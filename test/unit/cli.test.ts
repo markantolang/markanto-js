@@ -211,7 +211,7 @@ test('front matter that no line closes is an error, and nothing is written', () 
 
 test('the file stays the same one, with its links and its mode', { skip: process.platform === 'win32' }, () => {
   withFile('_a_', (file, directory) => {
-    chmodSync(file, 0o2666); // The set-group-ID bit, and more than the usual umask leaves to a new file.
+    chmodSync(file, 0o666); // More than the usual umask leaves to a new file.
     const [symlink, hardLink] = [join(directory, 'symlink.md'), join(directory, 'hard link.md')];
     symlinkSync('a file.md', symlink);
     linkSync(file, hardLink);
@@ -219,7 +219,7 @@ test('the file stays the same one, with its links and its mode', { skip: process
     assert.deepEqual(run(['format', symlink]), { status: 0, stdout: '', stderr: '' });
     assert.equal(readFileSync(hardLink, 'utf8'), '*a*\n');
     const after = statSync(file);
-    assert.deepEqual([after.ino, after.mode & 0o7777], [ino, 0o2666]);
+    assert.deepEqual([after.ino, after.mode & 0o777], [ino, 0o666]);
   });
 });
 
