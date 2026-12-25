@@ -8,8 +8,11 @@ import { trimSpacesAndTabs } from '../blocks.ts';
 import { unescapeString } from '../common.ts';
 import type { ParagraphFinalisation } from '../extensions.ts';
 
+/** The `containerType` of an alert, one of GitHub's five words. */
+export const alertTypes: readonly string[] = ['note', 'tip', 'important', 'warning', 'caution'];
+
 /** An alert marker at the start of a line. */
-export const reAlertMarker = /^\[!(note|tip|important|warning|caution)\](?:[ \t]|$)/i;
+export const reAlertMarker = new RegExp(`^\\[!(${alertTypes.join('|')})\\](?:[ \\t]|$)`, 'i');
 
 /** Steps 1 to 5, before the link reference definitions of the paragraph are taken. */
 export const alertMarker: ParagraphFinalisation = (parser, paragraph) => {

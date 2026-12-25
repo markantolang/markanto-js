@@ -345,6 +345,51 @@ export function moveSiblingsInto(from: Piece, until: Piece | null, container: Pi
   }
 }
 
+/** cmark's flags: no end marker of these HTML forms follows the position where the last search for one began. */
+export interface UnclosedHtml {
+  comment: boolean;
+  instruction: boolean;
+  declaration: boolean;
+  cdata: boolean;
+}
+
+export function noUnclosedHtml(): UnclosedHtml {
+  return { comment: false, instruction: false, declaration: false, cdata: false };
+}
+
+/** The end of the raw HTML (CommonMark §6.6) that starts at `start` of `subject`, or -1. */
+export function htmlTagEnd(subject: string, start: number, unclosed: UnclosedHtml): number {
+  if (subject.startsWith('<!--', start)) {
+    if (subject.startsWith('>', start + 4)) return start + 5;
+    if (subject.startsWith('->', start + 4)) return start + 6;
+    if (unclosed.comment) return -1;
+    const close = subject.indexOf('-->', start + 4);
+    if (close === -1) unclosed.comment = true;
+    return close === -1 ? -1 : close + 3;
+  }
+  if (subject.startsWith('<?', start)) {
+    if (unclosed.instruction) return -1;
+    const close = subject.indexOf('?>', start + 2);
+    if (close === -1) unclosed.instruction = true;
+    return close === -1 ? -1 : close + 2;
+  }
+  if (subject.startsWith('<![CDATA[', start)) {
+    if (unclosed.cdata) return -1;
+    const close = subject.indexOf(']]>', start + 9);
+    if (close === -1) unclosed.cdata = true;
+    return close === -1 ? -1 : close + 3;
+  }
+  if (subject.startsWith('<!', start) && isAsciiLetter(subject.charCodeAt(start + 2))) {
+    if (unclosed.declaration) return -1;
+    const close = subject.indexOf('>', start + 3);
+    if (close === -1) unclosed.declaration = true;
+    return close === -1 ? -1 : close + 1;
+  }
+  reOpenOrCloseTag.lastIndex = start;
+  const match = reOpenOrCloseTag.exec(subject);
+  return match === null ? -1 : start + match[0].length;
+}
+
 export class InlineParser {
   subject = '';
   pos = 0;
@@ -365,11 +410,7 @@ export class InlineParser {
   private lastOtherStart = -1;
   /** The subject offset where the last scan that found no closing marker stopped, for each marker (spec §4.3). */
   unclosedScans = { superscript: 0, subscript: 0 };
-  // cmark's flags: no end marker of these HTML forms follows the position where the last search began.
-  private skipComment = false;
-  private skipInstruction = false;
-  private skipDeclaration = false;
-  private skipCdata = false;
+  private unclosedHtml = noUnclosedHtml();
 
   readonly syntax: InlineSyntax;
   readonly reading: Reading;
@@ -537,47 +578,13 @@ export class InlineParser {
   // Attempt to parse a raw HTML tag.
   parseHtmlTag(): boolean {
     const start = this.pos;
-    const end = this.scanHtmlTag(start);
+    const end = htmlTagEnd(this.subject, start, this.unclosedHtml);
     if (end === -1) return false;
     this.pos = end;
     const value = this.subject.slice(start, end);
     if (value.startsWith('<m') || value.startsWith('</m')) this.reading.metadataTag = true;
     this.appendNode({ type: 'htmlInline', value } satisfies HtmlInline, start, end);
     return true;
-  }
-
-  /** The end of the raw HTML (CommonMark §6.6) that starts at `start`, or -1. */
-  private scanHtmlTag(start: number): number {
-    const subject = this.subject;
-    if (subject.startsWith('<!--', start)) {
-      if (subject.startsWith('>', start + 4)) return start + 5;
-      if (subject.startsWith('->', start + 4)) return start + 6;
-      if (this.skipComment) return -1;
-      const close = subject.indexOf('-->', start + 4);
-      if (close === -1) this.skipComment = true;
-      return close === -1 ? -1 : close + 3;
-    }
-    if (subject.startsWith('<?', start)) {
-      if (this.skipInstruction) return -1;
-      const close = subject.indexOf('?>', start + 2);
-      if (close === -1) this.skipInstruction = true;
-      return close === -1 ? -1 : close + 2;
-    }
-    if (subject.startsWith('<![CDATA[', start)) {
-      if (this.skipCdata) return -1;
-      const close = subject.indexOf(']]>', start + 9);
-      if (close === -1) this.skipCdata = true;
-      return close === -1 ? -1 : close + 3;
-    }
-    if (subject.startsWith('<!', start) && isAsciiLetter(subject.charCodeAt(start + 2))) {
-      if (this.skipDeclaration) return -1;
-      const close = subject.indexOf('>', start + 3);
-      if (close === -1) this.skipDeclaration = true;
-      return close === -1 ? -1 : close + 1;
-    }
-    reOpenOrCloseTag.lastIndex = start;
-    const m = reOpenOrCloseTag.exec(subject);
-    return m === null ? -1 : start + m[0].length;
   }
 
   // Handle a delimiter marker for emphasis, or for an extension that pairs like it.
@@ -1126,10 +1133,7 @@ export class InlineParser {
     this.backtickRuns.clear();
     this.lastOtherStart = -1;
     this.unclosedScans = { superscript: 0, subscript: 0 };
-    this.skipComment = false;
-    this.skipInstruction = false;
-    this.skipDeclaration = false;
-    this.skipCdata = false;
+    this.unclosedHtml = noUnclosedHtml();
     while (this.parseInline()) {
       // each call reads one inline
     }

@@ -18,6 +18,11 @@ const reAttribute = new RegExp(ATTRIBUTE_PARTS, 'y');
 
 const reDataName = /^data-[a-z0-9_.-]+$/;
 
+/** Definition, 3.: the name of an attribute that is no kind: `lang`, `group`, `preview` or a `data-` name. */
+export function isAttributeName(name: string): boolean {
+  return name === 'lang' || name === 'group' || name === 'preview' || reDataName.test(name);
+}
+
 /** What raw HTML is to the pairing: an opener, a closer, a `/>` tag named `m`, or null for any other. */
 function tagOf(html: string): 'opener' | 'closer' | 'selfClosing' | null {
   const closes = html.startsWith('</m');
@@ -58,7 +63,7 @@ function attributesOf(opener: string): Attributes | null {
       kind = name;
     } else {
       // 3.
-      if (name !== 'lang' && name !== 'group' && name !== 'preview' && !reDataName.test(name)) return null;
+      if (!isAttributeName(name)) return null;
       attrs[name] = decodeValue(value);
     }
   }
