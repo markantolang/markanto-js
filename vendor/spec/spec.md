@@ -2439,8 +2439,9 @@ canonical
 1. A blank line separates two definition items.
 2. An item writes its term as a paragraph, with its `id` as a line-end ID on the term's last line.
 3. A loose item writes a blank line after its term.
-4. Each definition details follows on its own line: `:`, then 1 space and its first block from the same line on.
-5. Every further line of the details is indented 2 spaces.
+4. Each definition details follows on its own line: `:`, then 1 space, or as many as §6.1 rule 6 asks for, and its first
+   block from the same line on.
+5. Every further line of the details is indented to the column after those spaces.
 6. In a loose item, a blank line separates two blocks of one details.
 7. An empty definition details is `:` alone.
 
@@ -2701,7 +2702,8 @@ canonical
 
 **Canonical form.**
 
-1. A block quote with an `attribution` writes it after its last child, separated by a line `>`.
+1. A block quote with an `attribution` writes it after its last child, separated by a line `>`, or by none where §6.1
+   rule 1.1 has none.
 2. The attribution's first line is `> -- ` and its inlines; each further line starts with `> `.
 3. A space or tab at the start of the attribution writes as a character reference (§6.4).
 4. A paragraph that is not an attribution but would read as one writes its leading `--` as `\--`.
@@ -4494,8 +4496,8 @@ at that place; otherwise the rule's other spelling is used.
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
    each other, and the blocks of an item follow each other, without a blank line. Two more places have none:
    1. after an `htmlBlock` that one of the start conditions 1 to 5 of CommonMark §4.6 begins and that no line of it
-      ends, unless it stands in a block quote or an alert that ends before the next block: the blank line then ends the
-      quote and is no line of the `htmlBlock`;
+      ends, unless it stands in a block quote or an alert, or in a footnote definition in one of them, that ends before
+      the next block: the blank line then ends that block and is no line of the `htmlBlock`;
    2. between a link reference definition and a paragraph, a heading written in setext or a definition list, whose
       first line would begin an HTML block after a blank line.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation. A line on which
@@ -4523,7 +4525,8 @@ at that place; otherwise the rule's other spelling is used.
       follows in the same parent, and with which no item's marker and first line read together as a thematic break.
    2. An ordered item starts with the list's `start` plus the item's index, at most 999999999, and `.`. An ordered
       list that directly follows an ordered list using `.` in the same parent uses `)` instead.
-   3. One space follows the marker, and every further line of the item is indented to the column after it.
+   3. One space follows the marker, or as many as rule 6 asks for, and every further line of the item is indented to the
+      column after them.
    4. An empty item that is not a task item is its marker alone.
    5. A task item puts `[ ]` or `[x]` and a space after the marker's space. If it has no children, or its first child
       is not a paragraph, an image block or a resource block, that is the whole line, ending with that space, and its
@@ -4553,6 +4556,42 @@ document
   blockQuote
     paragraph
       text "a"
+.
+canonical
+```
+
+```markanto-example
+writing.html-ends-footnote
+> - [^a]: <!--
+>
+> - b
+.
+document
+  blockQuote
+    list ordered=false tight=false
+      listItem
+        footnoteDefinition label="a"
+          htmlBlock "<!--\n"
+      listItem
+        paragraph
+          text "b"
+.
+warning footnote/unused
+canonical
+```
+
+```markanto-example
+writing.html-before-attribution
+> - <!--
+> -- Anna
+.
+document
+  blockQuote
+    attribution:
+      text "Anna"
+    list ordered=false tight=true
+      listItem
+        htmlBlock "<!--\n"
 .
 canonical
 ```
@@ -4674,6 +4713,31 @@ document
       paragraph
         text "b"
   htmlBlock "   <p>\n"
+.
+canonical
+```
+
+```markanto-example
+writing.html-after-details
+Term
+
+:  a
+
+   b
+
+  <p>
+.
+document
+  definitionList
+    definitionItem tight=false
+      term:
+        text "Term"
+      definitionDetails
+        paragraph
+          text "a"
+        paragraph
+          text "b"
+  htmlBlock "  <p>\n"
 .
 canonical
 ```
@@ -5253,7 +5317,7 @@ the run is no partner of another.
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
-| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children or an image's `alt`, always | `writing.no-escapes` |
+| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
 | `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
@@ -5264,7 +5328,7 @@ the run is no partner of another.
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
-| `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading, the first of a run at the end after a space | `writing.escapes` |
+| `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |
 | `>` | at a line start | — |
 | `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | — |
 | `-` | the first of `-- ` that §3.6 would read as a credit | `attribution.not-last` |
@@ -5371,6 +5435,22 @@ document
   footnoteDefinition label="b_"
     paragraph
       text "c"
+.
+canonical
+```
+
+```markanto-example
+writing.footnote-label-bracket
+[^\[]
+
+[^[]: a
+.
+document
+  paragraph
+    footnoteReference label="["
+  footnoteDefinition label="["
+    paragraph
+      text "a"
 .
 canonical
 ```
@@ -5669,6 +5749,8 @@ Some trees that the reader gives have no canonical writing that reads back:
   in the source, or when the block directly follows a list or a definition list whose last item would take it in;
 - a shortcut reference or a footnote reference directly before a link written with `[`, when the two would read as one
   reference or the first as text;
+- a footnote reference whose `[^`, label and `]` match a link reference definition (`[^a ]: /u`);
+- a loose list of one task item whose children are all link reference definitions;
 - a construct for which §6.4 rule 5 finds no spelling.
 
 For every other tree the reader gives, such a report is a fault of the writer.

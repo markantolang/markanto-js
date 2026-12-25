@@ -131,6 +131,8 @@ export const deviations: readonly Deviation[] = [
     expected: { by: 'spec-example', example: 'baseline.emphasis-beside-tilde' } },
   { id: 'definitions.footnote-unused', row: 'definitions-kept',
     expected: { by: 'spec-example', example: 'definitions.footnote-unused' } },
+  { id: 'writing.html-ends-footnote', row: 'definitions-kept',
+    expected: { by: 'spec-example', example: 'writing.html-ends-footnote' } },
   { id: 'definitions.footnote-duplicate', row: 'definitions-kept',
     expected: { by: 'spec-example', example: 'definitions.footnote-duplicate' } },
   { id: 'definitions.footnote-nested-duplicate', row: 'footnote-binding',
@@ -256,6 +258,7 @@ export const deviations: readonly Deviation[] = [
     'definition-list.several-details', 'definition-list.several-items', 'definition-list.task-marker-loose-term',
     'definition-list.task-marker-term',
     'definition-list.term-lines', 'definition-list.term-reference-later', 'definition-list.tight',
+    'writing.html-after-details',
   ]),
   ...asTheirExamples('alert', [
     'alert.note', 'alert.case', 'alert.lazy', 'alert.blocks', 'alert.empty', 'alert.id', 'alert.in-list', 'alert.credit',
@@ -264,6 +267,7 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('attribution', [
     'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-duplicate', 'attribution.id',
     'attribution.leading-space', 'attribution.lines', 'attribution.marker-break', 'attribution.nested',
+    'writing.html-before-attribution',
   ]),
   ...asTheirExamples('math-block', [
     'math.block', 'math.double-dollar', 'math.double-dollar-id', 'math.double-dollar-line', 'math.empty', 'math.id',
