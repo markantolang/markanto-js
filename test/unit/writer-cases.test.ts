@@ -69,6 +69,10 @@ test('a run of 2 `=` in a link does not close the one before it for a link that 
   assertCanonical('==a [==b==](/u) <https://c.de/d==> e==\n');
 });
 
+test('a run of 2 `+` begins after an escaped `+` and after the `+` that ends a link (§4.2)', () => {
+  assertCanonical('\\+++<ftp://a++> b++\n', '\\+++www\\.a.b c++\n', '++<ftp://a++>++ ftp://b++\n');
+});
+
 test('a run that a line start escapes keeps its length for the rows of the other runs', () => {
   assertCanonical('\\~~~\n', '\\```\n', 'a\\`\\`\\`\n\\```\n', 'a``\n\\```\n', '\\***\n');
 });

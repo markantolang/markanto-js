@@ -75,12 +75,19 @@ function choiceBehind(row: WrittenRow, index: number, link: LinkToken): Conflict
   return isOneOfMany ? row.text.charAt(index) : choice;
 }
 
+/** Whether the reader finds a run of 2 at `start`: a character that is escaped or ends a link begins none before it. */
+function isRunOfTwo(row: WrittenRow, start: number): boolean {
+  const before = start - 1;
+  const continuesRun = row.text.charAt(before) === row.text.charAt(start) && !row.isEscaped(before) &&
+    row.roleAt(before) !== Role.fixed;
+  return !continuesRun && !row.isEscaped(start) && row.runEnd(start) === start + 2;
+}
+
 /** `openRuns` after the run of 2 `=` or `+` that starts at `start`; any other run of them is text. */
 function afterRun(row: WrittenRow, start: number, openRuns: string): string {
   const { text } = row;
   const character = text.charAt(start);
-  const continuesRun = text.charAt(start - 1) === character && !row.isEscaped(start);
-  if (continuesRun || row.runEnd(start) !== start + 2) return openRuns;
+  if (!isRunOfTwo(row, start)) return openRuns;
   const { left, right, wordBound } = commonMarkFlanking(text, start, start + 2);
   if (!left && !right) return openRuns;
   const others = openRuns.replace(character, '');
@@ -92,8 +99,7 @@ function startsWww(row: WrittenRow, start: number): boolean {
   const { text } = row;
   const run = start - 2;
   const character = text.charAt(start - 1);
-  const followsRun = (character === '=' || character === '+') && run >= 0 && !row.isEscaped(run + 1) &&
-    row.runEnd(run) === start && (text.charAt(run - 1) !== character || row.isEscaped(run)) &&
+  const followsRun = (character === '=' || character === '+') && isRunOfTwo(row, run) &&
     row.roleAt(run) !== Role.fixed && !commonMarkFlanking(text, run, start).wordBound;
   // Asked first, since a name of many `www.` would be scanned again at each of them.
   return mayStartWww(text, start, followsRun) && wwwDomain(text, start) > 0;
