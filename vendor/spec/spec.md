@@ -5794,8 +5794,8 @@ written. `attrs` maps names to values in their order. An `id` is an identifier (
 
 ### 7.2 Conditions
 
-A validator checks a tree against these conditions and names each one it breaks. When a node breaks condition 1, its
-other conditions need not be checked. Every tree the reader gives meets them all.
+A validator checks a tree against these conditions and names each one it breaks. A node that breaks condition 1 need
+not be checked against the others, nor another node against it. Every tree the reader gives meets them all.
 
 A writer must read its writing back in normal mode and compare the tree it reads with the tree it wrote, without
 ranges. When they differ, it reports `writing/differs` and gives no writing. The report names the first block, in
