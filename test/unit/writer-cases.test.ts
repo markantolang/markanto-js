@@ -142,6 +142,8 @@ test('a link does not stand bare where the delimiter directly before it would no
 
 test('a list takes another bullet than the list before it, and than one that makes a thematic break of an item', () => {
   assertCanonical('- a\n\n* b\n\n- c\n', '1. a\n\n2) b\n\n3. c\n', '* - -\n', '- -*-\n', '- ***\n', '- a\n- - b\n');
+  // The first item of a list that begins an item gives the item its first line, with the same bullet only.
+  assertCanonical('- - a\n  - -\n', '- - ***\n');
   // The first line of a paragraph, a heading or a term counts.
   assertCanonical('* --\n  a\n', '* --\n  a\n  ---\n', '* --\n  : a\n');
   assertWritten({ '* a\n\n- b': '- a\n\n* b\n', '+ a\n\n  b\n+ c': '- a\n\n  b\n\n- c\n' });
