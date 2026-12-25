@@ -600,6 +600,12 @@
     "source": "Apple\n: A fruit.\n: A company.\n"
   },
   {
+    "id": "definition-list.several-details-loose",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Apple</text>\n  </paragraph>\n  <paragraph>\n    <text xml:space=\"preserve\">: A fruit.</text>\n    <softbreak />\n    <text xml:space=\"preserve\">: A company.</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Apple</text>\n  </paragraph>\n  <paragraph>\n    <text>: A fruit.</text>\n    <softbreak />\n    <text>: A company.</text>\n  </paragraph>\n</document>\n",
+    "source": "Apple\n\n: A fruit.\n: A company.\n"
+  },
+  {
     "id": "definition-list.several-items",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Apple</text>\n    <softbreak />\n    <text xml:space=\"preserve\">: A fruit.</text>\n  </paragraph>\n  <paragraph>\n    <text xml:space=\"preserve\">Pear</text>\n    <softbreak />\n    <text xml:space=\"preserve\">: Another fruit.</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Apple</text>\n    <softbreak />\n    <text>: A fruit.</text>\n  </paragraph>\n  <paragraph>\n    <text>Pear</text>\n    <softbreak />\n    <text>: Another fruit.</text>\n  </paragraph>\n</document>\n",
@@ -1402,6 +1408,18 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <html_inline xml:space=\"preserve\">&lt;b&gt;</html_inline>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <html_inline>&lt;b&gt;</html_inline>\n  </paragraph>\n</document>\n",
     "source": "[a]: /u\n<b>\n"
+  },
+  {
+    "id": "writing.definitions",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" />\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n</document>\n",
+    "source": "[a]: /1\n\n[b]: /2\n[^c]: d\n"
+  },
+  {
+    "id": "writing.definitions-loose-item",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item />\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"false\">\n    <item>\n    </item>\n  </list>\n</document>\n",
+    "source": "- [a]: /1\n\n  [b]: /2\n"
   },
   {
     "id": "writing.html-in-paragraph",

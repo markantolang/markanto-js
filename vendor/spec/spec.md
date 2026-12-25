@@ -2039,7 +2039,6 @@ written:
 [a]
 
 [a]: /1
-
 [a]: /2
 ```
 
@@ -2171,6 +2170,33 @@ document
           text "A company."
 .
 canonical
+```
+
+```markanto-example
+definition-list.several-details-loose
+Apple
+
+: A fruit.
+: A company.
+.
+document
+  definitionList
+    definitionItem tight=false
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+      definitionDetails
+        paragraph
+          text "A company."
+.
+written:
+Apple
+
+: A fruit.
+
+: A company.
 ```
 
 ```markanto-example
@@ -2442,7 +2468,7 @@ canonical
 4. Each definition details follows on its own line: `:`, then 1 space, or as many as §6.1 rule 6 asks for, and its first
    block from the same line on.
 5. Every further line of the details is indented to the column after those spaces.
-6. In a loose item, a blank line separates two blocks of one details.
+6. In a loose item, a blank line separates two definition details, and two blocks of one details.
 7. An empty definition details is `:` alone.
 
 ### 3.6 Attribution
@@ -4497,12 +4523,14 @@ Rules 1 and 6 go before the canonical forms of chapter 3, where those ask for a 
 child begins.
 
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
-   each other, and the blocks of an item follow each other, without a blank line. Two more places have none:
+   each other, and the blocks of an item follow each other, without a blank line. Three more places have none:
    1. after an `htmlBlock` that one of the start conditions 1 to 5 of CommonMark §4.6 begins and that no line of it
       ends, unless it stands in a block quote or an alert, or in a footnote definition in one of them, that ends before
       the next block: the blank line then ends that block and is no line of the `htmlBlock`;
    2. between a link reference definition and a paragraph, a heading written in setext or a definition list, whose
-      first line would begin an HTML block after a blank line.
+      first line would begin an HTML block after a blank line;
+   3. between two link reference definitions, unless they are children of an item of a loose list or of a definition
+      details of a loose item.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation. A line on which
    another block would begin, or which would underline the lines before it, starts with 4 spaces when its first
    character is no text, which §6.3 escapes. The lines of a heading written in setext, of a term and of an attribution
@@ -4626,6 +4654,47 @@ document
   paragraph
     htmlInline "<b>"
 .
+warning definition/unused
+canonical
+```
+
+```markanto-example
+writing.definitions
+[a]: /1
+
+[b]: /2
+[^c]: d
+.
+document
+  definition label="a" url="/1"
+  definition label="b" url="/2"
+  footnoteDefinition label="c"
+    paragraph
+      text "d"
+.
+warning definition/unused
+warning definition/unused
+warning footnote/unused
+written:
+[a]: /1
+[b]: /2
+
+[^c]: d
+```
+
+```markanto-example
+writing.definitions-loose-item
+- [a]: /1
+
+  [b]: /2
+.
+document
+  list ordered=false tight=false
+    listItem
+      definition label="a" url="/1"
+      definition label="b" url="/2"
+.
+warning definition/unused
 warning definition/unused
 canonical
 ```
