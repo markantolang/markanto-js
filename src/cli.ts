@@ -155,14 +155,22 @@ function check(name: string, { strict }: Options, stderr: Output): number {
   return reading.warnings.length === 0 ? 0 : 1;
 }
 
+/** What the reading replaced by U+FFFD, so that the file would lose it; most often the file is not UTF-8 at all. */
+function lossOf({ source }: SourceFile, warnings: readonly Warning[]): string | null {
+  if (warnings.some(({ code }) => code === 'encoding/ill-formed')) return 'parts of it are not UTF-8';
+  // ASCII text in UTF-16 is well-formed UTF-8 with a NUL beside each letter.
+  return source.includes(0) ? 'it holds NUL characters' : null;
+}
+
 function format(name: string, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output): number {
   const file = readSourceFile(name, stderr);
   if (file === null) return 1;
   const { reading: { warnings }, canonical } = readFileStrictly(file);
   // Where the file is not canonical is a finding of the check alone: otherwise the command mends it.
   printWarnings(file, isCheck ? warnings : warnings.filter(({ code }) => code !== 'canonical/differs'), stderr);
-  if (warnings.some(({ code }) => code === 'encoding/ill-formed')) {
-    stderr.write(`markanto: ${name} is not formatted, as parts of it are not UTF-8 and would be lost\n`);
+  const loss = lossOf(file, warnings);
+  if (loss !== null) {
+    stderr.write(`markanto: ${name} is not formatted, as ${loss}, which would be lost\n`);
     return 1;
   }
   if (canonical === null) return 1;

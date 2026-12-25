@@ -128,7 +128,7 @@ test('format writes nothing for a tree that has no writing', () => {
 
 test('format writes nothing for a file that is not UTF-8, and says why', () => {
   const illFormed = (position: string): string => `${position}: warning[encoding/ill-formed]`;
-  const reason = 'markanto: is not formatted, as parts of it are not UTF-8 and would be lost';
+  const reason = 'markanto: is not formatted, as parts of it are not UTF-8, which would be lost';
   const files: [Uint8Array, string[]][] = [
     [Buffer.from('Gr\xfc\xdfe', 'latin1'), [illFormed('1:3')]],
     [Buffer.from('\ufeffGr\u00fc\u00dfe\n', 'utf16le'), [illFormed('1:1'), illFormed('1:7'), illFormed('1:9')]],
@@ -143,6 +143,9 @@ test('format writes nothing for a file that is not UTF-8, and says why', () => {
       assert.ok(stderr.endsWith(`\n${reason.replace(': ', `: ${file} `)}\n`), stderr);
     });
   }
+  // UTF-16 without a byte order mark, which is UTF-8 with NUL characters.
+  const withNul = Buffer.from('# a\n\n_b_\n', 'utf16le');
+  assertOutcome(['format'], withNul, { status: 1, found: ['markanto: is not formatted, as it holds NUL characters, which would be lost'] });
   // A tree that has no writing either.
   assertOutcome(['format'], Buffer.from(':::\n<!-- \xff', 'latin1'), {
     status: 1, found: [unclosed('1:1'), '2:1: warning[writing/differs]', illFormed('2:6'), reason],
