@@ -461,8 +461,10 @@ test('the budget holds for the reading of the writing', () => {
 });
 
 test('the search for the delimiters of a paragraph ends at its limit', () => {
-  // Seven emphases without a writing, which shows only when most of their spellings are tried.
-  assert.deepEqual(format(treeOf('___)____b_&#97;_._****.*&#46;*&#46;_&#32;_&#46;')), {
+  // Nine emphases with a writing that takes 135,233 looks.
+  assertWritten({ '__*!**!**!*!*!*!*!*!*;******!**!*!*!__': '**_!__!__!_!*!*!*!*!*;*\\**___!__!_!*!**\n' });
+  // Ten with a writing that would take 342,069.
+  assert.deepEqual(format(treeOf('__*!*!*!*!*!*!*!*!*!*_*!****__a_**!*!*__')), {
     status: 'resource',
     message: 'the delimiters of a paragraph take more work than the writer does for its length',
   });

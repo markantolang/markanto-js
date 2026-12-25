@@ -59,11 +59,12 @@ const flankingOf: Readonly<Record<string, FlankingRule>> = {
 };
 
 /**
- * The most delimiters that the writer looks at in a row of n choices, 1000·(n + 100). A tree that has a writing finds
- * it long before; of the trees of random sources, only ones without a writing came to it.
+ * The most delimiters that the writer looks at in a row of n choices, 1000·(n + 150): about a tenth of a second for a
+ * few choices, and linear for many. A tree with a writing can come to it and gets none: there are rows of 10 choices
+ * that find theirs after more than 300,000 looks.
  */
 const MAX_LOOKS_PER_CHOICE = 1000;
-const SPARE_CHOICES = 100;
+const SPARE_CHOICES = 150;
 
 /**
  * Choices that do not go together: that `link` stands bare, and that the link `other` does, that the construct `other`
