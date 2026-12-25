@@ -10,6 +10,7 @@ import { format, parse, validate } from '../../src/index.ts';
 import { type Field, fieldsByType, type Path } from '../../src/validator/fields.ts';
 import { deeplyNestedList, doc, paragraph, text, unorderedList } from '../helpers/ast-builders.ts';
 import { nodesOf } from '../helpers/children.ts';
+import { recordedInputs } from '../helpers/recordings.ts';
 
 type Fields = Record<string | number, unknown>;
 
@@ -323,6 +324,43 @@ test('an HTML block may begin with each indentation that the reader gives one, a
   const valid = indentations.map((indentation) => `${indentation}<div>\n`).filter((value) => brokenBy(doc([{ type: 'htmlBlock', value }])).length === 0);
   assert.deepEqual(new Set(valid), read);
   assert.ok(read.has('  \t<div>\n') && !read.has('    <div>\n'));
+});
+
+/**
+ * What a full reading says of condition 11: whether it gives one HTML block and nothing else, with this value. A tab in
+ * the indentation of the first line reaches 1 column where the block stands at some place, so it is read as a space.
+ */
+function readsAsHtmlBlock(value: string): boolean {
+  const source = value.replace(/^( *)\t/u, '$1 ');
+  const reading = parse(source);
+  assert.ok(reading.status === 'ok');
+  const block = reading.document.children[0];
+  return block?.type === 'htmlBlock' && block.value === source;
+}
+
+test('condition 11 says of a value what a full reading says: the HTML blocks of CommonMark and small changes of them', () => {
+  const values = new Set<string>();
+  for (const { bytes } of recordedInputs('commonmark-0.31.2')) {
+    const reading = parse(bytes);
+    assert.ok(reading.status === 'ok');
+    for (const node of nodesOf(reading.document)) if (node.type === 'htmlBlock') values.add(node.value);
+  }
+  assert.ok(values.size > 30, `${values.size} values`);
+  const inserted = ['', ' ', '\t', '\n', '\r', '\v\n', '<', '>', '/', '-', 'a', '\0', '\ud800', '\ufeff', '-->', '</pre>', '<div>\n', '<!--\n'];
+  const verdicts = { valid: 0, invalid: 0 };
+  const compare = (value: string): void => {
+    const isValid = brokenBy(doc([{ type: 'htmlBlock', value }])).length === 0;
+    assert.equal(isValid, readsAsHtmlBlock(value), JSON.stringify(value));
+    verdicts[isValid ? 'valid' : 'invalid'] += 1;
+  };
+  for (const value of values) {
+    compare(value);
+    for (let index = 0; index <= value.length; index += 1) {
+      for (const text of inserted) compare(value.slice(0, index) + text + value.slice(index));
+      compare(value.slice(0, index) + value.slice(index + 1));
+    }
+  }
+  assert.ok(verdicts.valid > 1000 && verdicts.invalid > 1000, JSON.stringify(verdicts));
 });
 
 test('a tree is read as JSON.stringify reads it: own fields, arrays by length and index, undefined as absent', () => {

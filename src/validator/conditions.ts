@@ -1,13 +1,15 @@
 /** The conditions 2 to 11 of spec §7.2, and what condition 1 asks beyond one field, for one node of a copied tree. */
 
 import type { Container, Definition, Inline, MetadataSpan } from '../ast.ts';
+import { reHtmlBlockClose } from '../reader/blocks.ts';
 import { normalizeLabel } from '../reader/common.ts';
 import { htmlTagEnd, noUnclosedHtml } from '../reader/inlines.ts';
 import { alertTypes } from '../reader/own/alerts.ts';
 import { isTypeCharacter } from '../reader/own/fenced-containers.ts';
 import { isAttributeName } from '../reader/own/metadata-spans.ts';
-import { read } from '../reader/read.ts';
 import { isLetter } from '../reader/unicode.ts';
+import { firstLoneSurrogate } from '../source/decode.ts';
+import { htmlStartCondition } from '../writer/html-blocks.ts';
 import type { Place } from './copy.ts';
 import { fieldsByType, type Path } from './fields.ts';
 
@@ -172,12 +174,18 @@ function checkMetadataSpan({ kind, attrs, children }: MetadataSpan, report: Repo
 }
 
 /**
- * Condition 11: whether `value` read on its own gives one HTML block and nothing else, with this value. A tab in the
- * indentation of its first line reaches 1 to 4 columns, by the place where the block stands; it reads as 1 here.
+ * Condition 11: whether the lines of `value` are one HTML block (CommonMark §4.6), as the reader gives its value: the
+ * conditions 1 to 5 end with the first line that has their end marker, 6 and 7 before a blank line.
  */
 function isHtmlBlock(value: string): boolean {
-  const source = value.replace(/^( *)\t/, '$1 ');
-  const reading = read(source);
-  const block = reading.status === 'ok' ? reading.document.children[0] : undefined;
-  return block?.type === 'htmlBlock' && block.value === source;
+  if (!value.endsWith('\n') || /[\0\r]/.test(value) || firstLoneSurrogate(value) >= 0) return false;
+  const lines = value.slice(0, -1).split('\n');
+  // At most 3 columns indent the first line. A tab among them reaches 1 to 4, by the place where the block stands.
+  const indentation = /^ *\t? */.exec(lines[0]!)![0].length;
+  const condition = indentation > 3 ? 0 : htmlStartCondition(lines[0]!.slice(indentation));
+  if (condition === 0) return false;
+  const close = reHtmlBlockClose[condition];
+  if (close === undefined) return !lines.some((line) => /^[ \t]*$/.test(line));
+  const end = lines.findIndex((line) => close.test(line));
+  return end === -1 || end === lines.length - 1;
 }
