@@ -122,6 +122,14 @@ function boxOf({ checked }: ListItem): string {
   return checked ? '[x] ' : '[ ] ';
 }
 
+/** §6.1 rule 1: whether a blank line separates the next child of a container from the one before it. */
+function separatesNext({ node, index, isLoose }: Frame): boolean {
+  if (index === 0 || !isLoose) return false;
+  const areDefinitions = node.children[index - 1]!.type === 'definition' && node.children[index]!.type === 'definition';
+  // In an item or a details, the blank line between two definitions makes the tree loose (rule 1.3).
+  return !areDefinitions || node.type === 'listItem' || node.type === 'definitionDetails';
+}
+
 function breakLineOf(line: string): BreakLine | null {
   if (!/^[-*_][-*_ \t]*$/.test(line)) return null;
   const character = line.charAt(0);
@@ -208,7 +216,7 @@ export class BlockWriter {
       if (frame.box !== null) {
         // The definitions before a box follow each other directly (§6.1 rule 8.5).
         if (child.type !== 'definition') this.writeBox(frame, child);
-      } else if (frame.index > 0 && frame.isLoose) {
+      } else if (separatesNext(frame)) {
         this.isBlankDue = !this.wouldExtendHtml;
       }
       frame.index += 1;
@@ -377,7 +385,7 @@ export class BlockWriter {
         const list = this.stack[this.stack.length - 2]!;
         const width = Math.max(2, list.minimumWidth);
         this.begin(':');
-        this.openContent(node, width - 1, width, !(parent.node as DefinitionItem).tight);
+        this.openContent(node, width - 1, width, parent.isLoose);
         break;
       }
     }
@@ -600,7 +608,7 @@ export class BlockWriter {
     if (list.index === 1) this.firstLineOf(outer, text);
     this.lines(text);
     if (!node.tight) this.emptyLine();
-    this.push(node, false);
+    this.push(node, !node.tight);
   }
 
   private close(frame: Frame): void {

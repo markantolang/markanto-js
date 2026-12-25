@@ -305,6 +305,30 @@ test('no line `>` stands before an attribution where it would belong to an HTML 
   );
 });
 
+test('two definitions follow each other where the blank line between them makes nothing loose (§6.1 rule 1.3)', () => {
+  assertCanonical(
+    '[a]: /u\n[b]: /v\n\nc\n',
+    '> [a]: /u\n> [b]: /v\n',
+    '> [!NOTE]\n>\n> [a]: /u\n> [b]: /v\n',
+    '[^1]: [a]: /u\n    [b]: /v\n',
+    '::: x\n[a]: /u\n[b]: /v\n:::\n',
+    '- [a]: /u\n  [b]: /v\n',
+    '- [a]: /u\n\n  [b]: /v\n',
+    'a\n: [b]: /u\n  [c]: /v\n',
+    'a\n\n: [b]: /u\n\n  [c]: /v\n',
+  );
+});
+
+test('a blank line separates two details of a loose item, but after an open HTML block (§3.5 rule 6)', () => {
+  assertCanonical(
+    'a\n\n: b\n\n: c\n',
+    'a\n\n:\n\n: b\n',
+    'a\n\n: <!--\n: b\n',
+    'a\n\n: > <!--\n\n: b\n',
+    'a\n: b\n: c\n',
+  );
+});
+
 test('a paragraph that begins with a tag goes on from the definition before it (§6.1 rule 1)', () => {
   assertCanonical(
     '[a]: /u\n</b>\n',
@@ -430,7 +454,7 @@ test('a definition that would read as a footnote definition goes on from the lin
     // These are no footnote definitions.
     '[^]: /u\n',
     '[^a b]: /u\n',
-    '[a]: /u\n\n[^b\\]c]: /v\n',
+    '[a]: /u\n[^b\\]c]: /v\n',
   );
 });
 
@@ -444,7 +468,7 @@ test('a further line of a label on which a block would begin is indented (§6.1 
     '> [a\n>     : b]: /u\n',
     '[^1]: [a\n        # b]: /u\n',
     'a\n: [b\n      # c]: /u\n',
-    '[a]: /u\n\n[b\n    - c]: /v\n',
+    '[a]: /u\n[b\n    - c]: /v\n',
   );
 });
 
