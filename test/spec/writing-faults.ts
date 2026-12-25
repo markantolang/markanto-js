@@ -19,6 +19,8 @@ export const items = {
     'last item would take it in',
   'reference-link': 'a shortcut reference or a footnote reference directly before a link written with `[`, when the ' +
     'two would read as one reference or the first as text',
+  'footnote-reference': 'a footnote reference whose `[^`, label and `]` match a link reference definition',
+  'definitions-task': 'a loose list of one task item whose children are all link reference definitions',
   'no-spelling': 'a construct for which §6.4 rule 5 finds no spelling',
 } as const;
 
@@ -46,6 +48,8 @@ export const writingFaults: readonly WritingFault[] = [
     written: '[^1][a](u)\n\n[a]: u\n\n[^1]: x\n' },
   { item: 'reference-link', source: '\\[[a]http://b.c/d_e>\n\n[a]: u',
     written: '[[a][http://b.c/d_e>](http://b.c/d_e>)\n\n[a]: u\n' },
+  { item: 'footnote-reference', source: '[^a ]:u\n[^a]:\n[\\^a]', written: '[^a ]: u\n\n[^a]:\n\n[^a]\n' },
+  { item: 'definitions-task', source: '- [x]\n\n  [a]:u', written: '- [a]: u\n  [x] \n' },
   { item: 'no-spelling', source: '*___>_"_*', written: '*_**>*"**\n' },
   { item: 'no-spelling', source: '[<https://a.de>] *___>_"_*', written: '[https://a.de] *_**>*"**\n' },
   { item: 'no-spelling', source: '____.*&#32;a*b_**_~~', written: '__**.* a*b*\\*\\**~~\n' },
