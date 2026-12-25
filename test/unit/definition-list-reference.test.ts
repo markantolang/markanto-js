@@ -100,7 +100,7 @@ test('definition list reference reads its §3.5 examples', () => {
     assert.deepEqual(reading.warnings.map(({ code }) => code).sort(), warnings.filter((code) => code.startsWith('block-id/')).sort(), id);
     compare(source, reading, readerDefinitions(source));
   });
-  assert.equal(covered.length, 15, covered.join(', '));
+  assert.equal(covered.length, 16, covered.join(', '));
 });
 
 test('definition list reference agrees on terms, markers and tightness', () => {
