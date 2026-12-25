@@ -128,8 +128,7 @@ document
       paragraph
         text "[a]: /u"
 .
-written:
-- [x] \[a]: /u
+canonical
 ```
 
 ```markanto-example
@@ -840,7 +839,7 @@ warning block-id/unattached
 written:
 \{#a}
 
-***
+---
 ```
 
 ```markanto-example
@@ -1595,7 +1594,7 @@ written:
 ::: tip
 x
 
-***
+---
 :::
 ```
 
@@ -1616,7 +1615,7 @@ written:
 One
 Two
 
-***
+---
 ```
 
 ```markanto-example
@@ -1632,7 +1631,7 @@ document
 written:
 "Note"
 
-***
+---
 ```
 
 ```markanto-example
@@ -1648,7 +1647,7 @@ document
 written:
 Note
 
-***
+---
 ```
 
 ```markanto-example
@@ -1669,7 +1668,7 @@ warning container/unclosed
 written:
 Note
 
-***
+---
 
 Body.
 ```
@@ -4534,7 +4533,8 @@ child begins.
 3. **Heading.** `#` as often as its level, a space and its inlines; an empty heading is the `#` run alone. A heading
    of level 1 or 2 whose written inlines take more than one line is written as its lines and a line `===` or `---`
    (CommonMark §4.3).
-4. **Thematic break.** `***`.
+4. **Thematic break.** `---`. As the first block of the document, where `---` could open front matter, and as a child of
+   a list item or a definition details it is `***`.
 5. **Code block.** A fence of backticks, 3 long or one longer than the longest backtick run in the content, then the
    info string, the content and the fence again. The info string follows the fence directly, or after 1 space when it
    begins with the fence's character. If the info string holds a backtick, the fence is of tildes, by the same length
@@ -5006,6 +5006,28 @@ canonical
 ```
 
 ```markanto-example
+writing.thematic-break
+---
+
+Anna [12:30]: x
+
+* * *
+.
+document
+  thematicBreak
+  paragraph
+    text "Anna [12:30]: x"
+  thematicBreak
+.
+written:
+***
+
+Anna [12:30]: x
+
+---
+```
+
+```markanto-example
 writing.task-empty
 ⟨2D 20 5B 78 5D 20 0A⟩
 .
@@ -5383,7 +5405,7 @@ the run is no partner of another.
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
-| `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes` |
+| `[` | where a `]` that balances it is followed by `(` or `[`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
 | `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference of a link that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |

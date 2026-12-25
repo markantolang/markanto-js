@@ -350,8 +350,7 @@ export class BlockWriter {
         this.writeHeading(node, parent);
         break;
       case 'thematicBreak':
-        this.firstLineOf(parent, '***');
-        this.line('***');
+        this.writeThematicBreak(parent);
         this.idLine(node.id);
         break;
       case 'codeBlock':
@@ -488,6 +487,15 @@ export class BlockWriter {
   private inlineText(nodes: readonly Inline[], place: Place, id: string | undefined): string {
     const text = writeInlines(nodes, { ...place, hasId: id !== undefined }, this.definitionKeys);
     return id === undefined ? text : `${text} {#${id}}`;
+  }
+
+  /** §6.1 rule 4: `---` could open front matter, underline the line before it, or be one break with the marker `-`. */
+  private writeThematicBreak(parent: Frame): void {
+    const { node, index } = parent;
+    const isUnsafe = node.type === 'listItem' || node.type === 'definitionDetails' || (node.type === 'document' && index === 1);
+    const text = isUnsafe ? '***' : '---';
+    this.firstLineOf(parent, text);
+    this.line(text);
   }
 
   /** §6.1 rule 3. */

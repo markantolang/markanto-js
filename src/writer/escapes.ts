@@ -351,7 +351,7 @@ function escapeBrackets(row: WrittenRow, definitionKeys: ReadonlySet<string>): v
   /** The open brackets, and whether each holds a pair of brackets, so that its text is no label. */
   const open: { readonly at: number; holdsPair: boolean }[] = [];
   const isReference = (at: number, close: number, holdsPair: boolean): boolean => {
-    if ('([:'.includes(text.charAt(close + 1)) && close + 1 < text.length) return true;
+    if (text.charAt(close + 1) === '(' || text.charAt(close + 1) === '[') return true;
     if (text.charAt(at + 1) === '^') return true;
     if (holdsPair || close - at > MAX_LABEL_LENGTH) return false;
     return definitionKeys.has(normalizeLabel(row.source(at + 1, close, ']')));

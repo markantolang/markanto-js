@@ -230,9 +230,9 @@ test('a `[` that would begin a definition at a line start is escaped (§6.3)', (
     '\\[https://a.de/]: b\n',
     '\\[^`a]: `\n',
     '- a\n  \\[^`b]: `\n',
+    '\\[^[b]: x\n',
   );
   assertWritten({
-    '\\[^[b]: x': '\\[^\\[b]: x\n',
     // The `^` would begin a superscript once the `[` before it is escaped.
     '[^[^1]\\: x\n\n[^1]: y': '\\[\\^[^1]: x\n\n[^1]: y\n',
   });
@@ -566,4 +566,11 @@ test('the search for the delimiters of a paragraph ends at its limit', () => {
     status: 'resource',
     message: 'the delimiters of a paragraph take more work than the writer does for its length',
   });
+});
+
+test('a thematic break is `---`, but `***` first in the document and in an item or a details (§6.1 rule 4)', () => {
+  assertCanonical('***\n\n---\n', '***\n{#a}\n\n---\n{#b}\n', '> ---\n>\n> a\n>\n> ---\n',
+    '::: tip\n---\n:::\n', '- ***\n', '- a\n  ***\n', '1. a\n\n   ***\n', 'a\n: ***\n', 'a\n: b\n  ***\n', '- > ---\n',
+    '[^a]\n\n[^a]: ---\n', '[a]: /u\n\n---\n\n[a]\n');
+  assertWritten({ '---': '***\n', 'a\n***\n___': 'a\n\n---\n\n---\n', '- - -\n* * *': '***\n\n---\n' });
 });
