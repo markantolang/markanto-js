@@ -15,6 +15,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { Document, Inline, Link } from '../../src/ast.ts';
 import { parse } from '../../src/index.ts';
+import { inlineContents, inlinesIn } from '../../src/reader/walk.ts';
 
 export type Wrapper = 'emphasis' | 'strong' | 'strikethrough' | 'mark' | 'insert';
 
@@ -103,6 +104,13 @@ function reference(character: string): string {
   return `&#x${character.codePointAt(0)!.toString(16).toUpperCase()};`;
 }
 
+/** Whether an `&` before `next` begins a character reference: one that the reader takes for a character. */
+function beginsReference(next: string): boolean {
+  const source = '&' + (/^#?[A-Za-z0-9]+;/.exec(next)?.[0] ?? '');
+  const reading = parse(source);
+  return reading.status === 'ok' && !isDeepStrictEqual(reading.document, paragraphOf([{ type: 'text', value: source }]));
+}
+
 const linkAs: Readonly<Record<LinkForm, (text: string, url: string) => string>> = {
   bare: (text) => text,
   angle: (text) => `<${text}>`,
@@ -138,7 +146,8 @@ function spell({ parts }: Paragraph, spellings: Spellings): string {
     const isEdge = [parts[index - 1], parts[index + 1]].some((beside) => beside === undefined || beside.kind === 'lineEnding');
     if ((character === ' ' || character === '\t') && isEdge) return reference(character);
     const isEscaped = '*_~=+'.includes(character) || (character === '<' && /^[A-Za-z/!?]/.test(next)) ||
-      (character === '!' && next.startsWith('[') && parts[index + 1]!.kind === 'link');
+      (character === '!' && next.startsWith('[') && parts[index + 1]!.kind === 'link') ||
+      (character === '&' && beginsReference(next));
     return isEscaped ? '\\' + character : character;
   }
 }
@@ -162,9 +171,9 @@ function paragraphOf(children: readonly Inline[]): Document {
   return { type: 'document', children: [{ type: 'paragraph', children: [...children] }] };
 }
 
-/** The targets of the links of `document`, in its order. */
-function targetsOf(document: Document): string[] {
-  return [...JSON.stringify(document).matchAll(/"url":"([^"]*)"/g)].map(([, url]) => url!);
+/** The targets of the links in `nodes`, in the order of the source. */
+function targetsOf(nodes: readonly Inline[]): string[] {
+  return nodes.flatMap((node) => node.type === 'link' ? [node.url] : targetsOf(inlinesIn(node) ?? []));
 }
 
 /**
@@ -172,13 +181,13 @@ function targetsOf(document: Document): string[] {
  * two characters as the `%%` here, which reads as a text with those rules as well. The ones in a link are no delimiters
  * to either reader and stay.
  */
-function keepsTargets(paragraph: Paragraph, spellings: Spellings, document: Document): boolean {
-  const targets = targetsOf(document);
+function keepsTargets(paragraph: Paragraph, spellings: Spellings, children: readonly Inline[]): boolean {
+  const targets = targetsOf(children);
   if (targets.length === 0) return true;
   const withoutRules = spellings.map((spelling) =>
     typeof spelling !== 'string' && ['==', '++'].includes(spelling.delimiter) ? { ...spelling, delimiter: '%%' } : spelling);
   const reading = parse(spell(paragraph, withoutRules));
-  return reading.status === 'ok' && isDeepStrictEqual(targetsOf(reading.document), targets);
+  return reading.status === 'ok' && isDeepStrictEqual(targetsOf(inlineContents(reading.document).flat()), targets);
 }
 
 /**
@@ -200,7 +209,7 @@ export function firstSpelling(children: readonly Inline[]): Spellings | null {
       tried.add(source);
       const reading = parse(source);
       const readsBack = reading.status === 'ok' && isDeepStrictEqual(reading.document, document);
-      if (readsBack && keepsTargets(paragraph, spellings, document)) return spellings;
+      if (readsBack && keepsTargets(paragraph, spellings, children)) return spellings;
     }
     let last = chosen.length - 1;
     while (last >= 0 && chosen[last] === candidates[last]!.length - 1) last -= 1;
