@@ -35,11 +35,14 @@ export function* generatedTrees(seed: number): Generator<Document> {
   const id = () => maybe(() => ({ id: once(calm * 4) ? pick(hostileStrings) : pick(['a', 'b-1', '_']) }));
   const title = () => maybe(() => ({ title: string('t', 'A title') }));
   const spanAttrs = () => ({ [string('lang', 'group', 'data-a')]: string('fr', 'a b'), ...maybe(() => ({ 'data-b': string('1') })) });
-  const target = () => ({
-    url: string('u', '/a b', 'https://a.de'),
-    ...title(),
-    ...maybe(() => ({ reference: { kind: pick(['full', 'collapsed', 'shortcut'] as const), label: string('r', 'R') } })),
-  });
+  /** A target, or a reference that mostly has the target of the definition it names. */
+  const target = () => (once(3)
+    ? {
+      url: once(20) ? string('v') : 'u',
+      ...(once(20) ? title() : { title: 't' }),
+      reference: { kind: pick(['full', 'collapsed', 'shortcut'] as const), label: string('r', 'R') },
+    }
+    : { url: string('u', '/a b', 'https://a.de'), ...title() });
 
   const inlineMakers: Readonly<Record<Inline['type'], (depth: number) => Inline>> = {
     text: () => ({ type: 'text', value: string('a', 'word', 'two words', '1.') }),
@@ -97,7 +100,8 @@ export function* generatedTrees(seed: number): Generator<Document> {
     }),
     codeBlock: () => ({ type: 'codeBlock', ...code() }),
     htmlBlock: () => ({ type: 'htmlBlock', value: string('<div>\n', ' <p>\na\n', '<!-- a -->\n', '<!--\n', '\t<pre>\n\n') }),
-    definition: () => ({ type: 'definition', label: string('r', 's'), url: string('u', '/a b'), ...title() }),
+    definition: () => (once(2) ? { type: 'definition', label: 'r', url: 'u', title: 't' }
+      : { type: 'definition', label: string('s', 's 2'), url: string('u', '/a b'), ...title() }),
     table: () => {
       const align = several(1, 3, () => pick(['none', 'left', 'center', 'right'] as const));
       const columns = once(12) ? 2 : align.length;
@@ -144,6 +148,7 @@ export function* generatedTrees(seed: number): Generator<Document> {
     const document: Document = { type: 'document', children: blocks(1 + below(3)) };
     // A definition for each label that the references take.
     if (!once(4)) {
+      document.children.push({ type: 'definition', label: 'r', url: 'u', title: 't' });
       for (const label of ['1', '2']) document.children.push({ type: 'footnoteDefinition', label, children: [blockMakers.paragraph(0)] });
     }
     if (once(8)) disturb(document);

@@ -142,6 +142,8 @@ const faults: Readonly<Record<string, Fault>> = {
   'an empty superscript': { condition: 2, at: child(0, 'children', 10, 'value'), value: '' },
   'an empty subscript': { condition: 2, at: child(0, 'children', 11, 'value'), value: '' },
   'an empty formula': { condition: 2, at: child(0, 'children', 12, 'value'), value: '' },
+  'an empty list': { condition: 2, at: child(5, 'children'), value: [] },
+  'an empty definition list': { condition: 2, at: child(14, 'children'), value: [] },
   'an empty term': { condition: 2, at: child(14, 'children', 0, 'term'), value: [] },
   'a definition item without details': { condition: 2, at: child(14, 'children', 0, 'children'), value: [] },
 
@@ -162,11 +164,21 @@ const faults: Readonly<Record<string, Fault>> = {
   'a row of more cells': { condition: 5, at: child(9, 'body', 0, 'children', 2), value: { type: 'tableCell', children: [] },
     named: child(9, 'body', 0) },
 
+  'an ordered list without a start': { condition: 6, at: child(5, 'start'), value: undefined },
   'a start below 0': { condition: 6, at: child(5, 'start'), value: -1 },
   'a start above 999,999,999': { condition: 6, at: child(5, 'start'), value: 1_000_000_000 },
 
   'a footnote reference without a definition': { condition: 7, at: child(1, 'children', 3, 'label'), value: 'm' },
   'a footnote definition of another key': { condition: 7, at: child(10, 'label'), value: 'm', named: child(1, 'children', 3, 'label') },
+
+  // The nodes that can have a `reference`: a link, an image, an image block and the four resource blocks.
+  ...Object.fromEntries([child(1, 'children', 0), child(1, 'children', 1), ...[16, 17, 18, 19, 20].map((index) => child(index))]
+    .flatMap((node): [string, Fault][] => [
+      [`a reference without a definition at ${node.join('.')}`, { condition: 7, at: [...node, 'reference', 'label'], value: 'q' }],
+      [`a url that is not the definition's at ${node.join('.')}`, { condition: 7, at: [...node, 'url'], value: 'v' }],
+      [`a title that is not the definition's at ${node.join('.')}`, { condition: 7, at: [...node, 'title'], value: 'T' }],
+      [`a title that only the definition has at ${node.join('.')}`, { condition: 7, at: [...node, 'title'], value: undefined }],
+    ])),
 
   'an attribution of an empty quote': { condition: 8, at: child(4, 'children'), value: [], named: child(4, 'attribution') },
 
@@ -244,6 +256,41 @@ test('the fields of each node are those of the tables of §7.1, in their order',
     Object.fromEntries(Object.entries(stated).map(([type, list]) =>
       [type, list.map((entry) => (isNodeField(entry) ? entry : `${entry.split(' ')[0]} `))])),
   );
+});
+
+test('a reference names the first definition of its key in document order, and an absent title is an empty one', () => {
+  const definition = (label: string, url: string, title?: string): Fields => ({ type: 'definition', label, url, title });
+  const link = (url: string, title?: string): Fields =>
+    paragraph([{ type: 'link', url, title, reference: { kind: 'full', label: ' R' }, children: [] }] as never) as unknown as Fields;
+  const brokenIn = (...children: Fields[]) => brokenBy({ type: 'document', children });
+  const at = (...path: Path): Path => child(0, 'children', 0, ...path);
+
+  // The one in the quote comes first, also behind the reference.
+  const quote = { type: 'blockQuote', children: [definition('r', 'u')] };
+  assert.deepEqual(brokenIn(link('u'), quote, definition('r', 'v', 't')), []);
+  assert.deepEqual(brokenIn(link('v', 't'), quote, definition('r', 'v', 't')), [[7, at('url')], [7, at('title')]]);
+
+  assert.deepEqual(brokenIn(link('u', ''), definition('r', 'u')), []);
+  assert.deepEqual(brokenIn(link('u'), definition('r', 'u', '')), []);
+  // A footnote definition is none.
+  assert.deepEqual(brokenIn(link('u'), { type: 'footnoteDefinition', label: 'r', children: [] }), [[7, at('reference', 'label')]]);
+  // A definition with a fault of its own is there, and has no target to compare with.
+  assert.deepEqual(brokenIn(link('u'), { ...definition('r', 'v'), url: 7 }), [[1, child(1, 'url')]]);
+  assert.deepEqual(brokenIn(link('u'), { ...definition('r', 'u'), label: 7 }), [[1, child(1, 'label')], [7, at('reference', 'label')]]);
+});
+
+test('a target that is not the definition\'s says what to change', () => {
+  const messagesOf = (path: Path, value: unknown): string[] => {
+    const result = validate(treeWith(path, value));
+    return result.status === 'invalid' ? result.problems.map(({ message }) => message) : [];
+  };
+  const link = child(1, 'children', 0);
+  assert.deepEqual(messagesOf([...link, 'url'], 'v'),
+    ['must be the `url` of the `definition` that the `reference` names: change the definition too, or drop the `reference`']);
+  assert.deepEqual(messagesOf([...link, 'title'], 'v'),
+    ['must be the `title` of the `definition` that the `reference` names: change the definition too, or drop the `reference`']);
+  assert.deepEqual(messagesOf([...link, 'reference', 'label'], 'q'),
+    ['no `definition` of the document has the key of this label: add the definition, or drop the `reference`']);
 });
 
 test('every condition is named at each place, the faults of the fields first', () => {

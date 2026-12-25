@@ -1,6 +1,6 @@
 /** The conditions 2 to 11 of spec §7.2, and what condition 1 asks beyond one field, for one node of a copied tree. */
 
-import type { Container, Inline, MetadataSpan } from '../ast.ts';
+import type { Container, Definition, Inline, MetadataSpan } from '../ast.ts';
 import { normalizeLabel } from '../reader/common.ts';
 import { htmlTagEnd, noUnclosedHtml } from '../reader/inlines.ts';
 import { alertTypes } from '../reader/own/alerts.ts';
@@ -16,18 +16,31 @@ export type ReportCondition = (condition: number, path: Path, message: string) =
 
 const MAX_START = 999_999_999;
 
-/** The keys of the footnote definitions of the tree (§3.4), also of one that breaks a condition. */
-export function footnoteKeys(places: readonly Place[]): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const { node } of places) {
-    if (node.type === 'footnoteDefinition' && typeof node.label === 'string') keys.add(normalizeLabel(node.label));
+/** What the references of a tree can name (§3.4), also when it breaks a condition itself. */
+export interface Definitions {
+  /** The keys of the footnote definitions. */
+  readonly footnotes: ReadonlySet<string>;
+  /** The definition that binds for each key: the first in document order. */
+  readonly links: ReadonlyMap<string, Place>;
+}
+
+export function definitionsOf(places: readonly Place[]): Definitions {
+  const footnotes = new Set<string>();
+  const links = new Map<string, Place>();
+  for (const place of places) {
+    const { node } = place;
+    if ((node.type !== 'footnoteDefinition' && node.type !== 'definition') || typeof node.label !== 'string') continue;
+    const key = normalizeLabel(node.label);
+    if (node.type === 'footnoteDefinition') footnotes.add(key);
+    else if (!links.has(key)) links.set(key, place);
   }
-  return keys;
+  return { footnotes, links };
 }
 
 /** Report each condition that the node at `place`, whose fields are sound, breaks. */
-export function checkConditions({ node, holder }: Place, footnotes: ReadonlySet<string>, report: ReportCondition): void {
+export function checkConditions({ node, holder }: Place, definitions: Definitions, report: ReportCondition): void {
   checkTexts(node, report);
+  checkReference(node, definitions, report);
   switch (node.type) {
     case 'text':
     case 'codeSpan':
@@ -55,12 +68,20 @@ export function checkConditions({ node, holder }: Place, footnotes: ReadonlySet<
       break;
     }
     case 'list':
-      if (node.start === undefined) break;
-      if (!node.ordered) report(1, ['start'], 'only an ordered list has a start');
-      else if (node.start < 0 || node.start > MAX_START) report(6, ['start'], `must lie in 0 to ${MAX_START}`);
+      if (node.children.length === 0) report(2, ['children'], 'a list must hold a `listItem`');
+      if (!node.ordered) {
+        if (node.start !== undefined) report(1, ['start'], 'only an ordered list has a start');
+      } else if (node.start === undefined) {
+        report(6, ['start'], 'an ordered list must have a start');
+      } else if (node.start < 0 || node.start > MAX_START) {
+        report(6, ['start'], `must lie in 0 to ${MAX_START}`);
+      }
+      break;
+    case 'definitionList':
+      if (node.children.length === 0) report(2, ['children'], 'a definition list must hold a `definitionItem`');
       break;
     case 'footnoteReference':
-      if (!footnotes.has(normalizeLabel(node.label))) {
+      if (!definitions.footnotes.has(normalizeLabel(node.label))) {
         report(7, ['label'], 'no `footnoteDefinition` of the document has the key of this label');
       }
       break;
@@ -97,6 +118,23 @@ function checkTexts(node: Place['node'], report: ReportCondition): void {
       }
     }
   }
+}
+
+/** Condition 7, for a node with a `reference`: it names a `definition` and has the target of the one that binds. */
+function checkReference(node: Place['node'], { links }: Definitions, report: ReportCondition): void {
+  if (!('reference' in node) || node.reference === undefined) return;
+  const place = links.get(normalizeLabel(node.reference.label));
+  if (place === undefined) {
+    report(7, ['reference', 'label'],
+      'no `definition` of the document has the key of this label: add the definition, or drop the `reference`');
+    return;
+  }
+  // A definition whose fields are wrong has no target to compare with until they are right.
+  if (!place.hasSoundFields) return;
+  const { url, title = '' } = place.node as Definition;
+  const advice = 'of the `definition` that the `reference` names: change the definition too, or drop the `reference`';
+  if (node.url !== url) report(7, ['url'], `must be the \`url\` ${advice}`);
+  if ((node.title ?? '') !== title) report(7, ['title'], `must be the \`title\` ${advice}`);
 }
 
 /** Condition 9. */

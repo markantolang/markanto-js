@@ -28,14 +28,11 @@ function differsAt(source: Source): string {
   return warning!.replace(/^canonical\/differs /u, '');
 }
 
-// Two examples state the lines of their source as `written:`, so that their source is canonical (§1.2 item 6).
-const writtenAsTheySay = ['definitions.link-duplicate', 'writing.setext-kept'];
-
 test('a canonical example of the specification warns nothing more, any other one `canonical/differs`', () => {
   const examples = extractExamples(readFileSync(join(import.meta.dirname, '../../vendor/spec/spec.md'), 'utf8'));
   const counts = { canonical: 0, written: 0 };
   for (const { id, source, outcome } of examples) {
-    const isCanonical = outcome === 'canonical' || writtenAsTheySay.includes(id);
+    const isCanonical = outcome === 'canonical';
     counts[isCanonical ? 'canonical' : 'written'] += 1;
     const [normal, strict] = [parse(source), parse(source, { strict: true })];
     assert.ok(normal.status === 'ok' && strict.status === 'ok', id);

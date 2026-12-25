@@ -3,7 +3,7 @@
 import type { Document, ResourceBudget } from '../ast.ts';
 import type { ReadResource } from '../reader/read.ts';
 import { limitsOf, resourceFailure } from '../shared/resource.ts';
-import { checkConditions, footnoteKeys } from './conditions.ts';
+import { checkConditions, definitionsOf } from './conditions.ts';
 import { copyTree, pathOf, type Place, type Problem } from './copy.ts';
 
 export interface ValidateOk {
@@ -31,10 +31,10 @@ export function checkTree(tree: unknown, budget: ResourceBudget): CheckedTree | 
   const limits = limitsOf(budget);
   try {
     const { places, problems } = copyTree(tree, limits);
-    const footnotes = footnoteKeys(places);
+    const definitions = definitionsOf(places);
     for (const place of places) {
       if (!place.hasSoundFields) continue;
-      checkConditions(place, footnotes, (condition, path, message) => {
+      checkConditions(place, definitions, (condition, path, message) => {
         problems.push({ condition, path: [...pathOf(place), ...path], message });
       });
     }

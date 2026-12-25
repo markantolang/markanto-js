@@ -38,6 +38,15 @@ const families: readonly Family[] = [
     paragraph(times(size, (index) => ({ type: 'footnoteReference', label: `n${index}` }))),
     ...times(size, (index): Block => ({ type: 'footnoteDefinition', label: `N${index}`, children: [] })),
   ]) },
+  { name: 'references to as many definitions', tree: (size) => doc([
+    paragraph(times(size, (index) =>
+      ({ type: 'image', url: `u${index}`, reference: { kind: 'full', label: `r${index}` }, alt: [] }))),
+    ...times(size, (index): Block => ({ type: 'definition', label: `R${index}`, url: `u${index}` })),
+  ]) },
+  { name: 'references to one definition', tree: (size) => doc([
+    paragraph(times(size, () => ({ type: 'image', url: 'u', reference: { kind: 'full', label: 'r' }, alt: [] }))),
+    { type: 'definition', label: 'r', url: 'u' },
+  ]) },
   { name: 'raw HTML inlines', tree: (size) => doc([paragraph(times(size, () => ({ type: 'htmlInline', value: '<b title="a">' })))]) },
   { name: 'HTML blocks', tree: (size) => doc(times(size, () => ({ type: 'htmlBlock', value: '<div>\n' }))) },
   { name: 'a long HTML block', tree: (size) => doc([{ type: 'htmlBlock', value: `<pre>\n${'a <b> c\n'.repeat(size)}</pre>\n` }]) },
