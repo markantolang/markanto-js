@@ -9,9 +9,9 @@ Markanto is [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) with GitHub
 ids, containers, definition lists, attributions, maths, sub- and superscript, highlights, metadata and media blocks.
 
 - **Every text reads.** There are no syntax errors. A part that is likely a mistake gives a warning with its place.
-- **It reads your Markdown as you know it.** It reads all 652 examples of CommonMark as CommonMark does. 18 of them
-  hold an image alone in a paragraph, which Markanto gives as a block of its own. The specification names
-  [every exception](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#13-exceptions).
+- **It reads your Markdown as you know it.** It reads all 652 examples of CommonMark as they read with GitHub's
+  extensions. 18 of them hold an image alone in a paragraph, which Markanto gives as a block of its own. The
+  specification names [every exception](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#13-exceptions).
 - **It gives a typed tree, not HTML.** What becomes of the tree is up to your program.
 - **It writes one canonical form.** The same tree gives the same text, and what is written reads back as the same tree.
 
@@ -60,13 +60,13 @@ Every result has a `status`. Look at it first:
 | `ok` | all | the work is done |
 | `resource` | all | a limit ran out; `message` names it |
 | `invalid` | `format`, `validate` | the tree breaks the conditions of the specification's §7.2; `problems` lists each with its `path` |
-| `differs` | `format` | the tree has no text that reads back as it; `block` and `path` name the place |
+| `differs` | `format` | the canonical text of the tree would not read back as it; `block` and `path` name the place |
 
 **The source** is a string or the bytes of a file (`Uint8Array`). Bytes that are not UTF-8 read as U+FFFD, with a
 warning.
 
-**Strict mode**, `parse(source, { strict: true })`, gives the same tree and one warning more, `canonical/differs`, when
-the source is not in its canonical form.
+**Strict mode**, `parse(source, { strict: true })`, gives the same tree and one warning more when the source is not in
+its canonical form: `canonical/differs`, or `writing/differs` where `format` gives `differs`.
 
 **Limits.** `maxNodes`, `maxFrames` (how deep blocks nest, 1000 by default) and `maxSourceBytes` are options of `parse`.
 `format` and `validate` take them as their `budget`.
@@ -80,8 +80,8 @@ change the definition too or remove the `reference`.
 
 ## The tree is not safe HTML
 
-Raw HTML stands in the tree as `htmlBlock` and `htmlInline`, and a `url` stands as the author wrote it, `javascript:`
-too. A program that makes a page from a text it does not trust has to escape or drop the one and check the other.
+Raw HTML stands in the tree as `htmlBlock` and `htmlInline`, and a `url` can be any address, `javascript:` too. A
+program that makes a page from a text it does not trust has to escape or drop the one and check the other.
 
 ## Commands
 
@@ -93,10 +93,11 @@ npx markanto format --check <file>    # write nothing, and say where the file wo
 npx markanto format --stdout <file>   # print the canonical form instead
 ```
 
-The exit status is 0 for a file in order, 1 for a finding and 2 when the command could not do its work. Front matter
+The exit status is 0 for a file in order, 1 for a finding and 2 when the command could not do its work. A finding is a
+warning of `check`, a place that `format --check` would change, or a file that `format` cannot write. Front matter
 between two lines `---` at the start of a file stays as it is.
 
-`format` changes a file in place and keeps no copy of it. A file that is not UTF-8 stays unchanged.
+`format` changes a file in place and keeps no copy of it. A file whose Markdown is not UTF-8 stays unchanged.
 
 ## Coming from 0.5
 

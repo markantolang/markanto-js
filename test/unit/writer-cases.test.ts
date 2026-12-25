@@ -599,6 +599,13 @@ test('a scan for the end of a superscript or a formula skips what a backslash in
     '\\$http://a\\`$\n',
     '$$http://a\\$$\n',
     '\\^http://a\\^^\n',
+    // Of what follows a link that ends with a backslash, the scan skips a space, but no tab; a marker begins one.
     'x\\^http://a\\ b^\n',
+    '<http://a\\>\\~?~\n',
+    // The `^` could begin a superscript only once the `[` before it is escaped, as it would begin a definition.
+    '\\[\\^x^ `]:u`\n',
+    // With the escape of the `^`, the `<` begins no autolink.
+    '<\\^x^1@b>\n',
   );
+  assertWritten({ '^http://a\\\t^': '^http://a\\\t^\n' });
 });

@@ -35,7 +35,7 @@ const NONE = 0;
 const SET = 1;
 const OWN = 2;
 const INDENTED = 3;
-/** A backslash of a bare link: it escapes nothing there, but the scans of §4.3 and §4.4 skip the character. */
+/** A backslash in a bare link: it escapes nothing there, but the scans of §4.3 and §4.4 skip the character. */
 const SKIPPED = 4;
 
 export interface BareLink {
@@ -164,8 +164,12 @@ export class WrittenRow {
     for (let i = 0; i + 1 < length; i += 1) {
       while (nextLink < this.bareLinks.length && this.bareLinks[nextLink]!.end <= i) nextLink += 1;
       if (this.roles[i] !== Role.fixed || this.text.charCodeAt(i) !== C_BACKSLASH) continue;
-      const isInLink = nextLink < this.bareLinks.length && this.bareLinks[nextLink]!.start <= i;
-      if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.marks[i + 1] = isInLink ? SKIPPED : OWN;
+      const link = this.bareLinks[nextLink];
+      if (link === undefined || i < link.start) {
+        if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.marks[i + 1] = OWN;
+      } else if (i + 1 < link.end) {
+        this.marks[i + 1] = SKIPPED;
+      }
       i += 1;
     }
   }

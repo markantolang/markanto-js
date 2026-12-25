@@ -93,6 +93,8 @@ export function setEscapes(row: WrittenRow, place: Place, definitionKeys: Readon
   escapeEmailAutolinks(row);
   // A destination reads with the escapes in it.
   if (startsLine(place)) escapeDefinition(row, place);
+  // Once more: a `^` begins a superscript only when the `[` before it is escaped.
+  escapeMarkers(row, '^');
 }
 
 /** Whether the content starts a line of its container. */
@@ -441,8 +443,8 @@ function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
   for (let i = text.length - 1; i >= 0; i -= 1) {
     const character = text.charAt(i);
     if (row.isSkipped(i)) continue;
-    // A `\` of the text before a space is written alone, and so escapes it for the scan (§4.3 step 3).
-    const isEscapedSpace = character === ' ' && text.charAt(i - 1) === '\\' && row.isText(i - 1);
+    // A `\` of a text or a bare link before a space is written alone, and so escapes it for the scan (§4.3 step 3).
+    const isEscapedSpace = character === ' ' && text.charAt(i - 1) === '\\';
     if ((character === ' ' && !isEscapedSpace) || character === '\t' || character === '\n') stopsAt = 0;
     if (character !== marker) continue;
     const isText = row.isText(i);
@@ -496,7 +498,9 @@ function escapeDollars(row: WrittenRow): void {
 function beginsFormula(row: WrittenRow, start: number, end: number, single: number, double: number): boolean {
   const { text } = row;
   if (end - start === 2) {
-    return double !== -1 && row.runEnd(double) === double + 2 && trimmedFormula(text, end, double) !== '';
+    let first = end;
+    while (isSpaceOrTab(text.charCodeAt(first))) first += 1;
+    return first < double && row.runEnd(double) === double + 2;
   }
   if (end - start > 2) return false;
   if (text.charAt(end) === '`' && !row.isEscaped(end)) return standsBeforeDollar(row, end);

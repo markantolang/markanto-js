@@ -82,6 +82,8 @@ const families: readonly Family[] = [
     tree: (size) => inParagraph(times(size, () => [link('https://a.de'), link('a@b.de', 'mailto:a@b.de')]).flat()) },
   { name: 'addresses with a `.` between them',
     tree: (size) => inParagraph(times(size, () => [link('a@b.de', 'mailto:a@b.de'), text('.')]).flat()) },
+  { name: 'runs of two `$` before spaces and a last run', tree: (size) =>
+    inParagraph([text('$$[a] '.repeat(size) + 'x' + ' '.repeat(size) + '$$')]) },
   // Each emphasis would keep the link from standing bare.
   { name: 'a link before a `*` and emphases that could pair with it', tree: (size) => inParagraph([
     link('https://a.de'), text('.*'), { type: 'htmlInline', value: '<b>' },

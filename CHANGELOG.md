@@ -14,8 +14,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   loose and tight lists, and links from bare `www.` and e-mail addresses.
 - **New constructs:** `$x$` and `$$x$$` for formulas, GitHub's alerts (`> [!NOTE]`), an id at the end of a paragraph,
   attributes on containers, and definition lists with their term first.
-- **`format` says what is wrong with a tree.** For a tree that you built or changed, `problems` lists each condition
-  that it breaks, with the path to the place. `differs` names the block that no text could give back.
+- **`format` says what is wrong with a tree.** For a tree that you built or changed, `problems` lists what is
+  wrong, each with the path to the place. `differs` names the block whose canonical text would not read back.
 - **`markanto format --check`** says where a file would change. The commands leave front matter as it is.
 
 ### Breaking
@@ -37,21 +37,23 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   | a list item's `task` | `checked` |
   | a table's `alignments`, a row's `cells` | `align`, `children` |
   | a code block's `lang` | `info`, the whole info string |
-  | the `value` of a code or math block | ends with its line feed |
+  | the `value` of a code or math block | ends with its line feed, unless it is empty |
   | `obsolete`, the grid | none |
 
-  Footnote definitions stand in `document.children` at their place, not in `document.footnotes`, and so do link
-  reference definitions (`definition`).
+  Footnote definitions stand in the tree at their place, not in `document.footnotes`, and so do link reference
+  definitions (`definition`).
 - **The package exports** `parse`, `format`, `validate`, `DEFAULT_MAX_FRAMES` and the types. Gone are `adoptDocument`,
   `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport helpers and the entry point
   `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of `checkCanonical`, use
-  `parse(source, { strict: true })` and look for `canonical/differs`, or compare the source with what `format` gives.
+  `parse(source, { strict: true })` and look for `canonical/differs` or `writing/differs`, or compare the source with
+  what `format` gives.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
   still reads.
 - **A range has `line` and `column`,** no `offset`.
 - **`validate` and `format` report `problems`,** no `diagnostics`.
 - **The limits** are `maxNodes`, `maxFrames` and `maxSourceBytes`. The limits of the grid and of prefixes are gone. All
-  tables of a source together may lack 100,000 cells in their short rows, or as many as the source has characters.
+  tables of a source together may lack 100,000 cells in their short rows, or as many as the source has
+  UTF-16 code units.
 - **The command `adopt` is gone.** `markanto check` exits with 1 for every warning.
 - **`markanto format` rewrites a stored document once** where the canonical form is another now. Blocks nested in an
   ordered item, for one, are indented by the width of its marker.
