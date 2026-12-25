@@ -98,7 +98,7 @@ const endsWithEscapeBeforeConstruct = /"value":"<[a!]"\},\{"type":"(?!link)/;
 
 /** Paragraphs of one to three links that stand bare beside each other, beside texts and beside or in a construct. */
 function* paragraphsWithLinks(count: number): Iterable<Inline[]> {
-  const characters = ['a', '1', '字', '.', ')', '!', ';', '"', '(', '<', '[', ' ', ' '];
+  const characters = ['a', '1', '字', '.', ')', '!', ';', '&a;', '"', '(', '<', '[', ' ', ' '];
   const next = seeded(7);
   while (count > 0) {
     const nodes: Inline[] = [];

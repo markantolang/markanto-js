@@ -127,6 +127,8 @@ test('a link stands bare where it and what is beside it read back (§6.2 rule 5)
     '[a@b.de](mailto:a@b.de)': 'a@b.de\n',
     '[https://a.de](https://a.de "t")': '[https://a.de](https://a.de "t")\n',
   });
+  // The end of a link leaves out an `&`, letters and a `;` as a whole, but no `&` before anything else.
+  assertCanonical('ftp://a&a;\n', '*ftp://a&a;.&B;* b\n', '<ftp://a>&a\n', '<ftp://a>&1;\n', '<ftp://a>\\&amp;\n');
 });
 
 test('a link does not stand bare where the delimiter directly before it would not read back then (§6.2 rule 5)', () => {

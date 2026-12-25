@@ -10,8 +10,8 @@ import type { Conflict, Delimiters } from './delimiters.ts';
 import { angleAutolink, type LinkToken, type Row, type TextToken } from './row.ts';
 import { type BareLink, Role, type WrittenRow } from './written-row.ts';
 
-/** The characters that the end of an extended autolink leaves out, as long as only such ones follow. */
-const TRIMMED = '?!.,:*_~\'")`;';
+/** What the end of an extended autolink leaves out, one by one: a mark, or an `&` with letters and a `;`. */
+const reTrimmed = /[?!.,:*_~'");]|&[A-Za-z]+;/y;
 
 /**
  * Escape the texts that would read as an extended autolink, and give what keeps the bare links from reading back that
@@ -110,9 +110,7 @@ function openerOf({ link }: BareLink): string {
 function obstacleAfter(row: WrittenRow, { link, end }: BareLink, following: BareLink | undefined,
   openRuns: string): Conflict['other'] | undefined {
   const { text } = row;
-  const limit = following?.start ?? text.length;
-  let stop = end;
-  while (stop < limit && TRIMMED.includes(text.charAt(stop)) && !row.isEscaped(stop)) stop += 1;
+  const stop = trimmedEnd(row, end, following?.start ?? text.length);
   // The reader does not look at the last character of the text for a domain (`check_domain`).
   const after = text.slice(end, stop) + (stop < text.length ? ' ' : '');
   // A `_` directly after a domain would belong to it.
@@ -124,6 +122,18 @@ function obstacleAfter(row: WrittenRow, { link, end }: BareLink, following: Bare
     if (between === '<' || between === (openerOf(following) === '<' ? '' : '<!')) return following.link;
   }
   return choiceBehind(row, stop, link);
+}
+
+/** The end of what an extended autolink that ends at `start` would leave out, up to `limit`. */
+function trimmedEnd(row: WrittenRow, start: number, limit: number): number {
+  let end = start;
+  while (end < limit && !row.isEscaped(end)) {
+    reTrimmed.lastIndex = end;
+    const trimmed = reTrimmed.exec(row.text);
+    if (trimmed === null) break;
+    end += trimmed[0].length;
+  }
+  return end;
 }
 
 /** Whether the reader finds a `www.` or `://` link between `before` and `after`: with the rules of §4.2 and without. */
