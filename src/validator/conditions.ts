@@ -102,7 +102,7 @@ export function checkConditions({ node, holder }: Place, definitions: Definition
       if (!isHtmlBlock(node.value)) report(11, ['value'], 'must read as one HTML block, up to the line ending of its last line');
       break;
     case 'htmlInline':
-      if (htmlTagEnd(node.value, 0, noUnclosedHtml()) !== node.value.length) {
+      if (!canStandInText(node.value) || htmlTagEnd(node.value, 0, noUnclosedHtml()) !== node.value.length) {
         report(11, ['value'], 'must read as one HTML tag, comment, processing instruction, declaration or CDATA section');
       }
       break;
@@ -173,12 +173,17 @@ function checkMetadataSpan({ kind, attrs, children }: MetadataSpan, report: Repo
   }
 }
 
+/** Whether a reading can give `value` as it stands: it replaces NUL and lone surrogates, and a CR is a line ending. */
+function canStandInText(value: string): boolean {
+  return !/[\0\r]/.test(value) && firstLoneSurrogate(value) < 0;
+}
+
 /**
  * Condition 11: whether the lines of `value` are one HTML block (CommonMark §4.6), as the reader gives its value: the
  * conditions 1 to 5 end with the first line that has their end marker, 6 and 7 before a blank line.
  */
 function isHtmlBlock(value: string): boolean {
-  if (!value.endsWith('\n') || /[\0\r]/.test(value) || firstLoneSurrogate(value) >= 0) return false;
+  if (!value.endsWith('\n') || !canStandInText(value)) return false;
   const lines = value.slice(0, -1).split('\n');
   // At most 3 columns indent the first line. A tab among them reaches 1 to 4, by the place where the block stands.
   const indentation = /^ *\t? */.exec(lines[0]!)![0].length;

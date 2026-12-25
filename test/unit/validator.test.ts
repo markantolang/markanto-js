@@ -217,6 +217,9 @@ const faults: Readonly<Record<string, Fault>> = {
   'raw HTML that is text': { condition: 11, at: child(1, 'children', 2, 'value'), value: 'b' },
   'raw HTML that is not closed': { condition: 11, at: child(1, 'children', 2, 'value'), value: '<!-- a' },
   'raw HTML and a text': { condition: 11, at: child(1, 'children', 2, 'value'), value: '<b>a' },
+  'raw HTML with a NUL': { condition: 11, at: child(1, 'children', 2, 'value'), value: '<?\0?>' },
+  'raw HTML with a carriage return': { condition: 11, at: child(1, 'children', 2, 'value'), value: '<?\r?>' },
+  'raw HTML with a lone surrogate': { condition: 11, at: child(1, 'children', 2, 'value'), value: '<?\ud800?>' },
 };
 
 test('a tree of every node type and field is valid', () => {
