@@ -4530,7 +4530,7 @@ child begins.
    2. between a link reference definition and a paragraph, a heading written in setext or a definition list, whose
       first line would begin an HTML block after a blank line;
    3. between two link reference definitions, unless they are children of an item of a loose list or of a definition
-      details of a loose item.
+      details of a loose item; those before the box of a task item follow rule 8.5.
 2. **Paragraph.** Its inlines, each soft break a line ending. Its lines start without indentation. A line on which
    another block would begin, or which would underline the lines before it, starts with 4 spaces when its first
    character is no text, which §6.3 escapes. The lines of a heading written in setext, of a term and of an attribution
