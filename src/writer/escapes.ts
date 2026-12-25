@@ -37,8 +37,8 @@ import { Role, type WrittenRow } from './written-row.ts';
 export interface Place {
   /** The lines of a paragraph, of a term or of a setext heading; the line of an ATX heading; or a table cell. */
   readonly form: 'lines' | 'heading' | 'cell';
-  /** Whether the content starts a line of its container: not after a task box or the `-- ` of an attribution. */
-  readonly startsLine: boolean;
+  /** What stands before the content on its first line, as a task box or the `-- ` of an attribution, or nothing. */
+  readonly before: string;
   /** Whether it starts the whole text (§2.3 rule 6). */
   readonly startsText: boolean;
   /** The paragraph above that the first line goes on with: the marker of an alert (§3.8 rule 2) or a definition. */
@@ -62,7 +62,7 @@ export interface Place {
 /** What a table cell is: none of the places at a line start or beside a marker. */
 export const CELL: Place = {
   form: 'cell',
-  startsLine: false,
+  before: '| ',
   startsText: false,
   continues: null,
   lineAbove: null,
@@ -80,9 +80,7 @@ const MAX_LABEL_LENGTH = 2000;
 /** Set the escapes of §6.3, but for those of extended autolinks and those that `settleLines` sets. */
 export function setEscapes(row: WrittenRow, place: Place, definitions: Definitions): void {
   if (place.form === 'lines') {
-    forEachLine(row.text, (start, end) => {
-      if (start > 0 || place.startsLine) escapeLineStart(row, place, start, end);
-    });
+    forEachLine(row.text, (start, end) => escapeLineStart(row, place, start, end));
   }
   if (place.form === 'heading') escapeClosingSequence(row, place);
   if (place.form !== 'cell') escapeIdBraces(row, place);
@@ -91,7 +89,7 @@ export function setEscapes(row: WrittenRow, place: Place, definitions: Definitio
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
   escapeBrackets(row, definitions);
-  if (place.startsLine) escapeDefinition(row, place);
+  if (place.before === '') escapeDefinition(row, place);
   escapeBackticks(row);
   escapeMarkers(row, '^');
   escapeMarkers(row, '~');
@@ -140,9 +138,10 @@ const reCredit = /^--[ \t]/;
  */
 function escapeLineStart(row: WrittenRow, place: Place, start: number, end: number): void {
   if (!row.isText(start)) return;
-  // The ID brace that follows the last line is a part of it.
-  const line = row.text.slice(start, end) + (place.hasId && end === row.text.length ? ' {#' : '');
   const isFirst = start === 0;
+  // The ID brace that follows the last line is a part of it.
+  const line = (isFirst ? place.before : '') + row.text.slice(start, end) +
+    (place.hasId && end === row.text.length ? ' {#' : '');
   const continuesParagraph = !isFirst || place.continues === 'alert';
   const begins = reFence.test(line) ||
     (reMarker.test(line) && (!line.startsWith(':') || continuesParagraph || place.followsTerm)) ||
@@ -173,7 +172,8 @@ function escapeIdBraces(row: WrittenRow, place: Place): void {
   // A block-ID line directly after another block (steps 1 and 2).
   const firstEnd = text.indexOf('\n');
   const firstLineEnd = firstEnd === -1 ? text.length : firstEnd;
-  if (place.startsLine && place.followsLine && blockIdLineBrace(text, 0, firstLineEnd) !== null) escapeText(row, 0);
+  const followsLine = place.before === '' && place.followsLine;
+  if (followsLine && blockIdLineBrace(text, 0, firstLineEnd) !== null) escapeText(row, 0);
   // The last line is a block-ID line or ends with a line-end ID (steps 4 to 6 and 11): no other `}` stands within it.
   const lineStart = text.lastIndexOf('\n') + 1;
   if (blockIdLineBrace(text, lineStart, text.length) !== null) escapeText(row, lineStart);
@@ -194,11 +194,11 @@ function escapeBeforeNext(row: WrittenRow): void {
 }
 
 /** The rows of `(`, `[` and `:` directly after a shortcut or a footnote reference. */
-function escapeAfterReferences(row: WrittenRow, { startsLine }: Place): void {
+function escapeAfterReferences(row: WrittenRow, { before }: Place): void {
   const { text } = row;
   for (const { type, start, end } of row.references) {
     const next = text.charAt(end);
-    const isAtLineStart = start === 0 ? startsLine : text.charAt(start - 1) === '\n';
+    const isAtLineStart = start === 0 ? before === '' : text.charAt(start - 1) === '\n';
     // A link reference definition interrupts no paragraph (CommonMark §4.7), a footnote definition does.
     const beginsDefinition = isAtLineStart && (type === 'footnote' || (type === 'link' && start === 0));
     if (next === '(' || next === '[' || (next === ':' && beginsDefinition)) escapeText(row, end);
@@ -568,18 +568,22 @@ function interruptsParagraph(line: string): boolean {
  * of a table whose header is the line before; and the 4 spaces of a line on which a block would begin though its first
  * character is no text (§6.1 rule 2).
  */
-export function settleLines(row: WrittenRow, { lineAbove, continues, hasId }: Place): void {
+export function settleLines(row: WrittenRow, { before, lineAbove, continues, hasId }: Place): void {
   const { text } = row;
   let above = lineAbove;
   forEachLine(text, (start, end) => {
+    const lead = start === 0 ? before : '';
     const line = text.slice(start, end);
     const source = row.source(start, end, '\n');
     const endsWithId = hasId && end === text.length;
-    const beginsTable = above !== null && source === line && !endsWithId && isDelimiterRow(line, above);
+    const beginsTable = above !== null && source === line && !endsWithId && isDelimiterRow(lead + line, above);
     const followsLine = start > 0 || continues !== null;
-    if (beginsTable && row.isText(start)) row.escape(start + Math.max(0, line.indexOf('|')));
-    else if (followsLine && !row.isText(start) && (beginsTable || interruptsParagraph(source))) row.indent(start);
-    above = beginsTable ? row.source(start, end, '\n') : source;
+    if (beginsTable && row.isText(start)) {
+      row.escape(start + Math.max(0, line.indexOf('|')));
+    } else if (followsLine && !row.isText(start) && (beginsTable || interruptsParagraph(lead + source))) {
+      row.indent(start);
+    }
+    above = lead + (beginsTable ? row.source(start, end, '\n') : source);
   });
 }
 

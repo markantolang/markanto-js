@@ -117,6 +117,11 @@ function readsAsFootnote(node: ChildNode): boolean {
   return node.type === 'definition' && scanFootnoteDefinition(definitionText(node).split('\n', 1)[0]!, 0) !== null;
 }
 
+/** §6.1 rule 8.5: the box of a task item. */
+function boxOf({ checked }: ListItem): string {
+  return checked ? '[x] ' : '[ ] ';
+}
+
 function breakLineOf(line: string): BreakLine | null {
   if (!/^[-*_][-*_ \t]*$/.test(line)) return null;
   const character = line.charAt(0);
@@ -412,7 +417,7 @@ export class BlockWriter {
     const place = this.linesPlace(previous);
     const text = this.linesAfter(previous, inlinesOf(node), {
       ...place,
-      startsLine: !isTask,
+      before: isTask ? boxOf(around) : '',
       continues: isAlertStart ? 'alert' : place.continues,
       lineAbove: isAlertStart ? alertMarkerLine(around) : place.lineAbove,
       marker: mayBeTask ? 'task' : around.type === 'blockQuote' && index === 1 ? 'alert' : null,
@@ -435,7 +440,7 @@ export class BlockWriter {
     return {
       ...CELL,
       form: 'lines',
-      startsLine: true,
+      before: '',
       startsText: this.parts.length === 0,
       followsLine: this.followsLine && !this.isBlankDue,
       continues: isAfterDefinition ? 'definition' : null,
@@ -471,9 +476,10 @@ export class BlockWriter {
       this.idLine(id);
       return;
     }
-    const text = this.inlineText(children, { ...CELL, form: 'heading' }, id);
+    const before = `${'#'.repeat(level)} `;
+    const text = this.inlineText(children, { ...CELL, form: 'heading', before }, id);
     if (level > 2 || !text.includes('\n')) {
-      this.lines(`${'#'.repeat(level)} ${text}`);
+      this.lines(before + text);
       return;
     }
     const previous = childrenOf(parent.node)[parent.index - 2];
@@ -577,7 +583,7 @@ export class BlockWriter {
     this.opensQuoteOrItem = true;
     const width = Math.max(markerLength + 1, list.minimumWidth);
     const frame = this.openContent(node, width - markerLength, width, list.isLoose);
-    if (node.checked !== undefined) frame.box = node.checked ? '[x] ' : '[ ] ';
+    if (node.checked !== undefined) frame.box = boxOf(node);
   }
 
   private orderedDelimiter(list: Frame): string {
@@ -638,8 +644,8 @@ export class BlockWriter {
     if (this.isLineOpen) this.endLine();
     if (attribution !== undefined) {
       if (!this.wouldExtendHtml) this.emptyLine();
-      const place: Place = { ...CELL, form: 'lines' };
-      this.lines(`-- ${writeInlines(attribution, place, this.definitions)}`);
+      const place: Place = { ...CELL, form: 'lines', before: '-- ' };
+      this.lines(place.before + writeInlines(attribution, place, this.definitions));
     }
     this.closeQuoteLines(id);
   }

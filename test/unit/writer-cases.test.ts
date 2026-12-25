@@ -347,6 +347,25 @@ test('a line that would begin a block and whose first character is no text is in
   assertCanonical('a|b <c title="\n    -|-\n">\n', 'a <c title="\n-|-\n">\n');
 });
 
+test('the box of a task item and the `-- ` of an attribution are a part of the first line (§6.3)', () => {
+  assertCanonical(
+    // A thematic break.
+    '> a\n>\n> -- \\-\n',
+    '> a\n>\n> -- \\- -\n',
+    '- [x] - - -\n',
+    // The header row of a table: the cells of the whole line count.
+    '- [x] |\n  \\|-\n',
+    '- [x] |a\n  |-\n',
+    '- [x] |a\n  -\\|-\n',
+    '> a\n>\n> -- |\n> \\|-\n',
+    '> a\n>\n> -- |a\n> |-\n',
+    // Its delimiter row, an HTML block and a block-ID line.
+    '- [a]: /u|b\n  [x] |-|-\n',
+    '- [a]: /u\n  [x] <div>\n',
+    '- [a]: /u\n  [x] {#x}\n  b\n',
+  );
+});
+
 test('an HTML block that begins with spaces stands on the line after a marker (§6.1 rule 6)', () => {
   assertCanonical(
     '-\n    <div>\n',
