@@ -2,7 +2,7 @@
 // writes, and its exit status. test/package-smoke.ts runs them as an installed program.
 import assert from 'node:assert/strict';
 import {
-  chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync,
+  chmodSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -145,7 +145,10 @@ test('format writes nothing for a file that is not UTF-8, and says why', () => {
   }
   // UTF-16 without a byte order mark, which is UTF-8 with NUL characters.
   const withNul = Buffer.from('# a\n\n_b_\n', 'utf16le');
-  assertOutcome(['format'], withNul, { status: 1, found: ['markanto: is not formatted, as it holds NUL characters, which would be lost'] });
+  const nulReason = 'is not formatted, as it holds NUL characters, which would be lost';
+  assertOutcome(['format'], withNul, { status: 1, found: [`markanto: ${nulReason}`] });
+  assertOutcome(['format', '--stdout'], withNul, { status: 1, found: [`markanto: ${nulReason}`] });
+  assertOutcome(['format', '--check'], withNul, { status: 1, found: [differs('1:1'), `markanto: ${nulReason}`] });
   // A tree that has no writing either.
   assertOutcome(['format'], Buffer.from(':::\n<!-- \xff', 'latin1'), {
     status: 1, found: [unclosed('1:1'), '2:1: warning[writing/differs]', illFormed('2:6'), reason],
@@ -206,15 +209,17 @@ test('front matter that no line closes is an error, and nothing is written', () 
   }
 });
 
-test('a symlink stays one, and the file it names keeps its mode bits', { skip: process.platform === 'win32' }, () => {
+test('the file stays the same one, with its links and its mode', { skip: process.platform === 'win32' }, () => {
   withFile('_a_', (file, directory) => {
     chmodSync(file, 0o2666); // The set-group-ID bit, and more than the usual umask leaves to a new file.
-    const link = join(directory, 'link.md');
-    symlinkSync('a file.md', link);
-    assert.deepEqual(run(['format', link]), { status: 0, stdout: '', stderr: '' });
-    assert.equal(lstatSync(link).isSymbolicLink(), true);
-    assert.equal(readFileSync(file, 'utf8'), '*a*\n');
-    assert.equal(statSync(file).mode & 0o7777, 0o2666);
+    const [symlink, hardLink] = [join(directory, 'symlink.md'), join(directory, 'hard link.md')];
+    symlinkSync('a file.md', symlink);
+    linkSync(file, hardLink);
+    const { ino } = statSync(file);
+    assert.deepEqual(run(['format', symlink]), { status: 0, stdout: '', stderr: '' });
+    assert.equal(readFileSync(hardLink, 'utf8'), '*a*\n');
+    const after = statSync(file);
+    assert.deepEqual([after.ino, after.mode & 0o7777], [ino, 0o2666]);
   });
 });
 
@@ -230,26 +235,23 @@ test('a file that cannot be read exits 2', () => {
   });
 });
 
-test('a file that cannot be written exits 2, and leaves nothing behind', () => {
-  // The one warning is printed between the reading and the writing. The file is gone then, or a directory in its place.
-  for (const left of [[], ['a file.md']]) {
-    withFile('_a_\n\n[^b]: c', (file, directory) => {
-      let printed = 0;
-      const stderr = recorder(() => {
-        printed += 1;
-        if (printed > 1) return;
-        unlinkSync(file);
-        if (left.length > 0) mkdirSync(join(file, 'a'), { recursive: true });
-      });
-      const result = run(['format', file], stderr);
-      assert.equal(result.status, 2);
-      assert.ok(result.stderr.includes(`\nmarkanto: cannot write ${file}: E`), result.stderr);
-      assert.deepEqual(readdirSync(directory), left);
+test('a file that cannot be written exits 2', () => {
+  // The one warning is printed between the reading and the writing. A directory is in the place of the file then.
+  withFile('_a_\n\n[^b]: c', (file) => {
+    let printed = 0;
+    const stderr = recorder(() => {
+      printed += 1;
+      if (printed > 1) return;
+      unlinkSync(file);
+      mkdirSync(file);
     });
-  }
+    const result = run(['format', file], stderr);
+    assert.equal(result.status, 2);
+    assert.ok(result.stderr.includes(`\nmarkanto: cannot write ${file}: E`), result.stderr);
+  });
 });
 
-test('a write-protected file is not replaced', { skip: process.getuid?.() === 0 }, () => {
+test('a write-protected file stays as it is', { skip: process.getuid?.() === 0 }, () => {
   withFile('_a_', (file) => {
     chmodSync(file, 0o444);
     const { status, stderr } = run(['format', file]);

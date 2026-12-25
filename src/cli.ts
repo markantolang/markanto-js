@@ -8,11 +8,7 @@
  * one line on standard error, with the position in the file. The front matter of a file stays as it is.
  */
 
-import { randomUUID } from 'node:crypto';
-import {
-  accessSync, chmodSync, constants, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
-} from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import type { Warning } from './diagnostics.ts';
@@ -178,28 +174,14 @@ function format(name: string, { check: isCheck, stdout: toStdout }: Options, std
   if (isCheck) return wouldChange ? 1 : 0;
   const text = Buffer.concat([file.header, Buffer.from(canonical)]);
   if (toStdout) stdout.write(text);
-  else if (wouldChange) replaceFile(name, text);
+  else if (wouldChange) writeFile(name, text);
   return 0;
 }
 
-/**
- * Put `text` in the place of the file in one step, so that no reader sees a part of it. A symlink stays one, since the
- * file it names is replaced, and the file keeps its mode bits.
- */
-function replaceFile(name: string, text: Uint8Array): void {
+/** Write into the file itself, as Prettier, mdformat and Ruff do, so that its owner, its mode and its links stay. */
+function writeFile(name: string, text: Uint8Array): void {
   try {
-    const target = realpathSync(name);
-    accessSync(target, constants.W_OK); // A new file in its place would pass over a write protection.
-    const mode = statSync(target).mode & 0o7777;
-    const temporary = join(dirname(target), `.markanto-${randomUUID()}.tmp`);
-    try {
-      // At no time do more people have access than to the file; the process's umask may leave fewer until `chmod`.
-      writeFileSync(temporary, text, { flag: 'wx', mode });
-      chmodSync(temporary, mode);
-      renameSync(temporary, target);
-    } finally {
-      rmSync(temporary, { force: true });
-    }
+    writeFileSync(name, text);
   } catch (error) {
     throw new Failure(`cannot write ${name}: ${(error as Error).message}`);
   }
