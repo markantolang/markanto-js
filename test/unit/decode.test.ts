@@ -39,17 +39,19 @@ test('bytes decode as TextDecoder decodes them, and the inserted U+FFFD are foun
 
 test('a leading EF BB BF is removed once', () => {
   assert.deepEqual(decodeSource(new Uint8Array([0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf, 0x61])),
-    { text: '﻿a', insertedRuns: [] });
-  assert.deepEqual(decodeSource(new Uint8Array([0xef, 0xbb])), { text: '�', insertedRuns: [{ start: 0, end: 1 }] });
+    { text: '﻿a', hasByteOrderMark: true, insertedRuns: [] });
+  assert.deepEqual(decodeSource(new Uint8Array([0xef, 0xbb])), { text: '�', hasByteOrderMark: false, insertedRuns: [{ start: 0, end: 1 }] });
 });
 
 test('UTF-16 code units lose a leading U+FEFF and replace each unpaired surrogate', () => {
-  assert.deepEqual(decodeSource('﻿﻿a'), { text: '﻿a', insertedRuns: [] });
+  assert.deepEqual(decodeSource('﻿﻿a'), { text: '﻿a', hasByteOrderMark: true, insertedRuns: [] });
   assert.deepEqual(decodeSource('\uDC00a\uD800𐀀\uDBFF'), {
     text: '�a�𐀀�',
+    hasByteOrderMark: false,
     insertedRuns: [{ start: 0, end: 1 }, { start: 2, end: 3 }, { start: 5, end: 6 }],
   });
-  assert.deepEqual(decodeSource('😀'), { text: '😀', insertedRuns: [] });
+  assert.deepEqual(decodeSource('😀'), { text: '😀', hasByteOrderMark: false, insertedRuns: [] });
+  assert.equal(decodeSource('﻿\uD800').hasByteOrderMark, true);
 });
 
 test('utf8ByteLength counts the bytes of the UTF-8 encoding', () => {

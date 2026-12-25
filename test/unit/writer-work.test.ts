@@ -107,12 +107,24 @@ for (const { name, tree, sizes = [500, 5000] } of families) {
   });
 }
 
+test('a long source whose last line differs is read in strict mode with linear work', async () => {
+  const work: number[] = [];
+  for (const size of [500, 5000]) {
+    const source = `${'a *b* c\n\n'.repeat(size)}_d_\n`;
+    const { units, result } = await workCounter.measure(() => parse(source, { strict: true }));
+    assert.ok(result.status === 'ok');
+    assert.deepEqual(result.warnings.map(({ code, range }) => [code, range.start.line]), [['canonical/differs', 2 * size + 1]]);
+    work.push(units);
+  }
+  assert.ok(work[1]! / work[0]! <= 10 * LINEAR_SLACK, `work grew ${(work[1]! / work[0]!).toFixed(1)} times for a source 10 times as long`);
+});
+
 test('the counted work per character of writing a plain text beside that of reading it', async () => {
   const source = 'The word stands here, and the next one follows it. '.repeat(400).trimEnd() + '\n';
   const { units: reading, result } = await workCounter.measure(() => parse(source));
   assert.ok(result.status === 'ok');
   const { units: both } = await workCounter.measure(() => format(result.document));
   const perCharacter = [reading, both - reading].map((units) => units / source.length);
-  // Of the two, the writing comes without the reading that checks it.
+  // Of the two, the writing comes without the reading that checks it, and with the check of the tree.
   assert.ok(perCharacter[1]! < 50, `reading ${perCharacter[0]!.toFixed(1)}, writing ${perCharacter[1]!.toFixed(1)}`);
 });

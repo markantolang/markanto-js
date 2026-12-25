@@ -17,6 +17,8 @@ export interface InsertedRun {
 
 export interface DecodedSource {
   readonly text: string;
+  /** Whether the source starts with a byte order mark, which the text leaves out. */
+  readonly hasByteOrderMark: boolean;
   readonly insertedRuns: readonly InsertedRun[];
 }
 
@@ -27,8 +29,9 @@ export function decodeSource(source: string | Uint8Array): DecodedSource {
 }
 
 function decodeCodeUnits(source: string): DecodedSource {
-  const body = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
-  if (firstLoneSurrogate(body) < 0) return { text: body, insertedRuns: [] };
+  const hasByteOrderMark = source.charCodeAt(0) === 0xfeff;
+  const body = hasByteOrderMark ? source.slice(1) : source;
+  if (firstLoneSurrogate(body) < 0) return { text: body, hasByteOrderMark, insertedRuns: [] };
   const output = new Output(body.length);
   for (let index = 0; index < body.length; index += 1) {
     const code = body.charCodeAt(index);
@@ -41,19 +44,19 @@ function decodeCodeUnits(source: string): DecodedSource {
     } else if (high || (code >= 0xdc00 && code <= 0xdfff)) output.push(REPLACEMENT, true);
     else output.push(code, false);
   }
-  return output.finish();
+  return { ...output.finish(), hasByteOrderMark };
 }
 
 /** The UTF-8 decoder of the WHATWG Encoding Standard, which also says where it inserted U+FFFD. */
 function decodeBytes(source: Uint8Array): DecodedSource {
-  const bom = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
+  const hasByteOrderMark = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
   const output = new Output(source.length);
   let needed = 0;
   let seen = 0;
   let lower = 0x80;
   let upper = 0xbf;
   let codePoint = 0;
-  let index = bom ? 3 : 0;
+  let index = hasByteOrderMark ? 3 : 0;
   while (index < source.length) {
     const byte = source[index]!;
     if (needed === 0) {
@@ -98,7 +101,7 @@ function decodeBytes(source: Uint8Array): DecodedSource {
     }
   }
   if (needed !== 0) output.push(REPLACEMENT, true);
-  return output.finish();
+  return { ...output.finish(), hasByteOrderMark };
 }
 
 /** Decoded code units and the runs of inserted U+FFFD among them. */
@@ -130,7 +133,7 @@ class Output {
     this.push(0xdc00 + (offset & 0x3ff), false);
   }
 
-  finish(): DecodedSource {
+  finish(): Omit<DecodedSource, 'hasByteOrderMark'> {
     this.closeRun();
     let text = '';
     const chunk = 0x2000;

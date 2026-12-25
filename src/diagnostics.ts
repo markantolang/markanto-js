@@ -5,7 +5,7 @@
 
 import type { Range } from './source/position.ts';
 
-/** The warning codes of a reading in normal mode; strict mode adds `canonical/differs` and `writing/differs`. */
+/** The warning codes of a reading; the last two occur in strict mode only. */
 export type WarningCode =
   | 'encoding/ill-formed'
   | 'definition/unused'
@@ -19,7 +19,9 @@ export type WarningCode =
   | 'container/unclosed'
   | 'metadata/unpaired'
   | 'metadata/attributes'
-  | 'resource/content';
+  | 'resource/content'
+  | 'canonical/differs'
+  | 'writing/differs';
 
 export interface Warning {
   /** Stable within a compatibility line; the machine-facing part of a warning. */

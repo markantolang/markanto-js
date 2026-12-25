@@ -1,6 +1,7 @@
 /**
- * Markanto 0.6, build 3a: the reader of the whole language, CommonMark 0.31.2 with the GFM extensions (spec §1.1) and
- * Markanto's own blocks, inlines and resources (spec chapters 3 to 5), and the canonical writer (spec chapter 6).
+ * Markanto 0.6: the reader of the whole language, CommonMark 0.31.2 with the GFM extensions (spec §1.1) and Markanto's
+ * own blocks, inlines and resources (spec chapters 3 to 5), in normal and strict mode (§1.2), the canonical writer (spec
+ * chapter 6) and the validator of a tree (§7.2).
  */
 
 export type * from './ast.ts';
@@ -8,7 +9,8 @@ export { DEFAULT_MAX_FRAMES } from './ast.ts';
 export type { Warning, WarningCode } from './diagnostics.ts';
 export type { Position, Range } from './source/position.ts';
 export type { Annotations, ReadOk as ParseOk, ReadResource as ParseResource, ReadResult as ParseResult } from './reader/read.ts';
-export { read as parse } from './reader/read.ts';
+export type { ParseOptions } from './parse.ts';
+export { parse } from './parse.ts';
 export type { Problem } from './validator/copy.ts';
 export type { ValidateInvalid, ValidateOk, ValidateResult } from './validator/validate.ts';
 export { validate } from './validator/validate.ts';
