@@ -37,16 +37,16 @@ import { Role, type WrittenRow } from './written-row.ts';
 export interface Place {
   /** The lines of a paragraph, of a term or of a setext heading; the line of an ATX heading; or a table cell. */
   readonly form: 'lines' | 'heading' | 'cell';
-  /** What stands before the content on its first line, as a task box or the `-- ` of an attribution, or nothing. */
-  readonly before: string;
+  /** What stands on the first of the lines before the content: a task box, the `-- ` of an attribution, or nothing. */
+  readonly before: '' | '[ ] ' | '[x] ' | '-- ';
   /** Whether it starts the whole text (§2.3 rule 6). */
   readonly startsText: boolean;
-  /** The paragraph above that the first line goes on with: the marker of an alert (§3.8 rule 2) or a definition. */
-  readonly continues: 'alert' | 'definition' | null;
-  /** The line above, when it could be the header row of a table. */
+  /** The line above, when the first line goes on with its paragraph: of a definition, or the marker of an alert. */
   readonly lineAbove: string | null;
-  /** Whether the line above is one that is not blank, so that a block-ID line can follow it (§3.1 step 1). */
-  readonly followsLine: boolean;
+  /** Whether that line is the marker of an alert (§3.8 rule 2). */
+  readonly inAlert: boolean;
+  /** Whether a block-ID line at the start would read as one (§3.1 step 1). */
+  readonly mayBeIdLine: boolean;
   /** Whether a `:` at the start would read as a definition marker (§3.5 steps 1 to 3). */
   readonly followsTerm: boolean;
   /** The marker that a `[` at the start would begin. */
@@ -62,11 +62,11 @@ export interface Place {
 /** What a table cell is: none of the places at a line start or beside a marker. */
 export const CELL: Place = {
   form: 'cell',
-  before: '| ',
+  before: '',
   startsText: false,
-  continues: null,
   lineAbove: null,
-  followsLine: false,
+  inAlert: false,
+  mayBeIdLine: false,
   followsTerm: false,
   marker: null,
   mayBeCredit: false,
@@ -89,13 +89,18 @@ export function setEscapes(row: WrittenRow, place: Place, definitions: Definitio
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
   escapeBrackets(row, definitions);
-  if (place.before === '') escapeDefinition(row, place);
+  if (startsLine(place)) escapeDefinition(row, place);
   escapeBackticks(row);
   escapeMarkers(row, '^');
   escapeMarkers(row, '~');
   escapeDollars(row);
   if (place.mayBeMath) escapeMathBlock(row);
   escapeEmailAutolinks(row);
+}
+
+/** Whether the content starts a line of its container. */
+function startsLine({ form, before }: Place): boolean {
+  return form === 'lines' && before === '';
 }
 
 function forEachLine(text: string, visit: (start: number, end: number) => void): void {
@@ -142,7 +147,7 @@ function escapeLineStart(row: WrittenRow, place: Place, start: number, end: numb
   // The ID brace that follows the last line is a part of it.
   const line = (isFirst ? place.before : '') + row.text.slice(start, end) +
     (place.hasId && end === row.text.length ? ' {#' : '');
-  const continuesParagraph = !isFirst || place.continues === 'alert';
+  const continuesParagraph = !isFirst || place.inAlert;
   const begins = reFence.test(line) ||
     (reMarker.test(line) && (!line.startsWith(':') || continuesParagraph || place.followsTerm)) ||
     reThematicBreak.test(line) ||
@@ -150,6 +155,7 @@ function escapeLineStart(row: WrittenRow, place: Place, start: number, end: numb
     (isFirst && place.mayBeCredit && reCredit.test(line)) ||
     scanFootnoteDefinition(line, 0) !== null;
   if (begins) row.escape(start);
+  // The match begins at `start`: nothing that can stand before the first line begins with a digit.
   const ordered = reOrderedMarker.exec(line);
   if (ordered !== null) escapeText(row, start + ordered[1]!.length);
 }
@@ -169,11 +175,8 @@ function escapeClosingSequence(row: WrittenRow, place: Place): void {
  */
 function escapeIdBraces(row: WrittenRow, place: Place): void {
   const { text } = row;
-  // A block-ID line directly after another block (steps 1 and 2).
-  const firstEnd = text.indexOf('\n');
-  const firstLineEnd = firstEnd === -1 ? text.length : firstEnd;
-  const followsLine = place.before === '' && place.followsLine;
-  if (followsLine && blockIdLineBrace(text, 0, firstLineEnd) !== null) escapeText(row, 0);
+  // A block-ID line directly after another block (steps 1 and 2), before further lines: alone, it is the last line too.
+  if (place.mayBeIdLine && blockIdLineBrace(text, 0, text.indexOf('\n')) !== null) escapeText(row, 0);
   // The last line is a block-ID line or ends with a line-end ID (steps 4 to 6 and 11): no other `}` stands within it.
   const lineStart = text.lastIndexOf('\n') + 1;
   if (blockIdLineBrace(text, lineStart, text.length) !== null) escapeText(row, lineStart);
@@ -194,11 +197,11 @@ function escapeBeforeNext(row: WrittenRow): void {
 }
 
 /** The rows of `(`, `[` and `:` directly after a shortcut or a footnote reference. */
-function escapeAfterReferences(row: WrittenRow, { before }: Place): void {
+function escapeAfterReferences(row: WrittenRow, place: Place): void {
   const { text } = row;
   for (const { type, start, end } of row.references) {
     const next = text.charAt(end);
-    const isAtLineStart = start === 0 ? before === '' : text.charAt(start - 1) === '\n';
+    const isAtLineStart = start === 0 ? startsLine(place) : text.charAt(start - 1) === '\n';
     // A link reference definition interrupts no paragraph (CommonMark §4.7), a footnote definition does.
     const beginsDefinition = isAtLineStart && (type === 'footnote' || (type === 'link' && start === 0));
     if (next === '(' || next === '[' || (next === ':' && beginsDefinition)) escapeText(row, end);
@@ -568,7 +571,7 @@ function interruptsParagraph(line: string): boolean {
  * of a table whose header is the line before; and the 4 spaces of a line on which a block would begin though its first
  * character is no text (§6.1 rule 2).
  */
-export function settleLines(row: WrittenRow, { before, lineAbove, continues, hasId }: Place): void {
+export function settleLines(row: WrittenRow, { before, lineAbove, hasId }: Place): void {
   const { text } = row;
   let above = lineAbove;
   forEachLine(text, (start, end) => {
@@ -577,7 +580,7 @@ export function settleLines(row: WrittenRow, { before, lineAbove, continues, has
     const source = row.source(start, end, '\n');
     const endsWithId = hasId && end === text.length;
     const beginsTable = above !== null && source === line && !endsWithId && isDelimiterRow(lead + line, above);
-    const followsLine = start > 0 || continues !== null;
+    const followsLine = start > 0 || lineAbove !== null;
     if (beginsTable && row.isText(start)) {
       row.escape(start + Math.max(0, line.indexOf('|')));
     } else if (followsLine && !row.isText(start) && (beginsTable || interruptsParagraph(lead + source))) {

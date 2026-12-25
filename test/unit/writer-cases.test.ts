@@ -387,6 +387,48 @@ test('the box of a task item and the `-- ` of an attribution are a part of the f
     '- [a]: /u|b\n  [x] |-|-\n',
     '- [a]: /u\n  [x] <div>\n',
     '- [a]: /u\n  [x] {#x}\n  b\n',
+    // A math block.
+    '- [ ] $$a\n  b$$\n',
+  );
+});
+
+test('the first line of an alert goes on with the paragraph of its marker (§3.8 rule 2)', () => {
+  assertCanonical('> [!NOTE]\n> \\===\n', '> [!NOTE]\n> \\: a\n', '> [!NOTE] a|b\n> \\|-|-\n');
+});
+
+test('a line `{#a}` is escaped only where a block-ID line could stand (§3.1 step 1)', () => {
+  assertCanonical(
+    // It goes on with an open paragraph.
+    '> [!NOTE]\n> {#a}\n> b\n',
+    '- [x]: /u\n  {#a}\n  b\n',
+    // The box of the task item stands before it.
+    '- [ ] a\n- [x] {#a}\n  b\n',
+    // The line before it is blank after its block quote markers.
+    '- a\n  >\n  {#a}\n  b\n',
+    '- a\n  > >\n  {#a}\n  b\n',
+    '- a\n  > <!--\n  >   \n  {#a}\n  b\n',
+    // These are not blank: another marker stands in them.
+    '- >\n  \\{#a}\n  b\n',
+    '- a\n  > - >\n  \\{#a}\n  b\n',
+    '- a\n- \\{#a}\n  b\n',
+    '- # a\n  -\n  \\{#a}\n  b\n',
+  );
+});
+
+test('the term of a later item follows the item before it, not the block before the list (§6.3)', () => {
+  assertCanonical('[a]: /u\n\nb\n: <!--\n:--\n: c\n', '[a]: /u|b\n\nc\n: <!--\n|-|-\n: d\n', 'a\n: b\n\n\\: c\n: d\n');
+});
+
+test('the box of a task item alone on its line is a term for a `:` after it (§3.5 step 2)', () => {
+  assertCanonical(
+    '- [ ] \n\n  \\: a\n',
+    '- [b]: /u\n  [x] \n\n  \\: a\n',
+    '- [ ] \n\n  \\: a\n  b\n  ===\n',
+    '- [ ] \n\n  \\: a\n  : b\n',
+    '- [ ] : a\n',
+    '- [ ] \n\n  # a\n\n  : b\n',
+    // The lines after it go on with no definition.
+    '- [a]: /u|b\n  [x] \n\n  |-|-\n',
   );
 });
 

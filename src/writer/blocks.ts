@@ -94,7 +94,7 @@ interface Frame {
   opensAfterMarker: boolean;
   /** Of a task item: its box, until it is written. */
   box: string | null;
-  /** Whether one of its children so far is no definition. */
+  /** Whether a child before the current one is no definition. */
   isPastDefinitions: boolean;
 }
 
@@ -118,7 +118,7 @@ function readsAsFootnote(node: ChildNode): boolean {
 }
 
 /** §6.1 rule 8.5: the box of a task item. */
-function boxOf({ checked }: ListItem): string {
+function boxOf({ checked }: ListItem): '[ ] ' | '[x] ' {
   return checked ? '[x] ' : '[ ] ';
 }
 
@@ -128,6 +128,15 @@ function separatesNext({ node, index, isLoose }: Frame): boolean {
   const areDefinitions = node.children[index - 1]!.type === 'definition' && node.children[index]!.type === 'definition';
   // In an item or a details, the blank line between two definitions makes the tree loose (rule 1.3).
   return !areDefinitions || node.type === 'listItem' || node.type === 'definitionDetails';
+}
+
+/** The child before the one that is being written. */
+function previousOf({ node, index }: Frame): ChildNode | undefined {
+  return node.children[index - 2];
+}
+
+function lastLineOf(definition: Definition): string {
+  return definitionText(definition).split('\n').at(-1)!;
 }
 
 function breakLineOf(line: string): BreakLine | null {
@@ -153,6 +162,12 @@ function isParagraphBlock(node: ChildNode): node is ParagraphBlock {
     default:
       return false;
   }
+}
+
+/** Whether the reader takes a `:` after `node` for a definition marker (§3.5 steps 1 to 3). */
+function takesDetails(node: ChildNode): boolean {
+  return isParagraphBlock(node) || node.type === 'definitionItem' ||
+    (node.type === 'definitionList' && node.id === undefined);
 }
 
 /** §5.1 and §5.3: an image or resource block as the inlines of the paragraph it is written as. */
@@ -191,6 +206,8 @@ export class BlockWriter {
   private isLineOpen = false;
   /** Whether the open line opens a block quote or a list item. */
   private opensQuoteOrItem = false;
+  /** Whether the open line holds nothing but block quote markers so far, so that it counts as blank (§3.1 step 1). */
+  private isLineBlank = true;
   /** Whether the line before the current one is one that is not blank. */
   private followsLine = false;
   /** Whether a blank line here would belong to the `htmlBlock` above (§6.1 rule 1.1). */
@@ -220,8 +237,9 @@ export class BlockWriter {
         this.isBlankDue = !this.wouldExtendHtml;
       }
       frame.index += 1;
+      const previous = previousOf(frame);
+      if (previous !== undefined && previous.type !== 'definition') frame.isPastDefinitions = true;
       this.writeChild(child, frame);
-      if (child.type !== 'definition') frame.isPastDefinitions = true;
     }
     return this.parts.join('');
   }
@@ -254,8 +272,10 @@ export class BlockWriter {
     if (!this.isLineOpen) {
       if (this.isBlankDue) this.emptyLine();
       this.parts.push(this.prefixes.at(-1)!.line);
+      this.isLineBlank = true;
     }
     this.parts.push(text);
+    if (/[^ \t]/.test(text)) this.isLineBlank = false;
     this.isLineOpen = true;
     this.isBlankDue = false;
     this.wouldExtendHtml = false;
@@ -265,7 +285,7 @@ export class BlockWriter {
     this.parts.push('\n');
     this.isLineOpen = false;
     this.opensQuoteOrItem = false;
-    this.followsLine = true;
+    this.followsLine = !this.isLineBlank;
   }
 
   private line(text: string): void {
@@ -315,6 +335,7 @@ export class BlockWriter {
   /** Begin a line with a part that is filled later. */
   private beginWithSlot({ slots }: Frame): void {
     this.begin('');
+    this.isLineBlank = false;
     slots.push(this.parts.length - 1);
   }
 
@@ -414,24 +435,18 @@ export class BlockWriter {
   /** §6.1 rule 2, §5.1 and §5.3. */
   private writeParagraph(node: ParagraphBlock, parent: Frame): void {
     const { node: around, index } = parent;
-    const siblings = childrenOf(around);
-    const previous = siblings[index - 2];
-    const beginsItem = around.type === 'listItem' && !parent.isPastDefinitions;
-    // Directly after its box, unless that stands on a line of its own.
-    const isTask = beginsItem && around.checked !== undefined && this.isLineOpen;
     // The definitions before it in a tight item begin the same paragraph.
-    const mayBeTask = beginsItem && around.checked === undefined && (index === 1 || !parent.isLoose);
+    const mayBeTask = around.type === 'listItem' && around.checked === undefined && !parent.isPastDefinitions &&
+      (index === 1 || !parent.isLoose);
     const isAlertStart = around.type === 'container' && around.form === 'alert' && index === 1;
-    const place = this.linesPlace(previous);
-    const text = this.linesAfter(previous, inlinesOf(node), {
+    const place = this.linesPlace(parent);
+    const text = this.linesAfter(parent, inlinesOf(node), {
       ...place,
-      before: isTask ? boxOf(around) : '',
-      continues: isAlertStart ? 'alert' : place.continues,
-      lineAbove: isAlertStart ? alertMarkerLine(around) : place.lineAbove,
+      ...(isAlertStart && { lineAbove: alertMarkerLine(around), inAlert: true, mayBeIdLine: false }),
       marker: mayBeTask ? 'task' : around.type === 'blockQuote' && index === 1 ? 'alert' : null,
-      mayBeCredit: around.type === 'blockQuote' && index > 1 && index === siblings.length &&
+      mayBeCredit: around.type === 'blockQuote' && index > 1 && index === around.children.length &&
         around.attribution === undefined && (around.id === undefined || node.id === undefined),
-      mayBeMath: !isTask,
+      mayBeMath: place.before === '',
     }, node.id);
     this.firstLineOf(parent, text);
     // §3.8 rule 3: the marker of an alert is no text here, but a shortcut reference.
@@ -442,33 +457,37 @@ export class BlockWriter {
     this.lines(text);
   }
 
-  /** The place of the lines of a paragraph, a term or a heading after its sibling `previous`. */
-  private linesPlace(previous: ChildNode | undefined): Place {
-    const isAfterDefinition = previous?.type === 'definition' && !this.isBlankDue;
+  /** The place of the lines of a paragraph, a term or a heading that is a child of `parent`. */
+  private linesPlace(parent: Frame): Place {
+    const { node } = parent;
+    const box = node.type === 'listItem' && node.checked !== undefined && !parent.isPastDefinitions ? boxOf(node) : '';
+    const before = this.isLineOpen ? box : '';
+    // A box alone on its line is a paragraph to the reader, which the lines follow after a blank line.
+    const followsBox = box !== before;
+    const previous = previousOf(parent);
+    const goesOn = previous?.type === 'definition' && !this.isBlankDue && !followsBox;
     return {
       ...CELL,
       form: 'lines',
-      before: '',
+      before,
       startsText: this.parts.length === 0,
-      followsLine: this.followsLine && !this.isBlankDue,
-      continues: isAfterDefinition ? 'definition' : null,
-      lineAbove: isAfterDefinition ? definitionText(previous).split('\n').at(-1)! : null,
-      followsTerm: previous !== undefined &&
-        (isParagraphBlock(previous) || (previous.type === 'definitionList' && previous.id === undefined)),
+      lineAbove: goesOn ? lastLineOf(previous) : null,
+      mayBeIdLine: this.followsLine && !this.isBlankDue && !goesOn && before === '',
+      followsTerm: followsBox || (previous !== undefined && takesDetails(previous)),
     };
   }
 
   /**
-   * The lines of a paragraph, a term or a heading after its sibling `previous`. Where the first of them would begin an
+   * The lines of a paragraph, a term or a heading that is a child of `parent`. Where the first of them would begin an
    * HTML block after a blank line, it goes on with the paragraph of the definition before it (§6.1 rule 1.2).
    */
-  private linesAfter(previous: ChildNode | undefined, nodes: readonly Inline[], place: Place, id?: string): string {
+  private linesAfter(parent: Frame, nodes: readonly Inline[], place: Place, id?: string): string {
     const text = this.inlineText(nodes, place, id);
     const firstLine = text.split('\n', 1)[0]!;
-    const goesOn = this.isBlankDue && previous?.type === 'definition' && htmlStartCondition(firstLine) > 0;
-    if (!goesOn) return text;
+    const previous = previousOf(parent);
+    if (!this.isBlankDue || previous?.type !== 'definition' || htmlStartCondition(firstLine) === 0) return text;
     this.isBlankDue = false;
-    return this.inlineText(nodes, { ...place, continues: 'definition' }, id);
+    return this.inlineText(nodes, { ...place, lineAbove: lastLineOf(previous) }, id);
   }
 
   /** The inlines of a block with its line-end ID (§3.1 rule 2). */
@@ -484,14 +503,12 @@ export class BlockWriter {
       this.idLine(id);
       return;
     }
-    const before = `${'#'.repeat(level)} `;
-    const text = this.inlineText(children, { ...CELL, form: 'heading', before }, id);
+    const text = this.inlineText(children, { ...CELL, form: 'heading' }, id);
     if (level > 2 || !text.includes('\n')) {
-      this.lines(before + text);
+      this.lines(`${'#'.repeat(level)} ${text}`);
       return;
     }
-    const previous = childrenOf(parent.node)[parent.index - 2];
-    const lines = this.linesAfter(previous, children, this.linesPlace(previous), id);
+    const lines = this.linesAfter(parent, children, this.linesPlace(parent), id);
     this.firstLineOf(parent, lines);
     this.lines(lines);
     this.line(level === 1 ? '===' : '---');
@@ -518,8 +535,10 @@ export class BlockWriter {
   }
 
   /** §6.1 rule 7. */
-  private openQuote(node: BlockQuote | Container, marker: string): void {
+  private openQuote(node: BlockQuote | Container, marker: '>' | '> '): void {
+    const isLineBlank = !this.isLineOpen || this.isLineBlank;
     this.begin(marker);
+    this.isLineBlank = isLineBlank;
     this.opensQuoteOrItem = true;
     this.quote();
     this.push(node, true);
@@ -562,8 +581,8 @@ export class BlockWriter {
         break;
       case 'alert': {
         const [first] = node.children;
-        this.openQuote(node, `> ${alertMarkerLine(node)}`);
-        this.endLine();
+        this.openQuote(node, '> ');
+        this.line(alertMarkerLine(node));
         // §3.8 rule 2
         if (first !== undefined && first.type !== 'paragraph' && !readsAsFootnote(first)) this.emptyLine();
         break;
@@ -600,12 +619,11 @@ export class BlockWriter {
 
   /** §3.5 rules 2 and 3. */
   private openDefinitionItem(node: DefinitionItem, list: Frame): void {
+    // The term of the first item stands where the list does.
     const outer = this.stack[this.stack.length - 2]!;
-    const previous = childrenOf(outer.node)[outer.index - 2];
-    const place = this.linesPlace(previous);
-    const text = this.linesAfter(previous, node.term, { ...place, followsTerm: list.index > 1 || place.followsTerm },
-      node.id);
-    if (list.index === 1) this.firstLineOf(outer, text);
+    const parent = list.index === 1 ? outer : list;
+    const text = this.linesAfter(parent, node.term, this.linesPlace(parent), node.id);
+    this.firstLineOf(parent, text);
     this.lines(text);
     if (!node.tight) this.emptyLine();
     this.push(node, !node.tight);
