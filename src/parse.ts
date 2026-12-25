@@ -5,9 +5,8 @@
 
 import type { ResourceBudget } from './ast.ts';
 import type { Warning } from './diagnostics.ts';
-import { read, type ReadOk, type ReadResource, type ReadResult } from './reader/read.ts';
-import { type DecodedSource, decodeSource } from './source/decode.ts';
-import { LineMap, type Range } from './source/position.ts';
+import { read, type ReadOk, type ReadResource, type ReadResult, readSource, type SourceReading } from './reader/read.ts';
+import type { Range } from './source/position.ts';
 import { writeTree } from './writer/format.ts';
 
 export interface ParseOptions extends ResourceBudget {
@@ -38,8 +37,9 @@ export function parse(source: string | Uint8Array, options: ParseOptions = {}): 
  * the writing. For a source that is a part of a file, `before` is what stands before the writing of its blocks.
  */
 export function readStrictly(source: string | Uint8Array, budget: ResourceBudget, before = ''): StrictReading | ReadResource {
-  const reading = read(source, budget);
-  if (reading.status !== 'ok') return reading;
+  const result = readSource(source, budget);
+  if (result.status !== 'ok') return result;
+  const { reading } = result;
   const written = writeTree(reading.document, budget);
   if (written.status === 'resource') return written;
   if (written.status === 'differs') {
@@ -52,7 +52,7 @@ export function readStrictly(source: string | Uint8Array, budget: ResourceBudget
   }
   // Only a document without blocks is written as the empty text (§2.3 rules 3 and 4).
   const canonical = written.source === '' ? '' : before + written.source;
-  const range = firstDifferentLine(decodeSource(source), canonical);
+  const range = firstDifferentLine(result, canonical);
   if (range === null) return { status: 'ok', reading, canonical };
   const warned = withWarning(reading, {
     code: 'canonical/differs',
@@ -73,12 +73,12 @@ function withWarning(reading: ReadOk, warning: Warning): ReadOk {
  * are equal. The lines are compared as they stand in the source: one that decoding changed, by a byte order mark or by a
  * U+FFFD that it put in, is another one.
  */
-function firstDifferentLine({ text, hasByteOrderMark, insertedRuns }: DecodedSource, canonical: string): Range | null {
+function firstDifferentLine({ decoded, lines }: SourceReading, canonical: string): Range | null {
+  const { text, hasByteOrderMark, insertedRuns } = decoded;
   if (text === canonical && !hasByteOrderMark && insertedRuns.length === 0) return null;
   const firstChange = hasByteOrderMark ? 0 : insertedRuns[0]?.start ?? text.length;
   let offset = 0;
   while (offset < firstChange && text.charCodeAt(offset) === canonical.charCodeAt(offset)) offset += 1;
-  const lines = new LineMap(text);
   let end = offset;
   while (end < text.length && text[end] !== '\n' && text[end] !== '\r') end += 1;
   return lines.rangeAt(lines.lineStart(lines.positionAt(offset).line), end);

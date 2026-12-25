@@ -6,7 +6,7 @@
 import type { Document, Node, ResourceBudget } from '../ast.ts';
 import type { Warning } from '../diagnostics.ts';
 import { limitsOf, ResourceExceeded, resourceFailure } from '../shared/resource.ts';
-import { decodeSource } from '../source/decode.ts';
+import { type DecodedSource, decodeSource } from '../source/decode.ts';
 import { LineMap, type Range } from '../source/position.ts';
 import { utf8ByteLength } from '../source/utf8.ts';
 import { BlockParser } from './blocks.ts';
@@ -34,6 +34,14 @@ export interface ReadResource {
 
 export type ReadResult = ReadOk | ReadResource;
 
+/** A reading with the decoded source and the map of its lines, which strict mode compares with the canonical text. */
+export interface SourceReading {
+  readonly status: 'ok';
+  readonly reading: ReadOk;
+  readonly decoded: DecodedSource;
+  readonly lines: LineMap;
+}
+
 /**
  * The order of the warnings, the source order of where their spans start; the sort keeps the order of two that start
  * together. Sorting m warnings is work of m·log m beside the reading's linear work (`test/unit/pathological.test.ts`).
@@ -43,6 +51,11 @@ export function warningOrder(a: { readonly span: Span }, b: { readonly span: Spa
 }
 
 export function read(source: string | Uint8Array, budget: ResourceBudget = {}): ReadResult {
+  const result = readSource(source, budget);
+  return result.status === 'ok' ? result.reading : result;
+}
+
+export function readSource(source: string | Uint8Array, budget: ResourceBudget): SourceReading | ReadResource {
   const limits = limitsOf(budget);
   try {
     const size = typeof source === 'string' ? utf8ByteLength(source) : source.length;
@@ -69,7 +82,8 @@ export function read(source: string | Uint8Array, budget: ResourceBudget = {}): 
       message: warning.message,
       range: lines.rangeAt(warning.span.start, warning.span.end),
     }));
-    return { status: 'ok', document, annotations: { forNode: (node) => ranges.get(node) }, warnings };
+    const annotations: Annotations = { forNode: (node) => ranges.get(node) };
+    return { status: 'ok', reading: { status: 'ok', document, annotations, warnings }, decoded, lines };
   } catch (error) {
     return resourceFailure(error);
   }
