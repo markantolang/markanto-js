@@ -279,7 +279,8 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('insertion', ['writing.delimiter-both-sides']),
   ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word']),
   ...asTheirExamples('superscript', [
-    'superscript.basic', 'superscript.escaped-space', 'superscript.literal', 'writing.bracket-superscript',
+    'superscript.basic', 'superscript.escaped-space', 'superscript.literal', 'writing.beside-delimiter',
+    'writing.bracket-superscript',
   ]),
   ...asTheirExamples('subscript', [
     'strikethrough.subscript-inside', 'strikethrough.text-tildes', 'subscript.basic', 'subscript.space',

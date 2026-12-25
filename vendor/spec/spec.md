@@ -4512,8 +4512,8 @@ at that place; otherwise the rule's other spelling is used.
    rule for tildes. A code block read from indentation is written fenced. The info string writes `\` and
    `&` as a destination does (§6.2).
 6. **HTML block.** Its value unchanged.
-   1. When the value begins with a space and the block is the first child of a list item, a footnote definition or a
-      definition details, it starts on the line after the marker, and no space follows the marker.
+   1. When the value begins with a space or a tab and the block is the first child of a list item, a footnote
+      definition or a definition details, it starts on the line after the marker, and no space follows the marker.
    2. When the value begins with n spaces and the block directly follows a list or a definition list without an `id`,
       at least n + 1 columns lie between the start of each marker of that list and the content after it: as many spaces
       follow the marker as that takes.
@@ -4538,7 +4538,8 @@ at that place; otherwise the rule's other spelling is used.
    Columns are not padded to a common width.
 10. **Link reference definition.** `[`, its label as stored, `]: `, its destination and, if it has one, a space and
     its title, both as §6.2 writes them. A definition whose first line would read as a footnote definition (§3.4)
-    follows directly after the line before it and starts with 4 spaces.
+    follows directly after the line before it and starts with 4 spaces. So does a further line of a label on which
+    another block would begin, or which would underline the lines before it.
 
 ```markanto-example
 writing.html-ends-quote
@@ -4621,6 +4622,19 @@ written:
 ```
 
 ```markanto-example
+writing.html-tab-first
+-
+⟨20 20 09 3C 64 69 76 3E 0A⟩
+.
+document
+  list ordered=false tight=true
+    listItem
+      htmlBlock "\t<div>\n"
+.
+canonical
+```
+
+```markanto-example
 writing.html-after-list
 <div>
 
@@ -4642,6 +4656,26 @@ written:
 -  a
 
   </div>
+```
+
+```markanto-example
+writing.html-item-then-list-end
+-
+   <div>
+-   b
+
+   <p>
+.
+document
+  list ordered=false tight=true
+    listItem
+      htmlBlock " <div>\n"
+    listItem
+      paragraph
+        text "b"
+  htmlBlock "   <p>\n"
+.
+canonical
 ```
 
 ```markanto-example
@@ -5018,6 +5052,18 @@ written:
     [^1]: /v
 ```
 
+```markanto-example
+writing.definition-label-lines
+[a
+    : b]: /u
+.
+document
+  definition label="a\n: b" url="/u"
+.
+warning definition/unused
+canonical
+```
+
 ### 6.2 Inlines
 
 1. **Text.** Its characters, with the escapes of §6.3 and the character references of §6.4.
@@ -5034,17 +5080,17 @@ written:
    its URL without a leading `http://` where that text begins with `www.`, or without a leading `mailto:` where that
    text is an e-mail address, is written as that text, bare, where it and a delimiter of rule 3 directly before it read
    back (GFM §6.9) and it would without the rules of §4.2 for extended autolinks, so that a link beside `==` or `++`
-   keeps its target in other readers; otherwise as `<`, the URL and `>`, where that reads back as the same link with the
-   same children (CommonMark §6.5); otherwise as rule 6 says. Links and the constructs of rule 3 choose in one order,
-   that of rule 3; a link chooses only whether it stands bare. A choice stands when the later ones can still be written
-   so that all of it reads back, the constructs of rule 3 also with character references.
+   keeps its target in other readers; otherwise as `<`, that text and `>`, where that reads back as the same link with
+   the same children (CommonMark §6.5); otherwise as rule 6 says. Links and the constructs of rule 3 choose in one
+   order, that of rule 3; a link chooses only whether it stands bare. A choice stands when the later ones can still be
+   written so that all of it reads back, the constructs of rule 3 also with character references.
 6. **Link and image.** With a `reference` whose first matching definition gives the same URL and title, the
    reference form it names (§3.4); otherwise `[`, the children, `](`, the destination, a space and the title if it has
    one, and `)`. An image adds `!` before and writes its `alt` as the children.
 7. **Destination.** Bare when it is not empty, does not begin with `<`, holds no space, tab or control character,
-   and its parentheses are balanced; otherwise between `<` and `>`, with `<` and `>` escaped. In both forms, each
-   `\` that the written text follows with an ASCII punctuation character is written `\\`, and each `&` that begins a
-   character reference is written `&amp;`.
+   and its parentheses are balanced and nest at most 32 deep (§1.1); otherwise between `<` and `>`, with `<` and `>`
+   escaped. In both forms, each `\` that the written text follows with an ASCII punctuation character is written `\\`,
+   and each `&` that begins a character reference is written `&amp;`.
 8. **Title.** Between `"` and `"`, with `"` escaped, and with `\` and `&` written as in a destination.
 9. **HTML inline.** Its value unchanged.
 
@@ -5152,6 +5198,18 @@ canonical
 ```
 
 ```markanto-example
+writing.destination-nesting
+[a](<((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))>)
+.
+document
+  paragraph
+    link url="((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))"
+      text "a"
+.
+canonical
+```
+
+```markanto-example
 writing.code-span
 `` a`b `` and `` `c` ``
 .
@@ -5177,29 +5235,35 @@ that this table gives a line start and without its others:
 1. it can open, and a run of the same character that can close follows it;
 2. it can close, and a run of the same character that can open precedes it.
 
-A `==` or `++` run has only partners that it can pair with (§4.2).
+A `==` or `++` run has only partners that it can pair with (§4.2). A run in the children of a link written with
+brackets or in the `alt` of an image has only partners there, and a run outside has none there.
+
+A run of a character in text that stands directly beside a delimiter of §6.2 rule 3, a superscript, a subscript or a
+code span whose outermost character is the same would be one run with it. Each character of such a run is escaped, and
+the run is no partner of another.
 
 | Character | Escaped where | Example |
 | --- | --- | --- |
 | `\` | it is followed by an ASCII punctuation character or a line ending | `writing.escapes` |
 | `*`, `_` | each character of a delimiter run that has a partner (CommonMark §6.2, with §4.5) | `writing.escapes` |
-| `~` | each character of a run of 2 that has a partner; a single `~` that §4.3 would read as a marker, or that stands between two letters or digits | `strikethrough.text-tildes` |
+| `~` | each character of a run of 2 that has a partner; a single `~` that §4.3 would read as a marker, or that stands between two characters each of which is a letter or an ASCII digit | `strikethrough.text-tildes` |
+| `*`, `_`, `~`, `=`, `+`, `^`, `` ` `` | each character of a run directly beside a construct that begins or ends with the same character, as above | `writing.beside-delimiter` |
 | `^` | a single `^` that §4.3 would read as a marker; first in an image's `alt` | `superscript.literal` |
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
 | `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children or an image's `alt`, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
-| `(`, `[` | directly after a shortcut reference or a footnote reference | `writing.after-reference` |
+| `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
 | `!` | before a `[` that begins a link | — |
-| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) | `metadata.malformed`, `writing.no-autolink` |
+| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) in the text with its other escapes | `metadata.malformed`, `writing.no-autolink` |
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
-| `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading, a run at the end after a space | `writing.escapes` |
+| `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading, the first of a run at the end after a space | `writing.escapes` |
 | `>` | at a line start | — |
 | `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | — |
 | `-` | the first of `-- ` that §3.6 would read as a credit | `attribution.not-last` |
@@ -5250,6 +5314,66 @@ document
       text "a"
     text "[d]"
   definition label="a" url="/u"
+.
+canonical
+```
+
+```markanto-example
+writing.after-image-reference
+![a]\(b)
+
+[a]: /u
+.
+document
+  paragraph
+    image url="/u" reference={"kind":"shortcut","label":"a"}
+      alt:
+        text "a"
+    text "(b)"
+  definition label="a" url="/u"
+.
+canonical
+```
+
+```markanto-example
+writing.beside-delimiter
+**\* a** ~~\~b~~ \^^c^ \``d`
+.
+document
+  paragraph
+    strong
+      text "* a"
+    text " "
+    strikethrough
+      text "~b"
+    text " ^"
+    superscript "c"
+    text " `"
+    codeSpan "d"
+.
+canonical
+```
+
+```markanto-example
+writing.link-partners
+*[a*](/u)
+.
+document
+  paragraph
+    text "*"
+    link url="/u"
+      text "a*"
+.
+canonical
+```
+
+```markanto-example
+writing.heading-hashes
+## a \##
+.
+document
+  heading level=2
+    text "a ##"
 .
 canonical
 ```
@@ -5336,7 +5460,8 @@ written:
    1. A Unicode whitespace character directly inside the delimiter is written as a character reference.
    2. Where the delimiter still does not read back, so is the character directly outside it.
 
-   Such a reference may stand directly inside another delimiter, which is then treated again.
+   The opening delimiter takes the fewest of these steps with which the construct can read back, and then the closing
+   one. Such a reference may stand directly inside another delimiter, which is then treated again.
 6. When a construct still does not read back, the writer reports `writing/differs` (§7.2).
 7. A character reference that this section writes is `&#x`, the character's code point in uppercase hexadecimal
    digits, and `;`.
@@ -5529,7 +5654,9 @@ Some trees that the reader gives have no canonical writing that reads back:
   of it ends: the closer would be a line of it;
 - a tight list item with a child that, without a blank line before it, continues or underlines the paragraph before it;
 - a list for which §6.1 rule 8.1 leaves no bullet;
-- a list or a definition list with an item to which both parts of §6.1 rule 6 apply, when 1 column is not enough;
+- a list or a definition list to whose last item both parts of §6.1 rule 6 apply, when 1 column is not enough;
+- an `htmlBlock` whose value begins with a tab, or with spaces and a tab, when the tab reaches another column there than
+  in the source, or when the block directly follows a list or a definition list;
 - a shortcut reference or a footnote reference directly before a link written with `[`, when the two would read as one
   reference or the first as text;
 - a construct for which §6.4 rule 5 finds no spelling.

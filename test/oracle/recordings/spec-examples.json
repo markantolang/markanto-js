@@ -1404,10 +1404,22 @@
     "source": "- \n   <!-- a -->\n"
   },
   {
+    "id": "writing.html-tab-first",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <html_block xml:space=\"preserve\">\t&lt;div&gt;\n</html_block>\n    </item>\n  </list>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <html_block>\t&lt;div&gt;</html_block>\n    </item>\n  </list>\n</document>\n",
+    "source": "-\n  \t<div>\n"
+  },
+  {
     "id": "writing.html-after-list",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <html_block xml:space=\"preserve\">&lt;div&gt;\n</html_block>\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <paragraph>\n        <text xml:space=\"preserve\">a</text>\n      </paragraph>\n    </item>\n  </list>\n  <html_block xml:space=\"preserve\">  &lt;/div&gt;\n</html_block>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <html_block>&lt;div&gt;</html_block>\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <paragraph>\n        <text>a</text>\n      </paragraph>\n    </item>\n  </list>\n  <html_block>  &lt;/div&gt;</html_block>\n</document>\n",
     "source": "<div>\n\n-   a\n\n  </div>\n"
+  },
+  {
+    "id": "writing.html-item-then-list-end",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <html_block xml:space=\"preserve\"> &lt;div&gt;\n</html_block>\n    </item>\n    <item>\n      <paragraph>\n        <text xml:space=\"preserve\">b</text>\n      </paragraph>\n    </item>\n  </list>\n  <html_block xml:space=\"preserve\">   &lt;p&gt;\n</html_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <html_block> &lt;div&gt;</html_block>\n    </item>\n    <item>\n      <paragraph>\n        <text>b</text>\n      </paragraph>\n    </item>\n  </list>\n  <html_block>   &lt;p&gt;</html_block>\n</document>\n",
+    "source": "-\n   <div>\n-   b\n\n   <p>\n"
   },
   {
     "id": "writing.lists",
@@ -1536,6 +1548,12 @@
     "source": "[a]: /u\n     [^1]: /v\n"
   },
   {
+    "id": "writing.definition-label-lines",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\" />\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n</document>\n",
+    "source": "[a\n    : b]: /u\n"
+  },
+  {
     "id": "writing.emphasis",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <emph>\n      <text xml:space=\"preserve\">one</text>\n    </emph>\n    <text xml:space=\"preserve\"> and </text>\n    <strong>\n      <text xml:space=\"preserve\">two</text>\n    </strong>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <emph>\n      <text>one</text>\n    </emph>\n    <text> and </text>\n    <strong>\n      <text>two</text>\n    </strong>\n  </paragraph>\n</document>\n",
@@ -1578,6 +1596,12 @@
     "source": "[x](a&amp;amp;b) [y](<\\<a\\>>) [aa](aa)\n"
   },
   {
+    "id": "writing.destination-nesting",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))\" title=\"\">\n      <text>a</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[a](<((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))>)\n"
+  },
+  {
     "id": "writing.code-span",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <code xml:space=\"preserve\">a`b</code>\n    <text xml:space=\"preserve\"> and </text>\n    <code xml:space=\"preserve\">`c`</code>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <code>a`b</code>\n    <text> and </text>\n    <code>`c`</code>\n  </paragraph>\n</document>\n",
@@ -1600,6 +1624,30 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n    <text xml:space=\"preserve\">: b </text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n    <text xml:space=\"preserve\">(c) </text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n    <text xml:space=\"preserve\">[d]</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <text>:</text>\n    <text> b </text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <text>(</text>\n    <text>c) </text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <text>[</text>\n    <text>d</text>\n    <text>]</text>\n  </paragraph>\n</document>\n",
     "source": "[a]\\: b [a]\\(c) [a]\\[d]\n\n[a]: /u\n"
+  },
+  {
+    "id": "writing.after-image-reference",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <image destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </image>\n    <text xml:space=\"preserve\">(b)</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <image destination=\"/u\" title=\"\">\n      <text>a</text>\n    </image>\n    <text>(</text>\n    <text>b)</text>\n  </paragraph>\n</document>\n",
+    "source": "![a]\\(b)\n\n[a]: /u\n"
+  },
+  {
+    "id": "writing.beside-delimiter",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strong>\n      <text xml:space=\"preserve\">* a</text>\n    </strong>\n    <text xml:space=\"preserve\"> </text>\n    <strikethrough>\n      <text xml:space=\"preserve\">~b</text>\n    </strikethrough>\n    <text xml:space=\"preserve\"> ^^c^ `</text>\n    <code xml:space=\"preserve\">d</code>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strong>\n      <text>*</text>\n      <text> a</text>\n    </strong>\n    <text> ~~</text>\n    <text>~</text>\n    <text>b~~ </text>\n    <text>^</text>\n    <text>^c^ </text>\n    <text>`</text>\n    <code>d</code>\n  </paragraph>\n</document>\n",
+    "source": "**\\* a** ~~\\~b~~ \\^^c^ \\``d`\n"
+  },
+  {
+    "id": "writing.link-partners",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">*</text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a*</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>*</text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n      <text>*</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "*[a*](/u)\n"
+  },
+  {
+    "id": "writing.heading-hashes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"2\">\n    <text xml:space=\"preserve\">a ##</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"2\">\n    <text>a </text>\n    <text>#</text>\n    <text>#</text>\n  </heading>\n</document>\n",
+    "source": "## a \\##\n"
   },
   {
     "id": "writing.bracket-superscript",
