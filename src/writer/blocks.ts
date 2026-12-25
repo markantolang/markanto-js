@@ -94,6 +94,8 @@ interface Frame {
   opensAfterMarker: boolean;
   /** Of a task item: its box, until it is written. */
   box: string | null;
+  /** Whether one of its children so far is no definition. */
+  isPastDefinitions: boolean;
 }
 
 const MAX_NUMBER = 999_999_999;
@@ -206,6 +208,7 @@ export class BlockWriter {
       }
       frame.index += 1;
       this.writeChild(child, frame);
+      if (child.type !== 'definition') frame.isPastDefinitions = true;
     }
     return this.parts.join('');
   }
@@ -227,6 +230,7 @@ export class BlockWriter {
       minimumWidth: 0,
       opensAfterMarker: false,
       box: null,
+      isPastDefinitions: false,
     };
     this.stack.push(frame);
     return frame;
@@ -399,8 +403,7 @@ export class BlockWriter {
     const { node: around, index } = parent;
     const siblings = childrenOf(around);
     const previous = siblings[index - 2];
-    const beginsItem = around.type === 'listItem' &&
-      siblings.slice(0, index - 1).every((block) => block.type === 'definition');
+    const beginsItem = around.type === 'listItem' && !parent.isPastDefinitions;
     // Directly after its box, unless that stands on a line of its own.
     const isTask = beginsItem && around.checked !== undefined && this.isLineOpen;
     // The definitions before it in a tight item begin the same paragraph.

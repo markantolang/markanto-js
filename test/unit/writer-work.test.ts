@@ -42,12 +42,15 @@ const families: readonly Family[] = [
     ({ name: `a text of ${JSON.stringify(unit)}`, tree: (size: number) => inText(unit.repeat(size)) })),
   { name: 'a text of backtick runs of each length', sizes: [100, 300],
     tree: (size) => inText(times(size, (index) => '`'.repeat(index + 1)).join('a')) },
+  { name: 'a text of `a.` and `www.` many times', tree: (size) => inText('a.' + 'www.'.repeat(size) + 'b') },
   { name: 'a plain text', tree: (size) => inText('word '.repeat(size) + 'end') },
   // The reader opens 1000 blocks at most, the document among them.
   { name: 'nested block quotes', sizes: [90, 900],
     tree: (size) => doc([nested<Block>(size, paragraph([text('a')]), (inner) => ({ type: 'blockQuote', children: [inner] }))]) },
   { name: 'nested lists', sizes: [45, 450],
     tree: (size) => doc([nested<Block>(size, paragraph([text('a')]), (inner) => unorderedList([listItem([inner])]))]) },
+  { name: 'paragraphs in an item',
+    tree: (size) => doc([{ ...unorderedList([listItem(times(size, () => paragraph([text('a')])))]), tight: false }]) },
   { name: 'nested containers', sizes: [90, 900],
     tree: (size) => doc([nested<Block>(size, paragraph([text('a')]), (inner) =>
       ({ type: 'container', form: 'fenced', containerType: 'x', children: [inner] }))]) },

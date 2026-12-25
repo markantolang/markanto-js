@@ -95,7 +95,8 @@ function startsWww(row: WrittenRow, start: number): boolean {
   const followsRun = (character === '=' || character === '+') && run >= 0 && !row.isEscaped(run + 1) &&
     row.runEnd(run) === start && (text.charAt(run - 1) !== character || row.isEscaped(run)) &&
     row.roleAt(run) !== Role.fixed && !commonMarkFlanking(text, run, start).wordBound;
-  return wwwDomain(text, start) > 0 && mayStartWww(text, start, followsRun);
+  // Asked first, since a name of many `www.` would be scanned again at each of them.
+  return mayStartWww(text, start, followsRun) && wwwDomain(text, start) > 0;
 }
 
 /** The character that a link begins with when it does not stand bare. */
