@@ -88,6 +88,7 @@ const links: readonly Inline[] = [
   link('c@d.de', 'mailto:c@d.de'),
   link('https://e.de/x>y'),
   link('https://f.de.'),
+  link('ftp://g++'),
 ];
 
 /**
@@ -181,6 +182,14 @@ for (const { name, paragraphs, leastUnwritable } of [
     assert.ok(unwritable >= leastUnwritable, `${unwritable} paragraphs without a writing`);
   });
 }
+
+test('a `==` or `++` in a link is a part of its target for a reader without the rules of §4.2', () => {
+  assert.deepEqual(firstSpelling([link('ftp://a++')]), ['bare']);
+  assert.deepEqual(firstSpelling([link('https://a.de/==b')]), ['bare']);
+  // Bare, the link would go on with the `++` that closes the insertion.
+  assert.deepEqual(firstSpelling([{ type: 'insert', children: [link('ftp://a')] }]),
+    [{ delimiter: '++', opener: 0, closer: 0 }, 'angle']);
+});
 
 test('the comparison finds a writer that chooses a later spelling, and one that finds none', () => {
   const emphasis: Inline[] = [{ type: 'emphasis', children: [{ type: 'text', value: 'a' }] }];

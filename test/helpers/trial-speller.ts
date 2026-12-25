@@ -169,12 +169,15 @@ function targetsOf(document: Document): string[] {
 
 /**
  * Whether each link keeps its target for a reader without the rules of §4.2: a `==` or `++` is no delimiter to it, but
- * two characters as the `%%` here, which reads as a text with those rules as well.
+ * two characters as the `%%` here, which reads as a text with those rules as well. The ones in a link are no delimiters
+ * to either reader and stay.
  */
-function keepsTargets(source: string, document: Document): boolean {
+function keepsTargets(paragraph: Paragraph, spellings: Spellings, document: Document): boolean {
   const targets = targetsOf(document);
   if (targets.length === 0) return true;
-  const reading = parse(source.replace(/==|\+\+/g, '%%'));
+  const withoutRules = spellings.map((spelling) =>
+    typeof spelling !== 'string' && ['==', '++'].includes(spelling.delimiter) ? { ...spelling, delimiter: '%%' } : spelling);
+  const reading = parse(spell(paragraph, withoutRules));
   return reading.status === 'ok' && isDeepStrictEqual(targetsOf(reading.document), targets);
 }
 
@@ -197,7 +200,7 @@ export function firstSpelling(children: readonly Inline[]): Spellings | null {
       tried.add(source);
       const reading = parse(source);
       const readsBack = reading.status === 'ok' && isDeepStrictEqual(reading.document, document);
-      if (readsBack && keepsTargets(source, document)) return spellings;
+      if (readsBack && keepsTargets(paragraph, spellings, document)) return spellings;
     }
     let last = chosen.length - 1;
     while (last >= 0 && chosen[last] === candidates[last]!.length - 1) last -= 1;
