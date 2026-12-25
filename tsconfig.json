@@ -29,12 +29,6 @@
   "exclude": [
     // The validator build: the CLI checks, formats and adopts, and adoption checks a tree before it writes it.
     "src/cli.ts",
-    "src/validator/adopt.ts",
-    // The validator build: the conformance corpus states strict-mode outcomes, and the soak checks the trees that it
-    // builds and shrinks before it writes them.
-    "test/helpers/case-schema.ts",
-    "test/helpers/corpus.ts",
-    "test/helpers/hostile-tree.ts",
-    "test/helpers/shrink-tree.ts"
+    "src/validator/adopt.ts"
   ]
 }

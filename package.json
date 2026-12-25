@@ -50,8 +50,6 @@
     "clean-dist": "node scripts/clean-dist.mjs",
     "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json && node scripts/check-shipped-deps.mjs",
-    "corpus": "bun scripts/validate-corpus.mjs",
-    "corpus:node": "node scripts/validate-corpus.mjs",
     "test": "bun test --isolate --timeout=120000",
     "test:package": "node test/package-smoke.ts",
     "record-oracles": "bun scripts/record-oracles.ts",
@@ -59,12 +57,9 @@
     "facts": "bun scripts/facts.ts",
     "check:facts": "bun scripts/facts.ts --check",
     "check:spec-sync": "bun scripts/check-spec-sync.ts",
-    "audit:corpus": "bun scripts/audit-corpus.mjs",
-    "audit:corpus:node": "node scripts/audit-corpus.mjs",
     "prepublishOnly": "./check.sh",
     "bench": "node scripts/bench.mjs",
-    "bench:bun": "bun scripts/bench.mjs",
-    "soak": "bun scripts/soak.ts"
+    "bench:bun": "bun scripts/bench.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

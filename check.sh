@@ -13,9 +13,8 @@
 # pins. With neither, the secret scan is left out, and the gate says so.
 # On Windows, run `./check.sh` in Git Bash.
 # check:spec-sync is left out: it needs a checkout of the specification beside this repository.
-# Kept for the validator build, which takes them back into this gate: the conformance corpus and its audit
-# (scripts/validate-corpus.mjs, scripts/audit-corpus.mjs), which state strict-mode outcomes, and the facts check
-# (scripts/facts.ts), which measures the validator beside the writer. tsconfig.json names the source files kept for it.
+# Kept for the release 0.6.0, which takes it back into this gate: the facts check (scripts/facts.ts), which compares
+# docs/facts.lima and the documents with what is measured.
 set -euo pipefail
 release=no
 if [[ $# == 1 && $1 == --release ]]; then

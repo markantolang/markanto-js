@@ -25,19 +25,21 @@ With mise activated in your shell (`mise activate`), you can omit the `mise exec
 `./check.sh` in Git Bash.
 
 [`mise.toml`](mise.toml) pins the tools for local development and CI. The package requires Node.js 24.18.0 or later and
-runs on Bun as well; `src/` is the package, `test/` its tests and conformance corpus, `scripts/` the tools of the
+runs on Bun as well; `src/` is the package, `test/` its tests and recordings, `scripts/` the tools of the
 repository, and `docs/` what the implementation promises ([docs/PARSER_CONTRACT.md](docs/PARSER_CONTRACT.md),
 [docs/INVARIANTS.md](docs/INVARIANTS.md), [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
 
 ## The gate
 
-`./check.sh` passes before every commit. It checks the conformance corpus, types, the tests under Bun and Node.js, that
-`docs/facts.lima` and the documents state what is measured, the packed package in a consumer project, and that the
-history and staged changes hold no secret. Run it on its own and read its exit status. `bun run check:spec-sync`
-compares `vendor/spec/` with a checkout of the specification beside this repository; the gate leaves it out.
+`./check.sh` passes before every commit. It checks types, the tests under Bun and Node.js, that they run every line of
+`src/`, the packed package in a consumer project, and that the history and staged changes hold no secret. The release
+0.6.0 adds that `docs/facts.lima` and the documents state what is measured. Run it on its own and read its exit status.
+`bun run check:spec-sync` compares `vendor/spec/` with a checkout of the specification beside this repository; the gate
+leaves it out.
 
 A change that can change a result — a tree, a diagnostic, the bytes `format` writes — is compared with the last release
-on both corpora and the seeded generators before it is merged, and every difference is named in the commit message.
+on the recorded inputs and the seeded generators before it is merged, and every difference is named in the commit
+message.
 
 ## Code and commits
 

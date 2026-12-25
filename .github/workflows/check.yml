@@ -1,6 +1,5 @@
 # The gate of the repository on every push to main and to v0.6, where the next version is built, and on every pull
-# request: ./check.sh, the same gate developers run, which includes that docs/facts.lima and the documents state what
-# is measured. Every action is pinned to a commit.
+# request: ./check.sh, the same gate developers run. Every action is pinned to a commit.
 name: check
 
 on:
