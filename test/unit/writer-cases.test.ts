@@ -269,6 +269,31 @@ test('a blank line follows an HTML block that one of its own lines has ended (§
   );
 });
 
+test('the blank line that ends a footnote definition in a block quote ends an HTML block in it (§6.1 rule 1.1)', () => {
+  assertCanonical(
+    '> - [^a]: <?\n>\n> - b\n',
+    '> [^a]: <?\n>\n> b\n',
+    '> [^a]: - <?\n>\n> b\n',
+    '> [!NOTE]\n>\n> [^a]: <?\n>\n> b\n',
+    '> [^a]: [^b]: <?\n>     \n>     c\n',
+    '- > [^a]: <?\n  >\n  > b\n',
+    '> [^a]: <?\n>\n> -- b\n',
+    // Outside a block quote the blank line would belong to both.
+    '[^a]: - <?\n    - b\n',
+    '[^a]: <?\nb\n',
+  );
+});
+
+test('no line `>` stands before an attribution where it would belong to an HTML block (§3.6 rule 1)', () => {
+  assertCanonical(
+    '> - <?\n> -- a\n',
+    '> a\n> : <?\n> -- b\n',
+    // The end of the block quote in the item ends the HTML block.
+    '> - > <?\n>\n> -- a\n',
+    '> - <?a?>\n>\n> -- a\n',
+  );
+});
+
 test('a paragraph that begins with a tag goes on from the definition before it (§6.1 rule 1)', () => {
   assertCanonical(
     '[a]: /u\n</b>\n',

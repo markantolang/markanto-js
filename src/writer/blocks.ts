@@ -613,7 +613,7 @@ export class BlockWriter {
       case 'definitionDetails':
         if (this.isLineOpen) this.endLine();
         this.prefixes.pop();
-        if (node.type === 'footnoteDefinition') this.idLine(node.id);
+        if (node.type === 'footnoteDefinition') this.closeFootnote(node.id);
         break;
       case 'definitionList':
         this.idLine(node.id);
@@ -624,12 +624,18 @@ export class BlockWriter {
     }
   }
 
+  private closeFootnote(id: string | undefined): void {
+    // In a block quote or an alert, the blank line after it ends it, and an HTML block in it (§6.1 rule 1.1).
+    if (this.prefixes.at(-1)!.blank !== '') this.wouldExtendHtml = false;
+    this.idLine(id);
+  }
+
   /** §3.6: the attribution of a quote follows its last child. */
   private closeQuote({ attribution, id }: BlockQuote): void {
     if (this.isLineOpen) this.endLine();
     if (attribution !== undefined) {
-      this.emptyLine();
-      const place: Place = { ...CELL, form: 'lines', followsLine: false };
+      if (!this.wouldExtendHtml) this.emptyLine();
+      const place: Place = { ...CELL, form: 'lines' };
       this.lines(`-- ${writeInlines(attribution, place, this.definitions)}`);
     }
     this.closeQuoteLines(id);
