@@ -549,10 +549,12 @@ test('an empty document has an empty writing', () => {
   assert.equal(writingOf('\n\n'), '');
 });
 
-test('the budget holds for the reading of the writing', () => {
+test('the budget holds for the tree and for the reading of the writing', () => {
   const document = treeOf('> > a');
   assert.deepEqual(format(document, { maxFrames: 2 }),
-    { status: 'resource', message: 'the open blocks nest deeper than maxFrames (2)' });
+    { status: 'resource', message: 'the blocks nest deeper than maxFrames (2)' });
+  assert.deepEqual(format(document, { maxSourceBytes: 5 }),
+    { status: 'resource', message: 'the source of 6 bytes exceeds maxSourceBytes (5)' });
   assert.equal(format(document, { maxFrames: 4 }).status, 'ok');
 });
 

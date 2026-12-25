@@ -1,0 +1,145 @@
+/** The conditions 2 to 11 of spec §7.2, and what condition 1 asks beyond one field, for one node of a copied tree. */
+
+import type { Container, Inline, MetadataSpan } from '../ast.ts';
+import { normalizeLabel } from '../reader/common.ts';
+import { htmlTagEnd, noUnclosedHtml } from '../reader/inlines.ts';
+import { alertTypes } from '../reader/own/alerts.ts';
+import { isTypeCharacter } from '../reader/own/fenced-containers.ts';
+import { isAttributeName } from '../reader/own/metadata-spans.ts';
+import { read } from '../reader/read.ts';
+import { isLetter } from '../reader/unicode.ts';
+import type { Place } from './copy.ts';
+import { fieldsByType, type Path } from './fields.ts';
+
+/** Told which condition a node breaks, at the path from the node to the place. */
+export type ReportCondition = (condition: number, path: Path, message: string) => void;
+
+const MAX_START = 999_999_999;
+
+/** The keys of the footnote definitions of the tree (§3.4), also of one that breaks a condition. */
+export function footnoteKeys(places: readonly Place[]): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const { node } of places) {
+    if (node.type === 'footnoteDefinition' && typeof node.label === 'string') keys.add(normalizeLabel(node.label));
+  }
+  return keys;
+}
+
+/** Report each condition that the node at `place`, whose fields are sound, breaks. */
+export function checkConditions({ node, holder }: Place, footnotes: ReadonlySet<string>, report: ReportCondition): void {
+  checkTexts(node, report);
+  switch (node.type) {
+    case 'text':
+    case 'codeSpan':
+    case 'superscript':
+    case 'subscript':
+    case 'inlineMath':
+      if (node.value === '') report(2, ['value'], `the value of a \`${node.type}\` must not be empty`);
+      break;
+    case 'paragraph':
+      if (node.children.length === 0) report(2, ['children'], 'a paragraph must hold an inline');
+      break;
+    case 'definitionItem':
+      if (node.term.length === 0) report(2, ['term'], 'a term must hold an inline');
+      if (node.children.length === 0) report(2, ['children'], 'a definition item must hold a `definitionDetails`');
+      break;
+    case 'codeBlock':
+    case 'mathBlock':
+      if (node.value !== '' && !/[\n\r]$/.test(node.value)) report(4, ['value'], 'the value must end with a line ending');
+      break;
+    case 'tableRow': {
+      const table = holder?.node;
+      if (table?.type === 'table' && holder!.hasSoundFields && node.children.length !== table.align.length) {
+        report(5, [], `the row must have ${table.align.length} cells, one for each entry of \`align\``);
+      }
+      break;
+    }
+    case 'list':
+      if (node.start === undefined) break;
+      if (!node.ordered) report(1, ['start'], 'only an ordered list has a start');
+      else if (node.start < 0 || node.start > MAX_START) report(6, ['start'], `must lie in 0 to ${MAX_START}`);
+      break;
+    case 'footnoteReference':
+      if (!footnotes.has(normalizeLabel(node.label))) {
+        report(7, ['label'], 'no `footnoteDefinition` of the document has the key of this label');
+      }
+      break;
+    case 'blockQuote':
+      if (node.attribution !== undefined && node.children.length === 0) {
+        report(8, ['attribution'], 'a block quote without children has no attribution');
+      }
+      break;
+    case 'container':
+      checkContainer(node, holder, report);
+      break;
+    case 'metadataSpan':
+      checkMetadataSpan(node, report);
+      break;
+    case 'htmlBlock':
+      if (!isHtmlBlock(node.value)) report(11, ['value'], 'must read as one HTML block, up to the line ending of its last line');
+      break;
+    case 'htmlInline':
+      if (htmlTagEnd(node.value, 0, noUnclosedHtml()) !== node.value.length) {
+        report(11, ['value'], 'must read as one HTML tag, comment, processing instruction, declaration or CDATA section');
+      }
+      break;
+  }
+}
+
+/** Condition 3, in each field of the node that holds inlines. */
+function checkTexts(node: Place['node'], report: ReportCondition): void {
+  for (const [name, field] of Object.entries(fieldsByType[node.type])) {
+    if (field.kind !== 'nodes' || field.role !== 'inline') continue;
+    const inlines = (node as unknown as Readonly<Record<string, readonly Inline[] | undefined>>)[name] ?? [];
+    for (let index = 1; index < inlines.length; index += 1) {
+      if (inlines[index]!.type === 'text' && inlines[index - 1]!.type === 'text') {
+        report(3, [name, index], 'a `text` must not stand next to another');
+      }
+    }
+  }
+}
+
+/** Condition 9. */
+function checkContainer({ form, containerType = '', attrs }: Container, holder: Place | null, report: ReportCondition): void {
+  if (form === 'alert') {
+    if (!alertTypes.includes(containerType)) report(9, ['containerType'], `the type of an alert must be one of ${alertTypes.join(', ')}`);
+    if (attrs !== undefined) report(9, ['attrs'], 'an alert has no attributes');
+    return;
+  }
+  if (form === 'lined' && holder?.node.type !== 'document') report(9, [], 'a lined container must be a child of the document');
+  const characters = Array.from(containerType, (character) => character.codePointAt(0)!);
+  if (!characters.every(isTypeCharacter)) {
+    report(9, ['containerType'], 'a type holds no whitespace, no control character and none of <>[]{}|\\`');
+  } else if (form === 'lined' && !(characters.length > 0 && isLetter(characters[0]!))) {
+    report(9, ['containerType'], 'the type of a lined container must begin with a letter');
+  }
+}
+
+/** Condition 10, with the rules 1, 3 and 5 of a well-formed opener (§5.2). */
+function checkMetadataSpan({ kind, attrs, children }: MetadataSpan, report: ReportCondition): void {
+  if (kind === undefined && attrs === undefined) report(10, [], 'a metadata span must have a kind or attributes');
+  const names = Object.keys(attrs ?? {});
+  if (kind === undefined && attrs !== undefined && names.length === 0) report(10, ['attrs'], 'must hold an attribute');
+  for (const name of names) {
+    if (!isAttributeName(name)) report(10, ['attrs', name], 'must be named `lang`, `group`, `preview` or `data-…`');
+    else if (name === 'preview' && (kind === undefined || kind === 'download')) {
+      report(10, ['attrs', name], 'stands only beside the kind video, audio or embed');
+    }
+  }
+  if (kind === 'download') {
+    if (children.length !== 1 || children[0]!.type !== 'link') report(10, ['children'], 'a download must hold one link and nothing else');
+  } else if (kind !== undefined) {
+    report(10, ['kind'], `a metadata span of the kind ${kind} does not occur: it is an \`${kind}Block\``);
+  }
+}
+
+/**
+ * Condition 11: whether `value` read on its own gives one HTML block and nothing else, with this value. A tab in the
+ * indentation of its first line reaches 1 to 4 columns, by the place where the block stands; it reads as 1 here.
+ */
+function isHtmlBlock(value: string): boolean {
+  const source = value.replace(/^( *)\t/, '$1 ');
+  const reading = read(source);
+  const block = reading.status === 'ok' ? reading.document.children[0] : undefined;
+  return block?.type === 'htmlBlock' && block.value === source;
+}

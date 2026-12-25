@@ -9,5 +9,8 @@ export type { Warning, WarningCode } from './diagnostics.ts';
 export type { Position, Range } from './source/position.ts';
 export type { Annotations, ReadOk as ParseOk, ReadResource as ParseResource, ReadResult as ParseResult } from './reader/read.ts';
 export { read as parse } from './reader/read.ts';
+export type { Problem } from './validator/copy.ts';
+export type { ValidateInvalid, ValidateOk, ValidateResult } from './validator/validate.ts';
+export { validate } from './validator/validate.ts';
 export type { FormatDiffers, FormatOk, FormatResult } from './writer/format.ts';
 export { format } from './writer/format.ts';

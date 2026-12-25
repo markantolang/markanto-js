@@ -1,6 +1,7 @@
-// What the specification says of every canonical writing (spec §7.2), over every recorded, enumerated and seeded input
-// of the tests: it reads as the tree that was written, which `format` checks itself, and written again it is the same
-// text. The trees of these inputs without such a writing (§7.2) stand in writing-faults.ts.
+// What the specification says of every tree of a reading and of its canonical writing (spec §7.2), over every recorded,
+// enumerated and seeded input of the tests: the tree meets the conditions, which `format` checks first, the writing
+// reads as the tree that was written, which it checks last, and written again it is the same text. The trees of these
+// inputs without such a writing (§7.2) stand in writing-faults.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -19,6 +20,7 @@ function treeOf(source: string | Uint8Array): Document {
 /** What is wrong with the writing of what `source` reads as, or null. */
 function writingFault(source: string | Uint8Array): string | null {
   const written = format(treeOf(source));
+  if (written.status === 'invalid') return `its tree is invalid: ${JSON.stringify(written.problems)}`;
   if (written.status !== 'ok') return written.status;
   const again = format(treeOf(written.source));
   if (again.status === 'ok' && again.source === written.source) return null;
@@ -28,12 +30,13 @@ function writingFault(source: string | Uint8Array): string | null {
 /** What is wrong with an entry of the closed list, or null. */
 function entryFault({ source, written }: WritingFault): string | null {
   const document = treeOf(source);
-  if (format(document).status !== 'differs') return 'reads back';
+  const { status } = format(document);
+  if (status !== 'differs') return status === 'ok' ? 'reads back' : status;
   const writing = new BlockWriter(document).write();
   return writing === written ? null : `is written ${JSON.stringify(writing)}`;
 }
 
-test('the writing of every reading reads back, and written again is the same text', () => {
+test('every reading gives a valid tree, whose writing reads back and, written again, is the same text', () => {
   const listed = new Set(writingFaults.map(({ source }) => source));
   const failures: string[] = [];
   let count = 0;

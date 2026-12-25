@@ -78,10 +78,8 @@ try {
   ]) {
     assert.ok(entries.includes(required), `missing ${required}`);
   }
-  // The files tsconfig.json keeps for later builds stay out of the build.
-  for (const later of ['package/dist/cli.js', 'package/dist/validator/adopt.js']) {
-    assert.equal(entries.includes(later), false, `${later} belongs to a later build`);
-  }
+  // The file that tsconfig.json keeps for a later build stays out of the build.
+  assert.equal(entries.includes('package/dist/cli.js'), false, 'the CLI belongs to a later build');
   for (const entry of entries.map((name) => name.replace(/\/$/u, ''))) {
     assert.match(
       entry,
@@ -98,9 +96,9 @@ try {
   assert.equal(installed.status, 0, explain('install', installed));
 
   // A reading and a writing through the package's one entry: the tree, a range beside it, a warning, a resource limit,
-  // and the canonical text of the tree.
+  // the canonical text of the tree, and the condition that a broken tree does not meet.
   writeFileSync(join(project, 'probe.mjs'), `
-    import { format, parse } from '@markantolang/parser';
+    import { format, parse, validate } from '@markantolang/parser';
     const read = parse('# Title\\n\\n| a |\\n| - |\\n| b |\\n');
     if (read.status !== 'ok') throw new Error('parse ' + read.status);
     const [heading, table] = read.document.children;
@@ -112,6 +110,8 @@ try {
     if (parse('> > a', { maxFrames: 2 }).status !== 'resource') throw new Error('resource');
     const written = format(parse('Title\\n===\\n* a').document);
     if (written.source !== '# Title\\n\\n- a\\n') throw new Error('writing ' + written.status);
+    const checked = validate({ type: 'document', children: [{ type: 'paragraph', children: [] }] });
+    if (checked.status !== 'invalid' || checked.problems[0].condition !== 2) throw new Error('validation ' + checked.status);
     process.exit(42);
   `);
   for (const [runtime, executable] of runtimes) {

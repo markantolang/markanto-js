@@ -27,8 +27,7 @@
   // when the two lists differ. The scripts kept for later builds are left out of check.sh, where the same builds are
   // named.
   "exclude": [
-    // The validator build: the CLI checks, formats and adopts, and adoption checks a tree before it writes it.
-    "src/cli.ts",
-    "src/validator/adopt.ts"
+    // The validator build: the CLI checks and formats.
+    "src/cli.ts"
   ]
 }

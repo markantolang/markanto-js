@@ -18,8 +18,7 @@ import ts from 'typescript';
 
 /** The files of src/ kept for later builds, each with the build that takes it back. */
 export const laterBuilds = new Map([
-  ['src/cli.ts', 'the validator build: the CLI checks, formats and adopts'],
-  ['src/validator/adopt.ts', 'the validator build: adoption checks a tree before it writes it'],
+  ['src/cli.ts', 'the validator build: the CLI checks and formats'],
 ]);
 
 /** JSON with comments, as tsconfig.json is written: drop each comment outside a string, then parse. */
