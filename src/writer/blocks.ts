@@ -79,10 +79,10 @@ interface Frame {
   readonly slots: number[];
   /** Of a fenced container: the greatest fence length of the ones without a header that it is the nearest around. */
   innerFence: number;
-  /** Of a list item whose first line is written: the first line; undefined before, null for any other line. */
-  firstLine: BreakLine | null | undefined;
+  /** Of a list item: its first line, or null while it is not written and for a line that is no `BreakLine`. */
+  firstLine: BreakLine | null;
   /** Of a bullet list: the first line of its first item, and the bullets that would make a break of an item. */
-  firstItem: BreakLine | null | undefined;
+  firstItem: BreakLine | null;
   unfitBullets: string;
   /** The marker of the list that is its last child so far, or the empty text. */
   lastMarker: string;
@@ -224,7 +224,7 @@ export class BlockWriter {
     const { stack } = this;
     while (stack.length > 0) {
       const frame = stack[stack.length - 1]!;
-      const child = childrenOf(frame.node)[frame.index];
+      const child = frame.node.children[frame.index];
       if (child === undefined) {
         this.close(frame);
         stack.pop();
@@ -253,8 +253,8 @@ export class BlockWriter {
       fenced: around,
       slots: [],
       innerFence: 0,
-      firstLine: undefined,
-      firstItem: undefined,
+      firstLine: null,
+      firstItem: null,
       unfitBullets: '',
       lastMarker: '',
       followedMarker: '',
@@ -342,7 +342,6 @@ export class BlockWriter {
   private writeChild(node: ChildNode, parent: Frame): void {
     const { lastMarker } = parent;
     parent.lastMarker = '';
-    if (parent.node.type === 'listItem' && parent.firstLine === undefined) parent.firstLine = null;
     switch (node.type) {
       case 'paragraph':
       case 'imageBlock':
@@ -425,7 +424,7 @@ export class BlockWriter {
     frame.box = null;
     // Where no other blank line can make the list loose, the one after the box does.
     const list = this.stack[this.stack.length - 2]!.node as List;
-    const hasOneChild = frame.index === childrenOf(frame.node).length - 1;
+    const hasOneChild = frame.index === frame.node.children.length - 1;
     const makesLoose = frame.isLoose && list.children.length === 1 && hasOneChild;
     if (isParagraphBlock(child) && !makesLoose) return;
     this.endLine();
@@ -593,7 +592,7 @@ export class BlockWriter {
   /** §6.1 rules 6.2 and 8, and §3.5: a list that an indented HTML block follows has its content right of that. */
   private openList(node: List | DefinitionList, parent: Frame): Frame {
     const frame = this.push(node, node.type === 'definitionList' || !node.tight);
-    if (node.id === undefined) frame.minimumWidth = leadingSpaces(childrenOf(parent.node)[parent.index]) + 1;
+    if (node.id === undefined) frame.minimumWidth = leadingSpaces(parent.node.children[parent.index]) + 1;
     return frame;
   }
 
@@ -646,7 +645,6 @@ export class BlockWriter {
         break;
       case 'footnoteDefinition':
       case 'definitionDetails':
-        if (this.isLineOpen) this.endLine();
         this.prefixes.pop();
         if (node.type === 'footnoteDefinition') this.closeFootnote(node.id);
         break;
@@ -714,12 +712,11 @@ export class BlockWriter {
 
   private closeItem(frame: Frame): void {
     const list = this.stack[this.stack.length - 2]!;
-    if (frame.box !== null) this.begin(frame.box);
-    if (this.isLineOpen) this.endLine();
+    if (frame.box !== null) this.line(frame.box);
     this.prefixes.pop();
-    const line = frame.firstLine ?? null;
-    if (list.firstItem === undefined) list.firstItem = line;
-    if (line !== null && line.count >= 2) list.unfitBullets += line.character;
+    const { firstLine } = frame;
+    if (list.index === 1) list.firstItem = firstLine;
+    if (firstLine !== null && firstLine.count >= 2) list.unfitBullets += firstLine.character;
   }
 
   /** §6.1 rules 8.1 and 8.2: the bullet of a list is known once all its items are. */
@@ -741,8 +738,7 @@ export class BlockWriter {
   /** A list that stands first in an item begins the item's first line with its bullet. */
   private passFirstLine({ firstItem }: Frame, bullet: string, outer: Frame): void {
     if (outer.node.type !== 'listItem' || outer.index !== 1 || outer.node.checked !== undefined) return;
-    if (firstItem === undefined || firstItem === null) return;
-    if (firstItem.count === 0 || firstItem.character === bullet) {
+    if (firstItem !== null && (firstItem.count === 0 || firstItem.character === bullet)) {
       outer.firstLine = { character: bullet, count: firstItem.count + 1 };
     }
   }
@@ -751,8 +747,4 @@ export class BlockWriter {
 /** §6.1 rule 10. */
 function definitionText({ label, url, title }: Definition): string {
   return settleDefinition(`[${label}]: ${destinationAndTitle(url, title, '\n')}`);
-}
-
-function childrenOf(node: ContainerNode): readonly ChildNode[] {
-  return node.children;
 }
