@@ -16,7 +16,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   attributes on containers, and definition lists with their term first.
 - **`format` says what is wrong with a tree.** For a tree that you built or changed, `problems` lists what is
   wrong, each with the path to the place. `differs` names the block whose canonical text would not read back.
-- **`markanto format --check`** says where a file would change. The commands leave front matter as it is.
+- **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
+  `markanto format --check` says where a file would change.
 
 ### Breaking
 

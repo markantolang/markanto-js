@@ -262,6 +262,24 @@ test('a write-protected file stays as it is', { skip: process.getuid?.() === 0 }
   });
 });
 
+test('of several files each is done, also after one that cannot be read, and the highest status counts', () => {
+  withFile('_a_\n', (first, directory) => {
+    const last = join(directory, 'last.md');
+    const missing = join(directory, 'missing.md');
+    writeFileSync(last, '[^a]\n\n[^a]: b\n\n[c]: d\n');
+    assert.deepEqual(run(['format', '--check', first]).status, 1);
+    const checked = run(['check', first, last]);
+    assert.equal(checked.status, 1);
+    assert.match(checked.stderr, /^[^\n]*last\.md:5:1: warning\[definition\/unused\]: [^\n]*\n$/u);
+    writeFileSync(last, '_b_\n');
+    const formatted = run(['format', first, missing, last]);
+    assert.equal(formatted.status, 2);
+    assert.match(formatted.stderr, /^markanto: cannot read [^\n]*missing\.md: [^\n]*\n$/u);
+    assert.deepEqual([first, last].map((file) => readFileSync(file, 'utf8')), ['*a*\n', '*b*\n']);
+    assert.deepEqual(run(['format', '--check', first, last]), { status: 0, stdout: '', stderr: '' });
+  });
+});
+
 test('a resource limit exits 2', () => {
   for (const args of [['check'], ['check', '--strict'], ['format']]) {
     withFile('>'.repeat(100_000), (file) => {
@@ -277,8 +295,8 @@ test('wrong usage exits 2 and names the fault before the usage', () => {
     [[], 'expected the command check or format, not nothing'],
     [['adopt', 'a.md'], 'expected the command check or format, not adopt'],
     [['--strict', 'a.md'], 'expected the command check or format, not a.md'],
-    [['check'], 'expected one file, not 0'],
-    [['format', 'a.md', 'b.md'], 'expected one file, not 2'],
+    [['check'], 'expected a file'],
+    [['format', '--stdout', 'a.md', 'b.md'], '--stdout takes one file, not 2'],
     [['format', '--check', '--stdout', 'a.md'], '--check and --stdout exclude each other'],
     [['check', '--check', 'a.md'], 'check has no option --check'],
     [['check', '--stdout', 'a.md'], 'check has no option --stdout'],

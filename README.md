@@ -86,14 +86,14 @@ program that makes a page from a text it does not trust has to escape or drop th
 ## Commands
 
 ```sh
-npx markanto check <file>             # print each warning
-npx markanto check --strict <file>    # also say where the file is not canonical
-npx markanto format <file>            # write the canonical form into the file
-npx markanto format --check <file>    # write nothing, and say where the file would change
-npx markanto format --stdout <file>   # print the canonical form instead
+npx markanto check <file>...            # print each warning
+npx markanto check --strict <file>...   # also say where a file is not canonical
+npx markanto format <file>...           # write the canonical form into each file
+npx markanto format --check <file>...   # write nothing, and say where a file would change
+npx markanto format --stdout <file>     # print the canonical form instead
 ```
 
-The exit status is 0 for a file in order, 1 for a finding and 2 when the command could not do its work. A finding is a
+The exit status is 0 for files in order, 1 for a finding and 2 when the command could not do its work. A finding is a
 warning of `check`, a place that `format --check` would change, or a file that `format` cannot write. Front matter
 between two lines `---` at the start of a file stays as it is.
 

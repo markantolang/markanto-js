@@ -2,10 +2,11 @@
 /// <reference types="node" />
 
 /**
- * The command line: `markanto check` and `markanto format`, each for one file.
+ * The command line: `markanto check` and `markanto format`, each for one or more files.
  *
- * The exit status is 0 for a file in order, 1 for a finding and 2 for a run that could not do its work. Each message is
- * one line on standard error, with the position in the file. The front matter of a file stays as it is.
+ * The exit status is 0 for files in order, 1 for a finding and 2 for a run that could not do its work. Of several
+ * files, the highest counts. Each message is one line on standard error, with the position in the file. The front
+ * matter of a file stays as it is.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,13 +19,14 @@ import type { Position } from './source/position.ts';
 
 const CARRIAGE_RETURN = 0x0d;
 
-const USAGE = `usage: markanto check [--strict] <file>
-       markanto format [--check | --stdout] <file>
+const USAGE = `usage: markanto check [--strict] <file>...
+       markanto format [--check] <file>...
+       markanto format --stdout <file>
 
-check       print each warning of the file
-  --strict  also say where the file is not canonical
-format      write the canonical text back to the file, and print each warning
-  --check   write nothing, and say where the file would change
+check       print each warning of the files
+  --strict  also say where a file is not canonical
+format      write the canonical text back to each file, and print each warning
+  --check   write nothing, and say where a file would change
   --stdout  write the canonical text to standard output instead
 
 exit status: 0 in order, 1 a finding, 2 the command could not do its work
@@ -51,8 +53,13 @@ class Failure extends Error {}
 
 /** Run the command that `args` name, and give its exit status. */
 export function main(args: readonly string[], stdout: Output, stderr: Output): number {
+  return statusOf(() => run(args, stdout, stderr), stderr);
+}
+
+/** The exit status that `work` gives, or 2 when it ends with an error, which is reported. */
+function statusOf(work: () => number, stderr: Output): number {
   try {
-    return run(args, stdout, stderr);
+    return work();
   } catch (error) {
     // Any other error is a fault of this program: its stack says where.
     stderr.write(`markanto: ${error instanceof Failure ? error.message : (error as Error).stack}\n`);
@@ -73,9 +80,14 @@ function run(args: readonly string[], stdout: Output, stderr: Output): number {
     if (!commands[command].includes(name)) throw wrongUsage(`${command} has no option --${name}`);
   }
   if (values.check && values.stdout) throw wrongUsage('--check and --stdout exclude each other');
-  const [file] = files;
-  if (file === undefined || files.length > 1) throw wrongUsage(`expected one file, not ${files.length}`);
-  return command === 'check' ? check(file, values, stderr) : format(file, values, stdout, stderr);
+  if (files.length === 0) throw wrongUsage('expected a file');
+  if (values.stdout && files.length > 1) throw wrongUsage(`--stdout takes one file, not ${files.length}`);
+  const runOn = (file: string): number =>
+    command === 'check' ? check(file, values, stderr) : format(file, values, stdout, stderr);
+  // A file that the command cannot read or write keeps it from none of the others.
+  let status = 0;
+  for (const file of files) status = Math.max(status, statusOf(() => runOn(file), stderr));
+  return status;
 }
 
 function readArguments(args: readonly string[]): { readonly values: Options; readonly positionals: readonly string[] } {
