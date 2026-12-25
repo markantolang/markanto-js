@@ -2035,11 +2035,7 @@ document
   definition label="a" url="/2"
 .
 warning definition/duplicate
-written:
-[a]
-
-[a]: /1
-[a]: /2
+canonical
 ```
 
 **Canonical form.**
@@ -4909,10 +4905,7 @@ document
     softBreak
     text "lines"
 .
-written:
-Two
-lines
----
+canonical
 ```
 
 ````markanto-example
@@ -5393,7 +5386,7 @@ the run is no partner of another.
 | `[` | where a `]` that balances it is followed by `(`, `[` or `:`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
 | `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
-| `:` | directly after a shortcut reference that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
+| `:` | directly after a shortcut reference of a link that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
 | `!` | before a `[` that begins a link | — |
 | `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) in the text with its other escapes | `metadata.malformed`, `writing.no-autolink` |
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
@@ -5801,8 +5794,8 @@ written. `attrs` maps names to values in their order. An `id` is an identifier (
 
 ### 7.2 Conditions
 
-A validator checks a tree against these conditions and names each one it breaks. Every tree the reader gives meets
-them.
+A validator checks a tree against these conditions and names each one it breaks. When a node breaks condition 1, its
+other conditions need not be checked. Every tree the reader gives meets them all.
 
 A writer must read its writing back in normal mode and compare the tree it reads with the tree it wrote, without
 ranges. When they differ, it reports `writing/differs` and gives no writing. The report names the first block, in
@@ -5828,20 +5821,22 @@ side.
 The conditions are:
 
 1. Each field holds what §7.1 names: blocks where blocks stand, inlines where inlines stand.
-2. A `paragraph`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an `inlineMath`, a `definitionItem` term
-   and the `children` of a `definitionItem` are not empty.
+2. A `paragraph`, a `list`, a `definitionList`, a `text`, a `codeSpan`, a `superscript`, a `subscript`, an
+   `inlineMath`, a `definitionItem` term and the `children` of a `definitionItem` are not empty.
 3. No two `text` nodes stand next to each other.
 4. A non-empty `codeBlock` or `mathBlock` value ends with a line ending.
 5. Every row of a table has as many cells as `align` has entries.
-6. `start` lies in 0 to 999,999,999.
-7. A `footnoteReference` names a `footnoteDefinition` of the document by its matching key (§3.4).
+6. An ordered `list` has a `start`, which lies in 0 to 999,999,999.
+7. A `footnoteReference` names a `footnoteDefinition` of the document by its matching key (§3.4). The `reference` of a
+   node names a `definition` of the document in the same way, and the node has the `url` and the `title` of the one that
+   binds (§3.4).
 8. A `blockQuote` has an `attribution` only when it has children.
 9. A `containerType` holds only TYPE characters (§3.2). A `lined` container is a child of the `document`, and its
    `containerType` begins with a letter. An `alert` container has one of the types of §3.8 and no `attrs`.
 10. A `metadataSpan` has a `kind` or `attrs`, and its `attrs` are well-formed (§5.2). A `metadataSpan` whose kind is
     `video`, `audio` or `embed` does not occur; one whose kind is `download` holds exactly one `link`.
-11. An `htmlBlock` value reads as one HTML block (CommonMark §4.6), and an `htmlInline` value as one raw HTML tag,
-    comment, processing instruction, declaration or CDATA section (CommonMark §6.6).
+11. An `htmlBlock` value reads as one HTML block (CommonMark §4.6) that has this value, and an `htmlInline` value as one
+    raw HTML tag, comment, processing instruction, declaration or CDATA section (CommonMark §6.6) that has it.
 
 ### 7.3 Positions and warnings
 
@@ -5889,7 +5884,7 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 | the definition's label, from `[` to `]` |
 | `metadata/unpaired` | §5.2 | the tag |
 | `metadata/attributes`, `resource/content` | §5.2, §5.3 | the opener's tag |
-| `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing |
+| `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing, without its line ending |
 | `writing/differs` | §7.2 | the block the report names |
 
 For `canonical/differs`, lines are compared as bytes, each with its line ending; a reader that takes UTF-16 code units
