@@ -11,7 +11,7 @@
 // A cell's range runs from after the pipe before it to the pipe after it, with its spaces (`table.c:244`); an added
 // cell has an empty range at the end of its row's line (spec §7.3). The table starts at its header row, and the
 // header row ends at the end of its own line: cmark-gfm takes both from the whole paragraph when lines stand before
-// the header. cmark-gfm's limit on added cells is an implementation limit and is left out.
+// the header. Like cmark-gfm, the reading bounds the cells it adds (`Reading.countAddedCells`), with a limit of its own.
 
 import type { Alignment } from '../../ast.ts';
 import { type BlockNode, type BlockParser, newBlock } from '../blocks.ts';
@@ -300,6 +300,7 @@ function tryTableRow(parser: BlockParser, table: BlockNode): 0 | 2 {
   const s = rowString(parser);
   const row = rowFromString(s);
   if (row === null) return 0;
+  parser.reading.countAddedCells(Math.max(0, table.align.length - row.cells.length));
   const base = parser.lineStart + parser.nextNonspace;
   rowBlock(parser, table, row, s, table.align.length, base, parser.lineContentEnd, (offset) => base + offset);
   parser.advanceOffset(parser.currentLine.length - parser.offset, false);

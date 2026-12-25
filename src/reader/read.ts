@@ -26,7 +26,7 @@ export interface ReadOk {
   readonly warnings: readonly Warning[];
 }
 
-/** A resource limit ran out: the reading gives no tree. */
+/** A resource limit ran out, one of the budget or the one on added table cells: the reading gives no tree. */
 export interface ReadResource {
   readonly status: 'resource';
   readonly message: string;

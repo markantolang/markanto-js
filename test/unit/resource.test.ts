@@ -55,6 +55,29 @@ test('maxFrames bounds the nesting of Markanto\'s own blocks (decision 7 of buil
   assert.equal(statusOf('A\n___\nx\n___', { maxFrames: 2 }), deeper(2));
 });
 
+test('a reading adds at most 100,000 cells to short table rows, or as many as its text is long', () => {
+  // A table of 1,001 columns, whose rows of one cell each lack 1,000.
+  const table = (rows: number, cell = 'a'): string => `${'|a'.repeat(1001)}|\n${'|-'.repeat(1001)}|\n${`${cell}\n`.repeat(rows)}`;
+  const lacking = (limit: number) => `resource: the short rows of the tables lack more cells than the reading adds (${limit})`;
+  assert.equal(statusOf(table(100), {}), 'ok');
+  assert.equal(statusOf(`${table(100)}\n|a|b|\n|-|-|\n|a|b|\n`, {}), 'ok');
+  assert.equal(statusOf(`${table(100)}\n|a|b|\n|-|-|\n|a|\n`, {}), lacking(100_000));
+  // One count for all tables of the source.
+  assert.equal(statusOf(`${table(50)}\n> ${table(50).trimEnd().replaceAll('\n', '\n> ')}`, {}), 'ok');
+  assert.equal(statusOf(`${table(50)}\n> ${table(51).trimEnd().replaceAll('\n', '\n> ')}`, {}), lacking(100_000));
+
+  // The text is longer than 100,000 characters, which are not its bytes.
+  const text = `${table(120)}\n${'ä'.repeat(120_000)}`;
+  const spare = text.length - 120_000;
+  assert.equal(statusOf(text.slice(0, -spare), {}), 'ok');
+  assert.equal(statusOf(text.slice(0, -spare - 1), {}), lacking(119_999));
+
+  // A long generated table whose rows lack 2 cells each.
+  assert.equal(statusOf(`|a|b|c|\n|-|-|-|\n${'|1|\n'.repeat(50_000)}`, {}), 'ok');
+  // A long row lacks none, so that it makes up for no short one.
+  assert.equal(statusOf(`${table(100)}${'|a'.repeat(3000)}|\na\n`, {}), lacking(100_000));
+});
+
 test('maxSourceBytes bounds the source in UTF-8 bytes', () => {
   assert.equal(statusOf(new Uint8Array(4), { maxSourceBytes: 4 }), 'ok');
   assert.equal(statusOf(new Uint8Array(5), { maxSourceBytes: 4 }), 'resource: the source of 5 bytes exceeds maxSourceBytes (4)');

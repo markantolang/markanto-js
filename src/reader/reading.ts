@@ -56,6 +56,13 @@ export interface SpanWarning {
   readonly span: Span;
 }
 
+/**
+ * The most cells that a reading adds to the short rows of its tables, or the length of its text when that is more. A
+ * cell added costs memory that no character of the source stands for: 12 KB of short rows under a wide header would make
+ * millions. An honest table passes, such as a generated one of 50,000 rows that each lack 2 cells.
+ */
+const MAX_ADDED_CELLS = 100_000;
+
 export class Reading {
   /** The decoded text the reading reads. */
   readonly text: string;
@@ -84,6 +91,7 @@ export class Reading {
   resourceStart = false;
   readonly warnings: SpanWarning[] = [];
   private nodes = 0;
+  private addedCells = 0;
 
   constructor(text: string, limits: Limits) {
     this.text = text;
@@ -95,6 +103,15 @@ export class Reading {
     this.nodes += 1;
     if (this.nodes > this.limits.maxNodes) {
       throw new ResourceExceeded(`the reading makes more nodes than maxNodes (${this.limits.maxNodes})`);
+    }
+  }
+
+  /** Count the cells that a short table row lacks, before it is filled, over all tables of the reading. */
+  countAddedCells(count: number): void {
+    this.addedCells += count;
+    const limit = Math.max(MAX_ADDED_CELLS, this.text.length);
+    if (this.addedCells > limit) {
+      throw new ResourceExceeded(`the short rows of the tables lack more cells than the reading adds (${limit})`);
     }
   }
 
