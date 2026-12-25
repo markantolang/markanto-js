@@ -1,47 +1,17 @@
-// The coverage gate: every line and every function of src/ runs in the tests, except the files kept for later builds.
+// The coverage gate: every line and every function of src/ runs in the tests.
 //
 //   node scripts/check-coverage.mjs <lcov.info>
 //
 // It reads the lcov report of `bun test --coverage --coverage-reporter=lcov`. Every file of src/ is a `.ts` file,
-// which tsconfig.json type-checks and the build compiles. A source file that no test loads is missing from the report
-// and fails the gate, like a line or a function that never runs, unless it holds only types: TypeScript emits no code
-// for it, so it has nothing to run, and the report leaves it out. A line that the report lists as never run fails on
-// its own, whatever totals the record gives.
-//
-// tsconfig.json leaves the files kept for later builds out of the type check and the build; the files of src/ among
-// them are exactly those of `laterBuilds` below, each with the build that takes it back, and the gate leaves them out.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// which the build compiles. A source file that no test loads is missing from the report and fails the gate, like a
+// line or a function that never runs, unless it holds only types: TypeScript emits no code for it, so it has nothing
+// to run, and the report leaves it out. A line that the report lists as never run fails on its own, whatever totals
+// the record gives.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
-
-/** The files of src/ kept for later builds, each with the build that takes it back. */
-export const laterBuilds = new Map([
-  ['src/cli.ts', 'the validator build: the CLI checks and formats'],
-]);
-
-/** JSON with comments, as tsconfig.json is written: drop each comment outside a string, then parse. */
-function parseJsonc(text) {
-  let json = '';
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text[i];
-    if (c === '"') {
-      const start = i;
-      for (i += 1; text[i] !== '"'; i += 1) if (text[i] === '\\') i += 1;
-      json += text.slice(start, i + 1);
-    } else if (c === '/' && text[i + 1] === '/') {
-      while (i < text.length && text[i] !== '\n') i += 1;
-      json += '\n';
-    } else if (c === '/' && text[i + 1] === '*') {
-      i = text.indexOf('*/', i + 2) + 1;
-      if (i === 0) throw new Error('tsconfig.json: a comment is not closed');
-    } else {
-      json += c;
-    }
-  }
-  return JSON.parse(json);
-}
 
 /** The lcov records by source path: the lines found and hit, the lines never run, the functions found and hit. */
 function readLcov(root, text) {
@@ -88,22 +58,9 @@ function neverRun(kind, listed, found, hit) {
   return `${counted} never run${listed.length > 0 ? `: ${listed.join(', ')}` : ''}`;
 }
 
-/**
- * The gate's failures for the repository at `root` and the lcov report `lcov`, with a summary for when there are
- * none. `kept` holds the files kept for later builds.
- */
-export function coverageFailures(root, lcov, kept = laterBuilds) {
+/** The gate's failures for the repository at `root` and the lcov report `lcov`, with a summary for when there are none. */
+export function coverageFailures(root, lcov) {
   const failures = [];
-  const tsconfig = parseJsonc(readFileSync(join(root, 'tsconfig.json'), 'utf8'));
-  const excluded = new Set((tsconfig.exclude ?? []).filter((path) => path.startsWith('src/')));
-  for (const path of excluded) {
-    if (!kept.has(path)) failures.push(`tsconfig.json leaves out ${path}, which the coverage gate keeps for no later build`);
-  }
-  for (const [path, build] of kept) {
-    if (!excluded.has(path)) failures.push(`${path}, kept for ${build}, is not in tsconfig.json's exclude list`);
-    if (!existsSync(join(root, path))) failures.push(`${path}, kept for ${build}, does not exist`);
-  }
-
   const files = readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
@@ -112,9 +69,8 @@ export function coverageFailures(root, lcov, kept = laterBuilds) {
   let checked = 0;
   let typeOnly = 0;
   for (const path of files) {
-    if (kept.has(path)) continue;
     if (!path.endsWith('.ts')) {
-      failures.push(`${path}: not a .ts file, which tsconfig.json type-checks, the build compiles and this gate reads`);
+      failures.push(`${path}: not a .ts file, which the build compiles and this gate reads`);
       continue;
     }
     const record = records.get(path);
@@ -131,8 +87,7 @@ export function coverageFailures(root, lcov, kept = laterBuilds) {
       failures.push(`${path}: ${neverRun('functions', record.uncoveredFunctions, record.functions, record.functionsHit)}`);
     }
   }
-  const summary = `every line and function of ${checked} files in src/ runs in the tests (${typeOnly} more hold only ` +
-    `types); the ${kept.size} files kept for later builds wait for them`;
+  const summary = `every line and function of ${checked} files in src/ runs in the tests (${typeOnly} more hold only types)`;
   return { failures, summary };
 }
 

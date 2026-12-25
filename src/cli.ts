@@ -1,238 +1,199 @@
 #!/usr/bin/env node
 /// <reference types="node" />
 
+/**
+ * The command line: `markanto check` and `markanto format`, each for one file.
+ *
+ * The exit status is 0 for a file in order, 1 for a finding and 2 for a run that could not do its work. Each message is
+ * one line on standard error, with the position in the file. The front matter of a file stays as it is.
+ */
+
 import { randomUUID } from 'node:crypto';
-import { chmodSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import {
+  accessSync, chmodSync, constants, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
 
-import type { Diagnostic } from './diagnostics.ts';
-import { decodeSource } from './source/decode.ts';
-import { checkAdoptedSpelling, checkParsedSpelling, compareCanonical } from './parser/canonical.ts';
-import { parse } from './parser/parse.ts';
-import type { IdGenerator } from './ast.ts';
-import type { AnnotatedPoint, ParseResult } from './parser-contract.ts';
-import { isResourceFailure, resourceFailure } from './shared/resource.ts';
-import { adoptDocument } from './validator/adopt.ts';
+import type { Warning } from './diagnostics.ts';
+import { frontMatterOf } from './front-matter.ts';
+import { parse, readStrictly, type StrictReading } from './parse.ts';
+import type { Position } from './source/position.ts';
 
-export interface CommandResult {
-  readonly output: string;
-  readonly exitCode: number;
-  readonly newContent?: string;
+const USAGE = `usage: markanto check [--strict] <file>
+       markanto format [--check | --stdout] <file>
+
+check       print each warning of the file
+  --strict  also say where the file is not canonical
+format      write the canonical text back to the file, and print each warning
+  --check   write nothing, and say where the file would change
+  --stdout  write the canonical text to standard output instead
+
+exit status: 0 in order, 1 a finding, 2 the command could not do its work
+`;
+
+const flag = { type: 'boolean' } as const;
+
+/** The options of each command. */
+const commands = {
+  check: { strict: flag },
+  format: { check: flag, stdout: flag },
+};
+
+/** A standard stream. */
+export interface Output {
+  write(chunk: string | Uint8Array): unknown;
 }
 
-export interface CheckOptions { readonly strict?: boolean }
-export interface FormatOptions { readonly check?: boolean; readonly stdout?: boolean; readonly strict?: boolean }
-export interface AdoptOptions { readonly check?: boolean; readonly stdout?: boolean; readonly createId?: IdGenerator }
+/** What keeps a command from doing its work. */
+class Failure extends Error {}
 
-export function formatDiagnostic(diagnostic: Diagnostic, fallback?: AnnotatedPoint): string {
-  const point = diagnostic.range?.start ?? fallback;
-  const location = point === undefined ? '' : `${point.line}:${point.column}: `;
-  return `${location}${diagnostic.severity}[${diagnostic.category}]: ${diagnostic.message ?? 'no details'}`;
+/** Run the command that `args` name, and give its exit status. */
+export function main(args: readonly string[], stdout: Output, stderr: Output): number {
+  try {
+    return run(args, stdout, stderr);
+  } catch (error) {
+    // Any other error is a fault of this program: its stack says where.
+    stderr.write(`markanto: ${error instanceof Failure ? error.message : (error as Error).stack}\n`);
+    return 2;
+  }
 }
 
-function collectDiagnostics(diagnostics: readonly Diagnostic[], fallback?: AnnotatedPoint): { readonly output: string; readonly hasErrors: boolean } {
-  return {
-    output: diagnostics.map((diagnostic) => formatDiagnostic(diagnostic, fallback)).join('\n'),
-    hasErrors: diagnostics.some((diagnostic) => diagnostic.severity === 'error'),
-  };
+function run(args: readonly string[], stdout: Output, stderr: Output): number {
+  if (args.includes('--help')) {
+    stdout.write(USAGE);
+    return 0;
+  }
+  const [command, ...rest] = args;
+  if (command !== 'check' && command !== 'format') {
+    throw wrongUsage(`expected the command check or format, not ${command ?? 'nothing'}`);
+  }
+  const { options, files } = readArguments(command, rest);
+  if (options.has('check') && options.has('stdout')) throw wrongUsage('--check and --stdout exclude each other');
+  const [file] = files;
+  if (file === undefined || files.length > 1) throw wrongUsage(`expected one file, not ${files.length}`);
+  return command === 'check' ? check(file, options.has('strict'), stderr) : format(file, options, stdout, stderr);
 }
 
-function appendOutput(output: string, line: string): string { return output.length === 0 ? line : `${output}\n${line}`; }
-function statusError(status: 'invalid' | 'resource', operation: string): string {
-  return `error[${status === 'resource' ? 'resource' : 'semantic'}]: ${operation} ${status === 'resource' ? 'exhausted its resource budget; raise the budget or use a smaller input' : 'failed'}`;
+interface Arguments {
+  readonly options: ReadonlySet<string>;
+  readonly files: readonly string[];
+}
+
+function readArguments(command: keyof typeof commands, args: string[]): Arguments {
+  try {
+    const { values, positionals } = parseArgs({ args, options: commands[command], allowPositionals: true });
+    return { options: new Set(Object.keys(values)), files: positionals };
+  } catch (error) {
+    throw wrongUsage((error as Error).message);
+  }
+}
+
+function wrongUsage(message: string): Failure {
+  return new Failure(`${message}\n${USAGE.trimEnd()}`);
+}
+
+/** A file as the commands see it: its front matter, and the source after it. */
+interface SourceFile {
+  readonly name: string;
+  /** The front matter with its fence lines, or no byte. */
+  readonly header: Uint8Array;
+  readonly headerLines: number;
+  readonly source: Uint8Array;
+}
+
+/** The file, or null when its front matter is not closed, which is reported. */
+function readSourceFile(name: string, stderr: Output): SourceFile | null {
+  let bytes: Uint8Array;
+  try {
+    bytes = readFileSync(name);
+  } catch (error) {
+    throw new Failure(`cannot read ${name}: ${(error as Error).message}`);
+  }
+  const frontMatter = frontMatterOf(bytes);
+  if (frontMatter.kind === 'unclosed') {
+    const message = 'No line `---` closes this front matter. A thematic break at the start of a file is written `***`.';
+    stderr.write(messageLine(name, { line: 1, column: frontMatter.column }, 'error[frontmatter/unclosed]', message));
+    return null;
+  }
+  const { end, lines } = frontMatter.kind === 'closed' ? frontMatter : { end: 0, lines: 0 };
+  return { name, header: bytes.subarray(0, end), headerLines: lines, source: bytes.subarray(end) };
+}
+
+function messageLine(file: string, { line, column }: Position, kind: string, message: string): string {
+  return `${file}:${line}:${column}: ${kind}: ${message}\n`;
+}
+
+/** Print each warning about the source of `file`, with its position in the file. */
+function printWarnings({ name, headerLines }: SourceFile, warnings: readonly Warning[], stderr: Output): void {
+  for (const { code, message, range: { start } } of warnings) {
+    const position = { line: headerLines + start.line, column: start.column };
+    stderr.write(messageLine(name, position, `warning[${code}]`, message));
+  }
+}
+
+/** The reading of `file` in strict mode. After front matter, the canonical text of blocks begins with an empty line. */
+function readFileStrictly({ name, header, source }: SourceFile): StrictReading {
+  const result = readStrictly(source, {}, header.length === 0 ? '' : '\n');
+  if (result.status !== 'ok') throw new Failure(`${name}: ${result.message}`);
+  return result;
+}
+
+function check(name: string, isStrict: boolean, stderr: Output): number {
+  const file = readSourceFile(name, stderr);
+  if (file === null) return 1;
+  const reading = isStrict ? readFileStrictly(file).reading : parse(file.source);
+  if (reading.status !== 'ok') throw new Failure(`${name}: ${reading.message}`);
+  printWarnings(file, reading.warnings, stderr);
+  return reading.warnings.length === 0 ? 0 : 1;
+}
+
+function format(name: string, options: ReadonlySet<string>, stdout: Output, stderr: Output): number {
+  const file = readSourceFile(name, stderr);
+  if (file === null) return 1;
+  const { reading: { warnings }, canonical } = readFileStrictly(file);
+  const isCheck = options.has('check');
+  // Where the file is not canonical is a finding of the check alone: otherwise the command mends it.
+  printWarnings(file, isCheck ? warnings : warnings.filter(({ code }) => code !== 'canonical/differs'), stderr);
+  if (canonical === null) return 1;
+  const wouldChange = warnings.some(({ code }) => code === 'canonical/differs');
+  if (isCheck) return wouldChange ? 1 : 0;
+  const text = Buffer.concat([file.header, Buffer.from(canonical)]);
+  if (options.has('stdout')) stdout.write(text);
+  else if (wouldChange) replaceFile(name, text);
+  return 0;
 }
 
 /**
- * The boundary of the three commands: a refusal of the host while a command builds its result is a resource result
- * of the command. Printing the result is outside it.
+ * Put `text` in the place of the file in one step, so that no reader sees a part of it. A symlink stays one, since the
+ * file it names is replaced, and the file keeps its permission bits.
  */
-function atHostBoundary(build: () => CommandResult): CommandResult {
+function replaceFile(name: string, text: Uint8Array): void {
   try {
-    return build();
-  } catch (error) {
-    return { output: formatDiagnostic(resourceFailure(error).diagnostics[0]), exitCode: 1 };
-  }
-}
-
-export function runCheck(source: string, options: CheckOptions = {}): CommandResult {
-  return atHostBoundary(() => checkCommand(source, options));
-}
-
-export function runFormat(source: string, options: FormatOptions = {}): CommandResult {
-  return atHostBoundary(() => formatCommand(source, options));
-}
-
-export function runAdopt(source: string, options: AdoptOptions = {}): CommandResult {
-  return atHostBoundary(() => adoptCommand(source, options));
-}
-
-function checkCommand(source: string, options: CheckOptions): CommandResult {
-  const parsed = parse(source, { strict: options.strict ?? false, errorRecovery: true });
-  const diagnostics = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed));
-  if (parsed.status !== 'ok') {
-    return { output: diagnostics.output.length > 0 ? diagnostics.output : statusError(parsed.status, 'parse'), exitCode: 1 };
-  }
-  return { output: diagnostics.output, exitCode: diagnostics.hasErrors ? 1 : 0 };
-}
-
-function formatCommand(source: string, options: FormatOptions): CommandResult {
-  if (options.check === true && options.stdout === true) return { output: 'error[syntax]: --check and --stdout are mutually exclusive', exitCode: 1 };
-  const parsed = parse(source, { strict: options.strict ?? false, errorRecovery: true });
-  let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
-  if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
-
-  // The tree is the reading of `source`: writing those bytes again needs no second reading, and a tree without a
-  // spelling is reported where its fault starts.
-  const formatted = checkParsedSpelling(source, parsed.document, parsed.annotations);
-  output = appendDiagnostics(output, formatted.diagnostics);
-  if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
-
-  if (options.check === true) {
-    const canonical = compareCanonical(source, formatted.source);
-    output = appendDiagnostics(output, canonical.diagnostics);
-    if (canonical.status !== 'canonical') {
-      if (canonical.diagnostics.length === 0) output = appendOutput(output, 'error[noncanonical]: file is not canonical');
-      return { output, exitCode: 1 };
+    const target = realpathSync(name);
+    accessSync(target, constants.W_OK); // A new file in its place would pass over a write protection.
+    const mode = statSync(target).mode & 0o777;
+    const temporary = join(dirname(target), `.markanto-${randomUUID()}.tmp`);
+    try {
+      // At no time do more people have access than to the file; the process's umask may leave fewer until `chmod`.
+      writeFileSync(temporary, text, { flag: 'wx', mode });
+      chmodSync(temporary, mode);
+      renameSync(temporary, target);
+    } finally {
+      rmSync(temporary, { force: true });
     }
-    return { output, exitCode: 0 };
-  }
-  return { output, exitCode: 0, newContent: formatted.source };
-}
-
-function adoptCommand(source: string, options: AdoptOptions): CommandResult {
-  if (options.check === true && options.stdout === true) return { output: 'error[syntax]: --check and --stdout are mutually exclusive', exitCode: 1 };
-  const parsed = parse(source, { errorRecovery: true });
-  let output = collectDiagnostics(parsed.diagnostics, recoveryStart(parsed)).output;
-  if (parsed.status !== 'ok') return { output: output.length > 0 ? output : statusError(parsed.status, 'parse'), exitCode: 1 };
-
-  // Check before invoking the caller’s ID generator; adoption changes the spelling.
-  const validated = checkParsedSpelling(source, parsed.document, parsed.annotations);
-  output = appendDiagnostics(output, validated.diagnostics);
-  if (validated.status !== 'ok') return { output: output.length > 0 ? output : statusError(validated.status, 'validation'), exitCode: 1 };
-
-  let adopted;
-  try {
-    adopted = adoptDocument(parsed.document, options.createId ?? createId);
   } catch (error) {
-    // This catch is for the ID generator of the caller. A refusal of the host goes on to the boundary.
-    if (isResourceFailure(error)) throw error;
-    return { output: appendOutput(output, `error[semantic]: ${error instanceof Error ? error.message : String(error)}`), exitCode: 1 };
-  }
-  // The copy has no annotations of its own: a failure that the added IDs bring starts where the parsed tree says.
-  const formatted = adopted.addedIds ? checkAdoptedSpelling(adopted.document, parsed.document, parsed.annotations) : validated;
-  // The first check has printed the advisories of the tree, and adoption adds none.
-  if (adopted.addedIds && formatted.status !== 'ok') output = appendDiagnostics(output, formatted.diagnostics);
-  if (formatted.status !== 'ok') return { output: output.length > 0 ? output : statusError(formatted.status, 'format'), exitCode: 1 };
-
-  if (options.check === true && formatted.source !== source) {
-    return { output: appendOutput(output, 'error[noncanonical]: adopt would modify the file'), exitCode: 1 };
-  }
-  return options.check === true ? { output, exitCode: 0 } : { output, exitCode: 0, newContent: formatted.source };
-}
-
-function appendDiagnostics(output: string, diagnostics: readonly Diagnostic[]): string {
-  const next = collectDiagnostics(diagnostics).output;
-  return next.length === 0 ? output : appendOutput(output, next);
-}
-
-function recoveryStart(result: ParseResult): AnnotatedPoint | undefined {
-  if (result.status !== 'invalid' || result.recovery === undefined || result.annotations === undefined) return undefined;
-  const stack: unknown[] = [...result.recovery.children];
-  while (stack.length > 0) {
-    const value = stack.pop();
-    if (typeof value !== 'object' || value === null) continue;
-    const record = value as Record<string, unknown>;
-    if (record['type'] === 'errorBlock') return result.annotations.forNode(value)?.range.start;
-    // Attributes hold the author's strings: `<m data-type=errorBlock>` is no error block.
-    for (const [key, child] of Object.entries(record)) {
-      if (key === 'attrs') continue;
-      // One entry at a time: a spread of a wide paragraph exceeds the argument limit of Node.
-      if (Array.isArray(child)) for (const entry of child) stack.push(entry);
-      else if (typeof child === 'object' && child !== null) stack.push(child);
-    }
-  }
-  return undefined;
-}
-
-function createId(): string { return randomUUID().replaceAll('-', ''); }
-
-function readSource(file: string): string | Diagnostic {
-  return decodeSource(readFileSync(file));
-}
-
-function replaceFile(file: string, content: string): void {
-  // Resolve a symlink so the atomic swap rewrites the file the user named
-  // rather than replacing the link, and carry the original permission bits
-  // across (a plain write + rename would reset them to the process default).
-  const target = realpathSync(file);
-  const mode = statSync(target).mode & 0o777;
-  const temporary = join(dirname(target), `.${basename(target)}.markanto-${randomUUID()}.tmp`);
-  try {
-    writeFileSync(temporary, content, { encoding: 'utf8', flag: 'wx', mode });
-    chmodSync(temporary, mode); // `writeFileSync` mode is umask-masked; set it exactly
-    renameSync(temporary, target);
-  } catch (error) {
-    try { unlinkSync(temporary); } catch { /* The temporary may not have been created. */ }
-    throw error;
+    throw new Failure(`cannot write ${name}: ${(error as Error).message}`);
   }
 }
 
-/**
- * Synchronous writes to fd 1/2: `process.stdout.write` is asynchronous when the
- * stream is a pipe, and the immediately following `process.exit()` can drop the
- * unflushed buffer (empty output under `spawnSync`). `writeSync` is flushed
- * before it returns, so `process.exit()` stays safe.
- */
-function writeOut(text: string): void { if (text.length > 0) writeSync(1, text); }
-function writeErr(text: string): void { if (text.length > 0) writeSync(2, text); }
-
-function fail(message: string): never {
-  writeErr(`markanto: ${message}\n`);
-  process.exit(1);
+/** Run as a program. Standard output that breaks, such as a full disk, is reported after the command has returned. */
+export function start(program: Pick<NodeJS.Process, 'argv' | 'stdout' | 'stderr' | 'exitCode'>): void {
+  program.stdout.on('error', ({ message }) => {
+    program.stderr.write(`markanto: cannot write to standard output: ${message}\n`);
+    program.exitCode = 2;
+  });
+  program.exitCode = main(program.argv.slice(2), program.stdout, program.stderr);
 }
 
-function main(): void {
-  const [command, file, ...flags] = process.argv.slice(2);
-  if (command === undefined || file === undefined) fail('usage: markanto <check|format|adopt> <file> [--check|--stdout|--strict]');
-  if (command !== 'check' && command !== 'format' && command !== 'adopt') fail(`unknown command: ${command}`);
-  for (const flag of flags) if (flag !== '--check' && flag !== '--stdout' && flag !== '--strict') fail(`unknown flag: ${flag}`);
-  const check = flags.includes('--check');
-  const stdout = flags.includes('--stdout');
-  const strict = flags.includes('--strict');
-  if (check && stdout) fail('--check and --stdout are mutually exclusive');
-  if (command === 'check' && (check || stdout)) fail('check accepts only --strict');
-  if (command === 'adopt' && strict) fail('adopt does not accept --strict');
-
-  let source: string | Diagnostic;
-  try { source = readSource(file); }
-  catch (error) { fail(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`); }
-
-  let result: CommandResult;
-  if (typeof source !== 'string') result = { output: formatDiagnostic(source), exitCode: 1 };
-  else if (command === 'check') result = runCheck(source, { strict });
-  else if (command === 'format') result = runFormat(source, { check, stdout, strict });
-  else result = runAdopt(source, { check, stdout });
-
-  if (result.output.length > 0) {
-    writeErr(`${result.output.split('\n').map((line) => `${file}: ${line}`).join('\n')}\n`);
-  }
-  if (result.newContent !== undefined) {
-    if (stdout) writeOut(result.newContent);
-    else {
-      try { replaceFile(file, result.newContent); }
-      catch (error) { fail(`cannot write ${file}: ${error instanceof Error ? error.message : String(error)}`); }
-    }
-  }
-  process.exit(result.exitCode);
-}
-
-let runAsEntry = false;
-try {
-  runAsEntry = process.argv[1] !== undefined
-    && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
-} catch { /* argv[1] need not name a file when imported by a test runner. */ }
-// The try/catch guards only entry-module *identification*. Once identified, an
-// unexpected exception in main() must propagate (Node exits non-zero) — not be
-// swallowed into a silent exit 0.
-if (runAsEntry) main();
+if (import.meta.main) start(process);

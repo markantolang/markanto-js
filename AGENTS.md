@@ -76,6 +76,9 @@ is a port of commonmark.js 0.31.2; the GFM extensions follow the logic of cmark-
   BSD-2 notice. `src/reader/gfm/`: the GFM extensions. Markanto's own constructs attach at the named extension points
   (block start, paragraph finalisation, inline special characters, delimiter processing, postprocessing).
 - `src/writer/`, `src/validator/`: canonical writing and the checks of a caller's tree.
+- `src/parse.ts`: the entry of a reading. Strict mode writes the tree and compares; the reader knows no writer.
+- `src/cli.ts`: the commands `check` and `format`. The front matter of a file, which `src/front-matter.ts` splits off, is
+  no part of the language: the commands leave it as it is, and `parse` reads its lines as any other.
 
 Every well-formed input reads as a tree. Positions and warnings live beside the tree, never in it.
 

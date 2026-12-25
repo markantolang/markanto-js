@@ -1,13 +1,13 @@
 /**
  * The package smoke test: builds `dist/` (the build the gate needs), packs the package, installs it in a consumer
- * project and reads a document through its API under the Node on the PATH and under Bun. A plain script, so that no
- * probe can be skipped: every step runs, and any failure throws and exits non-zero.
+ * project, reads a document through its API and runs its commands on a file, under the Node on the PATH and under Bun.
+ * A plain script, so that no probe can be skipped: every step runs, and any failure throws and exits non-zero.
  *
  *   node test/package-smoke.ts
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { tarEntries } from './helpers/tar-entries.ts';
@@ -73,13 +73,11 @@ try {
   const entries = tarEntries(listed.stdout);
   for (const required of [
     'package/package.json', 'package/README.md', 'package/LICENSE', 'package/CHANGELOG.md',
-    'package/THIRD_PARTY_NOTICES.md', 'package/dist/index.js', 'package/dist/index.d.ts',
+    'package/THIRD_PARTY_NOTICES.md', 'package/dist/index.js', 'package/dist/index.d.ts', 'package/dist/cli.js',
     'package/data/html-named-character-references-v0.1.0.json', 'package/data/unicode-18.0.0-tables.json',
   ]) {
     assert.ok(entries.includes(required), `missing ${required}`);
   }
-  // The file that tsconfig.json keeps for a later build stays out of the build.
-  assert.equal(entries.includes('package/dist/cli.js'), false, 'the CLI belongs to a later build');
   for (const entry of entries.map((name) => name.replace(/\/$/u, ''))) {
     assert.match(
       entry,
@@ -117,6 +115,34 @@ try {
   for (const [runtime, executable] of runtimes) {
     const api = run(executable, ['probe.mjs'], project);
     assert.equal(api.status, 42, explain(`${runtime} API`, api));
+  }
+
+  // The commands, through the launcher that the installation makes (which runs Node) and as a program of each runtime,
+  // on a file whose path holds a space.
+  const file = join('some notes', 'a file.md');
+  mkdirSync(join(project, 'some notes'));
+  const program = join('node_modules', '@markantolang', 'parser', 'dist', 'cli.js');
+  const markanto = [
+    ['launcher', (args: readonly string[]) => runLauncher(join('node_modules', '.bin', 'markanto'), args, project)],
+    ...runtimes.map(([runtime, executable]) =>
+      [runtime, (args: readonly string[]) => run(executable, [program, ...args], project)] as const),
+  ] as const;
+  for (const [name, command] of markanto) {
+    writeFileSync(join(project, file), '---\ntitle: a\n---\n\n_a_\n');
+    const expectRun = (args: readonly string[], status: number, stdout: string, stderr: string): void => {
+      const result = command([...args, file]);
+      const label = explain(`${name} ${args.join(' ')}`, result);
+      assert.deepEqual([result.status, result.stdout], [status, stdout], label);
+      assert.ok(stderr === '' ? result.stderr === '' : result.stderr.startsWith(stderr), label);
+    };
+    const written = '---\ntitle: a\n---\n\n*a*\n';
+    expectRun(['check'], 0, '', '');
+    expectRun(['check', '--strict'], 1, '', `${file}:5:1: warning[canonical/differs]: `);
+    expectRun(['format', '--stdout'], 0, written, '');
+    expectRun(['format'], 0, '', '');
+    assert.equal(readFileSync(join(project, file), 'utf8'), written);
+    expectRun(['check', '--strict'], 0, '', '');
+    expectRun(['check', '--stdout'], 2, '', 'markanto: ');
   }
 
   console.log(`package-smoke: the packed package works under ${runtimes.map(([name]) => name).join(' and ')}`);

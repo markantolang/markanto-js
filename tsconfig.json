@@ -22,12 +22,7 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  // Files kept for later builds, left out of the type check, the build and the coverage gate until the build named
-  // beside each takes them back; scripts/check-coverage.mjs names the same files of src/ with their builds and fails
-  // when the two lists differ. The scripts kept for later builds are left out of check.sh, where the same builds are
-  // named.
-  "exclude": [
-    // The validator build: the CLI checks and formats.
-    "src/cli.ts"
-  ]
+  // The library is checked without Node's types, so that it uses nothing of Node. The command line uses them:
+  // test/tsconfig.json checks it and tsconfig.build.json builds it.
+  "exclude": ["src/cli.ts"]
 }
