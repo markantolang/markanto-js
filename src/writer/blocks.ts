@@ -31,14 +31,13 @@ import type {
   Table,
   TableRow,
 } from '../ast.ts';
-import { normalizeLabel } from '../reader/common.ts';
 import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { reAlertMarker } from '../reader/own/alerts.ts';
 import { blocksInOrder } from '../reader/walk.ts';
 import { CELL, type Place, settleDefinition } from './escapes.ts';
 import { endOfHtmlBlock, htmlStartCondition } from './html-blocks.ts';
 import { writeInlines } from './inlines.ts';
-import { alertMarkerLine, codeFences, containerHeader, destinationAndTitle, INDENTATION } from './strings.ts';
+import { alertMarkerLine, codeFences, containerHeader, destinationAndTitle, INDENTATION, looseKey } from './strings.ts';
 
 type ContainerNode = Document | BlockQuote | List | ListItem | FootnoteDefinition | Container | DefinitionList |
   DefinitionItem | DefinitionDetails;
@@ -188,7 +187,7 @@ function inlinesOf(block: ParagraphBlock): readonly Inline[] {
 /** The keys of the link reference definitions (§3.4). */
 function definitionKeysOf(document: Document): ReadonlySet<string> {
   const keys = new Set<string>();
-  for (const block of blocksInOrder(document)) if (block.type === 'definition') keys.add(normalizeLabel(block.label));
+  for (const block of blocksInOrder(document)) if (block.type === 'definition') keys.add(looseKey(block.label));
   return keys;
 }
 

@@ -5450,7 +5450,7 @@ the run is no partner of another.
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
-| `[` | where a `]` that balances it is followed by `(` or `[`; where its bracket text matches a definition's label or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes` |
+| `[` | where a `]` that balances it is followed by `(` or `[`; where its bracket text matches a definition's label once both are without their backslash escapes, or begins with `^`; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes`, `writing.label-escapes` |
 | `]` | in a link's children or an image's `alt` | — |
 | `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference of a link that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
@@ -5491,6 +5491,21 @@ document
   paragraph
     text "2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut."
 .
+canonical
+```
+
+```markanto-example
+writing.label-escapes
+x \[a\~b]
+
+[a~b]: /u
+.
+document
+  paragraph
+    text "x [a~b]"
+  definition label="a~b" url="/u"
+.
+warning definition/unused
 canonical
 ```
 

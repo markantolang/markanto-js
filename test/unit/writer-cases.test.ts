@@ -575,14 +575,30 @@ test('a thematic break is `---`, but `***` first in the document and in an item 
   assertWritten({ '---': '***\n', 'a\n***\n___': 'a\n\n---\n\n---\n', '- - -\n* * *': '***\n\n---\n' });
 });
 
-test('the brackets of a text are compared as they are written, with every other escape (§6.3)', () => {
+test('the brackets of a text are compared with the definitions without the escapes of either (§6.3)', () => {
+  assertWritten({ 'x [a\\~b]: z\n\n[a~b]: /u': 'x \\[a\\~b]: z\n\n[a~b]: /u\n' });
   assertCanonical(
     '\\[a]: \\<1@b>z\n',
     'x \\[a\\~b]: z\n\n[a\\~b]: /u\n',
-    'x [a\\~b]: z\n\n[a~b]: /u\n',
     'x \\[a\\`b] z`\n\n[a\\`b]: /u\n',
     'x \\[a\\^b^]\n\n[a\\^b^]: /u\n',
     // The `^` could begin a superscript only once both brackets before it are escaped.
     'x \\[\\^\\[a\\~b]c^\n\n[a\\~b]: /u\n',
+    'x \\[\\[\\^\\[a]:^\n\n[a]: u\n[\\[\\^\\[a]: v\n',
+    // The `|` is escaped last, when the lines are written.
+    'x \\[a\n\\|-|\nb]:z\n\n[a \\|-| b]: u\n',
+    '[\\[a]](\n\n[a]: u\n',
+    'x \\[a\\\\~b]\n\n[a\\\\~b]: /u\n',
+    // A label holds at most 999 characters.
+    `x [a${' '.repeat(999)}]\n\n[a]: /u\n`,
+  );
+});
+
+test('a scan for the end of a superscript or a formula skips what a backslash in an address escapes (§4.3, §4.4)', () => {
+  assertCanonical(
+    '\\$http://a\\`$\n',
+    '$$http://a\\$$\n',
+    '\\^http://a\\^^\n',
+    'x\\^http://a\\ b^\n',
   );
 });

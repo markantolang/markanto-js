@@ -7,7 +7,6 @@
  * stand in `bare-links.ts`, beside the links that stand bare.
  */
 
-import { normalizeLabel } from '../reader/common.ts';
 import { syntax } from '../reader/extensions.ts';
 import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { rowFromString, scanTableStart } from '../reader/gfm/table.ts';
@@ -16,6 +15,7 @@ import {
   characterAt,
   characterBefore,
   commonMarkFlanking,
+  fitsLinkLabel,
   InlineParser,
   reEmailAutolink,
   scanDelims,
@@ -29,7 +29,7 @@ import { isLetter } from '../reader/unicode.ts';
 import { limitsOf } from '../shared/resource.ts';
 import { addTo } from './delimiters.ts';
 import { htmlStartCondition } from './html-blocks.ts';
-import { beginsReference, INDENTATION, isSpaceOrTab } from './strings.ts';
+import { beginsReference, INDENTATION, isSpaceOrTab, looseKey } from './strings.ts';
 import { Role, type WrittenRow } from './written-row.ts';
 
 /** Where an inline content stands, as far as its text depends on it. */
@@ -73,11 +73,6 @@ export const CELL: Place = {
   hasId: false,
 };
 
-/** More code units than a label has that the reader takes, which is of 999 characters at most (CommonMark §4.7). */
-const MAX_LABEL_LENGTH = 2000;
-
-const noKeys: ReadonlySet<string> = new Set();
-
 /** Set the escapes of §6.3, but for those of extended autolinks and those that `settleLines` sets. */
 export function setEscapes(row: WrittenRow, place: Place, definitionKeys: ReadonlySet<string>): void {
   if (place.form === 'lines') {
@@ -89,18 +84,15 @@ export function setEscapes(row: WrittenRow, place: Place, definitionKeys: Readon
   escapeAfterReferences(row, place);
   escapeDelimiterRuns(row);
   escapeMarkerBox(row, place);
-  escapeBrackets(row, noKeys);
+  escapeBrackets(row, definitionKeys);
   escapeBackticks(row);
   escapeMarkers(row, '^');
   escapeMarkers(row, '~');
   escapeDollars(row);
   if (place.mayBeMath) escapeMathBlock(row);
   escapeEmailAutolinks(row);
-  // A label and a destination are compared as they are written, so with every escape in them.
-  escapeBrackets(row, definitionKeys);
+  // A destination reads with the escapes in it.
   if (startsLine(place)) escapeDefinition(row, place);
-  // A `^` begins a superscript once the `[` before it is escaped.
-  escapeMarkers(row, '^');
 }
 
 /** Whether the content starts a line of its container. */
@@ -359,8 +351,8 @@ function escapeBrackets(row: WrittenRow, definitionKeys: ReadonlySet<string>): v
   const isReference = (at: number, close: number, holdsPair: boolean): boolean => {
     if (text.charAt(close + 1) === '(' || text.charAt(close + 1) === '[') return true;
     if (text.charAt(at + 1) === '^') return true;
-    if (holdsPair || close - at > MAX_LABEL_LENGTH) return false;
-    return definitionKeys.has(normalizeLabel(row.source(at + 1, close, ']')));
+    if (holdsPair || !fitsLinkLabel(text, at + 1, close)) return false;
+    return definitionKeys.has(looseKey(row.source(at + 1, close, ']')));
   };
   for (let i = 0; i < text.length; i += 1) {
     const character = text.charAt(i);
@@ -443,12 +435,12 @@ function isLetterOrDigit(codePoint: number): boolean {
 function escapeMarkers(row: WrittenRow, marker: '^' | '~'): void {
   const { text } = row;
   if (!text.includes(marker)) return;
-  const isMarker = (index: number): boolean => text.charAt(index) === marker && !row.isEscaped(index);
+  const isMarker = (index: number): boolean => text.charAt(index) === marker && !row.isSkipped(index);
   /** The length of the run that a scan from the cursor stops at, or 0 when it stops at a space or a line ending. */
   let stopsAt = 0;
   for (let i = text.length - 1; i >= 0; i -= 1) {
     const character = text.charAt(i);
-    if (row.isEscaped(i)) continue;
+    if (row.isSkipped(i)) continue;
     // A `\` of the text before a space is written alone, and so escapes it for the scan (§4.3 step 3).
     const isEscapedSpace = character === ' ' && text.charAt(i - 1) === '\\' && row.isText(i - 1);
     if ((character === ' ' && !isEscapedSpace) || character === '\t' || character === '\n') stopsAt = 0;
@@ -478,7 +470,7 @@ function escapeDollars(row: WrittenRow): void {
   let single = -1;
   let double = -1;
   for (let i = text.length - 1; i >= 0; i -= 1) {
-    if (row.isEscaped(i)) continue;
+    if (row.isSkipped(i)) continue;
     const character = text.charAt(i);
     if (character === '\n' || character === '`') {
       single = -1;
@@ -487,7 +479,7 @@ function escapeDollars(row: WrittenRow): void {
     if (character !== '$') continue;
     const isText = row.isText(i);
     let start = i;
-    while (text.charAt(start - 1) === '$' && !row.isEscaped(start - 1) && row.isText(start - 1) === isText) start -= 1;
+    while (text.charAt(start - 1) === '$' && !row.isSkipped(start - 1) && row.isText(start - 1) === isText) start -= 1;
     if (isText && (single === i + 1 || beginsFormula(row, start, i + 1, single, double))) {
       escapeRun(row, start, i + 1);
     } else {
@@ -532,7 +524,7 @@ function escapeMathBlock(row: WrittenRow): void {
   const { text } = row;
   if (!text.startsWith('$$') || !row.isText(0) || !row.isText(1) || row.isEscaped(0) || row.runEnd(0) !== 2) return;
   for (let i = 2; i < text.length; i += 1) {
-    if (text.charAt(i) !== '$' || row.isEscaped(i)) continue;
+    if (text.charAt(i) !== '$' || row.isSkipped(i)) continue;
     const end = row.runEnd(i);
     if (end - i > 1) {
       if (end - i === 2 && end === text.length && trimmedFormula(text, 2, i) !== '') escapeRun(row, 0, 2);

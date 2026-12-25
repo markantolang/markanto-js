@@ -5,7 +5,7 @@
  */
 
 import type { Container, MetadataSpan } from '../ast.ts';
-import { decodeEntity, ENTITY, UNQUOTEDVALUE } from '../reader/common.ts';
+import { decodeEntity, ENTITY, normalizeLabel, UNQUOTEDVALUE } from '../reader/common.ts';
 import { isTypeCharacter } from '../reader/own/fenced-containers.ts';
 
 const C_TAB = 9;
@@ -37,6 +37,14 @@ export function isSpaceOrTab(code: number): boolean {
 export function isAsciiPunctuation(code: number): boolean {
   return (code >= 33 && code <= 47) || (code >= 58 && code <= 64) || (code >= 91 && code <= 96) ||
     (code >= 123 && code <= 126);
+}
+
+/**
+ * A link label for a comparison that no backslash escape changes: whether another character of a text is escaped is
+ * decided after its brackets, and may depend on them.
+ */
+export function looseKey(label: string): string {
+  return normalizeLabel(label.replaceAll(/\\([!-/:-@[-`{-~])/g, '$1'));
 }
 
 /** §6.4 rule 7. */

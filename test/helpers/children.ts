@@ -22,7 +22,8 @@ export function nodesOf(root: Node): Node[] {
   while (stack.length > 0) {
     const node = stack.pop()!;
     nodes.push(node);
-    stack.push(...childrenOf(node).reverse());
+    // One by one: the children can be more than a call takes arguments.
+    for (const child of childrenOf(node).reverse()) stack.push(child);
   }
   return nodes;
 }

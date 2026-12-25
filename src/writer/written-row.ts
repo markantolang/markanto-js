@@ -35,6 +35,8 @@ const NONE = 0;
 const SET = 1;
 const OWN = 2;
 const INDENTED = 3;
+/** A backslash of a bare link: it escapes nothing there, but the scans of §4.3 and §4.4 skip the character. */
+const SKIPPED = 4;
 
 export interface BareLink {
   readonly link: LinkToken;
@@ -157,17 +159,13 @@ export class WrittenRow {
       this.brackets.fill(stretch.bracket, start, start + stretch.length);
       start += stretch.length;
     }
-    // A backslash of a fixed string and the character after it belong together, unless that is a line ending. In a bare
-    // link, a backslash is a character as any other.
+    // A backslash of a fixed string and the character after it belong together, unless that is a line ending.
     let nextLink = 0;
     for (let i = 0; i + 1 < length; i += 1) {
-      if (this.bareLinks[nextLink]?.start === i) {
-        i = this.bareLinks[nextLink]!.end - 1;
-        nextLink += 1;
-        continue;
-      }
+      while (nextLink < this.bareLinks.length && this.bareLinks[nextLink]!.end <= i) nextLink += 1;
       if (this.roles[i] !== Role.fixed || this.text.charCodeAt(i) !== C_BACKSLASH) continue;
-      if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.marks[i + 1] = OWN;
+      const isInLink = nextLink < this.bareLinks.length && this.bareLinks[nextLink]!.start <= i;
+      if (this.text.charCodeAt(i + 1) !== C_NEWLINE) this.marks[i + 1] = isInLink ? SKIPPED : OWN;
       i += 1;
     }
   }
@@ -194,6 +192,11 @@ export class WrittenRow {
   /** Whether a backslash that belongs to the character at `index` stands before it. */
   isEscaped(index: number): boolean {
     return this.marks[index] === SET || this.marks[index] === OWN;
+  }
+
+  /** Whether a scan for the end of a superscript, a subscript or a formula skips the character at `index`. */
+  isSkipped(index: number): boolean {
+    return this.isEscaped(index) || this.marks[index] === SKIPPED;
   }
 
   /** The first character from `start` to `end` that is escaped, or -1. */

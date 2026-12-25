@@ -6,7 +6,7 @@ package:
   runtime_dependencies: 0
 language:
   version: "0.6.0"
-  examples: 296
+  examples: 297
 commonmark:
   version: "0.31.2"
   examples: 652

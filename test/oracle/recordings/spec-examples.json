@@ -1662,6 +1662,12 @@
     "source": "2 * 3 * 4 und snake_case_name, [Anmerkung] und C# ist gut.\n"
   },
   {
+    "id": "writing.label-escapes",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">x [a~b]</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>x </text>\n    <text>[</text>\n    <text>a</text>\n    <text>~</text>\n    <text>b</text>\n    <text>]</text>\n  </paragraph>\n</document>\n",
+    "source": "x \\[a\\~b]\n\n[a~b]: /u\n"
+  },
+  {
     "id": "writing.after-reference",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n    <text xml:space=\"preserve\">: b </text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n    <text xml:space=\"preserve\">(c) </text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a</text>\n    </link>\n    <text xml:space=\"preserve\">[d]</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <text>:</text>\n    <text> b </text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <text>(</text>\n    <text>c) </text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n    </link>\n    <text>[</text>\n    <text>d</text>\n    <text>]</text>\n  </paragraph>\n</document>\n",

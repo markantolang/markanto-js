@@ -115,7 +115,7 @@ const reLinkLabel = /\[(?:[^\\[\]]|\\[\s\S]){0,1000}\]/uy;
 const MAX_LABEL_CHARACTERS = 999;
 
 /** The stretch [from, to) of `text` holds at most 999 characters, counted as code points. */
-function fitsLinkLabel(text: string, from: number, to: number): boolean {
+export function fitsLinkLabel(text: string, from: number, to: number): boolean {
   // A character takes one or two code units.
   if (to - from <= MAX_LABEL_CHARACTERS) return true;
   return to - from <= 2 * MAX_LABEL_CHARACTERS && codePointCount(text, from, to) <= MAX_LABEL_CHARACTERS;
