@@ -31,14 +31,28 @@ interface Checkpoint extends Position {
 // One scalar-aligned starting point for each fixed-width source interval.
 const CHECKPOINT_WIDTH = 64;
 
+interface LineIndex {
+  /** `lineStarts[n]` is the code-unit offset where 1-based line `n + 1` begins. */
+  readonly lineStarts: readonly number[];
+  readonly checkpoints: readonly Checkpoint[];
+}
+
+/** The lines and columns of a text. The first question builds the index, since most readings are asked for none. */
 export class LineMap {
   private readonly text: string;
-  /** `lineStarts[n]` is the code-unit offset where 1-based line `n + 1` begins. */
-  private readonly lineStarts: readonly number[];
-  private readonly checkpoints: Checkpoint[] = [];
+  private builtIndex: LineIndex | undefined;
 
   constructor(text: string) {
     this.text = text;
+  }
+
+  private index(): LineIndex {
+    return this.builtIndex ??= this.buildIndex();
+  }
+
+  private buildIndex(): LineIndex {
+    const { text } = this;
+    const checkpoints: Checkpoint[] = [];
     const starts = [0];
     let column = 1;
     let previous = -1;
@@ -48,7 +62,7 @@ export class LineMap {
       if (offset % CHECKPOINT_WIDTH === 0) {
         // Both offsets inside and after a surrogate pair have a defined column.
         const back = lowHalf ? 1 : 0;
-        this.checkpoints.push({ offset: offset - back, line: starts.length, column: column - back });
+        checkpoints.push({ offset: offset - back, line: starts.length, column: column - back });
       }
       if (code === 0x0a || (code === 0x0d && text.charCodeAt(offset + 1) !== 0x0a)) {
         starts.push(offset + 1);
@@ -56,18 +70,17 @@ export class LineMap {
       } else if (!lowHalf) column += 1;
       previous = code;
     }
-    this.lineStarts = starts;
+    return { lineStarts: starts, checkpoints };
   }
 
   /** Number of line starts; a trailing line ending opens a further (empty) line. */
   get lineCount(): number {
-    return this.lineStarts.length;
+    return this.index().lineStarts.length;
   }
 
   /** Code-unit offset at which 1-based `line` starts, or `-1` if out of range. */
   lineStart(line: number): number {
-    if (line < 1 || line > this.lineStarts.length) return -1;
-    return this.lineStarts[line - 1] ?? -1;
+    return this.index().lineStarts[line - 1] ?? -1;
   }
 
   positionAt(offset: number): Position {
@@ -75,11 +88,12 @@ export class LineMap {
     // A CRLF stands whole where its CR stands: the offset of its LF has the line and the column of the CR.
     const insideCrlf = this.text.charCodeAt(clamped) === 0x0a && this.text.charCodeAt(clamped - 1) === 0x0d;
     const counted = insideCrlf ? clamped - 1 : clamped;
-    const checkpoint = this.checkpoints[Math.floor(counted / CHECKPOINT_WIDTH)] ?? this.checkpoints[0]!;
+    const { lineStarts, checkpoints } = this.index();
+    const checkpoint = checkpoints[Math.floor(counted / CHECKPOINT_WIDTH)] ?? checkpoints[0]!;
     let line = checkpoint.line;
-    while (line < this.lineStarts.length && this.lineStarts[line]! <= counted) line += 1;
+    while (line < lineStarts.length && lineStarts[line]! <= counted) line += 1;
     const sameLine = line === checkpoint.line;
-    const from = sameLine ? checkpoint.offset : this.lineStarts[line - 1]!;
+    const from = sameLine ? checkpoint.offset : lineStarts[line - 1]!;
     const column = (sameLine ? checkpoint.column : 1) + codePointCount(this.text, from, counted);
     return { line, column };
   }

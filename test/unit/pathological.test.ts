@@ -17,6 +17,7 @@ import test, { after } from 'node:test';
 
 import type { Block, Document, Inline, ListItem, TableRow } from '../../src/ast.ts';
 import type { ResourceBudget } from '../../src/index.ts';
+import { nodesOf } from '../helpers/children.ts';
 import { startWorkCounting } from '../helpers/measure-work.ts';
 
 // The reader loads after work counting starts, so that the blocks of its code are counted.
@@ -401,6 +402,13 @@ test('a measurement charges the sort of the warnings apart from the other work',
   assert.equal((await workCounter.measure(() => parse(source))).sorting, 0);
 });
 
+/** A reading that is asked for the range of every node, which it finds on demand. */
+function parseWithRanges(source: string, budget?: ResourceBudget): ReturnType<typeof parse> {
+  const result = parse(source, budget);
+  if (result.status === 'ok') for (const node of nodesOf(result.document)) result.annotations.forNode(node);
+  return result;
+}
+
 // A source n times as long may cost at most this multiple of n times the work.
 const LINEAR_SLACK = 1.5;
 
@@ -410,7 +418,7 @@ for (const { name, input, expected, sizes = [1000, 10_000], budget } of cases) {
     const lengths: number[] = [];
     for (const size of sizes) {
       const source = input(size);
-      const { units, sorting, result } = await workCounter.measure(() => parse(source, budget), warningOrder);
+      const { units, sorting, result } = await workCounter.measure(() => parseWithRanges(source, budget), warningOrder);
       if (result.status !== 'ok') assert.fail(`size ${size}: ${result.status}`);
       if (typeof expected === 'function') {
         assert.equal(render(result.document.children), expected(size), `size ${size}`);

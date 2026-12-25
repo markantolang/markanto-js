@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { growthSources, judgeGrowth, shortenGrowth, sourceOf, nestedFootnotesUnderBlankLines } from
   '../test/helpers/growth-search.ts';
 import type { Measure } from '../test/helpers/growth-search.ts';
+import { nodesOf } from '../test/helpers/children.ts';
 import { startWorkCounting } from '../test/helpers/measure-work.ts';
 
 const DEFAULT_SEED = 11;
@@ -18,8 +19,12 @@ export async function startReaderMeasurement(): Promise<{ measure: Measure; stop
     return {
       async measure(source) {
         // Each non-root block needs at least one source character, or a marker that opens a list and its item.
-        const { units, sorting, result } = await counter.measure(
-          () => read(source, { maxFrames: 2 * source.length + 1 }), warningOrder);
+        const { units, sorting, result } = await counter.measure(() => {
+          const reading = read(source, { maxFrames: 2 * source.length + 1 });
+          // The reader finds a range on demand.
+          if (reading.status === 'ok') for (const node of nodesOf(reading.document)) reading.annotations.forNode(node);
+          return reading;
+        }, warningOrder);
         if (result.status !== 'ok') return 'resource';
         if (nestedFootnotesUnderBlankLines(source, result)) return 'excluded';
         return units - sorting;

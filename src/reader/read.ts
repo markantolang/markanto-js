@@ -68,8 +68,6 @@ export function readSource(source: string | Uint8Array, budget: ResourceBudget):
     for (const step of syntax.postprocessing) step(document, reading);
 
     const lines = new LineMap(decoded.text);
-    const ranges = new WeakMap<Node, Range>();
-    for (const [node, span] of reading.spans) ranges.set(node, lines.rangeAt(span.start, span.end));
     const found: { code: Warning['code']; message: string; span: Span }[] = decoded.insertedRuns.map((run) => ({
       code: 'encoding/ill-formed',
       message: `Decoding replaced ${run.end - run.start} ill-formed part(s) of the source with U+FFFD.`,
@@ -82,7 +80,13 @@ export function readSource(source: string | Uint8Array, budget: ResourceBudget):
       message: warning.message,
       range: lines.rangeAt(warning.span.start, warning.span.end),
     }));
-    const annotations: Annotations = { forNode: (node) => ranges.get(node) };
+    const { spans } = reading;
+    const annotations: Annotations = {
+      forNode(node) {
+        const span = spans.get(node);
+        return span === undefined ? undefined : lines.rangeAt(span.start, span.end);
+      },
+    };
     return { status: 'ok', reading: { status: 'ok', document, annotations, warnings }, decoded, lines };
   } catch (error) {
     return resourceFailure(error);
