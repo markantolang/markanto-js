@@ -272,6 +272,11 @@ test('a blank line follows an HTML block that one of its own lines has ended (§
     '- <!-- a\nb\n',
     '-\n    <!-- a\n- b\n\n  c\n',
     '> <!-- a\n\nb\n',
+    // The value begins with a tab, or with spaces and a tab.
+    '-\n  \t<?\nb\n',
+    '1.\n   \t<!-- a\n2. b\n',
+    'a\n:\n   \t<?\n: b\n',
+    '-\n  \t<?a?>\n\nb\n',
   );
 });
 

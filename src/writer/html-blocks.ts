@@ -20,7 +20,8 @@ export function htmlStartCondition(line: string): number {
  * but the end of its container, since a blank line belongs to it.
  */
 export function endOfHtmlBlock(value: string): 'line' | 'blankLine' | 'container' {
-  const condition = htmlStartCondition(value.split('\n', 1)[0]!);
+  // The value may begin with a tab, which reaches fewer columns after a marker than at a line start (§6.1 rule 6.1).
+  const condition = htmlStartCondition(value.replace(/^[ \t]+/, '').split('\n', 1)[0]!);
   const close = reHtmlBlockClose[condition];
   if (condition === 0 || close === undefined) return 'blankLine';
   return close.test(value) ? 'line' : 'container';
