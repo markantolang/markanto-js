@@ -46,9 +46,10 @@ export function checkTree(tree: unknown, budget: ResourceBudget): CheckedTree | 
 }
 
 /**
- * Whether `document` meets the conditions of §7.2, as every tree of a reading does. It reads the tree as
- * `JSON.stringify` does. Of the `budget`, `maxNodes` bounds the nodes of the tree and `maxFrames` the nesting of its
- * blocks.
+ * Whether `document` meets the conditions of §7.2, as every tree of a reading does. It reads the own enumerable fields
+ * of an object and the elements of an array by their index. An error that a getter of the caller throws passes through,
+ * but a `RangeError`, which counts as a refusal of the host. Of the `budget`, `maxNodes` bounds the nodes of the tree
+ * and `maxFrames` the nesting of its blocks.
  */
 export function validate(document: unknown, budget: ResourceBudget = {}): ValidateResult {
   const checked = checkTree(document, budget);

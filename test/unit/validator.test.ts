@@ -363,7 +363,7 @@ test('condition 11 says of a value what a full reading says: the HTML blocks of 
   assert.ok(verdicts.valid > 1000 && verdicts.invalid > 1000, JSON.stringify(verdicts));
 });
 
-test('a tree is read as JSON.stringify reads it: own fields, arrays by length and index, undefined as absent', () => {
+test('a tree is read by its own enumerable fields and its arrays by length and index, undefined as absent', () => {
   class Break {
     readonly type = 'thematicBreak';
     get id() { return 'a b'; }
@@ -377,6 +377,15 @@ test('a tree is read as JSON.stringify reads it: own fields, arrays by length an
   assert.deepEqual(brokenBy(doc([{ type: 'container', form: 'fenced', attrs, children: [] }])), []);
   // The copy keeps the attribute, so that the writing is found to differ.
   assert.equal(format(doc([{ type: 'container', form: 'fenced', attrs, children: [] }])).status, 'differs');
+});
+
+test('an error that a getter of the caller throws passes through, but a RangeError', () => {
+  const treeThatThrows = (fault: Error) => doc([{ type: 'codeBlock', get value(): string { throw fault; } }]);
+  const fault = new TypeError('of the caller');
+  assert.throws(() => validate(treeThatThrows(fault)), fault);
+  assert.throws(() => format(treeThatThrows(fault)), fault);
+  // The host throws one when it refuses a string or a call, and nothing tells the two apart.
+  assert.deepEqual(validate(treeThatThrows(new RangeError('refused'))), { status: 'resource', message: 'refused' });
 });
 
 test('a node that holds itself is a fault, and one that stands at two places is two nodes', () => {

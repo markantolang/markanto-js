@@ -29,7 +29,7 @@ export function isRecord(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The fields of an object as `JSON.stringify` reads them, each once: one that is `undefined` is absent. */
+/** The own enumerable fields of an object, each read once: one that is `undefined` is absent. */
 export function fieldsGiven(value: object): Map<string, unknown> {
   const given = new Map<string, unknown>();
   for (const name of Object.keys(value)) {
@@ -39,7 +39,7 @@ export function fieldsGiven(value: object): Map<string, unknown> {
   return given;
 }
 
-/** The elements of an array as `JSON.stringify` reads them, by its length and their indexes, each once. */
+/** The elements of an array, by its length and their indexes, each read once. */
 export function elementsGiven(array: readonly unknown[]): unknown[] {
   return Array.from({ length: array.length }, (_, index) => array[index]);
 }

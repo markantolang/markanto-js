@@ -1,9 +1,9 @@
 /**
  * The copy of a caller's tree and condition 1 of spec §7.2: each field holds what §7.1 names.
  *
- * One walk, without recursion, reads each field of the tree once, as `JSON.stringify` does, into a fresh tree, so that
- * what is checked is what is written. An object that stands at two places is two nodes; one that holds itself is a
- * fault.
+ * One walk, without recursion, reads each field of the tree once into a fresh tree, so that what is checked is what is
+ * written: the own enumerable fields of an object, and the elements of an array by their index. An object that stands
+ * at two places is two nodes; one that holds itself is a fault.
  */
 
 import type { Node } from '../ast.ts';
