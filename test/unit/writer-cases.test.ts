@@ -57,6 +57,9 @@ test('a run has no partner across the brackets of a link or of an image (§6.3)'
     // The label of a shortcut reference stands as stored, and its runs are none for those outside.
     '*[a*]\n\n[a*]: /u\n',
     '[*a] b*\n\n[*a]: /u\n',
+    // The label of a footnote reference is no place for a run either.
+    '*[^a*]\n\n[^a*]: b\n',
+    '[^*a] b*\n\n[^*a]: b\n',
     // A link without brackets around its text has none to keep a run in.
     '\\*https://a.de b\\*\n',
   );

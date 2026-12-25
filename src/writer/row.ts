@@ -27,7 +27,7 @@ export interface TextToken {
 export interface FixedToken {
   readonly kind: 'fixed';
   readonly source: string;
-  /** Of the brackets around the children of a link or the `alt` of an image: which of the two it is. */
+  /** Which of the two brackets around the children of a link, the `alt` of an image or a footnote label it is. */
   readonly bracket?: 'opens' | 'closes';
   /** The reference that ends with it, if text after that could belong to it. */
   readonly reference?: OpenReference;
@@ -203,7 +203,8 @@ export function rowOf(nodes: readonly Inline[], definitions: Definitions): Row {
         break;
       case 'footnoteReference': {
         const reference: OpenReference = { type: 'footnote', from: tokens.length };
-        tokens.push(fixed('[^'), text(node.label), { kind: 'fixed', source: ']', reference });
+        tokens.push({ kind: 'fixed', source: '[^', bracket: 'opens' }, text(node.label));
+        tokens.push({ kind: 'fixed', source: ']', bracket: 'closes', reference });
         break;
       }
       case 'metadataSpan':

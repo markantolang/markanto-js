@@ -9,13 +9,14 @@
 export const items = {
   'open-html': 'a fenced container whose last child is an HTML block of the start conditions 1 to 5 that no line of it ' +
     'ends: the closer would be a line of it',
-  'tight-item': 'a tight list item with a child that, without a blank line before it, continues or underlines the ' +
-    'paragraph before it',
+  'tight-item': 'an item of a tight list, or a definition details of a tight definition item, with a child that, ' +
+    'without a blank line before it, continues or underlines the paragraph before it',
   'no-bullet': 'a list for which §6.1 rule 8.1 leaves no bullet',
-  'indented-html': 'a list or a definition list to whose last item both parts of §6.1 rule 6 apply, when 1 column is ' +
-    'not enough',
+  'indented-html': 'a list or a definition list whose last item is empty, or one to which both parts of §6.1 rule 6 ' +
+    'apply, when 1 column is not enough',
   'html-tab': 'an HTML block whose value begins with a tab, or with spaces and a tab, when the tab reaches another ' +
-    'column there than in the source, or when the block directly follows a list or a definition list',
+    'column there than in the source, or when the block directly follows a list or a definition list whose ' +
+    'last item would take it in',
   'reference-link': 'a shortcut reference or a footnote reference directly before a link written with `[`, when the ' +
     'two would read as one reference or the first as text',
   'no-spelling': 'a construct for which §6.4 rule 5 finds no spelling',
@@ -34,9 +35,11 @@ export const writingFaults: readonly WritingFault[] = [
   { item: 'tight-item', source: 'a\n1. {#x}\n   {#y}', written: 'a\n\n1. \\{#x}\n   \\{#y}\n' },
   { item: 'tight-item', source: '> a\n- {#x}\n  --', written: '> a\n\n- \\{#x}\n  --\n' },
   { item: 'tight-item', source: '- - -| a |\n| - |\n\t:--', written: '- - -| a |\n    | - |\n    | :-- |\n' },
+  { item: 'tight-item', source: 'T\n: {#x}\n  c', written: 'T\n: \\{#x}\n  c\n' },
   { item: 'no-bullet', source: '+ ***\n+ - -\n\n- ***\n- * *', written: '+ ***\n+ - -\n\n- ***\n- - -\n' },
   { item: 'indented-html', source: ' -\n    <div>\n\n  <p>', written: '-\n   <div>\n\n  <p>\n' },
   { item: 'indented-html', source: 'T\n :\n     <div>\n\n  <p>', written: 'T\n:\n    <div>\n\n  <p>\n' },
+  { item: 'indented-html', source: '- \n   -\n    <div>', written: '- -\n    <div>\n' },
   { item: 'html-tab', source: '>   > \t<div>', written: '> > \t<div>\n' },
   { item: 'html-tab', source: '> -   a\n>\n> \t<p>', written: '> - a\n>\n> \t<p>\n' },
   { item: 'reference-link', source: '[^1][&#x61;](u)\n\n[a]: u\n\n[^1]: x',

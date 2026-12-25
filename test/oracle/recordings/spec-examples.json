@@ -1639,9 +1639,9 @@
   },
   {
     "id": "writing.link-partners",
-    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">*</text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a*</text>\n    </link>\n  </paragraph>\n</document>\n",
-    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>*</text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n      <text>*</text>\n    </link>\n  </paragraph>\n</document>\n",
-    "source": "*[a*](/u)\n"
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">*</text>\n    <link destination=\"/u\" title=\"\">\n      <text xml:space=\"preserve\">a*</text>\n    </link>\n    <text xml:space=\"preserve\"> and _</text>\n    <<unknown> />\n  </paragraph>\n  <<unknown>>\n    <paragraph>\n      <text xml:space=\"preserve\">c</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>*</text>\n    <link destination=\"/u\" title=\"\">\n      <text>a</text>\n      <text>*</text>\n    </link>\n    <text> and </text>\n    <text>_</text>\n    <link destination=\"c\" title=\"\">\n      <text>^b</text>\n      <text>_</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "*[a*](/u) and _[^b_]\n\n[^b_]: c\n"
   },
   {
     "id": "writing.heading-hashes",

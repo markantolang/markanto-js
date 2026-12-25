@@ -181,7 +181,7 @@ export class WrittenRow {
     return this.roles[index] as Role | undefined;
   }
 
-  /** The number of the link or image in whose children or `alt` the character at `index` stands, or 0 for none. */
+  /** The number of the link, image or footnote reference in whose brackets the character at `index` stands, or 0. */
   bracketAt(index: number): number {
     return this.brackets[index]!;
   }

@@ -5236,7 +5236,8 @@ that this table gives a line start and without its others:
 2. it can close, and a run of the same character that can open precedes it.
 
 A `==` or `++` run has only partners that it can pair with (§4.2). A run in the children of a link written with
-brackets or in the `alt` of an image has only partners there, and a run outside has none there.
+brackets, in the `alt` of an image or in the label of a footnote reference has only partners there, and a run outside
+has none there.
 
 A run of a character in text that stands directly beside a delimiter of §6.2 rule 3, a superscript, a subscript or a
 code span whose outermost character is the same would be one run with it. Each character of such a run is escaped, and
@@ -5356,13 +5357,20 @@ canonical
 
 ```markanto-example
 writing.link-partners
-*[a*](/u)
+*[a*](/u) and _[^b_]
+
+[^b_]: c
 .
 document
   paragraph
     text "*"
     link url="/u"
       text "a*"
+    text " and _"
+    footnoteReference label="b_"
+  footnoteDefinition label="b_"
+    paragraph
+      text "c"
 .
 canonical
 ```
@@ -5652,11 +5660,13 @@ Some trees that the reader gives have no canonical writing that reads back:
 
 - a fenced container whose last child is an `htmlBlock` of the start conditions 1 to 5 of CommonMark §4.6 that no line
   of it ends: the closer would be a line of it;
-- a tight list item with a child that, without a blank line before it, continues or underlines the paragraph before it;
+- an item of a tight list, or a definition details of a tight definition item, with a child that, without a blank line
+  before it, continues or underlines the paragraph before it;
 - a list for which §6.1 rule 8.1 leaves no bullet;
-- a list or a definition list to whose last item both parts of §6.1 rule 6 apply, when 1 column is not enough;
+- a list or a definition list whose last item is empty, or one to which both parts of §6.1 rule 6 apply, when 1 column
+  is not enough;
 - an `htmlBlock` whose value begins with a tab, or with spaces and a tab, when the tab reaches another column there than
-  in the source, or when the block directly follows a list or a definition list;
+  in the source, or when the block directly follows a list or a definition list whose last item would take it in;
 - a shortcut reference or a footnote reference directly before a link written with `[`, when the two would read as one
   reference or the first as text;
 - a construct for which §6.4 rule 5 finds no spelling.

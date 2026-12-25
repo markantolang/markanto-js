@@ -228,7 +228,7 @@ interface CharacterRun {
 function escapeDelimiterRuns(row: WrittenRow): void {
   for (const character of '*_~=+') {
     if (!row.text.includes(character)) continue;
-    // Those in the children of a link or in the `alt` of an image pair only there, and none from outside with them.
+    // Those in the brackets of a link, an image or a footnote reference pair only there.
     const runsByBracket = new Map<number, CharacterRun[]>();
     for (const run of runsOf(row, character)) addTo(runsByBracket, row.bracketAt(run.position), run);
     for (const runs of runsByBracket.values()) escapePartners(row, runs);
