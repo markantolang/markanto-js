@@ -46,7 +46,7 @@ function run(args: readonly string[], stderr = recorder()): { status: number; st
 /** What a command does for one file. */
 interface Outcome {
   readonly status: number;
-  /** Each line of standard error, from the position on and without the message of its code. */
+  /** Each line of standard error: from the position on without the message of its code, or without the name of the file. */
   readonly found?: readonly string[];
   readonly stdout?: string;
   /** The file afterwards, when the command writes it. */
@@ -60,6 +60,7 @@ function assertOutcome(args: readonly string[], content: string | Uint8Array, ex
     const { status, stdout, stderr } = run([...args, file]);
     const lines = stderr === '' ? [] : stderr.replace(/\n$/u, '').split('\n');
     const found = lines.map((line) => {
+      if (line.startsWith(`markanto: ${file} `)) return line.replace(`${file} `, '');
       assert.ok(line.startsWith(`${file}:`), line);
       const match = /^(\d+:\d+: (?:warning|error)\[[a-z/-]+\]): \S.*$/u.exec(line.slice(file.length + 1));
       return match?.[1] ?? line;
@@ -97,9 +98,7 @@ test('check --strict also says where the file is not canonical', () => {
 test('format writes the canonical text to the file, and prints the warnings of the reading', () => {
   assertOutcome(['format'], 'Title\n===\n* a', { status: 0, written: '# Title\n\n- a\n' });
   assertOutcome(['format'], '_a_\n\n[^b]: c', { status: 0, found: [unused('3:1')], written: '*a*\n\n[^b]: c\n' });
-  assertOutcome(['format'], Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0xff, 10), {
-    status: 0, found: ['1:2: warning[encoding/ill-formed]'], written: 'a\ufffd\n',
-  });
+  assertOutcome(['format'], '\ufeffa\n', { status: 0, written: 'a\n' });
   assertOutcome(['format'], ' \n', { status: 0, written: '' });
 });
 
@@ -127,6 +126,31 @@ test('format writes nothing for a tree that has no writing', () => {
   }
 });
 
+test('format writes nothing for a file that is not UTF-8, and says why', () => {
+  const illFormed = (position: string): string => `${position}: warning[encoding/ill-formed]`;
+  const reason = 'markanto: is not formatted, as parts of it are not UTF-8 and would be lost';
+  const files: [Uint8Array, string[]][] = [
+    [Buffer.from('Gr\xfc\xdfe', 'latin1'), [illFormed('1:3')]],
+    [Buffer.from('\ufeffGr\u00fc\u00dfe\n', 'utf16le'), [illFormed('1:1'), illFormed('1:7'), illFormed('1:9')]],
+  ];
+  for (const [content, found] of files) {
+    assertOutcome(['check'], content, { status: 1, found });
+    assertOutcome(['format'], content, { status: 1, found: [...found, reason] });
+    assertOutcome(['format', '--stdout'], content, { status: 1, found: [...found, reason] });
+    withFile(content, (file) => {
+      const { status, stderr } = run(['format', '--check', file]);
+      assert.equal(status, 1);
+      assert.ok(stderr.endsWith(`\n${reason.replace(': ', `: ${file} `)}\n`), stderr);
+    });
+  }
+  // A tree that has no writing either.
+  assertOutcome(['format'], Buffer.from(':::\n<!-- \xff', 'latin1'), {
+    status: 1, found: [unclosed('1:1'), '2:1: warning[writing/differs]', illFormed('2:6'), reason],
+  });
+  // What a file holds itself is not lost.
+  assertOutcome(['format'], '_\ufffd_\n', { status: 0, written: '*\ufffd*\n' });
+});
+
 test('the front matter stays byte for byte, and one empty line stands after it', () => {
   const header = '\ufeff---\r\ntitle:  a\r\n--- \r\n';
   for (const rest of ['_a_\n', '\n_a_\n', '\n\n\n_a_\n', ' \r\n_a_']) {
@@ -139,6 +163,14 @@ test('the front matter stays byte for byte, and one empty line stands after it',
     assert.deepEqual(run(['format', file]), { status: 0, stdout: '', stderr: '' });
     assert.equal(readFileSync(file, 'latin1'), '---\n\xff\n---\n\n*a*\n');
   });
+});
+
+test('the empty line after a header that ends with a carriage return is one too', () => {
+  const header = '---\ra\r---\r';
+  const written = `${header}\r*a*\n`;
+  for (const rest of ['_a_', '\r_a_\r', '\r\n_a_\n', '\r\r*a*\n']) assertOutcome(['format'], header + rest, { status: 0, written });
+  assertOutcome(['format'], written, { status: 0 });
+  assertOutcome(['check', '--strict'], written, { status: 0 });
 });
 
 test('front matter without a block after it stands alone', () => {
@@ -171,15 +203,15 @@ test('front matter that no line closes is an error, and nothing is written', () 
   }
 });
 
-test('a symlink stays one, and the file it names keeps its permission bits', { skip: process.platform === 'win32' }, () => {
+test('a symlink stays one, and the file it names keeps its mode bits', { skip: process.platform === 'win32' }, () => {
   withFile('_a_', (file, directory) => {
-    chmodSync(file, 0o666); // More than the usual umask leaves to a new file.
+    chmodSync(file, 0o2666); // The set-group-ID bit, and more than the usual umask leaves to a new file.
     const link = join(directory, 'link.md');
     symlinkSync('a file.md', link);
     assert.deepEqual(run(['format', link]), { status: 0, stdout: '', stderr: '' });
     assert.equal(lstatSync(link).isSymbolicLink(), true);
     assert.equal(readFileSync(file, 'utf8'), '*a*\n');
-    assert.equal(statSync(file).mode & 0o777, 0o666);
+    assert.equal(statSync(file).mode & 0o7777, 0o2666);
   });
 });
 
@@ -239,13 +271,14 @@ test('wrong usage exits 2 and names the fault before the usage', () => {
   const faults: [string[], string][] = [
     [[], 'expected the command check or format, not nothing'],
     [['adopt', 'a.md'], 'expected the command check or format, not adopt'],
-    [['--strict', 'check', 'a.md'], 'expected the command check or format, not --strict'],
+    [['--strict', 'a.md'], 'expected the command check or format, not a.md'],
     [['check'], 'expected one file, not 0'],
     [['format', 'a.md', 'b.md'], 'expected one file, not 2'],
     [['format', '--check', '--stdout', 'a.md'], '--check and --stdout exclude each other'],
-    [['check', '--check', 'a.md'], "Unknown option '--check'"],
-    [['check', '--stdout', 'a.md'], "Unknown option '--stdout'"],
-    [['format', '--strict', 'a.md'], "Unknown option '--strict'"],
+    [['check', '--check', 'a.md'], 'check has no option --check'],
+    [['check', '--stdout', 'a.md'], 'check has no option --stdout'],
+    [['format', '--strict', 'a.md'], 'format has no option --strict'],
+    [['format', '--write', 'a.md'], "Unknown option '--write'"],
     [['check', '--strict=yes', 'a.md'], "Option '--strict' does not take an argument"],
   ];
   for (const [args, fault] of faults) {
@@ -261,22 +294,49 @@ test('--help prints the usage', () => {
     assert.deepEqual([status, stderr], [0, '']);
     assert.ok(stdout.startsWith('usage: markanto check'), stdout);
   }
+  // After `--` it is the name of a file.
+  const { status, stdout, stderr } = run(['format', '--check', '--', '--help']);
+  assert.deepEqual([status, stdout], [2, '']);
+  assert.ok(stderr.startsWith('markanto: cannot read --help: ENOENT'), stderr);
 });
 
-test('the program exits with the status of its command, and with 2 when standard output breaks', async () => {
-  const runProgram = async (args: readonly string[], fault: Error | null): Promise<[unknown, string]> => {
-    const stderr = recorder();
-    const stdout = new Writable({ write: (_chunk, _encoding, done) => done(fault) });
-    const program = { argv: ['node', 'cli.js', ...args], stdout, stderr, exitCode: undefined };
+/** A standard stream that fails with `fault` at each writing, or keeps the text. */
+function standardStream(fault: Error | null): { readonly stream: Writable; text(): string } {
+  const chunks: Buffer[] = [];
+  const write = (chunk: Buffer, _encoding: unknown, done: (error?: Error | null) => void): void => {
+    if (fault === null) chunks.push(chunk);
+    done(fault);
+  };
+  return { stream: new Writable({ write }), text: () => Buffer.concat(chunks).toString() };
+}
+
+test('the program exits with the status of its command, and with 2 when a standard stream breaks', async () => {
+  const runProgram = async (args: readonly string[], faults: { stdout?: Error; stderr?: Error }): Promise<[unknown, string]> => {
+    const [stdout, stderr] = [standardStream(faults.stdout ?? null), standardStream(faults.stderr ?? null)];
+    const program = { argv: ['node', 'cli.js', ...args], stdout: stdout.stream, stderr: stderr.stream, exitCode: undefined };
     start(program as unknown as NodeJS.Process);
-    stdout.end();
-    await finished(stdout).catch(() => {});
+    // Standard error stays open until the message about standard output is written.
+    for (const { stream } of [stdout, stderr]) {
+      stream.end();
+      await finished(stream).catch(() => {});
+    }
     return [program.exitCode, stderr.text()];
   };
-  assert.deepEqual(await runProgram(['--help'], null), [0, '']);
-  assert.equal((await runProgram(['check'], null))[0], 2);
-  const broken = 'markanto: cannot write to standard output: no space\n';
-  assert.deepEqual(await runProgram(['--help'], new Error('no space')), [2, broken]);
+  const fault = new Error('no space');
+  assert.deepEqual(await runProgram(['--help'], {}), [0, '']);
+  assert.equal((await runProgram(['check'], {}))[0], 2);
+  assert.deepEqual(await runProgram(['--help'], { stdout: fault }), [2, 'markanto: cannot write to standard output: no space\n']);
+  assert.deepEqual(await runProgram(['--help'], { stdout: fault, stderr: fault }), [2, '']);
+  // A warning that nobody could read is no finding.
+  let status: unknown;
+  const file = join(mkdtempSync(join(tmpdir(), 'markanto cli-')), 'a.md');
+  try {
+    writeFileSync(file, '[^b]: c\n');
+    [status] = await runProgram(['check', file], { stderr: fault });
+  } finally {
+    rmSync(join(file, '..'), { recursive: true, force: true });
+  }
+  assert.equal(status, 2);
 });
 
 test('a fault of the program exits 2 with its stack', () => {

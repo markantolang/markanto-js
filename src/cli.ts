@@ -20,6 +20,8 @@ import { frontMatterOf } from './front-matter.ts';
 import { parse, readStrictly, type StrictReading } from './parse.ts';
 import type { Position } from './source/position.ts';
 
+const CARRIAGE_RETURN = 0x0d;
+
 const USAGE = `usage: markanto check [--strict] <file>
        markanto format [--check | --stdout] <file>
 
@@ -33,11 +35,14 @@ exit status: 0 in order, 1 a finding, 2 the command could not do its work
 `;
 
 const flag = { type: 'boolean' } as const;
+const options = { help: flag, strict: flag, check: flag, stdout: flag };
 
-/** The options of each command. */
-const commands = {
-  check: { strict: flag },
-  format: { check: flag, stdout: flag },
+type Options = { readonly [Name in keyof typeof options]?: boolean };
+
+/** The options that each command takes besides `--help`. */
+const commands: Readonly<Record<'check' | 'format', readonly string[]>> = {
+  check: ['strict'],
+  format: ['check', 'stdout'],
 };
 
 /** A standard stream. */
@@ -60,30 +65,26 @@ export function main(args: readonly string[], stdout: Output, stderr: Output): n
 }
 
 function run(args: readonly string[], stdout: Output, stderr: Output): number {
-  if (args.includes('--help')) {
+  const { values, positionals: [command, ...files] } = readArguments(args);
+  if (values.help) {
     stdout.write(USAGE);
     return 0;
   }
-  const [command, ...rest] = args;
   if (command !== 'check' && command !== 'format') {
     throw wrongUsage(`expected the command check or format, not ${command ?? 'nothing'}`);
   }
-  const { options, files } = readArguments(command, rest);
-  if (options.has('check') && options.has('stdout')) throw wrongUsage('--check and --stdout exclude each other');
+  for (const name of Object.keys(values)) {
+    if (!commands[command].includes(name)) throw wrongUsage(`${command} has no option --${name}`);
+  }
+  if (values.check && values.stdout) throw wrongUsage('--check and --stdout exclude each other');
   const [file] = files;
   if (file === undefined || files.length > 1) throw wrongUsage(`expected one file, not ${files.length}`);
-  return command === 'check' ? check(file, options.has('strict'), stderr) : format(file, options, stdout, stderr);
+  return command === 'check' ? check(file, values, stderr) : format(file, values, stdout, stderr);
 }
 
-interface Arguments {
-  readonly options: ReadonlySet<string>;
-  readonly files: readonly string[];
-}
-
-function readArguments(command: keyof typeof commands, args: string[]): Arguments {
+function readArguments(args: readonly string[]): { readonly values: Options; readonly positionals: readonly string[] } {
   try {
-    const { values, positionals } = parseArgs({ args, options: commands[command], allowPositionals: true });
-    return { options: new Set(Object.keys(values)), files: positionals };
+    return parseArgs({ args: [...args], options, allowPositionals: true });
   } catch (error) {
     throw wrongUsage((error as Error).message);
   }
@@ -134,45 +135,54 @@ function printWarnings({ name, headerLines }: SourceFile, warnings: readonly War
 
 /** The reading of `file` in strict mode. After front matter, the canonical text of blocks begins with an empty line. */
 function readFileStrictly({ name, header, source }: SourceFile): StrictReading {
-  const result = readStrictly(source, {}, header.length === 0 ? '' : '\n');
+  const result = readStrictly(source, {}, emptyLineAfter(header));
   if (result.status !== 'ok') throw new Failure(`${name}: ${result.message}`);
   return result;
 }
 
-function check(name: string, isStrict: boolean, stderr: Output): number {
+/** The empty line after a header. A line feed after a header that ends with a carriage return would end the same line. */
+function emptyLineAfter(header: Uint8Array): string {
+  if (header.length === 0) return '';
+  return header.at(-1) === CARRIAGE_RETURN ? '\r' : '\n';
+}
+
+function check(name: string, { strict }: Options, stderr: Output): number {
   const file = readSourceFile(name, stderr);
   if (file === null) return 1;
-  const reading = isStrict ? readFileStrictly(file).reading : parse(file.source);
+  const reading = strict ? readFileStrictly(file).reading : parse(file.source);
   if (reading.status !== 'ok') throw new Failure(`${name}: ${reading.message}`);
   printWarnings(file, reading.warnings, stderr);
   return reading.warnings.length === 0 ? 0 : 1;
 }
 
-function format(name: string, options: ReadonlySet<string>, stdout: Output, stderr: Output): number {
+function format(name: string, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output): number {
   const file = readSourceFile(name, stderr);
   if (file === null) return 1;
   const { reading: { warnings }, canonical } = readFileStrictly(file);
-  const isCheck = options.has('check');
   // Where the file is not canonical is a finding of the check alone: otherwise the command mends it.
   printWarnings(file, isCheck ? warnings : warnings.filter(({ code }) => code !== 'canonical/differs'), stderr);
+  if (warnings.some(({ code }) => code === 'encoding/ill-formed')) {
+    stderr.write(`markanto: ${name} is not formatted, as parts of it are not UTF-8 and would be lost\n`);
+    return 1;
+  }
   if (canonical === null) return 1;
   const wouldChange = warnings.some(({ code }) => code === 'canonical/differs');
   if (isCheck) return wouldChange ? 1 : 0;
   const text = Buffer.concat([file.header, Buffer.from(canonical)]);
-  if (options.has('stdout')) stdout.write(text);
+  if (toStdout) stdout.write(text);
   else if (wouldChange) replaceFile(name, text);
   return 0;
 }
 
 /**
  * Put `text` in the place of the file in one step, so that no reader sees a part of it. A symlink stays one, since the
- * file it names is replaced, and the file keeps its permission bits.
+ * file it names is replaced, and the file keeps its mode bits.
  */
 function replaceFile(name: string, text: Uint8Array): void {
   try {
     const target = realpathSync(name);
     accessSync(target, constants.W_OK); // A new file in its place would pass over a write protection.
-    const mode = statSync(target).mode & 0o777;
+    const mode = statSync(target).mode & 0o7777;
     const temporary = join(dirname(target), `.markanto-${randomUUID()}.tmp`);
     try {
       // At no time do more people have access than to the file; the process's umask may leave fewer until `chmod`.
@@ -187,10 +197,14 @@ function replaceFile(name: string, text: Uint8Array): void {
   }
 }
 
-/** Run as a program. Standard output that breaks, such as a full disk, is reported after the command has returned. */
+/** Run as a program. A standard stream that breaks, as on a full disk, says so after the command has returned. */
 export function start(program: Pick<NodeJS.Process, 'argv' | 'stdout' | 'stderr' | 'exitCode'>): void {
   program.stdout.on('error', ({ message }) => {
     program.stderr.write(`markanto: cannot write to standard output: ${message}\n`);
+    program.exitCode = 2;
+  });
+  // Nothing is left to write a message to.
+  program.stderr.on('error', () => {
     program.exitCode = 2;
   });
   program.exitCode = main(program.argv.slice(2), program.stdout, program.stderr);
