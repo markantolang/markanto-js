@@ -1,7 +1,7 @@
 # Versioned language data
 
 `html-named-character-references-v0.1.0.json` is the exact normative named
-HTML character-reference mapping for Markanto 0.1.0. Keys exclude `&` and `;`;
+HTML character-reference mapping of Markanto (CommonMark §2.5), unchanged since 0.1.0. Keys exclude `&` and `;`;
 source recognition uses `&NAME;`. The accompanying metadata records its hash
 and provenance. Implementations may compile this data into a more efficient
 representation, but accepted names and decoded Unicode strings must be

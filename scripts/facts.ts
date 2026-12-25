@@ -1,59 +1,38 @@
 #!/usr/bin/env bun
 /**
- * Measures what the website and other documents state about this repository and writes docs/facts.lima, which
- * markanto.org reads at a commit, so that it states no number by hand.
+ * Measures what the website and the README state about this repository and writes docs/facts.lima, which markanto.org
+ * reads at a commit, so that it states no number by hand.
  *
- *   bun scripts/facts.ts           write docs/facts.lima and the compat report it measures
- *   bun scripts/facts.ts --check   exit 1 if either differs from what is measured, or a document states otherwise;
- *                                  it writes nothing
+ *   bun scripts/facts.ts           write docs/facts.lima
+ *   bun scripts/facts.ts --check   write nothing, and exit 1 if the file or the README differs from what is measured
  */
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_MAX_FRAMES, DEFAULT_MAX_PREFIX_UNITS, DEFAULT_MAX_TOTAL_MATRIX_SLOTS, DEFAULT_MAX_MATRIX_SLOTS, HARD_MAX_MATRIX_SLOTS } from '../src/ast.ts';
+import { DEFAULT_MAX_FRAMES } from '../src/index.ts';
+import { readRecordings, type RecordingSet } from '../test/helpers/recordings.ts';
+import { extractExamples } from '../test/helpers/spec-examples.ts';
+import { deviations } from '../test/oracle/deviations.ts';
 
 const repo = join(import.meta.dirname, '..');
 const factsFile = join(repo, 'docs', 'facts.lima');
+const read = (path: string): string => readFileSync(join(repo, path), 'utf8');
 
-/** The output of a command, which must succeed: bun prints a test run's summary on stderr. */
-function run(args: string[]): string {
-  const result = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', timeout: 5 * 60 * 1000 });
-  if (result.status !== 0) throw new Error(`bun ${args.join(' ')}: ${result.error?.message ?? result.stderr}`);
-  return `${result.stdout}${result.stderr}`;
+const manifest = JSON.parse(read('package.json')) as { version: string; dependencies?: Record<string, string> };
+const specification = read('vendor/spec/spec.md');
+const language = /^> \*\*Version (\d+\.\d+\.\d+)\*\*/m.exec(specification)?.[1];
+if (language === undefined) throw new Error('vendor/spec/spec.md states no version');
+
+// `shared-core` is no difference from CommonMark 0.31.2, only from the older version that cmark-gfm reads.
+const ownReadings = new Set(deviations.filter(({ row }) => row !== 'shared-core').map(({ id }) => id));
+
+/** How many examples the suites have, and how many of them hold one of Markanto's own constructs (spec §1.3). */
+function suite(...sets: readonly RecordingSet[]): { readonly examples: number; readonly own: number } {
+  const ids = sets.flatMap(readRecordings).map(({ id }) => id);
+  return { examples: ids.length, own: ids.filter((id) => ownReadings.has(id)).length };
 }
 
-/** The number the pattern captures in `text`, which must hold it. */
-function measured(text: string, pattern: RegExp, what: string): number {
-  const match = pattern.exec(text);
-  if (!match) throw new Error(`no ${what} in the output`);
-  return Number(match[1]!.replace(/[,_]/g, ''));
-}
-
-const manifest = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
-const language = readdirSync(join(repo, 'vendor', 'spec'))
-  .filter((name) => /^\d+\.\d+\.\d+$/.test(name))
-  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  .at(-1);
-
-const check = process.argv.includes('--check');
-run(check ? ['scripts/compat-report.mjs', '--check'] : ['scripts/compat-report.mjs']);
-const report = readFileSync(join(repo, 'test', 'compat', 'reports', 'latest.md'), 'utf8');
-// The empty configuration, as in check.sh: no bunfig.toml redirects the run's output.
-const tests = run(['test', '--config=scripts/bunfig.empty.toml']);
-const commonmarkCases = measured(report, /\*\*total\*\* \| \*\*(\d+)\*\*/, 'count of CommonMark cases');
-
-// What documents state by hand: Markanto renders them for the website, so they cannot hold markers to fill in.
-const stated: { path: string; text: string }[] = [
-  { path: 'README.md', text: `The reference implementation of **Markanto ${language}**` },
-  { path: 'README.md', text: `classify the ${commonmarkCases} vendored CommonMark` },
-  { path: 'docs/DESIGN_PROCESS.md', text: `spec suites (${commonmarkCases} cases)` },
-];
-
-for (const [name, value] of Object.entries({ DEFAULT_MAX_FRAMES, DEFAULT_MAX_PREFIX_UNITS, DEFAULT_MAX_TOTAL_MATRIX_SLOTS })) {
-  stated.push({ path: 'docs/PARSER_CONTRACT.md', text: `\`${name}\` (${value.toLocaleString('en-US')})` });
-}
-stated.push({ path: 'README.md', text: `document limits of ${DEFAULT_MAX_TOTAL_MATRIX_SLOTS.toLocaleString('en-US')}
-  Grid slots and ${DEFAULT_MAX_PREFIX_UNITS.toLocaleString('en-US')} prefix units` });
+const commonMark = suite('commonmark-0.31.2');
+const gfm = suite('gfm-spec', 'gfm-extensions', 'gfm-regression');
 
 const facts = `# Generated by scripts/facts.ts. Do not edit.
 # Regenerate with: bun scripts/facts.ts
@@ -63,29 +42,33 @@ package:
   runtime_dependencies: ${Object.keys(manifest.dependencies ?? {}).length}
 language:
   version: "${language}"
-corpus:
-  cases: ${measured(run(['scripts/validate-corpus.mjs']), /OK: ([\d,]+) cases/, 'corpus size')}
-tests:
-  count: ${measured(tests, /^\s*(\d+) pass$/m, 'count of tests')}
+  examples: ${extractExamples(specification).length}
 commonmark:
-  cases: ${commonmarkCases}
-  failed: ${measured(report, /`fail` \| (\d+)/, 'count of failed CommonMark cases')}
-soak:
-  documents_per_stream: ${measured(readFileSync(join(repo, 'scripts', 'soak.ts'), 'utf8'), /count: ([\d_]+)/, 'soak size')}
+  version: "0.31.2"
+  examples: ${commonMark.examples}
+  own_constructs: ${commonMark.own}
+gfm:
+  version: "0.29.0.gfm.14"
+  examples: ${gfm.examples}
+  own_constructs: ${gfm.own}
 limits:
-  default_max_matrix_slots: ${DEFAULT_MAX_MATRIX_SLOTS}
   default_max_frames: ${DEFAULT_MAX_FRAMES}
-  default_max_prefix_units: ${DEFAULT_MAX_PREFIX_UNITS}
-  default_max_total_matrix_slots: ${DEFAULT_MAX_TOTAL_MATRIX_SLOTS}
-  hard_max_matrix_slots: ${HARD_MAX_MATRIX_SLOTS}
 `;
 
-if (check) {
+/** What the README states by hand, since npm and GitHub show it as it stands. */
+const stated = [
+  `The reference implementation of **Markanto ${language}**`,
+  `all ${commonMark.examples} examples of CommonMark`,
+  `${commonMark.own} of them hold an image alone in a paragraph`,
+];
+
+if (process.argv.includes('--check')) {
+  const problems: string[] = [];
   if (!existsSync(factsFile) || readFileSync(factsFile, 'utf8') !== facts) {
-    console.error('docs/facts.lima is missing or differs from what is measured: run bun scripts/facts.ts');
-    process.exit(1);
+    problems.push('docs/facts.lima differs from what is measured: run bun scripts/facts.ts');
   }
-  const differences = stated.filter(({ path, text }) => !readFileSync(join(repo, path), 'utf8').includes(text));
-  for (const { path, text } of differences) console.error(`${path}: expected text ${JSON.stringify(text)}`);
-  if (differences.length > 0) process.exit(1);
+  const readme = read('README.md').replaceAll(/\s+/g, ' ');
+  for (const text of stated) if (!readme.includes(text)) problems.push(`README.md: expected the text ${JSON.stringify(text)}`);
+  for (const problem of problems) console.error(problem);
+  process.exitCode = problems.length === 0 ? 0 : 1;
 } else writeFileSync(factsFile, facts);

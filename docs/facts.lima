@@ -2,22 +2,18 @@
 # Regenerate with: bun scripts/facts.ts
 
 package:
-  version: "0.5.1"
+  version: "0.6.0"
   runtime_dependencies: 0
 language:
-  version: "0.3.2"
-corpus:
-  cases: 1160
-tests:
-  count: 2951
+  version: "0.6.0"
+  examples: 296
 commonmark:
-  cases: 672
-  failed: 0
-soak:
-  documents_per_stream: 100000
+  version: "0.31.2"
+  examples: 652
+  own_constructs: 18
+gfm:
+  version: "0.29.0.gfm.14"
+  examples: 726
+  own_constructs: 26
 limits:
-  default_max_matrix_slots: 100000
   default_max_frames: 1000
-  default_max_prefix_units: 2000000
-  default_max_total_matrix_slots: 100000
-  hard_max_matrix_slots: 1000000

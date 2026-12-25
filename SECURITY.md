@@ -10,14 +10,15 @@ the reporter unless they ask not to be named.
 
 A Markanto document may come from a source you do not control:
 
-- parsing and formatting run nothing a document says; there is no raw HTML and no plugin;
+- parsing and formatting run nothing a document says, and there is no plugin;
 - no input crashes the parser or the formatter, or makes parsing take far more than linear time;
-- `format` keeps the meaning: `parse(format(ast))` gives the same semantic tree.
+- `format` keeps the meaning: what it writes reads as the same tree.
 
 A way around any of these is a vulnerability.
 
-Outside this boundary: what a renderer does with the tree. A destination is recorded as written, `javascript:` too;
-checking it is the renderer's job (spec §8.1).
+Outside this boundary: what a renderer does with the tree. Raw HTML stands in it as the author wrote it (`htmlBlock`,
+`htmlInline`), and so does the `url` of a link, `javascript:` too. Escaping the one and checking the other is the
+renderer's job.
 
 ## Supported versions
 

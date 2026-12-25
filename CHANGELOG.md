@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.6.0 — unreleased
+
+Markanto is now CommonMark 0.31.2 with GitHub's extensions, and its own constructs beside them. The reader is new, a
+port of commonmark.js, and so are the canonical writer, the validator and the commands. The language is Markanto 0.6.0
+([changes from 0.3.2](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#changes-from-032)).
+
+### What it brings
+
+- **Every text reads as a tree.** `parse` has no `invalid` any more. What is likely a mistake is a warning with a code
+  and a range.
+- **Your Markdown reads as you know it:** reference links, setext headings, indented code, HTML, nested block quotes,
+  loose and tight lists, and links from bare `www.` and e-mail addresses.
+- **New constructs:** `$x$` and `$$x$$` for formulas, GitHub's alerts (`> [!NOTE]`), an id at the end of a paragraph,
+  attributes on containers, and definition lists with their term first.
+- **`format` says what is wrong with a tree.** For a tree that you built or changed, `problems` lists each condition
+  that it breaks, with the path to the place. `differs` names the block that no text could give back.
+- **`markanto format --check`** says where a file would change. The commands leave front matter as it is.
+
+### Breaking
+
+- **The tree** has the names of CommonMark and GFM ([`src/ast.ts`](src/ast.ts)):
+
+  | 0.5 | 0.6 |
+  | --- | --- |
+  | `horizontalRule` | `thematicBreak` |
+  | `quoteRegion` with levels | `blockQuote`, nested |
+  | `em`, `deletion`, `sup`, `sub` | `emphasis`, `strikethrough`, `superscript`, `subscript` |
+  | `inlineImage` | `image` |
+  | `autolink` | `link` |
+  | `commentBlock` | `htmlBlock` |
+  | `href`, `src` | `url` |
+  | a footnote's `identifier` | `label` |
+  | a list's `kind` and `items` | `ordered`, `tight` and `children` |
+  | a list of the kind `definition` | `definitionList` with `definitionItem` and `definitionDetails` |
+  | a list item's `task` | `checked` |
+  | a table's `alignments`, a row's `cells` | `align`, `children` |
+  | a code block's `lang` | `info`, the whole info string |
+  | the `value` of a code or math block | ends with its line feed |
+  | `obsolete`, the grid | none |
+
+  Footnote definitions stand in `document.children` at their place, not in `document.footnotes`, and so do link
+  reference definitions (`definition`).
+- **The package exports** `parse`, `format`, `validate`, `DEFAULT_MAX_FRAMES` and the types. Gone are `adoptDocument`,
+  `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport helpers and the entry point
+  `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of `checkCanonical`, use
+  `parse(source, { strict: true })` and look for `canonical/differs`, or compare the source with what `format` gives.
+- **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
+  still reads.
+- **A range has `line` and `column`,** no `offset`.
+- **`validate` and `format` report `problems`,** no `diagnostics`.
+- **The limits** are `maxNodes`, `maxFrames` and `maxSourceBytes`. The limits of the grid and of prefixes are gone. All
+  tables of a source together may lack 100,000 cells in their short rows, or as many as the source has characters.
+- **The command `adopt` is gone.** `markanto check` exits with 1 for every warning.
+- **`markanto format` rewrites a stored document once** where the canonical form is another now. Blocks nested in an
+  ordered item, for one, are indented by the width of its marker.
+
+### Before you format documents written for 0.5
+
+A few old forms read as something else and do not warn. Look for them before you format:
+
+- `: term` with its definition indented below: the term stands without a marker now, and `: ` stands before each of its
+  definitions on the next lines.
+- `-- Name` below a quote: it goes into the quote, as its last paragraph `> -- Name`, after a line `>`.
+- `::: grid`: it reads as a container of the type `grid`.
+- `--text--`: it is text. Use `~~text~~`.
+- `<i>` and `<b>`: they are HTML. Use `*` and `**`.
+
 ## 0.5.1 — 2026-12-03
 
 Parsing and formatting ordinary prose take less work. The reader indexes line and column positions on demand,

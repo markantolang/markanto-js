@@ -1,14 +1,13 @@
 /**
- * Benchmark: Markanto 0.1.0 vs `marked` — under whichever runtime executes this
+ * Benchmark: Markanto vs `marked`, under whichever runtime executes this
  * file (`bun scripts/bench.mjs` or `node scripts/bench.mjs`).
  *
- * `marked` is a stable, widely-used external reference point, so this is the
- * benchmark to track across 0.1.0 releases.
+ * `marked` is a widely used reference point outside this repository.
  *
  * The fair, like-for-like comparison is **`parse` vs `marked.lexer`**: both turn
  * source into a structured tree without rendering. `parse + format` vs
  * `marked.parse` (→ HTML) is a secondary whole-pipeline data point — Markanto
- * emits a canonical Markanto surface, marked emits HTML, so it is orientation
+ * emits canonical Markanto, marked emits HTML, so it is orientation
  * only, not an apples-to-apples number.
  *
  * Prerequisite: `bun run build` (reads `dist/index.js`). `marked` is a dev

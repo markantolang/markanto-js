@@ -1,6 +1,51 @@
 # Markanto specification
 
-> **0.6.0 draft** · English
+> **Version 0.6.0** · English
+>
+> The normative specification of Markanto 0.6.0. It does not change: a later version has a specification of its own.
+> [0.3.2](https://github.com/markantolang/spec/blob/v0.3.2/spec.md) keeps its own too.
+
+## Changes from 0.3.2
+
+Markanto 0.6.0 is defined anew: it is CommonMark 0.31.2 with the GFM extensions and the exceptions of §1.3. 0.3.2 was
+a variant of Markdown that left out a part of CommonMark. There is no version 0.4 or 0.5 of the language.
+
+**Reading**
+
+1. **Every source reads as a tree** (§1.2). 0.3.2 had syntax errors; 0.6.0 has warnings.
+2. **What CommonMark and GFM read, Markanto reads.** New are setext headings, indented code blocks, link reference
+   definitions and the links that use them, HTML blocks and inline HTML, lazy continuation lines, loose and tight
+   lists, block quotes that open at any depth, empty headings, info strings of more than one word and the GFM
+   autolinks of `www.` and e-mail addresses.
+3. **A comment, `<i>` and `<b>` are HTML**, no constructs of Markanto. The form `--x--` is text.
+4. **A definition list has its term first** (§3.5): `: A fruit.` below the line `Apple`. In 0.3.2, `: ` stood
+   before the term, and the definition was indented below it.
+5. **An attribution is the last paragraph of its block quote**, below what it quotes (§3.6): `> -- Edison`.
+   In 0.3.2 it was a line `-- Edison` below the quote.
+6. **A container takes its `id` and its attributes in braces on its opening line** (§3.2):
+   `::: note Title {#a level=2}`. In 0.3.2 the braces were a part of the title. A container may be empty and nests in
+   containers.
+7. **The grid is gone.** `::: grid 3x2` is a container of the type `grid`.
+8. **A paragraph takes an `id` at its end** (§3.1): `Text {#a}`.
+9. **`$x$` is a formula** (§4.4), and so is `$$x$$`, which is a math block when it stands alone in a paragraph (§3.7).
+   0.3.2 had only the form with a backtick, `` $`x`$ ``, which still reads.
+10. **The alerts of GitHub are containers** (§3.8): `> [!NOTE]`.
+11. **A faulty `<m>` tag is HTML and warns** (§5.2). In 0.3.2 it was an error.
+
+**Writing**
+
+12. **A thematic break is `---`**, and `***` where `---` could read as something else (§6.1).
+13. **A block nested in an ordered list item is indented by the width of its marker**: 3 spaces below `1. `.
+14. **A formula in a sentence is written `$x$`**, and `` $`x`$ `` where the dollar form would not read back (§4.4).
+15. **A URL that reads as an autolink is written without angle brackets** (§6.2).
+16. **Text is escaped only where it would read as something else** (§6.3): `**a` stays as it is.
+
+**Data model**
+
+17. **The nodes have the names of CommonMark and GFM** (§7.1), such as `thematicBreak`, `blockQuote`, `emphasis`,
+    `strikethrough`, `superscript` and `subscript`. A target is `url` everywhere.
+18. **Definitions and footnote definitions stand in the tree** at their place (§3.4).
+19. **Block quotes and lists nest as blocks.** A list says whether it is `ordered` and `tight`.
 
 ## 1. Foundations
 

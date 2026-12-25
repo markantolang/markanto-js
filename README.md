@@ -1,34 +1,22 @@
 # @markantolang/parser
 
-> **This branch is the work toward 0.6.** This README still describes release 0.5.1 (Markanto 0.3.2) and is rewritten
-> before the 0.6.0 release. `bun run soak` returns with the writer.
-
 *Markdown stays nice, and becomes reliable.*
 
-The reference implementation of **Markanto 0.3.2** — a parser, a semantic-AST
-validator, and a canonical formatter for a Markdown variant.
+The reference implementation of **Markanto 0.6.0**, Markdown for documents that people, apps and AI read and write: a
+reader, a canonical writer and a validator, without a runtime dependency.
 
-**Read tolerantly, model strictly, serialise canonically.** CommonMark
-standardises how Markdown is *read*; Markanto also standardises how it is
-*written*. The parser accepts the loose Markdown people actually write, models
-it in a strict semantic AST, and the formatter serialises **exactly one
-canonical form per meaning**. Markanto-specific syntax is designed to degrade
-gracefully — in a plain Markdown renderer it should lose its meaning, never its
-readability.
+Markanto is [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) with GitHub's extensions, and a few things more:
+ids, containers, definition lists, attributions, maths, sub- and superscript, highlights, metadata and media blocks.
 
-Parsing, validation, canonical formatting, and diagnostics are separate
-operations with separate result types; resource exhaustion is always distinct
-from language invalidity.
+- **Every text reads.** There are no syntax errors. A part that is likely a mistake gives a warning with its place.
+- **It reads your Markdown as you know it.** It reads all 652 examples of CommonMark as CommonMark does. 18 of them
+  hold an image alone in a paragraph, which Markanto gives as a block of its own. The specification names
+  [every exception](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#13-exceptions).
+- **It gives a typed tree, not HTML.** What becomes of the tree is up to your program.
+- **It writes one canonical form.** The same tree gives the same text, and what is written reads back as the same tree.
 
-- **Zero production dependencies.** `npm install @markantolang/parser` pulls
-  nothing else.
-- **Deterministic.** Forward-only scanning, bounded lookahead, no backtracking
-  over competing interpretations, RE2-compatible expressions only.
-- **Runtime-neutral.** Supports Node.js 24.18.0 or later and Bun. The semantic
-  core uses no runtime-specific APIs.
-
-Specification: <https://markanto.org/spec/>
-([`markantolang/spec`](https://github.com/markantolang/spec)) · Homepage:
+Specification: <https://markanto.org/spec/> · Guide:
+[Markanto for Markdown writers](https://github.com/markantolang/spec/blob/v0.6.0/guide.md) · Homepage:
 <https://markanto.org>
 
 ## Install
@@ -37,216 +25,90 @@ Specification: <https://markanto.org/spec/>
 npm install @markantolang/parser
 ```
 
-## Quickstart
+It needs Node.js 24.18.0 or later, or Bun, and is an ES module.
+
+## Use
 
 ```js
-import { parse, format, validate } from '@markantolang/parser';
+import { format, parse } from '@markantolang/parser';
 
-const source = '# Title\n\nSome **bold** text and a [link](https://example.org).\n';
+const read = parse('Title\n=====\n\nWater is H~2~O.\n');
+if (read.status !== 'ok') throw new Error(read.message); // a limit ran out
 
-const parsed = parse(source);
-if (parsed.status !== 'ok') {
-  // 'invalid'  — not a valid Markanto document (see parsed.diagnostics)
-  // 'resource' — a resource budget was exceeded
-  throw new Error(`parse: ${parsed.status}`);
+const [heading] = read.document.children;
+heading.type; // 'heading'
+read.annotations.forNode(heading); // { start: { line: 1, column: 1 }, end: { line: 2, column: 6 } }
+
+for (const { code, message, range } of read.warnings) {
+  console.warn(`${range.start.line}:${range.start.column} ${code}: ${message}`);
 }
 
-// parsed.document is the semantic AST (see `src/ast.ts` for its shape).
-const formatted = format(parsed.document);
-if (formatted.status === 'ok') {
-  console.log(formatted.source === source); // true — this input was already canonical
-}
-
-console.log(validate(parsed.document).status); // 'ok'
+const written = format(read.document);
+if (written.status === 'ok') written.source; // '# Title\n\nWater is H~2~O.\n'
 ```
 
-Every operation returns a tagged union — **branch on `status` before reading any
-payload**. There is no thrown error and no inline error node for ordinary
-failures.
+| Function | Gives |
+| --- | --- |
+| `parse(source, options?)` | the `document`, its `annotations` and its `warnings` |
+| `format(document, budget?)` | the canonical `source` of a tree |
+| `validate(document, budget?)` | whether a tree that you built or changed is sound |
 
-| Operation | Call | `status` | Payload on success |
-|---|---|---|---|
-| Parse surface → AST | `parse(source, options?)` | `ok` \| `invalid` \| `resource` | `document`, `annotations` |
-| AST → canonical surface | `format(document, budget?)` | `ok` \| `invalid` \| `resource` | `source` |
-| Validate an AST | `validate(document, options?)` | `ok` \| `invalid` \| `resource` | — |
-| Check surface canonicality | `checkCanonical(source)` | `canonical` \| `noncanonical` \| `invalid` \| `resource` | `canonical` (the corrected surface) |
+Every result has a `status`. Look at it first:
 
-`parse(source, { strict: true })` accepts **only** the canonical surface and
-returns `invalid` with a `noncanonical` diagnostic otherwise. Default
-(`strict: false`) accepts the documented tolerant surface.
-`parse(source, { errorRecovery: true })` additionally returns a
-`RecoveryDocument` (which may hold `ErrorBlock`s) on invalid input — it never
-changes the AST of valid input.
+| Status | From | Means |
+| --- | --- | --- |
+| `ok` | all | the work is done |
+| `resource` | all | a limit ran out; `message` names it |
+| `invalid` | `format`, `validate` | the tree breaks the conditions of the specification's §7.2; `problems` lists each with its `path` |
+| `differs` | `format` | the tree has no text that reads back as it; `block` and `path` name the place |
 
-Source positions are not fields of AST nodes; when you need them, read the
-per-result `annotations` sidecar (`parsed.annotations`, only present on `ok`
-and on recovery results). See
-[`docs/PARSER_CONTRACT.md`](docs/PARSER_CONTRACT.md).
+**The source** is a string or the bytes of a file (`Uint8Array`). Bytes that are not UTF-8 read as U+FFFD, with a
+warning.
 
-## Upgrading from 0.4.1 to 0.5.0
+**Strict mode**, `parse(source, { strict: true })`, gives the same tree and one warning more, `canonical/differs`, when
+the source is not in its canonical form.
 
-- Replace calls to `formatParsed` with `format`. Both `format` and `validate`
-  now return `invalid` if the canonical source fails to read back as the supplied
-  tree. A failure only the reading explains has a message beginning with
-  `the written source`.
-- Allocate a fresh object at each position when building trees. Reusing the
-  same node, child array or attribute record makes a tree invalid.
-- Reformat stored canonical source before checking it in strict mode. Language
-  0.3.1 chooses canonical escapes for delimiter runs, backslashes, character
-  references, literal openers and lines CommonMark would read as a link
-  reference definition (`[a\]: b`). The earlier spellings still parse in
-  normal mode.
-- Recheck quote levels and adjacent lists (0.3.1 changes 1 and 2).
-  A blanks-only quote line is empty and can preserve the previous content level.
-  An outer empty quote line or an intervening footnote definition cannot separate
-  two lists of the same kind.
-- Compare the old and new trees of stored documents containing link or image
-  brackets (0.3.1 change 3). Brackets are read in one pass from the left with
-  a list of open brackets, as CommonMark's implementations do. Escapes,
-  entities, code spans, inline math, bracketed autolinks and MIB wrappers are
-  read whole first, and a wrapper's content is a sequence of its own.
-  ``[a `]` b](u)`` and `[a [b] c](u)` now read as links, and so does
-  `NewRegistry[T any, P PStringer[T]]()`, with an empty destination: write
-  `\]` before `(` to keep such text. While a bracket is open, a superscript or
-  subscript whose brackets do not pair within it is none, and a bare URL ends
-  before a bracket. Reformatting alone can return identical
-  bytes for a changed tree. [Link label boundaries](docs/PARSER.md#link-label-boundaries)
-- Check tables whose rows hold a pipe inside a code span, link, wrapper or
-  autolink (0.3.1 change 3). A row is cut into cells before inline syntax is
-  read: a backslash pairs with the character after it, and every other `|`
-  is a column delimiter. `` | `a|b` | `` now has two cells; write `\|` for a
-  pipe in a cell. In a cell, a code span, inline math, autolink, superscript
-  or subscript cannot hold a backslash directly before a pipe.
-- Recheck emphasis wrappers around a delimiter that never closes (0.3.1
-  change 4): `<i>a --b *c</i>` is now an error, as `<i>a *c</i>` was.
-- Set `maxNodes` explicitly if you relied on the former 100,000-node validation
-  or formatting limit. Parsing and writing share document limits of 100,000
-  Grid slots and 2,000,000 prefix units by default. Raising `maxMatrixSlots`
-  raises the default total to at least that value. An explicit
-  `maxTotalMatrixSlots` takes precedence. `maxSourceBytes` also bounds output.
-  Strict parsing, read-back and canonical checking apply the budgets to the
-  write and its reading.
-- Use `parse(source, { readBack: true })` when you need a writable tree from
-  tolerant input. Default parsing can succeed on a tree the writer rejects.
-  `checkCanonical` returns a correction only when it reads back as the same tree.
+**Limits.** `maxNodes`, `maxFrames` (how deep blocks nest, 1000 by default) and `maxSourceBytes` are options of `parse`.
+`format` and `validate` take them as their `budget`.
 
-The package exports its matrix, prefix and block-frame defaults.
-See the [parser contract](docs/PARSER_CONTRACT.md#resource-budgets).
+**Positions** are lines and columns that start at 1 and count characters, not UTF-16 code units. They stand beside the
+tree, not in it.
 
-## CommonMark / GFM import
+**The tree** is plain data, described in [`src/ast.ts`](https://github.com/markantolang/markanto-js/blob/main/src/ast.ts)
+and exported as TypeScript types. A link from a reference has its `url` and its `reference`: when you change the one,
+change the definition too or remove the `reference`.
 
-Converting existing CommonMark or GFM into Markanto is an explicit, lossy
-operation behind a separate entry point, so the core parser never depends on a
-Markdown library:
+## The tree is not safe HTML
 
-```js
-import { importCommonMark } from '@markantolang/parser/commonmark';
+Raw HTML stands in the tree as `htmlBlock` and `htmlInline`, and a `url` stands as the author wrote it, `javascript:`
+too. A program that makes a page from a text it does not trust has to escape or drop the one and check the other.
 
-const { markanto, diagnostics } = importCommonMark('# Hi\n\nsome _text_\n');
-```
-
-The `micromark` / `mdast` packages this subpath needs are **optional peer
-dependencies** — install them alongside `@markantolang/parser` only if you use
-the subpath. `diagnostics` is an ordered loss-policy ladder: `normalised`,
-`resolved`, `source-structure-loss`, `semantic-degradation`, `content-dropped`,
-`unrepresentable`. The last two are hard-loss conditions suitable for failing an
-unattended import.
-
-## CLI
+## Commands
 
 ```sh
-npx markanto check  <file>            # is the file a valid Markanto document?
-npx markanto check  <file> --strict   # …and is its surface exactly canonical?
-npx markanto format <file> --stdout   # print the canonical form
-npx markanto format <file>            # rewrite the file in place
-npx markanto adopt  <file> --stdout   # attach durable identity (see docs/PARSER_CONTRACT.md)
+npx markanto check <file>             # print each warning
+npx markanto check --strict <file>    # also say where the file is not canonical
+npx markanto format <file>            # write the canonical form into the file
+npx markanto format --check <file>    # write nothing, and say where the file would change
+npx markanto format --stdout <file>   # print the canonical form instead
 ```
 
-`check` exits non-zero when the file fails the requested check.
+The exit status is 0 for a file in order, 1 for a finding and 2 when the command could not do its work. Front matter
+between two lines `---` at the start of a file stays as it is.
 
-## Guarantees
+`format` changes a file in place and keeps no copy of it. A file that is not UTF-8 stays unchanged.
 
-- **Canonical output.** The [formatter domain and closure law](docs/INVARIANTS.md#valid-semantic-ast--formatter-domain)
-  specify the guarantees for accepted trees.
-- **Linear time.** Target O(n) parsing with a monotonic cursor; the property
-  gate (`bun run soak`) includes a parser-linearity probe.
-- **Portability.** The architecture is written to be ported mechanically to
-  safe, idiomatic Rust (`docs/PORTABILITY.md`).
+## Coming from 0.5
 
-## Documentation
-
-- [`markantolang/spec`](https://github.com/markantolang/spec) — the normative
-  language specification, one tag per version (the specification wins over any
-  implementation note); [`vendor/spec/`](vendor/spec/) holds the copies the
-  tests read
-- [`src/ast.ts`](src/ast.ts) — normative semantic-AST shape
-- [`docs/PARSER_CONTRACT.md`](docs/PARSER_CONTRACT.md) — result shapes,
-  resource budgets, source-annotation sidecar
-- [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) — compact implementation
-  contract
-- [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md) — the load-bearing
-  language and API decisions, with rationale
-- [`docs/COMMONMARK_DIVERGENCE.md`](docs/COMMONMARK_DIVERGENCE.md) — every
-  intentional CommonMark / GFM deviation
-- [`docs/MIGRATION.md`](docs/MIGRATION.md) — cutover from the 0.5.3-era builds
-- [`docs/EVOLUTION_V053_TO_010.md`](docs/EVOLUTION_V053_TO_010.md) — every
-  v0.5.3 → 0.1.0 language delta and its rationale
-- [`docs/DESIGN_PROCESS.md`](docs/DESIGN_PROCESS.md) — how 0.1.0 was built and
-  reviewed
-- [`CHANGELOG.md`](CHANGELOG.md)
+0.6 is a new reader and writer for a new version of the language. The [changelog](CHANGELOG.md) lists what to change
+in a program, and the specification
+[what reads differently](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#changes-from-032).
 
 ## Development
 
-Local development and CI use the tool versions in [`mise.toml`](mise.toml) by
-default. CI runs the gate at the minimum Node version on Ubuntu 24.04, macOS 15
-and Windows Server 2025. On Windows, run `./check.sh` in Git Bash. An extra
-Ubuntu job overrides only Node with the newest version in the CI matrix. Git
-checks out text as LF and preserves the committed bytes of raw parser fixtures.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to set up the repository and what `./check.sh`, the gate, runs. The reader
+is a port of commonmark.js, and its GitHub extensions follow cmark-gfm
+([notices](THIRD_PARTY_NOTICES.md)). The tests compare it with the recorded readings of both, run every example of the
+specification, and count the reader's work, which grows linearly with the source for the known hard cases.
 
-```sh
-mise install
-mise exec -- bun install --frozen-lockfile
-mise exec -- ./check.sh
-```
-
-With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix.
-
-`./check.sh` is the gate before every commit; `bun run verify`, `prepublishOnly`
-and CI run it. It runs the corpus, `audit:corpus`, the type and boundary checks,
-the Bun tests with coverage, the same test files and the corpus under Node, the
-facts check (which runs the Bun tests and the corpus a second time), the package
-smoke test, which builds `dist/`, and gitleaks through mise (left out, with a
-note, where mise is missing). It calls each step directly, and the package
-scripts `check` and `build` through `npm --ignore-scripts run`, so no package
-lifecycle hook runs with them. It needs Bun, Node, git, npm, tar and
-gzip, and writes no tracked file: a stale report fails and names the command
-that rewrites it. The soak, the benchmarks and `check:spec-sync` stay separate.
-
-```sh
-bun run verify        # ./check.sh: every check except the soak, the benchmarks and check:spec-sync
-bun run compat:report # classify the 672 vendored CommonMark 0.31.2 / GFM cases
-bun run soak          # 100k seeded documents per stream through the §7.2 laws (heavier gate)
-bun run bench         # parse throughput vs marked.lexer (Node; bench:bun for Bun)
-```
-
-Bun and Node run the same test files, the TypeScript source as it is: Node
-strips the types, so relative imports name the `.ts` file and the code uses only
-syntax that stripping can remove (`bun run check` rejects the rest); the build
-rewrites the specifiers to `.js`. `bun test --isolate` finds the test files by
-its own discovery and runs each in a global of its own, and Node runs them by the
-naming convention's globs, each in a process of its own,
-`node --test 'test/**/*.test.ts' 'test/**/*.test.mjs'`. The package smoke test
-(`test/package-smoke.ts`, a plain script with no test to skip) builds `dist/`
-and runs the packed package in a consumer project on the Node on the PATH and
-on Bun. The conformance corpus is JSON and is validated by the same `.mjs`
-script under both.
-
-## Non-goals
-
-No added syntax, no compatibility aliases, no parser profiles that alter
-meaning, no raw HTML, no plugin semantics, no heuristic media typing, no
-generalized recursive containers.
-
-## License
-
-ISC © Michael Kortstiege
+ISC, see [LICENSE](LICENSE).

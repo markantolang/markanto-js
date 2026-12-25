@@ -3,7 +3,8 @@
 # first: the generated Unicode tables, the type and boundary checks, the tests under Bun with the coverage gate, the
 # same test files under Node, a seeded reader growth search under both, the package smoke test (it builds dist/,
 # the gate's one build, and runs the packed package in a consumer project on Node and Bun), and gitleaks on the
-# commits and on what is staged. --release adds the large growth search.
+# commits and on what is staged. --release adds the large growth search. The facts check compares docs/facts.lima and
+# the README with what scripts/facts.ts measures.
 # No step writes a tracked file: generated reports are compared with what the code produces, and only their own
 # commands rewrite them (named in the failure).
 # It guards against mistakes in an ordinary clone, not against deliberate circumvention: NODE_OPTIONS, git
@@ -13,8 +14,6 @@
 # pins. With neither, the secret scan is left out, and the gate says so.
 # On Windows, run `./check.sh` in Git Bash.
 # check:spec-sync is left out: it needs a checkout of the specification beside this repository.
-# Kept for the release 0.6.0, which takes it back into this gate: the facts check (scripts/facts.ts), which compares
-# docs/facts.lima and the documents with what is measured.
 set -euo pipefail
 release=no
 if [[ $# == 1 && $1 == --release ]]; then
@@ -76,6 +75,7 @@ fi
 
 node scripts/gen-unicode-tables.mjs --check
 npm --ignore-scripts run check
+bun scripts/facts.ts --check
 # Bun's tests run in its CI mode (this Bun has no --ci), so that a missing snapshot fails instead of being written,
 # with the empty configuration scripts/bunfig.empty.toml, so that no bunfig.toml redirects their output, and with the
 # coverage output in a temporary directory, where the coverage gate reads it. Each test file runs in a global of its

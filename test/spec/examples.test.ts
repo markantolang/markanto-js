@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { type CodeBlock, parse } from '../../src/index.ts';
 import { extractExamples, readTree } from '../helpers/spec-examples.ts';
 import { runExample } from '../helpers/run-examples.ts';
 
@@ -18,6 +19,18 @@ test('the specification holds examples, each with a unique id', () => {
 test('every example reads and is written as it states', () => {
   const failures = examples.flatMap((example) => runExample(example));
   assert.equal(failures.length, 0, failures.join('\n'));
+});
+
+test('the guide and each of its examples are canonical and read without a warning', () => {
+  const guide = parse(readFileSync(join(import.meta.dirname, '../../vendor/spec/guide.md')), { strict: true });
+  assert.ok(guide.status === 'ok');
+  assert.deepEqual(guide.warnings, []);
+  const shown = guide.document.children.filter((block) => block.type === 'codeBlock' && block.info === 'markdown');
+  assert.equal(shown.length, 8);
+  for (const { value } of shown as CodeBlock[]) {
+    const example = parse(value, { strict: true });
+    assert.deepEqual(example.status === 'ok' && example.warnings, [], value);
+  }
 });
 
 test('a field line alone holds no nodes (§1.4, tree rule 4)', () => {

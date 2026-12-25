@@ -31,8 +31,8 @@ repository, and `docs/` its coding style and the facts that are measured (`docs/
 ## The gate
 
 `./check.sh` passes before every commit. It checks types, the tests under Bun and Node.js, that they run every line of
-`src/`, the packed package in a consumer project, and that the history and staged changes hold no secret. The release
-0.6.0 adds that `docs/facts.lima` and the documents state what is measured. Run it on its own and read its exit status.
+`src/`, the packed package in a consumer project, that `docs/facts.lima` and the README state what is measured, and that
+the history and staged changes hold no secret. Run it on its own and read its exit status.
 `bun run check:spec-sync` compares `vendor/spec/` with a checkout of the specification beside this repository; the gate
 leaves it out.
 

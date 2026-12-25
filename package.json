@@ -1,6 +1,6 @@
 {
   "name": "@markantolang/parser",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Reference implementation of Markanto, Markdown for documents that people, apps and AI read and write: CommonMark and GFM with ids, containers, maths and media, read as a typed tree and written in one canonical form. Zero runtime dependencies.",
   "keywords": [
     "markanto",
