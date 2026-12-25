@@ -109,8 +109,6 @@ interface Run {
   readonly canOpen: boolean;
   readonly canClose: boolean;
   readonly wordBound: boolean;
-  /** Whether the reader would join a token beside it to it. */
-  readonly isJoined: boolean;
   /** The choices it depends on, the last of them, and its trial. */
   readonly choices: ReadonlySet<number>;
   readonly last: number;
@@ -367,7 +365,7 @@ export class Delimiters {
     if (goesOn) return new Set([previous.order]);
     if (link.form === 'email') return null;
     const choices = new Set([link.order]);
-    const before = this.beside(link.index - 1, 'last', '', choices)!;
+    const before = this.beside(link.index - 1, 'last', choices)!;
     return readsBare(link, before, '', '') ? null : choices;
   }
 
@@ -384,11 +382,11 @@ export class Delimiters {
     // Only a run that others may join waits for them, and the outermost of them is judged for all.
     if (innerEnd === undefined || this.tokens[outsideIndex]?.kind === 'delimiter') return null;
     const choices = new Set<number>();
-    const outside = this.beside(outsideIndex, closes ? 'first' : 'last', character, choices);
+    const outside = this.beside(outsideIndex, closes ? 'first' : 'last', choices);
     const inner = this.tokens[innerEnd]!;
     if (outside === null || inner.kind === 'link') return null;
     const plain = inner.kind === 'text' ? charactersAt(inner.value, closes ? 'last' : 'first').join('')
-      : this.beside(innerEnd, closes ? 'last' : 'first', character, choices)!;
+      : this.beside(innerEnd, closes ? 'last' : 'first', choices)!;
     const reads = [plain, '&'].some((inside) => {
       const before = closes ? inside : outside;
       const run = flankedRun(before, character, closes ? outside : inside);
@@ -422,7 +420,7 @@ export class Delimiters {
   /** The choices that the fault of a decided run depends on, or null when its delimiters read back as meant. */
   private faultIn(run: Run): ReadonlySet<number> | null {
     const isDouble = run.character !== '*' && run.character !== '_';
-    if (run.isJoined || (isDouble && run.length !== 2)) return run.choices;
+    if (isDouble && run.length !== 2) return run.choices;
     let opener: Wrapper | null = null;
     for (let i = run.first; i < run.end; i += 1) {
       const { wrapper, closes } = this.tokens[i] as DelimiterToken;
@@ -480,8 +478,8 @@ export class Delimiters {
         else end += 1;
       }
     }
-    const before = this.beside(first - 1, 'last', character, choices);
-    const after = before === null ? null : this.beside(end, 'first', character, choices);
+    const before = this.beside(first - 1, 'last', choices);
+    const after = before === null ? null : this.beside(end, 'first', choices);
     if (before === null || after === null) return null;
 
     let length = 0;
@@ -491,17 +489,11 @@ export class Delimiters {
     }
     this.look(end - first);
     const { canOpen, canClose, wordBound } = flankedRun(before, character, after);
-    const isJoined = this.isAtom(first - 1) && before.endsWith(character) ||
-      this.isAtom(end) && after.startsWith(character);
     const last = latestOf(choices);
     const { trial } = this.decisions[last]!;
-    const run: Run = { character, first, end, length, canOpen, canClose, wordBound, isJoined, choices, last, trial };
+    const run: Run = { character, first, end, length, canOpen, canClose, wordBound, choices, last, trial };
     for (let i = first; i < end; i += 1) this.runs[i] = run;
     return run;
-  }
-
-  private isAtom(index: number): boolean {
-    return this.tokens[index]?.kind === 'fixed';
   }
 
   /** Whether the token at `index` belongs to a run of `character` beside it; null while that is open. */
@@ -519,7 +511,7 @@ export class Delimiters {
    * The characters that stand beside a run: one, and the one before it when it is a variation selector (§4.5). Null
    * while a choice they depend on is open.
    */
-  private beside(index: number, edge: 'first' | 'last', character: string, choices: Set<number>): string | null {
+  private beside(index: number, edge: 'first' | 'last', choices: Set<number>): string | null {
     const token = this.tokens[index];
     if (token === undefined) return '';
     switch (token.kind) {
@@ -535,11 +527,11 @@ export class Delimiters {
         choices.add(token.order);
         return this.isBare(token) ? charactersAt(token.text, edge).join('') : '<';
       case 'text':
-        return this.textBeside(index, edge, character, choices);
+        return this.textBeside(index, edge, choices);
     }
   }
 
-  private textBeside(index: number, edge: 'first' | 'last', character: string, choices: Set<number>): string | null {
+  private textBeside(index: number, edge: 'first' | 'last', choices: Set<number>): string | null {
     const { value } = this.tokens[index] as TextToken;
     const characters = charactersAt(value, edge);
     const isWhole = characters.join('') === value;
@@ -562,7 +554,7 @@ export class Delimiters {
     const isOneCharacter = isWhole && characters.length === 1;
     if (edge === 'first' || !isOneCharacter || !isTextVariationSelector(text.charCodeAt(0))) return text;
     // A variation selector alone in its text stands after the token before it.
-    const before = this.beside(index - 1, 'last', character, choices);
+    const before = this.beside(index - 1, 'last', choices);
     return before === null ? null : before + text;
   }
 }
