@@ -4493,6 +4493,9 @@ at that place; otherwise the rule's other spelling is used.
 
 ### 6.1 Blocks
 
+Rules 1 and 6 go before the canonical forms of chapter 3, where those ask for a blank line or say on which line a first
+child begins.
+
 1. **Separation.** Two blocks in the same parent are separated by one blank line. In a tight list, items follow
    each other, and the blocks of an item follow each other, without a blank line. Two more places have none:
    1. after an `htmlBlock` that one of the start conditions 1 to 5 of CommonMark §4.6 begins and that no line of it
