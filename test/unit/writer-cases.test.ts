@@ -317,6 +317,10 @@ test('the box of a task item stands alone where only the blank line after it mak
     '- - [ ] \n\n    a\n',
     '- [ ] \n\n  \\# a\n',
     // Another blank line makes it loose.
+    '-\n  \t<div>\n',
+    '1.\n   \t<div>\n',
+    'a\n:\n  \t<div>\n',
+    '> [^1]:\n>     \t<div>\n',
     '- [ ] a\n\n  b\n',
     '- [ ] a\n\n- b\n',
     '- [a]: /u\n  [b]: /v\n  [ ] c\n\n- d\n',
@@ -331,6 +335,12 @@ test('a definition that would read as a footnote definition goes on from the lin
     '[^1]: [a]: /u\n        [^b]: /v\n        [^c]: /w\n',
     'a\n: [a]: /u\n      [^b]: /v\n',
     // These are no footnote definitions.
+    // An item that begins with such a block has it 1 column after its marker (rule 6.1).
+    '-\n   <div>\n-   b\n\n   <p>\n',
+    '1.\n    <div>\n2.  b\n\n   <p>\n',
+    '-\n   <div>\n\n  b\n\n-   c\n\n   <p>\n',
+    'a\n:\n   <div>\n:   b\n\n   <p>\n',
+    '[^1]: -\n       <div>\n    -   b\n\n       <p>\n',
     '[^]: /u\n',
     '[^a b]: /u\n',
     '[a]: /u\n\n[^b\\]c]: /v\n',
@@ -366,6 +376,20 @@ test('U+FEFF at the start of the text is a reference, and nowhere else (§2.3)',
 });
 
 test('an empty document has an empty writing', () => {
+test('a further line of a label on which a block would begin is indented (§6.1 rule 10)', () => {
+  const lines = [': b', '- b', '1. b', '# b', '> b', '<div>', '::: b', '```', '***', '-', '===', '| - |'];
+  assertCanonical(...lines.map((line) => `[a\n    ${line}\nc]: /u\n`));
+  const others = ['b', '-b', '2. b', '<b>', '{#x}', '| - | - |'];
+  assertCanonical(...others.map((line) => `[a\n${line}\nc]: /u\n`));
+  assertCanonical(
+    '- [a\n      - b]: /u\n',
+    '> [a\n>     : b]: /u\n',
+    '[^1]: [a\n        # b]: /u\n',
+    'a\n: [b\n      # c]: /u\n',
+    '[a]: /u\n\n[b\n    - c]: /v\n',
+  );
+});
+
   assert.equal(writingOf(''), '');
   assert.equal(writingOf('\n\n'), '');
 });

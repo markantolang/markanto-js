@@ -12,8 +12,10 @@ export const items = {
   'tight-item': 'a tight list item with a child that, without a blank line before it, continues or underlines the ' +
     'paragraph before it',
   'no-bullet': 'a list for which §6.1 rule 8.1 leaves no bullet',
-  'indented-html': 'a list or a definition list with an item to which both parts of §6.1 rule 6 apply, when 1 column ' +
-    'is not enough',
+  'indented-html': 'a list or a definition list to whose last item both parts of §6.1 rule 6 apply, when 1 column is ' +
+    'not enough',
+  'html-tab': 'an HTML block whose value begins with a tab, or with spaces and a tab, when the tab reaches another ' +
+    'column there than in the source, or when the block directly follows a list or a definition list',
   'reference-link': 'a shortcut reference or a footnote reference directly before a link written with `[`, when the ' +
     'two would read as one reference or the first as text',
   'no-spelling': 'a construct for which §6.4 rule 5 finds no spelling',
@@ -33,8 +35,10 @@ export const writingFaults: readonly WritingFault[] = [
   { item: 'tight-item', source: '> a\n- {#x}\n  --', written: '> a\n\n- \\{#x}\n  --\n' },
   { item: 'tight-item', source: '- - -| a |\n| - |\n\t:--', written: '- - -| a |\n    | - |\n    | :-- |\n' },
   { item: 'no-bullet', source: '+ ***\n+ - -\n\n- ***\n- * *', written: '+ ***\n+ - -\n\n- ***\n- - -\n' },
-  { item: 'indented-html', source: ' -\n    <div>\n\n  <p>', written: '-\n    <div>\n\n  <p>\n' },
-  { item: 'indented-html', source: 'T\n :\n     <div>\n\n  <p>', written: 'T\n:\n     <div>\n\n  <p>\n' },
+  { item: 'indented-html', source: ' -\n    <div>\n\n  <p>', written: '-\n   <div>\n\n  <p>\n' },
+  { item: 'indented-html', source: 'T\n :\n     <div>\n\n  <p>', written: 'T\n:\n    <div>\n\n  <p>\n' },
+  { item: 'html-tab', source: '>   > \t<div>', written: '> > \t<div>\n' },
+  { item: 'html-tab', source: '> -   a\n>\n> \t<p>', written: '> - a\n>\n> \t<p>\n' },
   { item: 'reference-link', source: '[^1][&#x61;](u)\n\n[a]: u\n\n[^1]: x',
     written: '[^1][a](u)\n\n[a]: u\n\n[^1]: x\n' },
   { item: 'reference-link', source: '\\[[a]http://b.c/d_e>\n\n[a]: u',

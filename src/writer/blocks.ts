@@ -35,7 +35,7 @@ import { normalizeLabel } from '../reader/common.ts';
 import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { reAlertMarker } from '../reader/own/alerts.ts';
 import { blocksInOrder } from '../reader/walk.ts';
-import { CELL, type Place } from './escapes.ts';
+import { CELL, type Place, settleDefinition } from './escapes.ts';
 import { endOfHtmlBlock, htmlStartCondition } from './html-blocks.ts';
 import { writeInlines } from './inlines.ts';
 import type { Definitions } from './row.ts';
@@ -99,6 +99,11 @@ interface Frame {
 const MAX_NUMBER = 999_999_999;
 
 const delimiterCells = { none: '---', left: ':--', right: '--:', center: ':-:' } as const;
+
+/** Whether a block is an HTML block that begins with a space or a tab: after a marker, that would belong to it. */
+function beginsWithSpace(node: ChildNode | undefined): boolean {
+  return node?.type === 'htmlBlock' && /^[ \t]/.test(node.value);
+}
 
 /** The spaces that an HTML block begins with, or 0 for any other block. */
 function leadingSpaces(node: ChildNode | undefined): number {
@@ -506,15 +511,15 @@ export class BlockWriter {
   /**
    * The content of an item, a footnote definition or a details after its marker: `spaces` before the first block, and
    * `width` columns of indentation for each further line. An empty one is its marker alone, and so is the first line of
-   * one that begins with an indented HTML block (§6.1 rule 6.1).
+   * one that begins with an indented HTML block (§6.1 rule 6.1): its content stands 1 column after the marker.
    */
   private openContent(node: ListItem | FootnoteDefinition | DefinitionDetails, spaces: number, width: number,
     isLoose: boolean): Frame {
     const isTask = node.type === 'listItem' && node.checked !== undefined;
-    const isMarkerAlone = !isTask && (node.children.length === 0 || leadingSpaces(node.children[0]) > 0);
+    const isMarkerAlone = !isTask && (node.children.length === 0 || beginsWithSpace(node.children[0]));
     if (isMarkerAlone) this.endLine();
     else this.begin(' '.repeat(spaces));
-    this.indent(width, node.type === 'footnoteDefinition');
+    this.indent(isMarkerAlone ? width - spaces + 1 : width, node.type === 'footnoteDefinition');
     const frame = this.push(node, isLoose);
     if (isMarkerAlone) frame.firstLine = EMPTY_LINE;
     return frame;
@@ -704,7 +709,7 @@ export class BlockWriter {
 
 /** §6.1 rule 10. */
 function definitionText({ label, url, title }: Definition): string {
-  return `[${label}]: ${destinationAndTitle(url, title, '\n')}`;
+  return settleDefinition(`[${label}]: ${destinationAndTitle(url, title, '\n')}`);
 }
 
 function childrenOf(node: ContainerNode): readonly ChildNode[] {

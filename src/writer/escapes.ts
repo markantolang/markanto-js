@@ -29,7 +29,7 @@ import { isLetter } from '../reader/unicode.ts';
 import { limitsOf } from '../shared/resource.ts';
 import { htmlStartCondition } from './html-blocks.ts';
 import type { Definitions } from './row.ts';
-import { beginsReference, isSpaceOrTab } from './strings.ts';
+import { beginsReference, INDENTATION, isSpaceOrTab } from './strings.ts';
 import { Role, type WrittenRow } from './written-row.ts';
 
 /** Where an inline content stands, as far as its text depends on it. */
@@ -567,15 +567,30 @@ export function settleLines(row: WrittenRow, { lineAbove, continues, hasId }: Pl
     const line = text.slice(start, end);
     const source = row.source(start, end, '\n');
     const endsWithId = hasId && end === text.length;
-    const isDelimiterRow = above !== null && source === line && !endsWithId && scanTableStart(line + '\n', 0) &&
-      cellCount(above) === cellCount(line);
+    const beginsTable = above !== null && source === line && !endsWithId && isDelimiterRow(line, above);
     const followsLine = start > 0 || continues !== null;
-    if (isDelimiterRow && row.isText(start)) row.escape(start + Math.max(0, line.indexOf('|')));
-    else if (followsLine && !row.isText(start) && (isDelimiterRow || interruptsParagraph(source))) row.indent(start);
-    above = isDelimiterRow ? row.source(start, end, '\n') : source;
+    if (beginsTable && row.isText(start)) row.escape(start + Math.max(0, line.indexOf('|')));
+    else if (followsLine && !row.isText(start) && (beginsTable || interruptsParagraph(source))) row.indent(start);
+    above = beginsTable ? row.source(start, end, '\n') : source;
   });
 }
 
 function cellCount(line: string): number | undefined {
   return rowFromString(line + '\n')?.cells.length;
 }
+/**
+ * The lines of a link reference definition: a further line of its label on which another block would begin, or which
+ * would underline the lines before it, starts with 4 spaces (§6.1 rule 10).
+ */
+export function settleDefinition(source: string): string {
+  const lines = source.split('\n');
+  const isIndented = (line: string, index: number): boolean =>
+    index > 0 && (interruptsParagraph(line) || isDelimiterRow(line, lines[index - 1]!));
+  return lines.map((line, index) => isIndented(line, index) ? INDENTATION + line : line).join('\n');
+}
+
+/** Whether `line` is the delimiter row of a table whose header is the line `above` (GFM §4.10). */
+function isDelimiterRow(line: string, above: string): boolean {
+  return scanTableStart(line + '\n', 0) && cellCount(above) === cellCount(line);
+}
+
