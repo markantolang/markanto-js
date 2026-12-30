@@ -128,7 +128,7 @@ export class Reading {
     if (known === undefined) return;
     this.warnings.push({
       code: 'block-id/duplicate',
-      message: `An earlier block has the id \`${identifier}\` too, so a link to it reaches only one of them.`,
+      message: `The id \`${identifier}\` stands earlier in the source too, so a link to it reaches only one block.`,
       span: isFirst ? known : place,
     });
   }

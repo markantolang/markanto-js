@@ -94,15 +94,17 @@ test('a line with an ill-formed part differs, and one with a U+FFFD of its own d
 test('a line that the writing lacks differs, and lines that the source lacks are an empty range at its end', () => {
   assert.equal(differsAt('a\n\n\n'), '2:1-2:1');
   assert.equal(differsAt('\n'), '1:1-1:1');
-  assert.equal(differsAt('```\na\n'), '3:1-3:1');
+  assert.deepEqual(warningsOf('```\na\n', true), ['code/unclosed 1:1-1:4', 'canonical/differs 3:1-3:1']);
   // Without a line ending, the last line of the source is another one.
-  assert.equal(differsAt('```\na'), '2:1-2:2');
+  assert.deepEqual(warningsOf('```\na', true), ['code/unclosed 1:1-1:4', 'canonical/differs 2:1-2:2']);
   assert.deepEqual(warningsOf('', true), []);
 });
 
-test('a tree without a writing warns `writing/differs` at the block that differs, and nothing else', () => {
+test('a tree without a writing warns `writing/differs` at the block that differs, and no `canonical/differs`', () => {
   // The closer of the container would become a line of its HTML block (§7.2).
-  assert.deepEqual(warningsOf('_a_\n\n:::\n<!--\n', true), ['container/unclosed 3:1-3:4', 'writing/differs 4:1-4:5']);
+  assert.deepEqual(warningsOf('_a_\n\n:::\n<!--\n', true), [
+    'container/unclosed 3:1-3:4', 'html/unclosed 4:1-4:5', 'writing/differs 4:1-4:5',
+  ]);
 });
 
 test('the warning stands among the others by where it starts, after those that start there', () => {

@@ -14,6 +14,8 @@ export type WarningCode =
   | 'footnote/duplicate'
   | 'footnote/undefined'
   | 'table/extra-cells'
+  | 'code/unclosed'
+  | 'html/unclosed'
   | 'block-id/malformed'
   | 'block-id/unattached'
   | 'block-id/extra'

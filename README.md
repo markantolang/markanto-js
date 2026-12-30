@@ -82,6 +82,12 @@ change the definition too or remove the `reference`. `definitions(document)` fin
 to: `definitions(document).link('a')`, or `.footnote('a')` for a footnote. `nodeFields` names the fields of each node
 type that hold nodes, for a walk over the tree: `nodeFields.table` is `['head', 'body']`.
 
+## Links to a heading
+
+The tree has the ids that an author writes, such as `## Prices {#prices}`. Any other heading gets its anchor from the
+program that renders the page, and each program makes it in its own way. So `parse` cannot tell whether `[a](#prices)`
+has a target. A program that makes the page knows its anchors: check the links there.
+
 ## The tree is not safe HTML
 
 Raw HTML stands in the tree as `htmlBlock` and `htmlInline`, and a `url` can be any address, `javascript:` too. A

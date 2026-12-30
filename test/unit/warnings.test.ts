@@ -147,14 +147,46 @@ test('block-id/duplicate covers the later brace or `#` field that gives an id ag
   assert.deepEqual(warningsOf('***\n{#x}\n\na {#x}\n\n- b {#x}\n{#x}\n'), [
     'block-id/duplicate 4:3-4:7', 'block-id/duplicate 6:5-6:9', 'block-id/duplicate 7:1-7:5',
   ]);
+  // The heading is found first, then the first line of the breaks, which takes its place, then the second.
+  assert.deepEqual(warningsOf('***\n{#x}\n***\n{#x}\n# T {#x}\n'), [
+    'block-id/duplicate 4:1-4:5', 'block-id/duplicate 5:5-5:9',
+  ]);
   // An id that moves from a paragraph to the block made of it counts once: attribution, formula, image, term.
   assert.deepEqual(warningsOf('> a\n>\n> -- b {#w}\n\n$$x$$ {#x}\n\n![a](b) {#y}\n\nt {#z}\n: d\n'), []);
   assert.deepEqual(warningsOf('> a\n>\n> -- b {#x}\n\nc {#x}\n'), ['block-id/duplicate 5:3-5:7']);
+  assert.deepEqual(warningsOf('$$x$$ {#x}\n\nt {#x}\n: d\n'), ['block-id/duplicate 3:3-3:7']);
   // A brace that gives no id is none: a second one, a malformed one and one that names no block.
   assert.deepEqual(warningsOf('a {#x} {#y}\n\nb {#x}\n'), ['block-id/extra 1:3-1:7']);
   assert.deepEqual(warningsOf('{#x}\n\nb {#x}\n'), ['block-id/unattached 1:1-1:5']);
+  assert.deepEqual(warningsOf('a {#x.}\n\nb {#x.}\n'), ['block-id/malformed 1:3-1:8', 'block-id/malformed 3:3-3:8']);
+  assert.deepEqual(warningsOf('::: n {#x bad}\n:::\n\nb {#x}\n'), ['container/attributes 1:7-1:15']);
   // The case of a letter counts, and an identifier may be a name that every object has.
   assert.deepEqual(warningsOf('a {#x}\n\nb {#X}\n\nc {#constructor}\n\nd {#__proto__}\n'), []);
+});
+
+test('code/unclosed covers the opening fence of a code block that no fence closes (§3.10)', () => {
+  assert.deepEqual(warningsOf('a\n\n  ````js x\nb\n```\n'), ['code/unclosed 3:3-3:7']);
+  assert.deepEqual(warningsOf('~~~\n```'), ['code/unclosed 1:1-1:4']);
+  assert.deepEqual(warningsOf('```math\nx\n'), ['code/unclosed 1:1-1:4']);
+  // The end of a block quote or a list item ends the code block; the fence after it opens another.
+  assert.deepEqual(warningsOf('> ```\n> a\n\nb\n'), ['code/unclosed 1:3-1:6']);
+  assert.deepEqual(warningsOf('- a\n  ```\n  b\n```\n'), ['code/unclosed 2:3-2:6', 'code/unclosed 4:1-4:4']);
+  // A closing fence may be longer, stand at the end of the source and close an empty block.
+  assert.deepEqual(warningsOf('```\na\n`````\n\n~~~\n~~~\n\n> ```\n> ```'), []);
+  assert.deepEqual(warningsOf('    ```\n    a\n'), []);
+});
+
+test('html/unclosed covers the first line of an HTML block whose end condition no line meets (§3.10)', () => {
+  assert.deepEqual(warningsOf('a\n\n  <!-- 😀\r\nb\r\n'), ['html/unclosed 3:3-3:9']);
+  assert.deepEqual(warningsOf('> <!-- a\n\nb -->\n'), ['html/unclosed 1:3-1:9']);
+  // Each start condition that has an end condition (CommonMark §4.6).
+  for (const [start, end] of [['<pre>', '</pre>'], ['<!--', '-->'], ['<?a', '?>'], ['<!A', '>'], ['<![CDATA[', ']]>']]) {
+    assert.deepEqual(warningsOf(`${start}\n\nb\n`), [`html/unclosed 1:1-1:${start!.length + 1}`]);
+    assert.deepEqual(warningsOf(`${start}\n\nb${end}\n`), []);
+    assert.deepEqual(warningsOf(`${start} ${end}`), []);
+  }
+  // The start conditions 6 and 7 end at a blank line, and a comment in a line of text is no block.
+  assert.deepEqual(warningsOf('<div>\n\n<a>\n\nb <!-- c\n'), []);
 });
 
 test('container/attributes covers the brace group (§3.2 header step 5)', () => {

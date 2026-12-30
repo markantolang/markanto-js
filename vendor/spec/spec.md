@@ -12,7 +12,8 @@ a variant of Markdown that left out a part of CommonMark. There is no version 0.
 
 **Reading**
 
-1. **Every source reads as a tree** (§1.2). 0.3.2 had syntax errors; 0.6.0 has warnings.
+1. **Every source reads as a tree** (§1.2). 0.3.2 had errors; 0.6.0 has warnings, such as for an `id` that two blocks
+   have (§3.1).
 2. **What CommonMark and GFM read, Markanto reads.** New are setext headings, indented code blocks, link reference
    definitions and the links that use them, HTML blocks and inline HTML, lazy continuation lines, loose and tight
    lists, block quotes that open at any depth, empty headings, info strings of more than one word and the GFM
@@ -307,8 +308,9 @@ written:
    2. a faulty part of one of Markanto's own constructs;
    3. a definition or a table cell that a baseline reader drops (§3.4, §3.9);
    4. a footnote reference without a definition (§3.4);
-   5. an `id` that an earlier block has (§3.1);
-   6. in strict mode, a source that is not canonical.
+   5. an `id` that already stands earlier in the source (§3.1);
+   6. a fenced code block or an HTML block that nothing closes (§3.10);
+   7. in strict mode, a source that is not canonical.
 3. A warning on a faulty part of an own construct comes with a fallback of one of two kinds:
    1. **Fallback A:** the construct is not recognised. Its own markers read as in the baseline, and the blocks or
       inlines it holds keep their reading.
@@ -395,9 +397,6 @@ reading in normal mode, each as often as it is reported, in any order.
 **Outcome.** `canonical` states that the canonical writing of the tree is the source. `written:` states that it is
 the written lines. Reading the written lines gives the same tree, and their canonical writing is the written lines
 again.
-
-A record in the conformance corpus may pair an example with its id. That record adds source ranges and rule
-identifiers. It never states a second tree or outcome.
 
 ```markanto-example
 examples.form
@@ -664,7 +663,8 @@ are removed from a paragraph:
 8. If the candidate's ID brace is malformed, warn `block-id/malformed`, and stop.
 9. Remove the candidate from the block.
 10. Set the block's `id` to the candidate's identifier.
-11. If the block's last line is now a block-ID line or ends with a line-end ID, warn `block-id/extra`.
+11. If the block's last line is now a block-ID line, warn `block-id/extra` for its ID brace. Otherwise, if it ends with a
+    line-end ID, warn `block-id/extra` for that.
 
 In postprocessing (§1.5):
 
@@ -2608,7 +2608,7 @@ indentation, with `--` followed by a space or a tab.
 10. Set the block quote's `attribution` to the inlines of P.
 11. Remove P.
 
-A credit paragraph that steps 2 and 3 leave a paragraph warns nothing.
+Steps 2 and 3 warn nothing.
 
 ```markanto-example
 attribution.credit
@@ -3406,6 +3406,78 @@ written:
 | a |
 | --- |
 | b |
+```
+
+### 3.10 Unclosed code and HTML blocks
+
+**Baseline.** A fenced code block without a closing fence ends with the block or the document that holds it (CommonMark
+§4.5). So does an HTML block of the start conditions 1 to 5, such as a comment, when no line meets its end condition
+(CommonMark §4.6).
+
+**Reading.** Such a fenced code block warns `code/unclosed`, and such an HTML block warns `html/unclosed`. Both read as in
+the baseline.
+
+````markanto-example
+code.unclosed
+```js
+a
+
+# Title
+.
+document
+  codeBlock info="js" "a\n\n# Title\n"
+.
+warning code/unclosed
+written:
+```js
+a
+
+# Title
+```
+````
+
+A closing fence that stands left of a list item's content ends the item, and opens a code block of its own.
+
+````markanto-example
+code.unclosed-list-item
+- a
+  ```
+  b
+```
+c
+.
+document
+  list ordered=false tight=true
+    listItem
+      paragraph
+        text "a"
+      codeBlock "b\n"
+  codeBlock "c\n"
+.
+warning code/unclosed
+warning code/unclosed
+written:
+- a
+  ```
+  b
+  ```
+
+```
+c
+```
+````
+
+```markanto-example
+html.unclosed-comment
+<!-- a
+
+# Title
+.
+document
+  htmlBlock "<!-- a\n\n# Title\n"
+.
+warning html/unclosed
+canonical
 ```
 
 ## 4. Inlines
@@ -4860,6 +4932,7 @@ document
     paragraph
       text "a"
 .
+warning html/unclosed
 canonical
 ```
 
@@ -4879,6 +4952,7 @@ document
         paragraph
           text "b"
 .
+warning html/unclosed
 warning footnote/unused
 canonical
 ```
@@ -4896,6 +4970,7 @@ document
       listItem
         htmlBlock "<!--\n"
 .
+warning html/unclosed
 canonical
 ```
 
@@ -6236,7 +6311,8 @@ A node without a character of its own has an **empty range**, whose start and en
 3. A table cell with no character between its two `|` has the position after the first of them. A cell between two
    `|` that holds only whitespace spans it. Whitespace here is a space, a tab, U+000B or U+000C.
 
-A **warning** has a code and a range. The range covers the part of the source the table names.
+A **warning** has a code and a range. The range covers the part of the source the table names. The list of warnings is in
+the order in which their ranges start. The order of two that start at the same place is open.
 
 | Code | Section | Range |
 | --- | --- | --- |
@@ -6251,6 +6327,8 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 | the definition's label, from `[` to `]` |
 | `footnote/undefined` | §3.4 | the reference, from `[` or `![` to `]` |
 | `table/extra-cells` | §3.9 | the dropped cells, from the first to the last |
+| `code/unclosed` | §3.10 | the opening code fence, without its info string |
+| `html/unclosed` | §3.10 | the first line of the block, from its `<` |
 | `metadata/unpaired` | §5.2 | the tag |
 | `metadata/attributes`, `resource/content` | §5.2, §5.3 | the opener's tag |
 | `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing, without its line ending |

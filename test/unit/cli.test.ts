@@ -91,7 +91,7 @@ test('check --strict also says where the file is not canonical', () => {
   assertOutcome(['check', '--strict'], 'a\n\n*  *  *', { status: 1, found: [differs('3:1')] });
   assertOutcome(['check', '--strict'], '[^b]: c\n\n_a_\n', { status: 1, found: [unused('1:1'), differs('3:1')] });
   assertOutcome(['check', '--strict'], ':::\n<!--', {
-    status: 1, found: [unclosed('1:1'), '2:1: warning[writing/differs]'],
+    status: 1, found: [unclosed('1:1'), '2:1: warning[html/unclosed]', '2:1: warning[writing/differs]'],
   });
 });
 
@@ -120,7 +120,7 @@ test('format --stdout writes the canonical text to standard output, whether it d
 });
 
 test('format writes nothing for a tree that has no writing', () => {
-  const found = [unclosed('3:1'), '4:1: warning[writing/differs]'];
+  const found = [unclosed('3:1'), '4:1: warning[html/unclosed]', '4:1: warning[writing/differs]'];
   for (const options of [[], ['--check'], ['--stdout']]) {
     assertOutcome(['format', ...options], '_a_\n\n:::\n<!--', { status: 1, found });
   }
@@ -151,7 +151,8 @@ test('format writes nothing for a file that is not UTF-8, and says why', () => {
   assertOutcome(['format', '--check'], withNul, { status: 1, found: [differs('1:1'), `markanto: ${nulReason}`] });
   // A tree that has no writing either.
   assertOutcome(['format'], Buffer.from(':::\n<!-- \xff', 'latin1'), {
-    status: 1, found: [unclosed('1:1'), '2:1: warning[writing/differs]', illFormed('2:6'), reason],
+    status: 1,
+    found: [unclosed('1:1'), '2:1: warning[html/unclosed]', '2:1: warning[writing/differs]', illFormed('2:6'), reason],
   });
   // What a file holds itself is not lost.
   assertOutcome(['format'], '_\ufffd_\n', { status: 0, written: '*\ufffd*\n' });

@@ -3,7 +3,7 @@
 Markanto is CommonMark with GitHub's extensions, and a few things more. Tables, task lists, `~~strikethrough~~`,
 footnotes and bare `https://`, `www.` and e-mail links work as on GitHub. A document you wrote in CommonMark or GitHub's
 Markdown reads the same in Markanto, except in the places below. The [specification](spec.md) names each of them
-(§1.3) and is the full reference; this page is not normative.
+(§1.1, §1.3) and is the full reference; this page is not normative.
 
 ## What reads differently
 
@@ -13,7 +13,7 @@ Markdown reads the same in Markanto, except in the places below. The [specificat
   paragraph, `$$x^2$$` is a block of maths; inside a sentence, it is a formula in the sentence.
 - **`^` on each side is superscript:** `m^2^`.
 - **`==` and `++` mark text:** `==marked==`, `++inserted++`.
-- **`{#name}` at the end of a heading or paragraph is its id:** `## Title {#intro}`.
+- **`{#name}` at the end of a heading or paragraph is its id:** `## Title {#intro}`. A name used twice warns.
 - **A few lines start a block of Markanto's own** (below): a line of `:::`, a line `___` under a one-line paragraph,
   a line starting with `: ` after a paragraph, a last paragraph of a quote starting with `-- `, and an `<m>` tag.
 - **Emphasis works in Chinese, Japanese and Korean text** without spaces: `**인덱스(Index)**입니다`.

@@ -245,6 +245,12 @@ const cases: readonly Case[] = [
   { name: 'block-ID lines after one block', input: (x) => '# A\n' + repeat('{#a}\n', x),
     expected: { tree: (x) => documentOf([{ type: 'heading', level: 1, id: 'a', children: [text('A')] },
       ...times(x - 1, () => paragraphOf('{#a}'))]), warnings: (x) => times(x - 1, () => 'block-id/unattached') } },
+  { name: 'headings with ids of their own', input: (x) => times(x, (index) => `# A {#i${index}}\n`).join(''),
+    expected: { tree: (x) => documentOf(times(x, (index) => (
+      { type: 'heading', level: 1, id: `i${index}`, children: [text('A')] }))), warnings: () => [] } },
+  { name: 'headings with one id', input: (x) => repeat('# A {#a}\n', x),
+    expected: { tree: (x) => documentOf(times(x, () => ({ type: 'heading', level: 1, id: 'a', children: [text('A')] }))),
+      warnings: (x) => times(x - 1, () => 'block-id/duplicate') } },
   { name: 'one term with definition details', input: (x) => 't\n' + repeat(': d\n', x),
     expected: { tree: (x) => documentOf([{ type: 'definitionList', children: [{ type: 'definitionItem', tight: true,
       term: [text('t')], children: times(x, () => ({ type: 'definitionDetails', children: [paragraphOf('d')] })) }] }]),
@@ -285,7 +291,7 @@ const cases: readonly Case[] = [
     budget: { maxFrames: 3000 },
     input: (x) => repeat('- ', x) + '```\n' + repeat('\n \n', x),
     expected: { tree: (x) => documentOf([nested(x, { type: 'codeBlock', value: repeat('\n', 2 * x) }, listOf)]),
-      warnings: () => [] } },
+      warnings: () => ['code/unclosed'] } },
   { name: 'nested definition details before empty lines and lines of a space', sizes: [100, 1000],
     budget: { maxFrames: 4000 },
     input: (x) =>

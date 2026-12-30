@@ -33,7 +33,7 @@ export const underscoreFenceStart: BlockStart = (parser, container) => {
     // 1. Close the lined container that the line reaches, and every block open inside it.
     parser.closeUnmatchedBlocks();
     while (parser.tip !== innermost) parser.finalize(parser.tip);
-    innermost.closedByFence = true;
+    innermost.closedByItsEnd = true;
     parser.holdLine(innermost);
     parser.finalize(innermost);
     parser.advanceOffset(parser.currentLine.length - parser.offset, false);
@@ -64,7 +64,7 @@ export const underscoreFenceStart: BlockStart = (parser, container) => {
 /** Steps 5 to 9, when a lined container closes: at its fence, or at the end of the document. */
 function closeLinedContainer(parser: BlockParser, block: BlockNode): void {
   const headerLine = block.headerLine!;
-  if (block.closedByFence) {
+  if (block.closedByItsEnd) {
     // 5. Read the header line as a header (§3.2), without its line ending.
     block.header = readHeader(parser.reading, headerLine.content.slice(0, -1), headerLine.start);
     return;

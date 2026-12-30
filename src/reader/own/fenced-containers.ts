@@ -231,7 +231,7 @@ export const colonFenceStart: BlockStart = (parser, container) => {
     if (found !== null && length >= found.fenceLength) {
       parser.closeUnmatchedBlocks();
       while (parser.tip !== found) parser.finalize(parser.tip);
-      found.closedByFence = true;
+      found.closedByItsEnd = true;
       parser.holdLine(found);
       parser.finalize(found);
       parser.advanceOffset(line.length - parser.offset, false);
@@ -250,7 +250,7 @@ export const colonFenceStart: BlockStart = (parser, container) => {
 
 /** Step 5: a fenced container that its holder closes, the document among them, warns. */
 function warnUnclosed(parser: BlockParser, block: BlockNode): void {
-  if (block.closedByFence) return;
+  if (block.closedByItsEnd) return;
   parser.reading.warnings.push({
     code: 'container/unclosed',
     message: 'No bare colon fence at least as long as this one closes its container, which ends with its holder.',

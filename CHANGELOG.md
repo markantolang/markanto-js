@@ -20,9 +20,12 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   link.
 - **`definitions(document)`** finds the definition that a label binds to: `definitions(document).link('a')`, or
   `.footnote('a')` for a footnote.
-- **Three likely mistakes warn:** `table/extra-cells` for text in a table row that has no column, often after a `|` in
-  code, `footnote/undefined` for `[^1]` without its definition, and `block-id/duplicate` for an id that an earlier block
-  has. `markanto format` leaves a file with such cells as it is.
+- **Likely mistakes warn:**
+  - `table/extra-cells`: text in a table row that has no column, often after a `|` in code. `markanto format` leaves a
+    file with such cells as it is.
+  - `code/unclosed` and `html/unclosed`: a code block without its closing fence, a comment without its `-->`.
+  - `footnote/undefined`: `[^1]` without its definition.
+  - `block-id/duplicate`: an id that already stands earlier in the source.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change.
@@ -61,7 +64,7 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 - **The `offset` of a position** counts a byte order mark at the start of a source string: it is the index in the string
   that you pass.
 - **`validate` and `format` report `problems`,** no `diagnostics`. `validate` has no option `identity`, and a link to
-  an unknown `#id` is no finding any more: the anchor of a heading may come from the program that renders it.
+  an unknown `#id` is no finding any more: the anchor of a heading may come from the program that renders the page.
 - **The limits** are `maxNodes`, `maxFrames` and `maxSourceBytes`. The limits of the grid and of prefixes are gone. All
   tables of a source together may lack 100,000 cells in their short rows, or as many as the source has
   UTF-16 code units.

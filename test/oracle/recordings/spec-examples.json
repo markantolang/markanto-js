@@ -972,6 +972,24 @@
     "source": "| a |\n| --- |\n| b | |\n"
   },
   {
+    "id": "code.unclosed",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block info=\"js\" xml:space=\"preserve\">a\n\n# Title\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <code_block info=\"js\">a\n\n# Title\n</code_block>\n</document>\n",
+    "source": "```js\na\n\n# Title\n"
+  },
+  {
+    "id": "code.unclosed-list-item",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <paragraph>\n        <text xml:space=\"preserve\">a</text>\n      </paragraph>\n      <code_block xml:space=\"preserve\">b\n</code_block>\n    </item>\n  </list>\n  <code_block xml:space=\"preserve\">c\n</code_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <list type=\"bullet\" tight=\"true\">\n    <item>\n      <paragraph>\n        <text>a</text>\n      </paragraph>\n      <code_block>b\n</code_block>\n    </item>\n  </list>\n  <code_block>c\n</code_block>\n</document>\n",
+    "source": "- a\n  ```\n  b\n```\nc\n"
+  },
+  {
+    "id": "html.unclosed-comment",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <html_block xml:space=\"preserve\">&lt;!-- a\n\n# Title\n</html_block>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <html_block>&lt;!-- a\n\n# Title</html_block>\n</document>\n",
+    "source": "<!-- a\n\n# Title\n"
+  },
+  {
     "id": "strikethrough.double",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strikethrough>\n      <text xml:space=\"preserve\">a</text>\n    </strikethrough>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>~~a~~</text>\n  </paragraph>\n</document>\n",

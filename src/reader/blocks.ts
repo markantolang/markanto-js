@@ -206,8 +206,11 @@ export interface BlockNode {
   header: ContainerHeader | null;
   /** A container's colon fence, or its header line and underscore fence: the range of `container/unclosed`. */
   opener: Span | null;
-  /** Whether a fence of its own closed the container (§3.2 step 3, §3.3 step 1). */
-  closedByFence: boolean;
+  /**
+   * Whether an end of its own closed the block: the fence of a container (§3.2 step 3, §3.3 step 1) or a code block,
+   * or the end condition of an HTML block (§3.10).
+   */
+  closedByItsEnd: boolean;
   /** The paragraph of a lined container's header line, which goes back in its place when it stays unclosed (§3.3). */
   headerLine: BlockNode | null;
   /** The underscore fence of a lined container, as the thematic break it reads as when it stays unclosed (§3.3). */
@@ -302,7 +305,7 @@ export function newBlock(type: BlockType, start: number, line: number, depth: nu
     idBrace: null,
     header: null,
     opener: null,
-    closedByFence: false,
+    closedByItsEnd: false,
     headerLine: null,
     fence: null,
     tight: true,
@@ -589,6 +592,7 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
         if (closing >= container.fenceLength) {
           // closing fence - we're at end of line, so we can return
           parser.holdLine(container);
+          container.closedByItsEnd = true;
           parser.finalize(container);
           return 2;
         }
@@ -615,6 +619,7 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
         block.info = unescapeString(trimSpacesAndTabs(content.slice(0, newlinePos)));
         if (block.info.startsWith('math')) parser.reading.mathInfo = true;
         block.literal = content.slice(newlinePos + 1);
+        if (!block.closedByItsEnd) warnUnclosedCode(parser, block);
       } else {
         // Note that indented code block cannot be empty, so lines.length cannot be zero.
         const lines = block.content.split('\n');
@@ -628,7 +633,8 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
   htmlBlock: {
     continue: (parser, container) =>
       parser.blank && (container.htmlBlockType === 6 || container.htmlBlockType === 7) ? 1 : 0,
-    finalize: (_parser, block) => {
+    finalize: (parser, block) => {
+      if (block.htmlBlockType <= 5 && !block.closedByItsEnd) warnUnclosedHtml(parser, block);
       block.literal = block.content;
       block.content = '';
     },
@@ -641,6 +647,30 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
   },
   definition: leafBlock,
 };
+
+/** Spec §3.10: a fenced code block that no closing fence ends. Its range is the opening fence. */
+function warnUnclosedCode(parser: BlockParser, block: BlockNode): void {
+  parser.reading.warnings.push({
+    code: 'code/unclosed',
+    message: 'No closing fence ends this code block, so it goes on to the end of the document, list item or quote.',
+    span: { start: block.start, end: block.start + block.fenceLength },
+  });
+}
+
+/** What ends an HTML block of the start conditions 1 to 5 (CommonMark §4.6). */
+const htmlBlockEnds = ['', 'closing tag', '`-->`', '`?>`', '`>`', '`]]>`'];
+
+/** Spec §3.10: an HTML block whose end condition no line meets. Its range is its first line, from its `<`. */
+function warnUnclosedHtml(parser: BlockParser, block: BlockNode): void {
+  const firstLine = block.content.indexOf('\n');
+  const indentation = block.content.indexOf('<');
+  parser.reading.warnings.push({
+    code: 'html/unclosed',
+    message: `No ${htmlBlockEnds[block.htmlBlockType]!} ends this HTML, ` +
+      'so it goes on to the end of the document, list item or quote.',
+    span: { start: block.start, end: block.start + firstLine - indentation },
+  });
+}
 
 export function trimSpacesAndTabs(s: string): string {
   let start = 0;
@@ -1122,6 +1152,7 @@ export class BlockParser {
         container.htmlBlockType <= 5 &&
         reHtmlBlockClose[container.htmlBlockType]!.test(this.currentLine.slice(this.offset))
       ) {
+        container.closedByItsEnd = true;
         this.finalize(container);
       }
     } else if (this.offset < ln.length && !this.blank) {
