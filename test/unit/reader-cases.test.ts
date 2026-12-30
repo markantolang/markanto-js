@@ -76,6 +76,12 @@ test('an e-mail autolink starts again after a second `@`', () => {
   assert.deepEqual(blocksOf('a@b@c.de x a.b@c@d.ef@g.hi'), [
     paragraph(text('a@'), link('mailto:b@c.de', 'b@c.de'), text(' x a.b@c@'), link('mailto:d.ef@g.hi', 'd.ef@g.hi')),
   ]);
+  // A `+` ends a domain and begins an address.
+  assert.deepEqual(blocksOf('x@bad+name@c.de'), [paragraph(text('x@bad'), link('mailto:+name@c.de', '+name@c.de'))]);
+  assert.deepEqual(blocksOf('a@b.c+z@d.e'), [paragraph(link('mailto:a@b.c', 'a@b.c'), link('mailto:+z@d.e', '+z@d.e'))]);
+  // The protocol before the first `@` counts for the second one: no `mailto:` is added, and a `/` belongs to the link.
+  assert.deepEqual(blocksOf('mailto:x@b.c@d.e'), [paragraph(text('mailto:x@'), link('b.c@d.e', 'b.c@d.e'))]);
+  assert.deepEqual(blocksOf('xmpp:x@b.c@d/e.f'), [paragraph(text('xmpp:x@'), link('b.c@d/e.f', 'b.c@d/e.f'))]);
 });
 
 test('an escaped `@` is part of no e-mail autolink, and any other `@` is (spec §4.7)', () => {
