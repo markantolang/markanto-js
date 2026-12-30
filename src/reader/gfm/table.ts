@@ -5,7 +5,7 @@
 // A delimiter row under a paragraph turns the paragraph's last line into the header row of a table when both have
 // the same number of cells; the lines before it stay a paragraph (`table.c:303`). Every following line that is not
 // blank, and where no other block starts, is a body row (`table.c:428`): a short row is filled up with empty cells,
-// the cells of a long row past the header's are dropped.
+// the cells of a long row past the header's are dropped, with a warning when one holds more than whitespace (spec §3.9).
 //
 // A row is scanned as cmark-gfm scans it, on a line that ends with a line feed, whatever line ending the source has.
 // A cell's range runs from after the pipe before it to the pipe after it, with its spaces (`table.c:244`); an added
@@ -294,15 +294,28 @@ function tryTableHeader(parser: BlockParser, paragraph: BlockNode): 0 | 2 {
   return 2;
 }
 
+/** Warn of the cells that a body row drops, when one holds more than whitespace (spec §3.9). The row starts at `base`. */
+function warnOfExtraCells(parser: BlockParser, extraCells: readonly RowCell[], base: number): void {
+  // The scan passes the whitespace after a pipe, so that the raw cell of a blank one is empty.
+  if (extraCells.every((cell) => cell.end === cell.rawStart)) return;
+  parser.reading.warnings.push({
+    code: 'table/extra-cells',
+    message: 'The cells of this row beyond those of the header row are dropped. A `|` inside a cell is written `\\|`, also in code.',
+    span: { start: base + extraCells[0]!.start, end: base + extraCells.at(-1)!.end },
+  });
+}
+
 /** `try_opening_table_row`: a line of a table that no other block starts on. */
 function tryTableRow(parser: BlockParser, table: BlockNode): 0 | 2 {
   if (parser.blank) return 0;
   const s = rowString(parser);
   const row = rowFromString(s);
   if (row === null) return 0;
-  parser.reading.countAddedCells(Math.max(0, table.align.length - row.cells.length));
+  const columns = table.align.length;
+  parser.reading.countAddedCells(Math.max(0, columns - row.cells.length));
   const base = parser.lineStart + parser.nextNonspace;
-  rowBlock(parser, table, row, s, table.align.length, base, parser.lineContentEnd, (offset) => base + offset);
+  rowBlock(parser, table, row, s, columns, base, parser.lineContentEnd, (offset) => base + offset);
+  warnOfExtraCells(parser, row.cells.slice(columns), base);
   parser.advanceOffset(parser.currentLine.length - parser.offset, false);
   return 2;
 }

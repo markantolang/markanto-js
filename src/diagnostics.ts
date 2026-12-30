@@ -12,6 +12,8 @@ export type WarningCode =
   | 'definition/duplicate'
   | 'footnote/unused'
   | 'footnote/duplicate'
+  | 'footnote/undefined'
+  | 'table/extra-cells'
   | 'block-id/malformed'
   | 'block-id/unattached'
   | 'block-id/duplicate'

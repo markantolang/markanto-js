@@ -8,10 +8,10 @@
 // §3.4 rule 1, on a line of only spaces or tabs. It stays in its place (§3.4). A footnote reference is a bracket text
 // that forms no link, starts with `^` (`inlines.c:1238`) and holds only `text`; cmark-gfm takes brackets that hold
 // another inline too, and drops that inline and what follows it (spec §1.3, footnote-text). It is a reference when a
-// footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`). cmark-gfm makes
-// that text in a pass after the inlines are read, and the reader in the step before postprocessing: until then the
-// reference is no text, so that the brackets around it make none. cmark-gfm's limit on the nesting of footnote
-// definitions is an implementation limit and is left out.
+// footnote definition has its key; otherwise it reads as the text `[^`, label, `]` (`blocks.c:512`), and warns (spec
+// §3.4). cmark-gfm makes that text in a pass after the inlines are read, and the reader in the step before
+// postprocessing: until then the reference is no text, so that the brackets around it make none. cmark-gfm's limit on
+// the nesting of footnote definitions is an implementation limit and is left out.
 
 import type { Document, FootnoteReference, Text } from '../../ast.ts';
 import type { BlockBehaviour, BlockStart, BracketHooks, Postprocess } from '../extensions.ts';
@@ -102,8 +102,8 @@ function readFootnoteReference(parser: InlineParser, opener: Bracket, close: num
 /**
  * cmark-gfm's footnote pass, which ends the reading of inlines (`blocks.c:465`): a footnote reference whose label
  * matches the key of no footnote definition becomes a `text` of `[^`, its label and `]` (`blocks.c:512`), without the
- * `!` of a `![` it may start with. The text spans the whole reference (spec §7.3), and so does each node that
- * postprocessing makes of it.
+ * `!` of a `![` it may start with. The text spans the whole reference (spec §7.3), and so do its warning and each node
+ * that postprocessing makes of it.
  */
 export const unresolvedFootnoteReferences: Postprocess = (document: Document, reading: Reading) => {
   for (const nodes of inlineLists(document)) {
@@ -116,6 +116,11 @@ export const unresolvedFootnoteReferences: Postprocess = (document: Document, re
       reading.spans.delete(node);
       reading.setSpan(text, start, end);
       reading.textSegments.set(text, [{ length: text.value.length, start, end, verbatim: false }]);
+      reading.warnings.push({
+        code: 'footnote/undefined',
+        message: 'No footnote definition has the label of this reference, so it reads as text.',
+        span: { start, end },
+      });
       nodes[index] = text;
     }
   }

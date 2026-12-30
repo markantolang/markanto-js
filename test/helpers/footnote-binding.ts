@@ -69,7 +69,8 @@ export function footnoteBinding(document: Document, annotations: Annotations): F
 /**
  * The footnote warnings that follow from the binding (spec §3.4, §7.3): `footnote/duplicate` on each definition that
  * does not bind, `footnote/unused` on each binding one that no reference uses, each on the label from `[` to `]`. A
- * footnote definition starts at its `[`, and its label holds no line ending.
+ * footnote definition starts at its `[`, and its label holds no line ending. The tree does not hold a reference without
+ * a definition, so that `footnote/undefined` does not follow from it.
  */
 export function expectedFootnoteWarnings(document: Document, annotations: Annotations) {
   const { binding, used } = footnoteBinding(document, annotations);

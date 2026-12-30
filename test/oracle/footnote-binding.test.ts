@@ -1,6 +1,6 @@
 // The reader's footnote binding against the independent reference of test/helpers/footnote-binding.ts, over every
-// recorded input and every spec example. The footnote warnings show the binding: a definition that does not bind is a
-// duplicate, and a binding one that no reference uses is unused (spec §3.4).
+// recorded input and every spec example. The warnings of the definitions show the binding: a definition that does not
+// bind is a duplicate, and a binding one that no reference uses is unused (spec §3.4).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ function disagreements(): string[] {
     const result = parse(source);
     if (result.status !== 'ok') { found.push(`${id}: ${result.status}`); continue; }
     const show = (warning: { code: string; range: Parameters<typeof showRange>[0] }) => `${warning.code} ${showRange(warning.range)}`;
-    const actual = result.warnings.filter((warning) => warning.code.startsWith('footnote/')).map(show);
+    const actual = result.warnings.filter(({ code }) => code === 'footnote/duplicate' || code === 'footnote/unused').map(show);
     let expected: string[];
     try {
       expected = expectedFootnoteWarnings(result.document, result.annotations).map(show);

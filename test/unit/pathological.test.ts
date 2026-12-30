@@ -99,6 +99,8 @@ const times = <T>(count: number, make: (index: number) => T): T[] => Array.from(
 const text = (value: string) => ({ type: 'text', value }) as const;
 const paragraphOf = (value: string): Block => ({ type: 'paragraph', children: [text(value)] });
 const documentOf = (children: Block[]): Document => ({ type: 'document', children });
+/** A table row of one cell. */
+const rowOf = (value: string): TableRow => ({ type: 'tableRow', children: [{ type: 'tableCell', children: [text(value)] }] });
 /** `depth` nodes that `wrap` makes, each around the next, around `innermost`. */
 function nested<T>(depth: number, innermost: T, wrap: (inner: T) => T): T {
   let node = innermost;
@@ -180,6 +182,11 @@ const cases: readonly Case[] = [
   { name: 'tables', input: (x) => repeat('aaa\rbbb\n-\v\n', x),
     expected: (x) => '<p>aaa</p>\n<table>\n<thead>\n<tr>\n<th>bbb</th>\n</tr>\n</thead>\n<tbody>\n' +
       repeat('<tr>\n<td>aaa</td>\n</tr>\n<tr>\n<td>bbb</td>\n</tr>\n<tr>\n<td>-\v</td>\n</tr>\n', x - 1) + '</tbody>\n</table>\n' },
+  // The table, its delimiter row and `x` rows of `x` cells beyond the one column, of which the last holds text.
+  { name: 'table rows with extra cells', sizes: [30, 300],
+    input: (x) => 'a|\n-|\n' + repeat(`b|${repeat(' |', x - 1)}c\n`, x),
+    expected: { tree: (x) => documentOf([{ type: 'table', align: ['none'], head: rowOf('a'), body: times(x, () => rowOf('b')) }]),
+      warnings: (x) => times(x, () => 'table/extra-cells') } },
   // `[0]` names no definition.
   { name: 'many references', sizes: [100, 1000],
     input: (x) => Array.from({ length: 16 * x }, (_, index) => `[${index + 1}]: u\n`).join('') + repeat('[0] ', x),
@@ -300,7 +307,7 @@ const cases: readonly Case[] = [
     input: (x) => repeat('*a ==a ', x) + repeat('[b](u) ![b](u) [^b] ', x),
     expected: { tree: (x) => inlinesOf([text(repeat('*a ==a ', x)), ...times(x, (index): Inline[] =>
       [{ type: 'link', url: 'u', children: [text('b')] }, text(' '), { type: 'image', url: 'u', alt: [text('b')] },
-        text(index === x - 1 ? ' [^b]' : ' [^b] ')]).flat()]), warnings: () => [] } },
+        text(index === x - 1 ? ' [^b]' : ' [^b] ')]).flat()]), warnings: (x) => times(x, () => 'footnote/undefined') } },
   // A run inside a word pairs only within it, which one look back from the closer decides, whatever the number of
   // openers before the closer and the length of the words.
   { name: 'highlight runs in one word', input: (x) => repeat('a==', 2 * x),

@@ -52,6 +52,43 @@ test('footnote/duplicate and footnote/unused cover the label from `[` to `]`', (
   assert.deepEqual(warningsOf('[^😀é]: x\n'), ['footnote/unused 1:1-1:6']);
 });
 
+test('footnote/undefined covers the reference from `[` or `![` to `]` (§3.4)', () => {
+  assert.deepEqual(warningsOf('a[^1] *b[^1]*\n'), ['footnote/undefined 1:2-1:6', 'footnote/undefined 1:9-1:13']);
+  // `![^` opens no image, so that the `!` before the reference is text; before an escaped `^` it belongs to it.
+  assert.deepEqual(warningsOf('![^😀] ![\\^a]\n'), ['footnote/undefined 1:2-1:6', 'footnote/undefined 1:7-1:13']);
+  // Wherever inlines stand.
+  assert.deepEqual(warningsOf('> # [^a]\n\n| ![[^b]](c) |\n| - |\n| [\\^d] |\n'), [
+    'footnote/undefined 1:5-1:9', 'footnote/undefined 3:5-3:9', 'footnote/undefined 5:3-5:8',
+  ]);
+  // Of nested brackets, the inner ones are the reference. A link reference definition is no footnote definition.
+  assert.deepEqual(warningsOf('[^a[^b]]\n'), ['footnote/undefined 1:4-1:8']);
+  assert.deepEqual(warningsOf('[^1] [1]\n\n[1]: /u\n'), ['footnote/undefined 1:1-1:5']);
+});
+
+test('a footnote reference that binds and brackets that are text warn nothing (§3.4)', () => {
+  assert.deepEqual(warningsOf('[^A]\n\n[^a]: x\n'), []);
+  assert.deepEqual(warningsOf('\\[^1] [^1\\] `[^1]` [^] [1]\n'), []);
+});
+
+test('table/extra-cells covers the dropped cells of a body row, from the first to the last (§3.9)', () => {
+  assert.deepEqual(warningsOf('| a |\n| - |\n| b | c |\n'), ['table/extra-cells 3:6-3:9']);
+  // Blank cells before, between and after the text are among them; a cell ends before its `|` or at the end of its line.
+  assert.deepEqual(warningsOf('a |\n-|\nb || c | | d |\t|\n'), ['table/extra-cells 3:4-3:16']);
+  assert.deepEqual(warningsOf('a |\n-|\nb | c | d \n'), ['table/extra-cells 3:4-3:11']);
+  // One warning for a row. A `|` in code ends a cell.
+  assert.deepEqual(warningsOf('> | a | b |\n> | - | - |\n> | `c|d` | 😀 |\n> | e | f |\n> | `g||h` |\n'), [
+    'table/extra-cells 3:12-3:15', 'table/extra-cells 5:9-5:12',
+  ]);
+  // A no-break space is no whitespace of §7.3.
+  assert.deepEqual(warningsOf('| a |\n| - |\n| b |\u00a0|\n'), ['table/extra-cells 3:6-3:7']);
+});
+
+test('a row whose dropped cells hold only whitespace, and a row without one, warn nothing (§3.9)', () => {
+  // Whitespace here is a space, a tab, U+000B or U+000C (§7.3).
+  assert.deepEqual(warningsOf('| a |\n| - |\n| b | |\n| b || \t|\v|\f |\n| b |  \n'), []);
+  assert.deepEqual(warningsOf('| a | b |\n| - | - |\n| `c\\|d` | e |\n| f |\n'), []);
+});
+
 test('a reference inside brackets that make no footnote reference uses its definition (§3.4)', () => {
   assert.deepEqual(warningsOf('[^outer[^inner]]\n\n[^outer]: x\n[^inner]: y\n'), ['footnote/unused 3:1-3:9']);
   assert.deepEqual(warningsOf('[^x![y][z]]\n\n[z]: /u\n'), []);

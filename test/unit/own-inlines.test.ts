@@ -192,8 +192,9 @@ test('a code span and a formula form after a backtick run without a closer, as i
 });
 
 test('`[^` starts a footnote reference, and an escaped `[` before `^` blocks no superscript (§4.3 step 2)', () => {
+  assert.deepEqual(read('a^2^[^3^]'),
+    { blocks: [paragraph(text('a'), superscript('2'), text('[^3^]'))], warnings: ['footnote/undefined 1:5-1:10'] });
   checkParagraphs([
-    ['a^2^[^3^]', text('a'), superscript('2'), text('[^3^]')],
     ['![^a^](b)', text('!'), link('b', text('^a^'))],
     ['a\\[^2^]', text('a['), superscript('2'), text(']')],
   ]);
@@ -225,14 +226,14 @@ test('brackets that hold another inline than text make no footnote reference, an
     assert.deepEqual(defined.warnings.map((warning) => warning.split(' ')[0]), ['footnote/unused'], source);
   }
   // An inner footnote reference, whose own definition alone decides what it reads as.
-  checkParagraphs([['[^a[^b]]', text('[^a[^b]]')]]);
+  assert.deepEqual(read('[^a[^b]]'), { blocks: [paragraph(text('[^a[^b]]'))], warnings: ['footnote/undefined 1:4-1:8'] });
   assert.deepEqual(read('[^a[^b]]\n\n[^a]: d\n').blocks[0], paragraph(text('[^a[^b]]')));
   assert.deepEqual(read('[^a[^b]]\n\n[^b]: d\n').blocks[0], paragraph(text('[^a'), footnote('b'), text(']')));
   // The inlines around the brackets do not count, and those inside form as in any text.
   assert.deepEqual(read('`b`[^a]~1~\n\n[^a]: d\n').blocks[0], paragraph(code('b'), footnote('a'), subscript('1')));
   checkParagraphs([['[^a *b* `c`]', text('[^a '), emphasis(text('b')), text(' '), code('c'), text(']')]]);
   // A delimiter run is a text when the `]` is read.
-  checkParagraphs([['[^a*b*c]', text('[^a*b*c]')]]);
+  assert.deepEqual(read('[^a*b*c]'), { blocks: [paragraph(text('[^a*b*c]'))], warnings: ['footnote/undefined 1:1-1:9'] });
   assert.deepEqual(read('[^a*b*c]\n\n[^a*b*c]: d\n').blocks[0], paragraph(footnote('a*b*c')));
 });
 
