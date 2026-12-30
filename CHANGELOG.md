@@ -60,7 +60,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   still reads.
 - **The `offset` of a position** counts a byte order mark at the start of a source string: it is the index in the string
   that you pass.
-- **`validate` and `format` report `problems`,** no `diagnostics`.
+- **`validate` and `format` report `problems`,** no `diagnostics`. `validate` has no option `identity`, and a link to
+  an unknown `#id` is no finding any more: the anchor of a heading may come from the program that renders it.
 - **The limits** are `maxNodes`, `maxFrames` and `maxSourceBytes`. The limits of the grid and of prefixes are gone. All
   tables of a source together may lack 100,000 cells in their short rows, or as many as the source has
   UTF-16 code units.
@@ -105,7 +106,7 @@ treats `<m data-id=x>` as a block ID that is taken.
 `validate` and `format` take a tree as data, as JSON gives it: a class instance, or a record or array with a
 prototype of its own, is invalid. Trees from `parse` and `JSON.parse`, and a `structuredClone` of such a tree, are
 data; getters, non-enumerable fields and own iterators are outside the contract
-([invariants](docs/INVARIANTS.md#document)).
+([invariants](https://github.com/markantolang/markanto-js/blob/v0.5.1/docs/INVARIANTS.md#document)).
 
 `importCommonMark` and the `markanto` commands no longer throw `RangeError` under Node on very wide inline content,
 such as tens of thousands of code spans in one footnote, wrapper or paragraph.
@@ -521,8 +522,8 @@ First release of `@markantolang/parser` as the reference implementation of the
 **redesigned Markanto 0.1.0 language**. It supersedes the earlier builds based
 on the 0.5.3-era specification (previously versioned `0.3.0` package-local). The
 lower version number is deliberate: it marks the new, stable language baseline.
-See [`docs/MIGRATION.md`](docs/MIGRATION.md) for the consumer cutover and
-[`docs/EVOLUTION_V053_TO_010.md`](docs/EVOLUTION_V053_TO_010.md) for every
+See [`docs/MIGRATION.md`](https://github.com/markantolang/markanto-js/blob/v0.1.0/docs/MIGRATION.md) for the consumer cutover and
+[`docs/EVOLUTION_V053_TO_010.md`](https://github.com/markantolang/markanto-js/blob/v0.1.0/docs/EVOLUTION_V053_TO_010.md) for every
 language delta.
 
 ### Public API
