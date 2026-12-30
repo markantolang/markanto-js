@@ -196,6 +196,22 @@ const otherFields: FieldsByType<Exclude<Node, Block | Inline>> = {
 /** The fields of each node type. */
 export const fieldsByType: Readonly<Record<Node['type'], Fields>> = { ...otherFields, ...blockFields, ...inlineFields };
 
+export type NodeFields = Readonly<Record<Node['type'], readonly string[]>>;
+
+function nodeFieldsOf(fields: Fields): readonly string[] {
+  const names = Object.keys(fields).filter((name) => fields[name]!.kind !== 'value');
+  // §7.1 names an attribution before the children of its block quote, and the source has it after them (§3.6).
+  return names.sort((a, b) => Number(a === 'attribution') - Number(b === 'attribution'));
+}
+
+/**
+ * For each node type, the names of its fields that hold a node or a list of nodes, in the order of the source. A node
+ * may lack one that is optional.
+ */
+export const nodeFields = Object.fromEntries(
+  Object.entries(fieldsByType).map(([type, fields]) => [type, nodeFieldsOf(fields)]),
+) as NodeFields;
+
 export function isNodeType(type: unknown): type is Node['type'] {
   return typeof type === 'string' && Object.hasOwn(fieldsByType, type);
 }
