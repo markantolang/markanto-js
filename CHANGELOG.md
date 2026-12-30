@@ -22,7 +22,6 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   `.footnote('a')` for a footnote.
 - **Two more mistakes warn:** `table/extra-cells` for text in a table row that has no column, often after a `|` in code,
   and `footnote/undefined` for `[^1]` without its definition. `markanto format` leaves a file with extra cells as it is.
-- **A position has an `offset`,** the index in the source string.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change.
@@ -58,6 +57,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   compare the source with what `format` gives.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
   still reads.
+- **The `offset` of a position** counts a byte order mark at the start of a source string: it is the index in the string
+  that you pass.
 - **`validate` and `format` report `problems`,** no `diagnostics`.
 - **The limits** are `maxNodes`, `maxFrames` and `maxSourceBytes`. The limits of the grid and of prefixes are gone. All
   tables of a source together may lack 100,000 cells in their short rows, or as many as the source has
