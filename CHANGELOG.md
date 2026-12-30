@@ -20,6 +20,10 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   link.
 - **`definitions(document)`** finds the definition that a label binds to: `definitions(document).link('a')`, or
   `.footnote('a')` for a footnote.
+- **Two more mistakes warn:** `table/extra-cells` for text in a table row that has no column, often after a `|` in code,
+  and `footnote/undefined` for `[^1]` without its definition. `markanto format` leaves a file with extra cells as it is.
+- **A position has an `offset`,** the index in the source string.
+- **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change.
 
@@ -47,11 +51,11 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 
   Footnote definitions stand in the tree at their place, not in `document.footnotes`, and so do link reference
   definitions (`definition`).
-- **The package exports** `parse`, `format`, `validate`, `definitions`, `DEFAULT_MAX_FRAMES` and the types. Gone are
-  `adoptDocument`, `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport helpers and the
-  entry point `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of `checkCanonical`, use
-  `parse(source, { strict: true })` and look for `canonical/differs` or `writing/differs`, or compare the source with
-  what `format` gives.
+- **The package exports** `parse`, `format`, `validate`, `definitions`, `nodeFields`, `DEFAULT_MAX_FRAMES` and the
+  types. Gone are `adoptDocument`, `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport
+  helpers and the entry point `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of
+  `checkCanonical`, use `parse(source, { strict: true })` and look for `canonical/differs` or `writing/differs`, or
+  compare the source with what `format` gives.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
   still reads.
 - **A range has `line` and `column`,** no `offset`.

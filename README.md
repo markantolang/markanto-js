@@ -37,7 +37,8 @@ if (read.status !== 'ok') throw new Error(read.message); // a limit ran out
 
 const [heading] = read.document.children;
 heading.type; // 'heading'
-read.annotations.forNode(heading); // { start: { line: 1, column: 1 }, end: { line: 2, column: 6 } }
+read.annotations.forNode(heading);
+// { start: { line: 1, column: 1, offset: 0 }, end: { line: 2, column: 6, offset: 11 } }
 
 for (const { code, message, range } of read.warnings) {
   console.warn(`${range.start.line}:${range.start.column} ${code}: ${message}`);
@@ -71,13 +72,15 @@ its canonical form: `canonical/differs`, or `writing/differs` where `format` giv
 **Limits.** `maxNodes`, `maxFrames` (how deep blocks nest, 1000 by default) and `maxSourceBytes` are options of `parse`.
 `format` and `validate` take them as their `budget`.
 
-**Positions** are lines and columns that start at 1 and count characters, not UTF-16 code units. They stand beside the
-tree, not in it.
+**Positions** stand beside the tree, not in it. `line` and `column` start at 1, and `column` counts characters, not
+UTF-16 code units. `offset` is the index in the source string: `source.slice(start.offset, end.offset)` is the text of
+the range. For bytes, it is the index in what `new TextDecoder().decode(bytes)` gives.
 
 **The tree** is plain data, described in [`src/ast.ts`](https://github.com/markantolang/markanto-js/blob/main/src/ast.ts)
 and exported as TypeScript types. A link from a reference has its `url` and its `reference`: when you change the one,
 change the definition too or remove the `reference`. `definitions(document)` finds the definition that a label binds
-to: `definitions(document).link('a')`, or `.footnote('a')` for a footnote.
+to: `definitions(document).link('a')`, or `.footnote('a')` for a footnote. `nodeFields` names the fields of each node
+type that hold nodes, for a walk over the tree: `nodeFields.table` is `['head', 'body']`.
 
 ## The tree is not safe HTML
 
@@ -98,7 +101,8 @@ The exit status is 0 for files in order, 1 for a finding and 2 when the command 
 warning of `check`, a place that `format --check` would change, or a file that `format` cannot write. Front matter
 between two lines `---` at the start of a file stays as it is.
 
-`format` changes a file in place and keeps no copy of it. A file whose Markdown is not UTF-8 stays unchanged.
+`format` changes a file in place and keeps no copy of it. A file stays unchanged when something in it would
+be lost: Markdown that is not UTF-8, or text in a table row beyond the columns of the header.
 
 ## Coming from 0.5
 

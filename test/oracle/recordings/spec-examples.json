@@ -480,6 +480,12 @@
     "source": "Note\n___\n\nBody.\n"
   },
   {
+    "id": "definitions.footnote-undefined",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Text[^1].</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Text</text>\n    <text>[</text>\n    <text>^1</text>\n    <text>]</text>\n    <text>.</text>\n  </paragraph>\n</document>\n",
+    "source": "Text[^1].\n"
+  },
+  {
     "id": "definitions.footnote-paragraph",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Text</text>\n    <<unknown> />\n    <text xml:space=\"preserve\">.</text>\n  </paragraph>\n  <<unknown>>\n    <paragraph>\n      <text xml:space=\"preserve\">Note.</text>\n    </paragraph>\n  </<unknown>>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Text</text>\n    <link destination=\"Note.\" title=\"\">\n      <text>^1</text>\n    </link>\n    <text>.</text>\n  </paragraph>\n</document>\n",
@@ -928,6 +934,24 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text xml:space=\"preserve\">[!NOTE]</text>\n      <softbreak />\n      <text xml:space=\"preserve\">a</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text>[</text>\n      <text>!</text>\n      <text>NOTE</text>\n      <text>]</text>\n      <softbreak />\n      <text>a</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
     "source": "> \\[!NOTE]\n> a\n"
+  },
+  {
+    "id": "table.extra-cells",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell>\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>| a |</text>\n    <softbreak />\n    <text>| --- |</text>\n    <softbreak />\n    <text>| b | c |</text>\n  </paragraph>\n</document>\n",
+    "source": "| a |\n| --- |\n| b | c |\n"
+  },
+  {
+    "id": "table.code-pipe",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell>\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">`c</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">d`</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>| a | b |</text>\n    <softbreak />\n    <text>| --- | --- |</text>\n    <softbreak />\n    <text>| </text>\n    <code>c|d</code>\n    <text> | e |</text>\n  </paragraph>\n</document>\n",
+    "source": "| a | b |\n| --- | --- |\n| `c|d` | e |\n"
+  },
+  {
+    "id": "table.extra-cell-empty",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell>\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>| a |</text>\n    <softbreak />\n    <text>| --- |</text>\n    <softbreak />\n    <text>| b | |</text>\n  </paragraph>\n</document>\n",
+    "source": "| a |\n| --- |\n| b | |\n"
   },
   {
     "id": "strikethrough.double",

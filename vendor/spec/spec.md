@@ -302,9 +302,12 @@ written:
 ### 1.2 Reading, writing and warnings
 
 1. Every source reads as a tree. Chapter 7 defines the tree.
-2. A **warning** reports an ill-formed byte sequence of the source (§2.1), a faulty part of one of Markanto's own
-   constructs, a definition that a baseline reader drops (§3.4), or in strict mode a source that is not canonical.
-   It has a code and a source range (§7.3).
+2. A **warning** has a code and a source range (§7.3). It reports one of these:
+   1. an ill-formed byte sequence of the source (§2.1);
+   2. a faulty part of one of Markanto's own constructs;
+   3. a definition or a table cell that a baseline reader drops (§3.4, §3.9);
+   4. a footnote reference without a definition (§3.4);
+   5. in strict mode, a source that is not canonical.
 3. A warning on an own construct comes with a fallback of one of two kinds:
    1. **Fallback A:** the construct is not recognised. Its own markers read as in the baseline, and the blocks or
       inlines it holds keep their reading.
@@ -1755,10 +1758,23 @@ A link reference uses the binding definition of its key (CommonMark §6.3). A **
 reads it (`inlines.c:1238`), but only from text: a bracket text that forms no link, that starts with `^` after
 decoding, and whose inlines are all `text` when its `]` is read, as a delimiter run then is. Its `label` is the rest of
 that text. It is a footnote reference when its label matches the key of a footnote definition, and it uses the binding
-footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]` (`blocks.c:512`). When the bracket
-text holds another inline, its brackets are text and its inlines stay; cmark-gfm drops that inline and what follows it
-(`inlines.c:1266`). A bracket text inside it that this rule reads counts as another inline, also when no definition has
-its key.
+footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]` (`blocks.c:512`), and warns
+`footnote/undefined`. When the bracket text holds another inline, its brackets are text and its inlines stay; cmark-gfm
+drops that inline and what follows it (`inlines.c:1266`). A bracket text inside it that this rule reads counts as
+another inline, also when no definition has its key.
+
+```markanto-example
+definitions.footnote-undefined
+Text[^1].
+.
+document
+  paragraph
+    text "Text[^1]."
+.
+warning footnote/undefined
+written:
+Text\[^1].
+```
 
 ```markanto-example
 definitions.footnote-paragraph
@@ -1987,6 +2003,7 @@ document
       text "a"
     text "[^b]]"
 .
+warning footnote/undefined
 written:
 \[\^*a*\[^b]]
 ```
@@ -3254,6 +3271,89 @@ canonical
 3. When a block quote begins with a paragraph whose first line would start with an alert marker, the `[` writes as `\[`
    when it is text. When it is the `[` of a shortcut reference, the paragraph follows after a line `>`.
 
+### 3.9 Extra table cells
+
+**Baseline.** A body row drops its cells beyond those of the header row (GFM §4.10).
+
+**Reading.** A body row warns `table/extra-cells` when a cell that it drops holds more than whitespace (§7.3).
+
+```markanto-example
+table.extra-cells
+| a |
+| --- |
+| b | c |
+.
+document
+  table align=["none"]
+    head:
+      tableRow
+        tableCell
+          text "a"
+    body:
+      tableRow
+        tableCell
+          text "b"
+.
+warning table/extra-cells
+written:
+| a |
+| --- |
+| b |
+```
+
+A `|` in a code span ends a cell, and `\|` does not (GFM §4.10).
+
+```markanto-example
+table.code-pipe
+| a | b |
+| --- | --- |
+| `c|d` | e |
+.
+document
+  table align=["none","none"]
+    head:
+      tableRow
+        tableCell
+          text "a"
+        tableCell
+          text "b"
+    body:
+      tableRow
+        tableCell
+          text "`c"
+        tableCell
+          text "d`"
+.
+warning table/extra-cells
+written:
+| a | b |
+| --- | --- |
+| `c | d` |
+```
+
+```markanto-example
+table.extra-cell-empty
+| a |
+| --- |
+| b | |
+.
+document
+  table align=["none"]
+    head:
+      tableRow
+        tableCell
+          text "a"
+    body:
+      tableRow
+        tableCell
+          text "b"
+.
+written:
+| a |
+| --- |
+| b |
+```
+
 ## 4. Inlines
 
 ### 4.1 Strikethrough
@@ -4108,6 +4208,7 @@ document
       text "a@b.de"
     text "]"
 .
+warning footnote/undefined
 written:
 \[^a@b.de]
 ```
@@ -6089,6 +6190,8 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `container/attributes` | §3.2 | the brace group |
 | `container/unclosed` | §3.2, §3.3 | the colon fence of the opener, from its first `:`; for a lined container, its header line from its first character other than a space or a tab, and its fence |
 | `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 | the definition's label, from `[` to `]` |
+| `footnote/undefined` | §3.4 | the reference, from `[` or `![` to `]` |
+| `table/extra-cells` | §3.9 | the dropped cells, from the first to the last |
 | `metadata/unpaired` | §5.2 | the tag |
 | `metadata/attributes`, `resource/content` | §5.2, §5.3 | the opener's tag |
 | `canonical/differs` | §1.2 | the first line of the source that differs from the same line of the canonical writing, without its line ending |
