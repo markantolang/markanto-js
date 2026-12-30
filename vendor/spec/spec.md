@@ -16,7 +16,8 @@ a variant of Markdown that left out a part of CommonMark. There is no version 0.
 2. **What CommonMark and GFM read, Markanto reads.** New are setext headings, indented code blocks, link reference
    definitions and the links that use them, HTML blocks and inline HTML, lazy continuation lines, loose and tight
    lists, block quotes that open at any depth, empty headings, info strings of more than one word and the GFM
-   autolinks of `www.` and e-mail addresses.
+   autolinks of `www.` and e-mail addresses. With a backslash before its `@`, an e-mail address stays text
+   (§4.7): `a\@b.de`.
 3. **A comment, `<i>` and `<b>` are HTML**, no constructs of Markanto. The form `--x--` is text.
 4. **A definition list has its term first** (§3.5): `: A fruit.` below the line `Apple`. In 0.3.2, `: ` stood
    before the term, and the definition was indented below it.
