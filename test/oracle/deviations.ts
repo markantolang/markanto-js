@@ -303,7 +303,7 @@ export const deviations: readonly Deviation[] = [
     'cjk.variation-selector',
   ]),
   ...asTheirExamples('autolink-in-link', ['link.autolink-inside']),
-  ...asTheirExamples('email-text', ['email.escaped', 'writing.addresses']),
+  ...asTheirExamples('email-text', ['email.escaped', 'writing.addresses', 'writing.address-uncovered']),
   ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id']),
   ...asTheirExamples('caption', ['image-block.caption', 'image-block.caption-id', 'image-block.caption-soft-break']),
   ...asTheirExamples('metadata-span', [

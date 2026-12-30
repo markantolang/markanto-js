@@ -5531,7 +5531,7 @@ the run is no partner of another.
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
-| `@` | where the text would read as an extended e-mail autolink with it (§4.7), decided from the last `@` of the text to the first | `writing.addresses`, `writing.address-in-link` |
+| `@` | where the text would read as an extended e-mail autolink with it (§4.7), decided from the last `@` of the text to the first, and again until none is left | `writing.addresses`, `writing.address-uncovered`, `writing.address-in-link` |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |
@@ -5729,6 +5729,17 @@ a\@b.c\@d.e x@y
 document
   paragraph
     text "a@b.c@d.e x@y"
+.
+canonical
+```
+
+```markanto-example
+writing.address-uncovered
+x\@y.mailto:\@b.de
+.
+document
+  paragraph
+    text "x@y.mailto:@b.de"
 .
 canonical
 ```

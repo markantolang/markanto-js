@@ -1218,6 +1218,30 @@
     "source": "[<https://a>](u)\n"
   },
   {
+    "id": "email.escaped",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\"></text>\n    <link destination=\"mailto:a@b.de\" title=\"\">\n      <text xml:space=\"preserve\">a@b.de</text>\n    </link>\n    <text xml:space=\"preserve\"></text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a</text>\n    <text>@</text>\n    <text>b.de</text>\n  </paragraph>\n</document>\n",
+    "source": "a\\@b.de\n"
+  },
+  {
+    "id": "email.reference",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\"></text>\n    <link destination=\"mailto:a@b.de\" title=\"\">\n      <text xml:space=\"preserve\">a@b.de</text>\n    </link>\n    <text xml:space=\"preserve\"></text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a</text>\n    <text>@</text>\n    <text>b.de</text>\n  </paragraph>\n</document>\n",
+    "source": "a&#64;b.de\n"
+  },
+  {
+    "id": "email.beside",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a@</text>\n    <link destination=\"mailto:b@c.de\" title=\"\">\n      <text xml:space=\"preserve\">b@c.de</text>\n    </link>\n    <text xml:space=\"preserve\"></text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a</text>\n    <text>@</text>\n    <text>b@c.de</text>\n  </paragraph>\n</document>\n",
+    "source": "a\\@b@c.de\n"
+  },
+  {
+    "id": "email.footnote-label",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">[^</text>\n    <link destination=\"mailto:a@b.de\" title=\"\">\n      <text xml:space=\"preserve\">a@b.de</text>\n    </link>\n    <text xml:space=\"preserve\">]</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>[</text>\n    <text>^a</text>\n    <text>@</text>\n    <text>b.de</text>\n    <text>]</text>\n  </paragraph>\n</document>\n",
+    "source": "[^a\\@b.de]\n"
+  },
+  {
     "id": "image-block.alone",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <image destination=\"cat.jpg\" title=\"\">\n      <text xml:space=\"preserve\">Cat</text>\n    </image>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <image destination=\"cat.jpg\" title=\"\">\n      <text>Cat</text>\n    </image>\n  </paragraph>\n</document>\n",
@@ -1720,6 +1744,24 @@
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">&lt;1@localhost&gt;</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>&lt;</text>\n    <text>1@localhost&gt;</text>\n  </paragraph>\n</document>\n",
     "source": "\\<1@localhost>\n"
+  },
+  {
+    "id": "writing.addresses",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a@</text>\n    <link destination=\"mailto:b.c@d.e\" title=\"\">\n      <text xml:space=\"preserve\">b.c@d.e</text>\n    </link>\n    <text xml:space=\"preserve\"> x@y</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>a</text>\n    <text>@</text>\n    <text>b.c</text>\n    <text>@</text>\n    <text>d.e x@y</text>\n  </paragraph>\n</document>\n",
+    "source": "a\\@b.c\\@d.e x@y\n"
+  },
+  {
+    "id": "writing.address-uncovered",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\"></text>\n    <link destination=\"mailto:x@y.mailto\" title=\"\">\n      <text xml:space=\"preserve\">x@y.mailto</text>\n    </link>\n    <text xml:space=\"preserve\">:@b.de</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>x</text>\n    <text>@</text>\n    <text>y.mailto:</text>\n    <text>@</text>\n    <text>b.de</text>\n  </paragraph>\n</document>\n",
+    "source": "x\\@y.mailto:\\@b.de\n"
+  },
+  {
+    "id": "writing.address-in-link",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"u\" title=\"\">\n      <text xml:space=\"preserve\">a@b.de</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <link destination=\"u\" title=\"\">\n      <text>a@b.de</text>\n    </link>\n  </paragraph>\n</document>\n",
+    "source": "[a@b.de](u)\n"
   },
   {
     "id": "writing.run-cut",
