@@ -133,6 +133,8 @@ test('a link stands bare where it and what is beside it read back (§6.2 rule 5)
   });
   // The target of an address without an `@`.
   assertCanonical('a [b.de](mailto:b.de)\n', '<mailto:b.de>\n', '<xmpp:b.de>\n', '[b.de](mailto:b.de) c@d.ef\n');
+  // The reader would find an address that starts earlier, or one with another target.
+  assertCanonical('mailto:<a@b.c>\n', '[xmpp:x@y.z](mailto:xmpp:x@y.z)\n');
   // The end of a link leaves out an `&`, letters and a `;` as a whole, but no `&` before anything else.
   assertCanonical('ftp://a&a;\n', '*ftp://a&a;.&B;* b\n', '<ftp://a>&a\n', '<ftp://a>&1;\n', '<ftp://a>\\&amp;\n');
 });
@@ -293,6 +295,13 @@ test('a word has each `@` of its texts escaped, or none (§4.7)', () => {
     'x\\@y.de\nz@a\n',
     // The reader would find the bare address, with another target.
     'mailto:\\@b@c.de\n',
+    // A tab and a line ending in a text end a word, and a no-break space does not.
+    'x\\@b.c\tz@a\n',
+    'x\\@b.c&#xA;z@a\n',
+    'x\\@b.c&#xD;z@a\n',
+    'x\\@b.c\u00a0z\\@a\n',
+    // A character of two code units before the `@`.
+    '😀a\\@b.c\n',
   );
 });
 

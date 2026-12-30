@@ -303,7 +303,7 @@ written:
 
 1. Every source reads as a tree. Chapter 7 defines the tree.
 2. A **warning** has a code and a source range (§7.3). It reports one of these:
-   1. an ill-formed byte sequence of the source (§2.1);
+   1. an ill-formed part of the source (§2.1);
    2. a faulty part of one of Markanto's own constructs;
    3. a definition or a table cell that a baseline reader drops (§3.4, §3.9);
    4. a footnote reference without a definition (§3.4);
@@ -1755,13 +1755,13 @@ In postprocessing (§1.5):
 3. For each binding definition that no reference uses, warn `definition/unused` or `footnote/unused`.
 
 A link reference uses the binding definition of its key (CommonMark §6.3). A **footnote reference** reads as cmark-gfm
-reads it (`inlines.c:1238`), but only from text: a bracket text that forms no link, that starts with `^` after
-decoding, and whose inlines are all `text` when its `]` is read, as a delimiter run then is. Its `label` is the rest of
-that text. It is a footnote reference when its label matches the key of a footnote definition, and it uses the binding
-footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]` (`blocks.c:512`), and warns
-`footnote/undefined`. When the bracket text holds another inline, its brackets are text and its inlines stay; cmark-gfm
-drops that inline and what follows it (`inlines.c:1266`). A bracket text inside it that this rule reads counts as
-another inline, also when no definition has its key.
+reads it (`inlines.c:1238`), but only from text: a bracket text that forms no link or image, that after decoding is `^`
+and at least 1 more character, and whose inlines are all `text` when its `]` is read, as a delimiter run then is. Its
+`label` is what follows the `^`. It is a footnote reference when its label matches the key of a footnote definition, and
+it uses the binding footnote definition of that key. Otherwise it is a `text` of `[^`, its label and `]`
+(`blocks.c:512`), and warns `footnote/undefined`. When the bracket text holds another inline, its brackets are text and
+its inlines stay; cmark-gfm drops that inline and what follows it (`inlines.c:1266`). A bracket text inside it that this
+rule reads counts as another inline, also when no definition has its key.
 
 ```markanto-example
 definitions.footnote-undefined
@@ -5612,9 +5612,10 @@ written:
 ### 6.3 Escapes
 
 A character in text is escaped with a backslash where its neighbours in the written text could make it begin, end or
-belong to a construct, and nowhere else. "At a line start" means first on a line of a paragraph or of a heading
-written in setext, after the prefixes of its containers. The box of a task item (§6.1 rule 8.5) and the `-- ` of an
-attribution (§3.6) belong to their line, and "the first" of such a line is its first character of text.
+belong to a construct, and nowhere else; the `@` of a word are decided together (§4.7). "At a line start" means first on
+a line of a paragraph or of a heading written in setext, after the prefixes of its containers. The box of a task item
+(§6.1 rule 8.5) and the `-- ` of an attribution (§3.6) belong to their line, and "the first" of such a line is its first
+character of text.
 
 A delimiter run **has a partner** when one of these holds in the inline content of its block, written with the escapes
 that this table gives a line start and without its others:
@@ -6169,6 +6170,9 @@ ends where its last block ends.
 A node with merged texts (§7.1) spans all of them. The `text` that a footnote
 reference without a definition becomes (§3.4), and each node that postprocessing makes of that text, spans the whole
 reference, from its `[` or `![` to its `]`.
+
+A table cell spans the source from the `|` before it to the `|` after it, with its spaces and without the two. Where a
+row has no outer `|`, its first cell starts with the row, and its last ends with the line.
 
 A node without a character of its own has an **empty range**, whose start and end are the same position:
 

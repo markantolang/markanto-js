@@ -80,6 +80,7 @@ const families: readonly Family[] = [
   { name: 'links that touch', tree: (size) => inParagraph(times(size, () => link('https://a.de'))) },
   { name: 'links and addresses that touch',
     tree: (size) => inParagraph(times(size, () => [link('https://a.de'), link('a@b.de', 'mailto:a@b.de')]).flat()) },
+  { name: 'addresses that touch', tree: (size) => inParagraph(times(size, () => link('a@b.c', 'mailto:a@b.c'))) },
   { name: 'addresses with a `.` between them',
     tree: (size) => inParagraph(times(size, () => [link('a@b.de', 'mailto:a@b.de'), text('.')]).flat()) },
   { name: 'a text of an address with `@b.c` many times', tree: (size) => inText('a@b.c' + '@b.c'.repeat(size)) },

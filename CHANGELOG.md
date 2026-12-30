@@ -21,7 +21,7 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 - **`definitions(document)`** finds the definition that a label binds to: `definitions(document).link('a')`, or
   `.footnote('a')` for a footnote.
 - **Two more mistakes warn:** `table/extra-cells` for text in a table row that has no column, often after a `|` in code,
-  and `footnote/undefined` for `[^1]` without its definition. `markanto format` leaves a file with extra cells as it is.
+  and `footnote/undefined` for `[^1]` without its definition. `markanto format` leaves a file with such cells as it is.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change.

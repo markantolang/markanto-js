@@ -102,7 +102,7 @@ warning of `check`, a place that `format --check` would change, or a file that `
 between two lines `---` at the start of a file stays as it is.
 
 `format` changes a file in place and keeps no copy of it. A file stays unchanged when something in it would
-be lost: Markdown that is not UTF-8, or text in a table row beyond the columns of the header.
+be lost: Markdown that is not UTF-8 or holds a NUL character, or text in a table row beyond the columns of the header.
 
 ## Coming from 0.5
 
