@@ -5,12 +5,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parse } from '../../src/index.ts';
+import { type Node, parse } from '../../src/index.ts';
 import { BlockParser } from '../../src/reader/blocks.ts';
 import { syntax } from '../../src/reader/extensions.ts';
 import { Reading } from '../../src/reader/reading.ts';
 import { limitsOf } from '../../src/shared/resource.ts';
 import { decodeSource } from '../../src/source/decode.ts';
+import { nodesOf } from '../helpers/children.ts';
 import { outline } from '../helpers/outline.ts';
 import { recordedInputs, recordingSets } from '../helpers/recordings.ts';
 
@@ -288,6 +289,33 @@ test('a line break spans the line ending, and the spaces of a hard break', () =>
         softBreak 1:7-2:1
         text "b" 2:1-2:2
   `);
+});
+
+test('the offsets of a range cut its text out of the source', () => {
+  /** The text of each node of the type `type` in `source`, cut out of `text`. */
+  const cutsOf = (type: Node['type'], source: string | Uint8Array, text: string): string[] => {
+    const result = parse(source);
+    assert.ok(result.status === 'ok');
+    return nodesOf(result.document).filter((node) => node.type === type).map((node) => {
+      const { start, end } = result.annotations.forNode(node)!;
+      return text.slice(start.offset, end.offset);
+    });
+  };
+  const cutsOfString = (type: Node['type'], source: string): string[] => cutsOf(type, source, source);
+  assert.deepEqual(cutsOfString('emphasis', 'a *b* c'), ['*b*']);
+  // A byte order mark at the start of a string, and only there.
+  assert.deepEqual(cutsOfString('emphasis', '\ufeff*b*'), ['*b*']);
+  assert.deepEqual(cutsOfString('document', '\ufeff*b* \ufeff\n'), ['*b* \ufeff']);
+  // A paragraph ends before the CR of its line ending, and a line break holds both characters.
+  assert.deepEqual(cutsOfString('paragraph', 'a\r\nb\r\n\r\nc\r\n'), ['a\r\nb', 'c']);
+  assert.deepEqual(cutsOfString('softBreak', 'a\r\nb'), ['\r\n']);
+  assert.deepEqual(cutsOfString('emphasis', '😀𝄞 *b😀* c'), ['*b😀*']);
+  assert.deepEqual(cutsOfString('emphasis', '\ufeff😀\r\n*b*'), ['*b*']);
+  // Bytes: a byte order mark, one ill-formed byte, a sequence of three ill-formed parts, and a character outside the BMP.
+  const bytes = new Uint8Array([0xef, 0xbb, 0xbf, 0xff, 0x20, 0xed, 0xa0, 0x80, 0xf0, 0x9f, 0x98, 0x80, 0x0d, 0x0a,
+    ...new TextEncoder().encode('*b*')]);
+  assert.deepEqual(cutsOf('emphasis', bytes, new TextDecoder().decode(bytes)), ['*b*']);
+  assert.deepEqual(cutsOf('text', bytes, new TextDecoder().decode(bytes)), ['\ufffd \ufffd\ufffd\ufffd😀', 'b']);
 });
 
 test('a byte order mark that decoding removes takes no column', () => {

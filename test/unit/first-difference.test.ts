@@ -95,5 +95,5 @@ test('the block of the report has a range in the annotations of the reading that
   const result = format(reading.document);
   assert.ok(result.status === 'differs');
   assert.deepEqual(result.path, [1, 0]);
-  assert.deepEqual(reading.annotations.forNode(result.block)?.start, { line: 4, column: 1 });
+  assert.deepEqual(reading.annotations.forNode(result.block)?.start, { line: 4, column: 1, offset: 7 });
 });

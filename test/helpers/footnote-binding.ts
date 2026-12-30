@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Document, FootnoteDefinition, FootnoteReference, Node } from '../../src/ast.ts';
-import type { Annotations } from '../../src/index.ts';
+import type { Annotations, Range } from '../../src/index.ts';
 import { nodesOf } from './children.ts';
 
 // Full case folding, the statuses C and F of CaseFolding.txt.
@@ -74,13 +74,14 @@ export function footnoteBinding(document: Document, annotations: Annotations): F
  */
 export function expectedFootnoteWarnings(document: Document, annotations: Annotations) {
   const { binding, used } = footnoteBinding(document, annotations);
-  const warnings: { code: string; range: { start: { line: number; column: number }; end: { line: number; column: number } } }[] = [];
+  const warnings: { code: string; range: Range }[] = [];
   for (const node of nodesOf(document)) {
     if (node.type !== 'footnoteDefinition') continue;
     const code = !binding.has(node) ? 'footnote/duplicate' : used.has(node) ? undefined : 'footnote/unused';
     if (code === undefined) continue;
     const { start } = annotations.forNode(node)!;
-    const end = { line: start.line, column: start.column + [...`[^${node.label}]`].length };
+    const label = `[^${node.label}]`;
+    const end = { line: start.line, column: start.column + [...label].length, offset: start.offset + label.length };
     warnings.push({ code, range: { start, end } });
   }
   return warnings;

@@ -129,7 +129,7 @@ function readSourceFile(name: string, stderr: Output): SourceFile | null {
   return { name, header: bytes.subarray(0, end), headerLines: lines, source: bytes.subarray(end) };
 }
 
-function messageLine(file: string, { line, column }: Position, kind: string, message: string): string {
+function messageLine(file: string, { line, column }: Omit<Position, 'offset'>, kind: string, message: string): string {
   return `${file}:${line}:${column}: ${kind}: ${message}\n`;
 }
 

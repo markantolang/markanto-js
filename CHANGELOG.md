@@ -58,7 +58,6 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   compare the source with what `format` gives.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
   still reads.
-- **A range has `line` and `column`,** no `offset`.
 - **`validate` and `format` report `problems`,** no `diagnostics`.
 - **The limits** are `maxNodes`, `maxFrames` and `maxSourceBytes`. The limits of the grid and of prefixes are gone. All
   tables of a source together may lack 100,000 cells in their short rows, or as many as the source has

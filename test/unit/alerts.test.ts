@@ -72,7 +72,8 @@ test('an alert starts at its `>`, and its first paragraph after the marker line'
   assert.ok(list?.type === 'list');
   const [container] = list.children[0]!.children;
   assert.ok(container?.type === 'container');
-  assert.deepEqual(result.annotations.forNode(container), { start: { line: 1, column: 3 }, end: { line: 2, column: 7 } });
+  assert.deepEqual(result.annotations.forNode(container),
+    { start: { line: 1, column: 3, offset: 2 }, end: { line: 2, column: 7, offset: 20 } });
   assert.deepEqual(result.annotations.forNode(container.children[0]!),
-    { start: { line: 2, column: 6 }, end: { line: 2, column: 7 } });
+    { start: { line: 2, column: 6, offset: 19 }, end: { line: 2, column: 7, offset: 20 } });
 });

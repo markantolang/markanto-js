@@ -1,5 +1,5 @@
 /**
- * Offset to line and column (spec §2.2).
+ * Offset in the text to a position in the source: line, column (spec §2.2) and the index in the source string.
  *
  * Positions are not part of the tree (§7.3). A `LineMap` is built over one text and maps a UTF-16 code-unit offset,
  * the unit a JavaScript string indexes, to a position:
@@ -12,10 +12,15 @@
  * line feed. A Rust port may build its map over UTF-8 bytes instead.
  */
 
-/** A place in the text: a line and a column, both 1-based. */
+/** A place in the source: a line and a column, both 1-based, and the index of the same place. */
 export interface Position {
   readonly line: number;
   readonly column: number;
+  /**
+   * The index in the source string, in UTF-16 code units; a byte order mark at its start counts 1. For a source of
+   * bytes, the index in what `new TextDecoder().decode(bytes)` gives, which leaves the mark out.
+   */
+  readonly offset: number;
 }
 
 /** A source range (§7.3): `end` is the position after the last character. */
@@ -24,8 +29,11 @@ export interface Range {
   readonly end: Position;
 }
 
-interface Checkpoint extends Position {
+interface Checkpoint {
+  /** The offset in the text, not yet in the source. */
   readonly offset: number;
+  readonly line: number;
+  readonly column: number;
 }
 
 // One scalar-aligned starting point for each fixed-width source interval.
@@ -40,10 +48,13 @@ interface LineIndex {
 /** The lines and columns of a text. The first question builds the index, since most readings are asked for none. */
 export class LineMap {
   private readonly text: string;
+  /** The index in the source string where the text starts: 1 after a byte order mark. */
+  private readonly textStart: number;
   private builtIndex: LineIndex | undefined;
 
-  constructor(text: string) {
+  constructor(text: string, textStart: number) {
     this.text = text;
+    this.textStart = textStart;
   }
 
   private index(): LineIndex {
@@ -85,7 +96,7 @@ export class LineMap {
 
   positionAt(offset: number): Position {
     const clamped = Math.max(0, Math.min(offset, this.text.length));
-    // A CRLF stands whole where its CR stands: the offset of its LF has the line and the column of the CR.
+    // A CRLF stands whole where its CR stands: the offset of its LF has the position of the CR.
     const insideCrlf = this.text.charCodeAt(clamped) === 0x0a && this.text.charCodeAt(clamped - 1) === 0x0d;
     const counted = insideCrlf ? clamped - 1 : clamped;
     const { lineStarts, checkpoints } = this.index();
@@ -95,7 +106,7 @@ export class LineMap {
     const sameLine = line === checkpoint.line;
     const from = sameLine ? checkpoint.offset : lineStarts[line - 1]!;
     const column = (sameLine ? checkpoint.column : 1) + codePointCount(this.text, from, counted);
-    return { line, column };
+    return { line, column, offset: this.textStart + counted };
   }
 
   rangeAt(start: number, end: number): Range {

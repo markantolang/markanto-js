@@ -64,7 +64,7 @@ export function readStrictly(source: string | Uint8Array, budget: ResourceBudget
 
 /** The reading with one warning more, which comes after those that start where it does. */
 function withWarning(reading: ReadOk, warning: Warning): ReadOk {
-  const byStart = ({ range: { start: a } }: Warning, { range: { start: b } }: Warning): number => a.line - b.line || a.column - b.column;
+  const byStart = (a: Warning, b: Warning): number => a.range.start.offset - b.range.start.offset;
   return { ...reading, warnings: [...reading.warnings, warning].sort(byStart) };
 }
 

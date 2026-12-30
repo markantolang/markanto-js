@@ -178,7 +178,7 @@ test('a paragraph that is one formula between two runs of two dollars is a math 
   const indented = parse('  $$a$$ {#x}\n');
   assert.equal(indented.status, 'ok');
   assert.deepEqual(indented.annotations.forNode(indented.document.children[0]!),
-    { start: { line: 1, column: 3 }, end: { line: 1, column: 13 } });
+    { start: { line: 1, column: 3, offset: 2 }, end: { line: 1, column: 13, offset: 12 } });
   assert.deepEqual(read('[a]: /u\n$$b$$').blocks, [{ type: 'definition', label: 'a', url: '/u' }, block('b\n')]);
 });
 

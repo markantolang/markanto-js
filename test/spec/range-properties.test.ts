@@ -60,7 +60,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { type Node, parse, type ParseOk, type Range } from '../../src/index.ts';
+import { type Document, type Node, parse, type ParseOk } from '../../src/index.ts';
 import { childrenOf, nodesOf } from '../helpers/children.ts';
 import { pieceSources } from '../helpers/piece-sources.ts';
 import { recordedInputs, recordingSets } from '../helpers/recordings.ts';
@@ -71,9 +71,21 @@ function linesOf(bytes: Uint8Array): string[][] {
   return text.split(/\r\n|\r|\n/u).map((line) => [...line]);
 }
 
+// The properties are those of lines and columns; a test below compares the offsets with them.
 interface Position {
   readonly line: number;
   readonly column: number;
+}
+
+interface Range {
+  readonly start: Position;
+  readonly end: Position;
+}
+
+/** A reading, or one whose ranges a test alters. */
+interface RangedTree {
+  readonly document: Document;
+  readonly annotations: { forNode(node: Node): Range | undefined };
 }
 
 const before = (a: Position, b: Position) => a.line < b.line || (a.line === b.line && a.column < b.column);
@@ -152,7 +164,7 @@ function startsAsItMay(node: Node, first: string, atFirstChild: boolean, list: N
 }
 
 /** Whether a code block or an `htmlBlock` ends at the end of `node`'s `range`: the node or the last of its blocks. */
-function endsWithValue(result: ParseOk, node: Node, range: Range): boolean {
+function endsWithValue(result: RangedTree, node: Node, range: Range): boolean {
   for (let block: Node | undefined = node; block !== undefined;) {
     if (block.type === 'codeBlock' || block.type === 'mathBlock' || block.type === 'htmlBlock') return true;
     const children = childrenOf(block);
@@ -164,7 +176,7 @@ function endsWithValue(result: ParseOk, node: Node, range: Range): boolean {
 }
 
 /** The properties that `result`, a reading of `bytes`, breaks, each as a line naming the node. */
-function rangeFaults(bytes: Uint8Array, result: ParseOk): string[] {
+function rangeFaults(bytes: Uint8Array, result: RangedTree): string[] {
   const lines = linesOf(bytes);
   const isPosition = (position: Position) => Number.isInteger(position.line) && Number.isInteger(position.column) &&
     position.line >= 1 && position.line <= lines.length &&
@@ -281,6 +293,27 @@ for (const set of recordingSets) {
   });
 }
 
+test('the offsets of each range cut the text between its lines and columns out of the source', () => {
+  let count = 0;
+  for (const { id, bytes } of recordingSets.flatMap((set) => recordedInputs(set))) {
+    const lines = linesOf(bytes);
+    const decoded = new TextDecoder().decode(bytes);
+    // A string keeps its byte order mark, which its offsets count.
+    const marked = `\ufeff${decoded}`;
+    for (const [source, text] of [[bytes, decoded], [marked, marked]] as const) {
+      const result = parse(source);
+      assert.ok(result.status === 'ok', id);
+      const ranges = nodesOf(result.document).map((node) => result.annotations.forNode(node)!);
+      for (const { start, end } of [...ranges, ...result.warnings.map(({ range }) => range)]) {
+        const cut = text.slice(start.offset, end.offset).replace(/\r\n?/gu, '\n');
+        assert.equal(cut, sourceBetween(lines, start, end), id);
+        count += 1;
+      }
+    }
+  }
+  assert.ok(count > 10_000, String(count));
+});
+
 test('sources made of pieces of syntax read with the properties of spec §7.3', () => {
   const failures: string[] = [];
   const counts = new Map<string, number>();
@@ -306,7 +339,7 @@ function faultsWithRanges(source: string | Uint8Array, change: (node: Node, rang
       return range === undefined ? undefined : change(node, range);
     },
   };
-  return rangeFaults(bytes, { ...result, annotations });
+  return rangeFaults(bytes, { document: result.document, annotations });
 }
 
 const faultsOf = (source: string) => faultsWithRanges(source, (_node, range) => range);

@@ -64,6 +64,23 @@ test('a byte order mark belongs to the first line', () => {
   assert.equal(differsAt('\ufeff'), '1:1-1:1');
 });
 
+test('the ranges that strict mode adds have offsets in the source', () => {
+  const [withMark, unwritten] = ['\ufeffa\r\n', '\ufeffa\r\n\r\n:::\n<!--\n'];
+  for (const [source, code, text, start] of [
+    [withMark, 'canonical/differs', 'a', 1],
+    [unwritten, 'writing/differs', '<!--', 10],
+  ] as const) {
+    // Of bytes, the offset is one in the decoded text, which has no byte order mark.
+    for (const [given, decoded, before] of [[source, source, 0], [bytesOf(source), source.slice(1), 1]] as const) {
+      const result = parse(given, { strict: true });
+      assert.ok(result.status === 'ok');
+      const range = result.warnings.find((warning) => warning.code === code)!.range;
+      assert.equal(range.start.offset, start - before, code);
+      assert.equal(decoded.slice(range.start.offset, range.end.offset), text, code);
+    }
+  }
+});
+
 test('a line with an ill-formed part differs, and one with a U+FFFD of its own does not', () => {
   const expected = ['canonical/differs 3:1-3:3', 'encoding/ill-formed 3:2-3:3'];
   assert.deepEqual(warningsOf(new Uint8Array([0x61, 10, 10, 0x62, 0xff, 10]), true), expected);

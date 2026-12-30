@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { parse } from '../../src/index.ts';
+import { parse, type Range } from '../../src/index.ts';
 import { Reading } from '../../src/reader/reading.ts';
 import { expectedFootnoteWarnings } from '../helpers/footnote-binding.ts';
 import { showRange } from '../helpers/outline.ts';
@@ -25,7 +25,7 @@ function disagreements(): string[] {
   for (const { id, source } of inputs) {
     const result = parse(source);
     if (result.status !== 'ok') { found.push(`${id}: ${result.status}`); continue; }
-    const show = (warning: { code: string; range: Parameters<typeof showRange>[0] }) => `${warning.code} ${showRange(warning.range)}`;
+    const show = (warning: { code: string; range: Range }) => `${warning.code} ${showRange(warning.range)}`;
     const actual = result.warnings.filter(({ code }) => code === 'footnote/duplicate' || code === 'footnote/unused').map(show);
     let expected: string[];
     try {

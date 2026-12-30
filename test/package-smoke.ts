@@ -102,7 +102,7 @@ try {
     const [heading, table] = read.document.children;
     if (heading.type !== 'heading' || table.type !== 'table' || table.body.length !== 1) throw new Error('tree');
     const range = read.annotations.forNode(heading);
-    if (range.start.line !== 1 || range.start.column !== 1 || range.end.column !== 8) throw new Error('range');
+    if (range.start.line !== 1 || range.start.column !== 1 || range.end.column !== 8 || range.end.offset !== 7) throw new Error('range');
     const bytes = parse(new Uint8Array([0x61, 0xff]));
     if (bytes.status !== 'ok' || bytes.warnings[0]?.code !== 'encoding/ill-formed') throw new Error('warning');
     if (parse('> > a', { maxFrames: 2 }).status !== 'resource') throw new Error('resource');

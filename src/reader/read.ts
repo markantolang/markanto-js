@@ -67,7 +67,8 @@ export function readSource(source: string | Uint8Array, budget: ResourceBudget):
     const document = new BlockParser(syntax, reading).parse();
     for (const step of syntax.postprocessing) step(document, reading);
 
-    const lines = new LineMap(decoded.text);
+    // Of a string, the byte order mark that the text leaves out counts in the offsets of its positions.
+    const lines = new LineMap(decoded.text, typeof source === 'string' && decoded.hasByteOrderMark ? 1 : 0);
     const found: { code: Warning['code']; message: string; span: Span }[] = decoded.insertedRuns.map((run) => ({
       code: 'encoding/ill-formed',
       message: `Decoding replaced ${run.end - run.start} ill-formed part(s) of the source with U+FFFD.`,
