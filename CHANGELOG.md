@@ -16,6 +16,10 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   attributes on containers, and definition lists with their term first.
 - **`format` says what is wrong with a tree.** For a tree that you built or changed, `problems` lists what is
   wrong, each with the path to the place. `differs` names the block whose canonical text would not read back.
+- **An e-mail address can stand as text:** `a\@b.de`. `format` writes the backslash where the address would become a
+  link.
+- **`definitions(document)`** finds the definition that a label binds to: `definitions(document).link('a')`, and
+  `footnote('a')` for a footnote.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change.
 
@@ -43,9 +47,9 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 
   Footnote definitions stand in the tree at their place, not in `document.footnotes`, and so do link reference
   definitions (`definition`).
-- **The package exports** `parse`, `format`, `validate`, `DEFAULT_MAX_FRAMES` and the types. Gone are `adoptDocument`,
-  `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport helpers and the entry point
-  `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of `checkCanonical`, use
+- **The package exports** `parse`, `format`, `validate`, `definitions`, `DEFAULT_MAX_FRAMES` and the types. Gone are
+  `adoptDocument`, `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport helpers and the
+  entry point `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of `checkCanonical`, use
   `parse(source, { strict: true })` and look for `canonical/differs` or `writing/differs`, or compare the source with
   what `format` gives.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
@@ -61,14 +65,24 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 
 ### Before you format documents written for 0.5
 
-A few old forms read as something else and do not warn. Look for them before you format:
+These old forms read as something else, most of them without a warning. Look for them before you format:
 
 - `: term` with its definition indented below: the term stands without a marker now, and `: ` stands before each of its
   definitions on the next lines.
 - `-- Name` below a quote: it goes into the quote, as its last paragraph `> -- Name`, after a line `>`.
 - `::: grid`: it reads as a container of the type `grid`.
 - `--text--`: it is text. Use `~~text~~`.
-- `<i>` and `<b>`: they are HTML. Use `*` and `**`.
+- `<i>` and `<b>`: they are HTML. Use `*` and `**`. Other tags such as `<div>` are HTML too, and Markdown in the lines
+  of an HTML block is not read.
+- Images on lines directly below each other, also in `<m …>`: they are one paragraph. Put a blank line between them,
+  and each is a block of its own again.
+- Text directly below a list or a block quote: it belongs to the last paragraph there. Put a blank line before it.
+- A line indented by four spaces or more after a blank line: it is code.
+- Two dollar signs in one paragraph, as in `Costs $5 or 6$`: what stands between them can be a formula. Write `\$`.
+- `> -- Name` as the last paragraph of a quote: it is the attribution of the quote.
+- `Text {#a}`: the braces at the end give the paragraph an `id`. So do braces at the end of a container's title.
+- `[a]: /url` alone on a line: it is a link reference definition, and `[a]` in the text a link to it.
+- `www.example.com` and `a@b.de`: they are links. Write `www\.example.com` and `a\@b.de` for text.
 
 ## 0.5.1 — 2026-12-03
 

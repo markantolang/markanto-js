@@ -76,7 +76,8 @@ tree, not in it.
 
 **The tree** is plain data, described in [`src/ast.ts`](https://github.com/markantolang/markanto-js/blob/main/src/ast.ts)
 and exported as TypeScript types. A link from a reference has its `url` and its `reference`: when you change the one,
-change the definition too or remove the `reference`.
+change the definition too or remove the `reference`. `definitions(document)` finds the definition that a label binds
+to: `definitions(document).link('a')`, and `footnote('a')` for a footnote.
 
 ## The tree is not safe HTML
 
