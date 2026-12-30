@@ -207,6 +207,11 @@ const cases: readonly Case[] = [
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.cd">a@b.cd</a> ', x - 1)}<a href="mailto:a@b.cd">a@b.cd</a></p>\n` },
   { name: 'e-mail links between emphasis', input: (x) => repeat('a@b.co *x* ', x),
     expected: (x) => `<p>${repeat('<a href="mailto:a@b.co">a@b.co</a> <em>x</em> ', x - 1)}<a href="mailto:a@b.co">a@b.co</a> <em>x</em></p>\n` },
+  // Not cases of cmark-gfm: its e-mail links come from an escaped `@` as well (spec §4.7).
+  { name: 'one long chain of escaped `@`', input: (x) => 'a' + repeat('\\@b.c', x),
+    expected: { tree: (x) => documentOf([paragraphOf('a' + repeat('@b.c', x))]), warnings: () => [] } },
+  { name: 'e-mail addresses with an escaped `@`', input: (x) => repeat('a\\@b.cd ', x),
+    expected: { tree: (x) => documentOf([paragraphOf(repeat('a@b.cd ', x).trimEnd())]), warnings: () => [] } },
   // Each `*` inside a word finds no opener, since the rule of 3 keeps it from every `**`, and the emphasis of `_`
   // around it then takes the delimiter before it off the stack.
   { name: 'emphasis around closers that found no opener', input: (x) => repeat('**a ', x) + repeat('_b c*d_ ', x),

@@ -78,6 +78,28 @@ test('an e-mail autolink starts again after a second `@`', () => {
   ]);
 });
 
+test('an escaped `@` is part of no e-mail autolink, and any other `@` is (spec §4.7)', () => {
+  const address = (value: string) => link(`mailto:${value}`, value);
+  const cases: Readonly<Record<string, readonly object[]>> = {
+    'a\\@b.de': [text('a@b.de')],
+    'mailto:a\\@b.de xmpp:a\\@b.de/c': [text('mailto:a@b.de xmpp:a@b.de/c')],
+    // Directly before an address and directly after one.
+    'a\\@b@c.de': [text('a@'), address('b@c.de')],
+    'a@b.de\\@c.de': [address('a@b.de'), text('@c.de')],
+    '==a\\@b.de== a@b.de': [{ type: 'mark', children: [text('a@b.de')] }, text(' '), address('a@b.de')],
+    // The escape of another character, and an `@` after an escaped backslash.
+    'a\\.b@c.de': [address('a.b@c.de')],
+    'a\\\\@b.de c\\\\d@e.fg': [text('a\\@b.de c\\'), address('d@e.fg')],
+    'a@b.de': [address('a@b.de')],
+    'a&#64;b.de a&commat;b.de': [address('a@b.de'), text(' '), address('a@b.de')],
+    // The text of a footnote reference without a definition holds the decoded label.
+    '[^a\\@b.de] c\\@d.ef': [text('[^'), address('a@b.de'), text('] c@d.ef')],
+  };
+  for (const [source, children] of Object.entries(cases)) assert.deepEqual(blocksOf(source), [paragraph(...children)], source);
+  const cell = (blocksOf('| a\\|b\\@c.de d@e.fg |\n| --- |\n')[0] as { head: { children: object[] } }).head.children[0];
+  assert.deepEqual(cell, { type: 'tableCell', children: [text('a|b@c.de '), address('d@e.fg')] });
+});
+
 test('emphasis keeps the bounds of closers that can open apart from those that cannot, as CommonMark 0.31.2 does', () => {
   // Spec §1.1, shared core: cmark-gfm keeps one bound for both and leaves `**a … e*` as text. The `*` in `c*d` can
   // open and finds no opener; `e*` cannot open, so it still reaches `**`.

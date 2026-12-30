@@ -226,6 +226,16 @@ test('the `|` of an escaped pipe in a table cell covers its backslash', () => {
   `);
 });
 
+test('the `@` of an escape covers its backslash, also directly before an e-mail link', () => {
+  assertOutline('a\\@b@c.de\n', `
+    document 1:1-1:10
+      paragraph 1:1-1:10
+        text "a@" 1:1-1:4
+        link mailto:b@c.de 1:4-1:10
+          text "b@c.de" 1:4-1:10
+  `);
+});
+
 test('extended autolinks cover their text only', () => {
   assertOutline('www.a.com, http://b.c/d) e@f.gh.\n', `
     document 1:1-1:33

@@ -47,6 +47,7 @@ export const rows = {
   'subscript': '§1.3 subscript: a run of 1 `~` lowers an index in plain text, and is no strikethrough delimiter',
   'inline-math': '§1.3 inline-math: a formula inside a sentence',
   'cjk-flanking': '§1.3 cjk-flanking: emphasis beside CJK punctuation without spaces',
+  'email-text': '§1.3 email-text: an e-mail address can stand as text',
   'image-block': '§1.3 image-block: an image as a block of its own',
   'caption': '§1.3 caption: a caption keeps a description with its image',
   'metadata-span': '§1.3 metadata-span: a span states the language or data of a passage',
@@ -302,6 +303,7 @@ export const deviations: readonly Deviation[] = [
     'cjk.variation-selector',
   ]),
   ...asTheirExamples('autolink-in-link', ['link.autolink-inside']),
+  ...asTheirExamples('email-text', ['email.escaped', 'writing.addresses']),
   ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id']),
   ...asTheirExamples('caption', ['image-block.caption', 'image-block.caption-id', 'image-block.caption-soft-break']),
   ...asTheirExamples('metadata-span', [
