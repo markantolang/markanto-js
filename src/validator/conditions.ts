@@ -54,6 +54,13 @@ export function checkConditions({ node, holder }: Place, definitions: Definition
     case 'paragraph':
       if (node.children.length === 0) report(2, ['children'], 'a paragraph must hold an inline');
       break;
+    case 'emphasis':
+    case 'strong':
+    case 'strikethrough':
+    case 'mark':
+    case 'insert':
+      if (node.children.length === 0) report(2, ['children'], `the children of a \`${node.type}\` must not be empty`);
+      break;
     case 'definitionItem':
       if (node.term.length === 0) report(2, ['term'], 'a term must hold an inline');
       if (node.children.length === 0) report(2, ['children'], 'a definition item must hold a `definitionDetails`');

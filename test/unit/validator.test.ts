@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { Document } from '../../src/ast.ts';
+import type { Document, Inline } from '../../src/ast.ts';
 import { format, parse, validate } from '../../src/index.ts';
 import { type Field, fieldsByType, type Path } from '../../src/validator/fields.ts';
-import { deeplyNestedList, doc, paragraph, text, unorderedList } from '../helpers/ast-builders.ts';
+import { deeplyNestedList, doc, heading, paragraph, text, unorderedList } from '../helpers/ast-builders.ts';
 import { nodesOf } from '../helpers/children.ts';
 import { recordedInputs } from '../helpers/recordings.ts';
 
@@ -138,6 +138,8 @@ const faults: Readonly<Record<string, Fault>> = {
   'an inline that is a string': { condition: 1, at: child(14, 'children', 0, 'term', 0), value: 'a' },
 
   'an empty paragraph': { condition: 2, at: child(0, 'children'), value: [] },
+  ...Object.fromEntries(['emphasis', 'strong', 'strikethrough', 'mark', 'insert'].map((type, index): [string, Fault] =>
+    [`an empty node \`${type}\``, { condition: 2, at: child(0, 'children', 4 + index, 'children'), value: [] }])),
   'an empty text': { condition: 2, at: child(2, 'children', 0, 'value'), value: '' },
   'an empty code span': { condition: 2, at: child(0, 'children', 9, 'value'), value: '' },
   'an empty superscript': { condition: 2, at: child(0, 'children', 10, 'value'), value: '' },
@@ -295,6 +297,12 @@ test('a target that is not the definition\'s says what to change', () => {
     ['must be the `title` of the `definition` that the `reference` names: change the definition too, or drop the `reference`']);
   assert.deepEqual(messagesOf([...link, 'reference', 'label'], 'q'),
     ['no `definition` of the document has the key of this label: add the definition, or drop the `reference`']);
+});
+
+test('the inlines and blocks that a reading gives empty may be empty', () => {
+  const inlines: Inline[] = [{ type: 'link', url: 'u', children: [] }, { type: 'image', url: 'u', alt: [] },
+    { type: 'metadataSpan', attrs: { lang: 'fr' }, children: [] }];
+  assert.deepEqual(brokenBy(doc([paragraph(inlines), heading(1, []), { type: 'blockQuote', children: [] }])), []);
 });
 
 test('every condition is named at each place, the faults of the fields first', () => {
