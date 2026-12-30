@@ -1,8 +1,8 @@
 /** The conditions 2 to 11 of spec §7.2, and what condition 1 asks beyond one field, for one node of a copied tree. */
 
 import type { Container, Definition, Inline, MetadataSpan } from '../ast.ts';
+import { Bindings } from '../definitions.ts';
 import { reHtmlBlockClose } from '../reader/blocks.ts';
-import { normalizeLabel } from '../reader/common.ts';
 import { htmlTagEnd, noUnclosedHtml } from '../reader/inlines.ts';
 import { alertTypes } from '../reader/own/alerts.ts';
 import { isTypeCharacter } from '../reader/own/fenced-containers.ts';
@@ -18,29 +18,26 @@ export type ReportCondition = (condition: number, path: Path, message: string) =
 
 const MAX_START = 999_999_999;
 
-/** What the references of a tree can name (§3.4), also when it breaks a condition itself. */
-export interface Definitions {
-  /** The keys of the footnote definitions. */
-  readonly footnotes: ReadonlySet<string>;
-  /** The definition that binds for each key: the first in document order. */
-  readonly links: ReadonlyMap<string, Place>;
+/** The definitions that the references of a tree name (§3.4), also when one breaks a condition itself. */
+export interface DefinitionPlaces {
+  readonly links: Bindings<Place>;
+  readonly footnotes: Bindings<Place>;
 }
 
-export function definitionsOf(places: readonly Place[]): Definitions {
-  const footnotes = new Set<string>();
-  const links = new Map<string, Place>();
+export function definitionsOf(places: readonly Place[]): DefinitionPlaces {
+  const links = new Bindings<Place>();
+  const footnotes = new Bindings<Place>();
   for (const place of places) {
     const { node } = place;
     if ((node.type !== 'footnoteDefinition' && node.type !== 'definition') || typeof node.label !== 'string') continue;
-    const key = normalizeLabel(node.label);
-    if (node.type === 'footnoteDefinition') footnotes.add(key);
-    else if (!links.has(key)) links.set(key, place);
+    if (node.type === 'definition') links.add(node.label, place);
+    else footnotes.add(node.label, place);
   }
-  return { footnotes, links };
+  return { links, footnotes };
 }
 
 /** Report each condition that the node at `place`, whose fields are sound, breaks. */
-export function checkConditions({ node, holder }: Place, definitions: Definitions, report: ReportCondition): void {
+export function checkConditions({ node, holder }: Place, definitions: DefinitionPlaces, report: ReportCondition): void {
   checkTexts(node, report);
   checkReference(node, definitions, report);
   switch (node.type) {
@@ -90,7 +87,7 @@ export function checkConditions({ node, holder }: Place, definitions: Definition
       if (node.children.length === 0) report(2, ['children'], 'a definition list must hold a `definitionItem`');
       break;
     case 'footnoteReference':
-      if (!definitions.footnotes.has(normalizeLabel(node.label))) {
+      if (definitions.footnotes.get(node.label) === undefined) {
         report(7, ['label'], 'no `footnoteDefinition` of the document has the key of this label');
       }
       break;
@@ -130,9 +127,9 @@ function checkTexts(node: Place['node'], report: ReportCondition): void {
 }
 
 /** Condition 7, for a node with a `reference`: it names a `definition` and has the target of the one that binds. */
-function checkReference(node: Place['node'], { links }: Definitions, report: ReportCondition): void {
+function checkReference(node: Place['node'], { links }: DefinitionPlaces, report: ReportCondition): void {
   if (!('reference' in node) || node.reference === undefined) return;
-  const place = links.get(normalizeLabel(node.reference.label));
+  const place = links.get(node.reference.label);
   if (place === undefined) {
     report(7, ['reference', 'label'],
       'no `definition` of the document has the key of this label: add the definition, or drop the `reference`');

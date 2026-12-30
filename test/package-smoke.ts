@@ -94,9 +94,9 @@ try {
   assert.equal(installed.status, 0, explain('install', installed));
 
   // A reading and a writing through the package's one entry: the tree, a range beside it, a warning, a resource limit,
-  // the canonical text of the tree, and the condition that a broken tree does not meet.
+  // the canonical text of the tree, the condition that a broken tree does not meet, and the definition of a label.
   writeFileSync(join(project, 'probe.mjs'), `
-    import { format, parse, validate } from '@markantolang/parser';
+    import { definitions, format, parse, validate } from '@markantolang/parser';
     const read = parse('# Title\\n\\n| a |\\n| - |\\n| b |\\n');
     if (read.status !== 'ok') throw new Error('parse ' + read.status);
     const [heading, table] = read.document.children;
@@ -110,6 +110,8 @@ try {
     if (written.source !== '# Title\\n\\n- a\\n') throw new Error('writing ' + written.status);
     const checked = validate({ type: 'document', children: [{ type: 'paragraph', children: [] }] });
     if (checked.status !== 'invalid' || checked.problems[0].condition !== 2) throw new Error('validation ' + checked.status);
+    const linked = parse('[A]\\n\\n[a]: /u').document;
+    if (definitions(linked).link('A') !== linked.children[1]) throw new Error('definitions');
     process.exit(42);
   `);
   for (const [runtime, executable] of runtimes) {
