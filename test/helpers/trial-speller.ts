@@ -178,14 +178,14 @@ function targetsOf(nodes: readonly Inline[]): string[] {
 
 /**
  * Whether each link keeps its target for a reader without the rules of §4.2: a `==` or `++` is no delimiter to it, but
- * two characters as the `%%` here, which reads as a text with those rules as well. The ones in a link are no delimiters
- * to either reader and stay.
+ * two characters, as the escaped ones here are with those rules as well. The ones in a link are no delimiters to either
+ * reader and stay.
  */
 function keepsTargets(paragraph: Paragraph, spellings: Spellings, children: readonly Inline[]): boolean {
   const targets = targetsOf(children);
   if (targets.length === 0) return true;
-  const withoutRules = spellings.map((spelling) =>
-    typeof spelling !== 'string' && ['==', '++'].includes(spelling.delimiter) ? { ...spelling, delimiter: '%%' } : spelling);
+  const withoutRules = spellings.map((spelling) => typeof spelling === 'string' ? spelling :
+    { ...spelling, delimiter: spelling.delimiter.replace(/[=+]/g, '\\$&') });
   const reading = parse(spell(paragraph, withoutRules));
   return reading.status === 'ok' && isDeepStrictEqual(targetsOf(inlineContents(reading.document).flat()), targets);
 }

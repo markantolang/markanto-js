@@ -363,8 +363,10 @@ export class Delimiters {
     const previous = token?.kind === 'text' && !/[\s<]/.test(token.value) ? tokens[link.index - 2] : token;
     const goesOn = previous?.kind === 'link' && previous.form !== 'email' && this.isBare(previous);
     if (goesOn) return new Set([previous.order]);
-    if (link.form === 'email') return null;
     const choices = new Set([link.order]);
+    // To a reader without the rules of §4.2, a `+` before an e-mail address belongs to it.
+    const isAfterPlus = token?.kind === 'delimiter' && token.wrapper.type === 'insert';
+    if (link.form === 'email') return isAfterPlus ? choices : null;
     const before = this.beside(link.index - 1, 'last', choices)!;
     return readsBare(link, before, '', '') ? null : choices;
   }

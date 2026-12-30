@@ -284,6 +284,10 @@ test('the `@` of a text is escaped where the reader would find an address in the
   );
 });
 
+test('an address does not stand bare directly after a `++`, which cmark-gfm reads as a part of it (§6.2 rule 5)', () => {
+  assertCanonical('++<a@b.de>++\n', '++x++<a@b.de>\n', '++<mailto:a@b.de>++\n', '++a b@c.de++\n', '++*a@b.de*++\n', '==a@b.de==\n');
+});
+
 test('no `@` is escaped in a link or in the label of a footnote reference, where the reader looks for no address (§6.3)', () => {
   assertCanonical(
     '[*a@b.de* ![c@d.ef](v)](u)\n',

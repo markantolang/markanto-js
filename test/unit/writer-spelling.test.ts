@@ -201,6 +201,12 @@ test('a `==` or `++` in a link is a part of its target for a reader without the 
     [{ delimiter: '++', opener: 0, closer: 0 }, 'angle']);
   assert.deepEqual(firstSpelling([{ type: 'insert', children: [link('ftp://a"b')] }]),
     [{ delimiter: '++', opener: 0, closer: 0 }, 'angle']);
+  // Bare, an e-mail address would begin with the `++` before it, and not with a `==`.
+  const address = link('a@b.de', 'mailto:a@b.de');
+  assert.deepEqual(firstSpelling([{ type: 'insert', children: [address] }]),
+    [{ delimiter: '++', opener: 0, closer: 0 }, 'angle']);
+  assert.deepEqual(firstSpelling([{ type: 'mark', children: [address] }]),
+    [{ delimiter: '==', opener: 0, closer: 0 }, 'bare']);
 });
 
 test('an `&` that begins a character reference is escaped, and no other', () => {
