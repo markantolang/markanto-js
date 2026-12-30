@@ -157,6 +157,19 @@ test('format writes nothing for a file that is not UTF-8, and says why', () => {
   assertOutcome(['format'], '_\ufffd_\n', { status: 0, written: '*\ufffd*\n' });
 });
 
+test('format writes nothing for a file with a table row that has text beyond the header, and says why', () => {
+  const extraCells = (position: string): string => `${position}: warning[table/extra-cells]`;
+  const reason = 'markanto: is not formatted, as a table row has text beyond the columns of the header, which would be lost';
+  const table = '_a_\n\n| b |\n| --- |\n| `c|d` |\n';
+  assertOutcome(['check'], table, { status: 1, found: [extraCells('5:6')] });
+  assertOutcome(['format'], table, { status: 1, found: [extraCells('5:6'), reason] });
+  assertOutcome(['format', '--stdout'], table, { status: 1, found: [extraCells('5:6'), reason] });
+  assertOutcome(['format', '--check'], table, { status: 1, found: [differs('1:1'), extraCells('5:6'), reason] });
+  // Cells of whitespace hold nothing that would be lost, and neither does a reference that the writing escapes.
+  assertOutcome(['format'], '| b |\n| --- |\n| c | | |\n', { status: 0, written: '| b |\n| --- |\n| c |\n' });
+  assertOutcome(['format'], '[^1]\n', { status: 0, found: ['1:1: warning[footnote/undefined]'], written: '\\[^1]\n' });
+});
+
 test('the front matter stays byte for byte, and one empty line stands after it', () => {
   const header = '\ufeff---\r\ntitle:  a\r\n--- \r\n';
   for (const rest of ['_a_\n', '\n_a_\n', '\n\n\n_a_\n', ' \r\n_a_']) {

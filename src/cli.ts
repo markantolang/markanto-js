@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import type { Warning } from './diagnostics.ts';
+import type { Warning, WarningCode } from './diagnostics.ts';
 import { frontMatterOf } from './front-matter.ts';
 import { parse, readStrictly, type StrictReading } from './parse.ts';
 import type { Position } from './source/position.ts';
@@ -163,11 +163,16 @@ function check(name: string, { strict }: Options, stderr: Output): number {
   return reading.warnings.length === 0 ? 0 : 1;
 }
 
-/** What the reading replaced by U+FFFD, so that the file would lose it; most often the file is not UTF-8 at all. */
+/**
+ * What the file would lose, as the tree does not hold it: what the reading replaced by U+FFFD, most often because the
+ * file is not UTF-8 at all, or the text of table cells that it dropped.
+ */
 function lossOf({ source }: SourceFile, warnings: readonly Warning[]): string | null {
-  if (warnings.some(({ code }) => code === 'encoding/ill-formed')) return 'parts of it are not UTF-8';
+  const warns = (wanted: WarningCode): boolean => warnings.some(({ code }) => code === wanted);
+  if (warns('encoding/ill-formed')) return 'parts of it are not UTF-8';
   // ASCII text in UTF-16 is well-formed UTF-8 with a NUL beside each letter.
-  return source.includes(0) ? 'it holds NUL characters' : null;
+  if (source.includes(0)) return 'it holds NUL characters';
+  return warns('table/extra-cells') ? 'a table row has text beyond the columns of the header' : null;
 }
 
 function format(name: string, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output): number {
