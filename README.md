@@ -84,8 +84,8 @@ type that hold nodes, for a walk over the tree: `nodeFields.table` is `['head', 
 
 ## Links to a heading
 
-The tree has the ids that an author writes, such as `## Prices {#prices}`. Any other heading gets its anchor from the
-program that renders the page, and each program makes it in its own way. So `parse` cannot tell whether `[a](#prices)`
+The tree has the ids that an author writes, such as `## Prices {#prices}`. Whether any other heading gets an
+anchor, and which, is up to the program that renders the page. So `parse` cannot tell whether `[a](#prices)`
 has a target. A program that makes the page knows its anchors: check the links there.
 
 ## The tree is not safe HTML

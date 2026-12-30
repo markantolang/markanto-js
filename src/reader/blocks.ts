@@ -652,7 +652,7 @@ export const coreBlockTypes: Readonly<Record<CoreBlockType, BlockBehaviour>> = {
 function warnUnclosedCode(parser: BlockParser, block: BlockNode): void {
   parser.reading.warnings.push({
     code: 'code/unclosed',
-    message: 'No closing fence ends this code block, so it goes on to the end of the document, list item or quote.',
+    message: 'No closing fence ends this code block, so it goes on to the end of the document or of the block around it.',
     span: { start: block.start, end: block.start + block.fenceLength },
   });
 }
@@ -667,7 +667,7 @@ function warnUnclosedHtml(parser: BlockParser, block: BlockNode): void {
   parser.reading.warnings.push({
     code: 'html/unclosed',
     message: `No ${htmlBlockEnds[block.htmlBlockType]!} ends this HTML, ` +
-      'so it goes on to the end of the document, list item or quote.',
+      'so it goes on to the end of the document or of the block around it.',
     span: { start: block.start, end: block.start + firstLine - indentation },
   });
 }
@@ -1010,8 +1010,9 @@ export class BlockParser {
         }
       } else {
         this.partiallyConsumedTab = false;
+        // A column is a character. Only the label of a footnote definition holds one of two code units.
+        if ((currentLine.charCodeAt(this.offset) & 0xfc00) !== 0xdc00) this.column += 1;
         this.offset += 1;
-        this.column += 1; // assume ascii; block starts are ascii
         remaining -= 1;
       }
     }

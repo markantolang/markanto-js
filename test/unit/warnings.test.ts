@@ -174,6 +174,8 @@ test('code/unclosed covers the opening fence of a code block that no fence close
   // A closing fence may be longer, stand at the end of the source and close an empty block.
   assert.deepEqual(warningsOf('```\na\n`````\n\n~~~\n~~~\n\n> ```\n> ```'), []);
   assert.deepEqual(warningsOf('    ```\n    a\n'), []);
+  // A tab after a footnote's label counts characters: `𝒳` is one, so that the tab ends at column 8.
+  assert.deepEqual(warningsOf('[^𝒳é]\n\n[^𝒳é]:-\t~~~\n      ~~~\n'), []);
 });
 
 test('html/unclosed covers the first line of an HTML block whose end condition no line meets (§3.10)', () => {

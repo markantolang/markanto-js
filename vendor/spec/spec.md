@@ -309,7 +309,7 @@ written:
    3. a definition or a table cell that a baseline reader drops (§3.4, §3.9);
    4. a footnote reference without a definition (§3.4);
    5. an `id` that already stands earlier in the source (§3.1);
-   6. a fenced code block or an HTML block that nothing closes (§3.10);
+   6. a fenced code block without a closing fence, or an HTML block whose end condition no line meets (§3.10);
    7. in strict mode, a source that is not canonical.
 3. A warning on a faulty part of an own construct comes with a fallback of one of two kinds:
    1. **Fallback A:** the construct is not recognised. Its own markers read as in the baseline, and the blocks or
@@ -3414,8 +3414,8 @@ written:
 §4.5). So does an HTML block of the start conditions 1 to 5, such as a comment, when no line meets its end condition
 (CommonMark §4.6).
 
-**Reading.** Such a fenced code block warns `code/unclosed`, and such an HTML block warns `html/unclosed`. Both read as in
-the baseline.
+**Reading.** Such a fenced code block warns `code/unclosed`, and such an HTML block warns `html/unclosed`. Neither warning
+changes the reading.
 
 ````markanto-example
 code.unclosed

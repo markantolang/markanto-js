@@ -2,8 +2,8 @@
 
 Markanto is CommonMark with GitHub's extensions, and a few things more. Tables, task lists, `~~strikethrough~~`,
 footnotes and bare `https://`, `www.` and e-mail links work as on GitHub. A document you wrote in CommonMark or GitHub's
-Markdown reads the same in Markanto, except in the places below. The [specification](spec.md) names each of them
-(§1.1, §1.3) and is the full reference; this page is not normative.
+Markdown reads the same in Markanto, except in the places below and in a few rare cases. The [specification](spec.md)
+names them all (§1.1, §1.3) and is the full reference; this page is not normative.
 
 ## What reads differently
 

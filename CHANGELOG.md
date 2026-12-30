@@ -23,7 +23,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 - **Likely mistakes warn:**
   - `table/extra-cells`: text in a table row that has no column, often after a `|` in code. `markanto format` leaves a
     file with such cells as it is.
-  - `code/unclosed` and `html/unclosed`: a code block without its closing fence, a comment without its `-->`.
+  - `code/unclosed` and `html/unclosed`: a code block without its closing fence, and a block of HTML without
+    its end, such as a comment without `-->`.
   - `footnote/undefined`: `[^1]` without its definition.
   - `block-id/duplicate`: an id that already stands earlier in the source.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
