@@ -262,6 +262,50 @@ test('a `<` that would begin an autolink is escaped, also for an address that st
   );
 });
 
+test('the `@` of a text is escaped where the reader would find an address in the texts as they read (§6.3)', () => {
+  assertCanonical(
+    // The `@` comes before the `<` of an autolink and before a definition, whose destination would hold the `<`.
+    '<1\\@b.de>\n',
+    '[a]: <1\\@b.de>z\n',
+    '\\[a\\@b.de]: /u\n',
+    // Each of the two extended autolinks has an escape of its own.
+    'http\\://u\\@h.de\n',
+    '[http://u\\@h.de]\n',
+    'www\\.a\\@b.de\n',
+    // The escape of the first `@` gives the `mailto:` to the second.
+    'x\\@y.mailto:\\@b.de\n',
+    // The period of the first domain counts for the second `@` as well.
+    'a\\@.b\\@a\n',
+    // A character that is written as a reference is part of the address, and so is what runs of delimiters cut.
+    '*a.*&#x62;\\@c.de\n',
+    'a_b\\@c.de *d*\n',
+    '# a\\@b.de {#x}\n',
+    '> a\n>\n> -- a\\@b.de\n',
+  );
+});
+
+test('no `@` is escaped in a link or in the label of a footnote reference, where the reader looks for no address (§6.3)', () => {
+  assertCanonical(
+    '[*a@b.de* ![c@d.ef](v)](u)\n',
+    '![*a\\@b.de*](u) c\n',
+    '[^a@b.de]\n\n[^a@b.de]: x\n',
+    '<m video>[a@b.de](u)</m>\n',
+  );
+});
+
+test('a text with an `@` stands beside a bare address where both read back (§6.2 rule 5, §6.3)', () => {
+  assertWritten({ '<b@c.de>@x.de': 'b@c.de\\@x.de\n', 'a\\@b@c.de': 'a@b@c.de\n' });
+  assertCanonical(
+    'a\\@b.de,c@d.ef,g\\@h.ij\n',
+    // An address gives way to the one beside it that keeps it from reading back, with the escapes between them as they
+    // are without it.
+    'x a<b@c.de>b@c.de<b@c.de>\n',
+    'b@c.de\\@x.yz\\@xmpp:h@i.jk/l<m.n@o.p>\n',
+    // The first address of the text gives way alone: the last reads back once that is no part of the text.
+    'a-<xmpp:h@i.jk>b@c.de\\@a/m.n@o.p\n',
+  );
+});
+
 test('a blank line follows an HTML block that one of its own lines has ended (§6.1 rule 1)', () => {
   assertCanonical(
     '- <!-- a -->\n\n- b\n',

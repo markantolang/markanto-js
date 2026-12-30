@@ -82,6 +82,11 @@ const families: readonly Family[] = [
     tree: (size) => inParagraph(times(size, () => [link('https://a.de'), link('a@b.de', 'mailto:a@b.de')]).flat()) },
   { name: 'addresses with a `.` between them',
     tree: (size) => inParagraph(times(size, () => [link('a@b.de', 'mailto:a@b.de'), text('.')]).flat()) },
+  { name: 'a text of an address with `@b.c` many times', tree: (size) => inText('a@b.c' + '@b.c'.repeat(size)) },
+  { name: 'texts of an address between emphases',
+    tree: (size) => inParagraph(times(size, () => [text('a@b.cd'), emphasis([text('x')])]).flat()) },
+  // An `@` that is escaped leaves the `mailto:` after it to the next one.
+  { name: 'a text of addresses that each uncover the next', tree: (size) => inText('a@b' + '.mailto:@b'.repeat(size) + '.de') },
   { name: 'runs of two `$` before spaces and a last run', tree: (size) =>
     inParagraph([text('$$[a] '.repeat(size) + 'x' + ' '.repeat(size) + '$$')]) },
   // Each emphasis would keep the link from standing bare.

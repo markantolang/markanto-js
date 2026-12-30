@@ -17,6 +17,8 @@ import {
 export interface TextToken {
   readonly kind: 'text';
   readonly value: string;
+  /** Whether the reader looks for e-mail addresses in it (§1.5 step 1): not in a link, nor in a footnote reference. */
+  readonly isSearched: boolean;
   /** Whether its first and its last character are written as references wherever its neighbours stand (§6.4 1, 2). */
   refersFirst: boolean;
   refersLast: boolean;
@@ -150,7 +152,8 @@ export function rowOf(nodes: readonly Inline[]): Row {
   const put = (source: string): void => {
     tokens.push(fixed(source));
   };
-  const text = (value: string): TextToken => ({ kind: 'text', value, refersFirst: false, refersLast: false });
+  const text = (value: string, isSearched: boolean): TextToken =>
+    ({ kind: 'text', value, isSearched, refersFirst: false, refersLast: false });
   while (stack.length > 0) {
     const frame = stack[stack.length - 1]!;
     const node = frame.nodes[frame.index];
@@ -166,7 +169,7 @@ export function rowOf(nodes: readonly Inline[]): Row {
     const { outer, bracketed, inLink } = frame;
     switch (node.type) {
       case 'text':
-        tokens.push(text(node.value));
+        tokens.push(text(node.value, !inLink));
         break;
       case 'softBreak':
         put('\n');
@@ -191,7 +194,7 @@ export function rowOf(nodes: readonly Inline[]): Row {
         break;
       case 'footnoteReference': {
         const reference: OpenReference = { type: 'footnote', from: tokens.length };
-        tokens.push({ kind: 'fixed', source: '[^', bracket: 'opens' }, text(node.label));
+        tokens.push({ kind: 'fixed', source: '[^', bracket: 'opens' }, text(node.label, false));
         tokens.push({ kind: 'fixed', source: ']', bracket: 'closes', reference });
         break;
       }

@@ -12,6 +12,9 @@ const hostileStrings = ['`', '``', '</m>', '<m lang=a>', ':::', '::: a', '{#a}',
   '# a', '-', '- a', '1. a', '>', '---', '===', '___', '-- a', '<div>', '<!--', '-->', '&amp;', '&', '"', "'", '" \'', 'https://a.de', 'www.a.de',
   'a@b.de', '(', ')', '\u0000', '\ufeff', '\u00a0', '字', '[!NOTE]', '[x] a', 'math', '=', 'a}', '\u2028', 'note', '__proto__'];
 
+/** Texts in which the reader finds an e-mail address, alone or together with what stands beside them (spec §4.7). */
+const addressTexts = ['c@d.de', '@d.de', 'c@', 'c@d.mailto:', 'xmpp:c@d.de/'];
+
 /** What no field holds, and what some fields do. */
 const strayValues: readonly unknown[] = [null, 7, -1, 1.5, Number.NaN, true, 'a', '', [], {}, [null], [[]], { type: 'text' },
   { type: 'text', value: 'a' }, { type: 'paragraph', children: [] }, { type: 'nothing' }, () => 'a', Symbol('a'), 1n, undefined];
@@ -45,7 +48,7 @@ export function* generatedTrees(seed: number): Generator<Document> {
     : { url: string('u', '/a b', 'https://a.de'), ...title() });
 
   const inlineMakers: Readonly<Record<Inline['type'], (depth: number) => Inline>> = {
-    text: () => ({ type: 'text', value: string('a', 'word', 'two words', '1.') }),
+    text: () => ({ type: 'text', value: string('a', 'word', 'two words', '1.', ...addressTexts) }),
     softBreak: () => ({ type: 'softBreak' }),
     hardBreak: () => ({ type: 'hardBreak' }),
     codeSpan: () => ({ type: 'codeSpan', value: string('x', 'a b') }),
@@ -57,7 +60,8 @@ export function* generatedTrees(seed: number): Generator<Document> {
     superscript: () => ({ type: 'superscript', value: string('2') }),
     subscript: () => ({ type: 'subscript', value: string('i') }),
     inlineMath: () => ({ type: 'inlineMath', value: string('x^2') }),
-    link: (depth) => ({ type: 'link', ...target(), children: inlines(depth) }),
+    link: (depth) => (once(4) ? { type: 'link', url: 'mailto:a@b.de', children: [{ type: 'text', value: 'a@b.de' }] }
+      : { type: 'link', ...target(), children: inlines(depth) }),
     image: (depth) => ({ type: 'image', ...target(), alt: inlines(depth) }),
     htmlInline: () => ({ type: 'htmlInline', value: string('<b>', '</b>', '<!-- a -->', '<?a?>', '<!A>', '<![CDATA[a]]>') }),
     footnoteReference: () => ({ type: 'footnoteReference', label: string('1', '2') }),

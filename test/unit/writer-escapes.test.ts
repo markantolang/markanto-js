@@ -80,6 +80,10 @@ const rows: readonly { readonly row: string; readonly canonical: readonly string
     'http\\://a.de', 'HTTPS\\://a.de', 'ftp\\://a.de', 'www\\.a.de', 'a@b.de c http\\://a.de',
     'http:// a', 'xhttp://a.de', 'mailto:', 'www.', 'awww.a.de', 'a: b',
   ] },
+  { row: '`@` of an extended e-mail autolink', canonical: [
+    'a\\@b.de', 'a\\@b.c\\@d.e x@y', 'mailto:a\\@b.de', 'xmpp:a\\@b.de/c', 'a\\@b.de c@d.ef', '| a\\@b.de \\| c |\n| --- |',
+    'root@localhost', 'a@b', 'a @b.de', 'a@ b.de', '@b.de', 'a@b.d1',
+  ] },
   { row: '`:` at a line start', canonical: ['\\:::', 'a\n\\::: b', 'a\n\\: b', '::a', ': a', ':a', 'a\n:b'] },
   { row: '`{` of an ID brace', canonical: [
     '# a \\{#x}', 'a \\{#x}', '# a\n\n\\{#x}', '- # a\n  \\{#x}\n  b', '# a\n\n{#x}\nb', 'a {#x} b', '{#x', 'a{#x}', '# a {x}',

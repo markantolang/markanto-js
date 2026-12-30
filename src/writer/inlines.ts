@@ -22,7 +22,7 @@ export function writeInlines(nodes: readonly Inline[], place: Place, definitionK
     const written = new WrittenRow(row, delimiters);
     setEscapes(written, place, definitionKeys);
     // Whether a link reads back bare shows in the text with its escapes: the choices are made again without a conflict.
-    if (delimiters.avoid(settleAutolinks(written, row, delimiters))) continue;
+    if (delimiters.avoid(settleAutolinks(written))) continue;
     if (place.form === 'lines') settleLines(written, place);
     const source = written.source(0, written.text.length, place.form === 'cell' || place.hasId ? ' ' : '\n');
     // §6.1 rule 9

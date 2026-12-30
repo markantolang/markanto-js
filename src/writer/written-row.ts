@@ -44,6 +44,16 @@ export interface BareLink {
   readonly end: number;
 }
 
+/** Texts and bare addresses that stand side by side: the reader looks for e-mail addresses in them as in one text. */
+export interface SearchedText {
+  /** What they read as. */
+  value: string;
+  /** The bare addresses, by their places in `value`. */
+  readonly addresses: BareLink[];
+  /** The place in the row of each `@` that a backslash can escape, by its offset in `value`. */
+  readonly atSigns: Map<number, number>;
+}
+
 /** A run at `position` that a construct or a bare link writes, and whether a run of a text beside it would join it. */
 export interface ChosenPartner {
   readonly position: number;
@@ -66,6 +76,7 @@ export class WrittenRow {
   readonly text: string;
   readonly bareLinks: BareLink[] = [];
   readonly references: WrittenReference[] = [];
+  readonly searchedTexts: SearchedText[] = [];
   /** The partners that choices of the row write, by the start of the run that is escaped for them alone (§6.3). */
   readonly partners = new Map<number, ChosenPartner>();
   private readonly roles: Uint8Array;
@@ -104,8 +115,17 @@ export class WrittenRow {
       for (let i = 0; i < source.length; i += 1) this.owners.set(length + i, choice);
       put(source, role);
     };
+    /** What the token at the cursor goes on with, if the reader looks for e-mail addresses in it. */
+    let searched: SearchedText | null = null;
     for (const [index, token] of row.tokens.entries()) {
       starts.push(length);
+      const isAddress = token.kind === 'link' && token.form === 'email' && delimiters.isBare(token);
+      if (!isAddress && !(token.kind === 'text' && token.isSearched)) {
+        searched = null;
+      } else if (searched === null) {
+        searched = { value: '', addresses: [], atSigns: new Map() };
+        this.searchedTexts.push(searched);
+      }
       switch (token.kind) {
         case 'fixed': {
           const { reference } = token;
@@ -127,8 +147,14 @@ export class WrittenRow {
         case 'link':
           if (delimiters.isBare(token)) {
             this.bareLinks.push({ link: token, start: length, end: length + token.text.length });
-            if (token.form === 'email') putChosen(token.text, Role.address, token);
-            else put(token.text, Role.fixed);
+            if (searched !== null) {
+              const start = searched.value.length;
+              searched.value += token.text;
+              searched.addresses.push({ link: token, start, end: searched.value.length });
+              putChosen(token.text, Role.address, token);
+            } else {
+              put(token.text, Role.fixed);
+            }
           } else {
             const angle = angleAutolink(token.node);
             if (angle === null) {
@@ -142,8 +168,16 @@ export class WrittenRow {
           break;
         case 'text': {
           const refersFirst = delimiters.refers(index, 'first');
-          for (const piece of piecesOf(token.value, refersFirst, delimiters.refers(index, 'last'))) {
-            put(piece.source, piece.isReference ? Role.fixed : Role.text);
+          for (const { value, isReference } of piecesOf(token.value, refersFirst, delimiters.refers(index, 'last'))) {
+            if (isReference) {
+              put(characterReference(value.codePointAt(0)!), Role.fixed);
+            } else {
+              for (let at = value.indexOf('@'); at !== -1; at = value.indexOf('@', at + 1)) {
+                searched?.atSigns.set(searched.value.length + at, length + at);
+              }
+              put(value, Role.text);
+            }
+            if (searched !== null) searched.value += value;
           }
           break;
         }
@@ -269,7 +303,8 @@ function firstCharacter({ tokens }: Row, delimiters: Delimiters, index: number):
 }
 
 interface TextPiece {
-  readonly source: string;
+  readonly value: string;
+  /** Whether it is one character that is written as a reference. */
   readonly isReference: boolean;
 }
 
@@ -283,12 +318,12 @@ function piecesOf(value: string, refersFirst: boolean, refersLast: boolean): Tex
     const isReference = codePoint === C_NEWLINE || codePoint === C_CARRIAGE_RETURN || (i === 0 && refersFirst) ||
       (end === value.length && refersLast);
     if (isReference) {
-      if (from < i) pieces.push({ source: value.slice(from, i), isReference: false });
-      pieces.push({ source: characterReference(codePoint), isReference });
+      if (from < i) pieces.push({ value: value.slice(from, i), isReference: false });
+      pieces.push({ value: value.slice(i, end), isReference });
       from = end;
     }
     i = end;
   }
-  if (from < value.length) pieces.push({ source: value.slice(from), isReference: false });
+  if (from < value.length) pieces.push({ value: value.slice(from), isReference: false });
   return pieces;
 }
