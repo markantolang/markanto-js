@@ -131,6 +131,8 @@ test('a link stands bare where it and what is beside it read back (§6.2 rule 5)
     '[a@b.de](mailto:a@b.de)': 'a@b.de\n',
     '[https://a.de](https://a.de "t")': '[https://a.de](https://a.de "t")\n',
   });
+  // The target of an address without an `@`.
+  assertCanonical('a [b.de](mailto:b.de)\n', '<mailto:b.de>\n', '<xmpp:b.de>\n', '[b.de](mailto:b.de) c@d.ef\n');
   // The end of a link leaves out an `&`, letters and a `;` as a whole, but no `&` before anything else.
   assertCanonical('ftp://a&a;\n', '*ftp://a&a;.&B;* b\n', '<ftp://a>&a\n', '<ftp://a>&1;\n', '<ftp://a>\\&amp;\n');
 });

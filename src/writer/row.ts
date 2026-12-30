@@ -102,12 +102,12 @@ function autolinkText({ title, reference, children }: Link): string | null {
 function bareFormOf(link: Link): BareForm | null {
   const text = autolinkText(link);
   if (text === null) return null;
-  if (link.url === text) {
-    if (/^(?:https?|ftp):\/\//i.test(text)) return 'scheme';
-    return /^(?:mailto|xmpp):/.test(text) ? 'email' : null;
-  }
+  if (link.url === text && /^(?:https?|ftp):\/\//i.test(text)) return 'scheme';
   if (link.url === 'http://' + text && text.startsWith('www.')) return 'www';
-  return link.url === 'mailto:' + text ? 'email' : null;
+  // An address without an `@` never reads back, such as that of `[a.de](mailto:a.de)`.
+  if (!text.includes('@')) return null;
+  const isAddress = link.url === text ? /^(?:mailto|xmpp):/.test(text) : link.url === 'mailto:' + text;
+  return isAddress ? 'email' : null;
 }
 
 function matchesInFull(re: RegExp, text: string): boolean {
