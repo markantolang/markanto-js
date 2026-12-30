@@ -286,7 +286,7 @@ export const deviations: readonly Deviation[] = [
     'highlight.soft-break',
   ]),
   ...asTheirExamples('insertion', ['writing.delimiter-both-sides']),
-  ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word']),
+  ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word', 'writing.autolink-insertion']),
   ...asTheirExamples('superscript', [
     'superscript.basic', 'superscript.escaped-space', 'superscript.literal', 'writing.beside-delimiter',
     'writing.bracket-superscript',

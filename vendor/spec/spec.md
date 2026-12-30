@@ -4054,7 +4054,7 @@ written:
    holds.
 
 In the `text` that a footnote reference without a definition becomes (§3.4), no `@` counts as escaped, since that text
-holds the decoded label. An `@` that the source writes as a character reference reads as in the baseline.
+holds the decoded label. An `@` that the source writes as a character reference is not escaped.
 
 An address that stays text warns nothing.
 
@@ -4111,7 +4111,10 @@ written:
 \[^a@b.de]
 ```
 
-**Canonical form.** §6.3 says which `@` is escaped.
+**Canonical form.** Step 1 of §1.5 searches the texts and the bare e-mail addresses (§6.2 rule 5) that stand directly
+beside each other as one text. A **word** is a longest stretch of that text without a space, a tab or a line ending.
+Where the addresses that the search would find in a word are not exactly the bare ones in it, each `@` of a `text` in
+that word is escaped.
 
 ## 5. Resources
 
@@ -5435,6 +5438,19 @@ https://a.de<a@b.de>
 ```
 
 ```markanto-example
+writing.autolink-insertion
+++<a@b.de>++
+.
+document
+  paragraph
+    insert
+      link url="mailto:a@b.de"
+        text "a@b.de"
+.
+canonical
+```
+
+```markanto-example
 writing.link
 [a](<my file.pdf> 'The "best" one')
 .
@@ -5531,7 +5547,7 @@ the run is no partner of another.
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
-| `@` | where the text would read as an extended e-mail autolink with it (§4.7), decided from the last `@` of the text to the first, and again until none is left | `writing.addresses`, `writing.address-uncovered`, `writing.address-in-link` |
+| `@` | each one in a word where §4.7 says so | `writing.addresses`, `writing.address-uncovered`, `writing.address-in-link` |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |

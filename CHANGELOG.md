@@ -18,8 +18,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   wrong, each with the path to the place. `differs` names the block whose canonical text would not read back.
 - **An e-mail address can stand as text:** `a\@b.de`. `format` writes the backslash where the address would become a
   link.
-- **`definitions(document)`** finds the definition that a label binds to: `definitions(document).link('a')`, and
-  `footnote('a')` for a footnote.
+- **`definitions(document)`** finds the definition that a label binds to: `definitions(document).link('a')`, or
+  `.footnote('a')` for a footnote.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change.
 
@@ -74,14 +74,15 @@ These old forms read as something else, most of them without a warning. Look for
 - `--text--`: it is text. Use `~~text~~`.
 - `<i>` and `<b>`: they are HTML. Use `*` and `**`. Other tags such as `<div>` are HTML too, and Markdown in the lines
   of an HTML block is not read.
-- Images on lines directly below each other, also in `<m …>`: they are one paragraph. Put a blank line between them,
-  and each is a block of its own again.
-- Text directly below a list or a block quote: it belongs to the last paragraph there. Put a blank line before it.
-- A line indented by four spaces or more after a blank line: it is code.
+- Images on lines directly below each other, also each in an `<m …>` of its own: they are one paragraph. Put a blank
+  line between them, and each is a block of its own again.
+- Text directly below a paragraph in a list or a block quote: it goes on with that paragraph. Put a blank line before
+  it.
+- A line indented by four spaces or more after a blank line, outside a list: it is code.
 - Two dollar signs in one paragraph, as in `Costs $5 or 6$`: what stands between them can be a formula. Write `\$`.
-- `> -- Name` as the last paragraph of a quote: it is the attribution of the quote.
+- `> -- Name` as the last paragraph of a quote, below what it quotes: it is the attribution of the quote.
 - `Text {#a}`: the braces at the end give the paragraph an `id`. So do braces at the end of a container's title.
-- `[a]: /url` alone on a line: it is a link reference definition, and `[a]` in the text a link to it.
+- `[a]: /url` at the start of a paragraph: it is a link reference definition, and `[a]` in the text a link to it.
 - `www.example.com` and `a@b.de`: they are links. Write `www\.example.com` and `a\@b.de` for text.
 
 ## 0.5.1 — 2026-12-03
