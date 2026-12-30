@@ -5,7 +5,7 @@ import type { Block } from '../../src/index.ts';
 import { compare, examples, reader, witnesses } from '../helpers/block-reference-check.ts';
 import { blockIdSources } from '../helpers/block-reference-sources.ts';
 import { type BlockIdReading, readBlockIds } from '../helpers/block-id-reference.ts';
-import { wholeId } from '../helpers/block-reference-source.ts';
+import { warningLine, wholeId } from '../helpers/block-reference-source.ts';
 import type { TreeNode } from '../helpers/spec-examples.ts';
 
 function readerIds(source: string): BlockIdReading {
@@ -29,7 +29,7 @@ function readerIds(source: string): BlockIdReading {
   return { ids, standalone, warnings: warnings('block-id/') };
 }
 
-test('block ID comparison detects a moved ID, a dropped ID and a dropped warning', () => {
+test('block ID comparison detects moved and dropped IDs and warnings', () => {
   const cases: [string, (reading: BlockIdReading) => BlockIdReading][] = [
     ['# Title {#a}\n***', (reading) => ({ ...reading, ids: [{ kind: 'thematicBreak', line: 2, id: 'a' }] })],
     ['Text\n    {#a}', (reading) => ({ ...reading, ids: [] })],
@@ -39,6 +39,8 @@ test('block ID comparison detects a moved ID, a dropped ID and a dropped warning
     ['Text\n    {#a {#b}', (reading) => ({ ...reading, ids: [{ kind: 'paragraph', line: 1, id: 'b' }] })],
     ['[a]: /u\n    {#a}', (reading) => ({ ...reading, warnings: [] })],
     ['***\n    {#a}', (reading) => ({ ...reading, ids: [{ kind: 'thematicBreak', line: 1, id: 'a' }] })],
+    ['One {#a}\n\n# Two {#a}', (reading) => ({ ...reading, warnings: [] })],
+    ['> Quoted {#a}\n{#a}', (reading) => ({ ...reading, warnings: [warningLine('block-id/duplicate', 1)] })],
   ];
   for (const [source, change] of cases) {
     const reading = readerIds(source);
@@ -59,7 +61,8 @@ test('block ID reference reads its §3.1 examples', () => {
     assert.deepEqual(reading.warnings.map(({ code }) => code).sort(), warnings.filter((code) => code.startsWith('block-id/')).sort(), id);
     compare(source, reading, readerIds(source));
   });
-  assert.equal(covered.length, 22, covered.join(', '));
+  // The footnote definition and fenced container examples are outside this reference's domain.
+  assert.equal(covered.length, 24, covered.join(', '));
 });
 
 test('block ID reference agrees on lines of text, IDs and block boundaries', () => {
@@ -71,10 +74,15 @@ test('block ID reference agrees on lines of text, IDs and block boundaries', () 
     'already named sibling': 100, 'ineligible sibling': 100, 'malformed ID-line block': 100,
     'list context': 100, 'quote context': 100, 'ID in code': 100, 'attached table': 100, 'attached codeBlock': 100,
     'deep whole-brace continuation': 100, 'period in malformed ID': 100, 'unseparated inner brace': 100,
-    'indented code with brace': 100,
+    'indented code with brace': 100, 'block-id/duplicate': 100, 'third occurrence of an ID': 100,
+    'blockQuote repeats an inner ID': 100, 'list repeats an inner ID': 100,
+    'IDs differ in the case of their first letter': 100, 'unused brace names another block': 100,
   });
-  const check = (source: string) => compare(source, readBlockIds(source, counts.met), readerIds(source));
-  for (const source of blockIdSources()) check(source);
+  for (const source of blockIdSources()) {
+    const seen = new Set<string>();
+    compare(source, readBlockIds(source, (name) => seen.add(name)), readerIds(source));
+    for (const name of seen) counts.met(name);
+  }
   counts.check();
 });
 

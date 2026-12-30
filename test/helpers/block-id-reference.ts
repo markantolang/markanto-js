@@ -20,11 +20,16 @@ interface Content {
   readonly task?: string;
 }
 
+interface IdBrace {
+  readonly id: string;
+  readonly line: number;
+}
+
 interface Block {
   kind: Kind;
   first: number;
   last: number;
-  id?: string;
+  namedBy?: IdBrace;
   inline?: Content[];
   scopes?: Block[][];
 }
@@ -59,6 +64,7 @@ function inlineText(text: string): boolean {
 export function readBlockIds(source: string, met: Witness = () => {}): BlockIdReading {
   const root: Scope = { blocks: [] };
   const warnings: WarningLine[] = [];
+  const unusedBraces: { block: Block; id: string }[] = [];
   const sourceRows = sourceLines(source);
   const row = /^ *\|[A-Za-z0-9 .éÉΩ字]+\|[ \t]*$/u;
   const ruler = /^ {0,3}\| *-+ *\|[ \t]*$/u;
@@ -106,6 +112,7 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     if (candidate === undefined) return;
     if (candidate.kind === 'unattached') {
       warn('block-id/unattached', last.line);
+      unusedBraces.push({ block: paragraph, id: wholeId(last.text)! });
       return;
     }
     met(candidate.kind === 'whole' ? 'whole candidate' : 'line-end candidate');
@@ -122,13 +129,15 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
       warn('block-id/malformed', last.line);
       return;
     }
-    paragraph.id = candidate.id;
+    paragraph.namedBy = { id: candidate.id, line: last.line };
     if (candidate.kind === 'whole') lines.pop();
     else lines[lines.length - 1] = { ...last, text: candidate.before };
     const exposed = lines.at(-1);
-    if (exposed !== undefined && inlineId(exposed.text, lines.length > 1) !== undefined) {
-      warn('block-id/extra', exposed.line);
-    }
+    if (exposed === undefined) return;
+    const extra = inlineId(exposed.text, lines.length > 1);
+    if (extra === undefined) return;
+    warn('block-id/extra', exposed.line);
+    unusedBraces.push({ block: paragraph, id: extra.kind === 'unattached' ? wholeId(exposed.text)! : extra.id });
   }
 
   for (const [index, line] of sourceRows.entries()) {
@@ -267,7 +276,8 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
 
   const ids: BlockIdReading['ids'] = [];
   const standalone: BlockIdReading['standalone'] = [];
-  function bind(blocks: Block[]): void {
+  const idBraces: { brace: IdBrace; outer: Block | undefined }[] = [];
+  function bind(blocks: Block[], outer?: Block): void {
     let sibling: Block | undefined;
     for (const block of blocks) {
       if (block.kind === 'idLine') {
@@ -275,29 +285,55 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
         const id = wholeId(content.text)!;
         if (identifier.test(id) && sibling !== undefined && sibling.last === block.first - 1
           && sibling.kind !== 'paragraph' && sibling.kind !== 'htmlBlock'
-          && sibling.id === undefined) {
-          sibling.id = id;
+          && sibling.namedBy === undefined) {
+          sibling.namedBy = { id, line: content.line };
           met('attached sibling');
           if (sibling.kind === 'table' || sibling.kind === 'codeBlock') met(`attached ${sibling.kind}`);
           continue;
         }
-        if (sibling?.id !== undefined) met('already named sibling');
+        if (sibling?.namedBy !== undefined) met('already named sibling');
         if (sibling?.kind === 'htmlBlock') met('ineligible sibling');
         if (!identifier.test(id)) met('malformed ID-line block');
         warn(identifier.test(id) ? 'block-id/unattached' : 'block-id/malformed', block.first);
+        unusedBraces.push({ block, id });
         block.kind = 'paragraph';
       }
-      for (const children of block.scopes ?? []) bind(children);
-      if (block.kind === 'paragraph' && block.id === undefined && block.inline?.length === 1 && wholeId(block.inline[0]!.text) !== undefined) {
+      for (const children of block.scopes ?? []) bind(children, block);
+      if (block.kind === 'paragraph' && block.namedBy === undefined && block.inline?.length === 1 && wholeId(block.inline[0]!.text) !== undefined) {
         standalone.push({ line: block.first, text: block.inline[0]!.text });
       }
       sibling = block;
     }
     for (const block of blocks) {
-      if (block.id !== undefined) ids.push({ kind: block.kind, line: block.first, id: block.id });
+      if (block.namedBy === undefined) continue;
+      ids.push({ kind: block.kind, line: block.first, id: block.namedBy.id });
+      idBraces.push({ brace: block.namedBy, outer });
     }
   }
   bind(root.blocks);
+
+  // §3.1 steps 18–19 order the braces. The line that names a quote or list follows the braces inside it.
+  idBraces.sort((a, b) => a.brace.line - b.brace.line);
+  const occurrences = new Map<string, number>();
+  for (const { brace: { id, line }, outer } of idBraces) {
+    const earlier = occurrences.get(id) ?? 0;
+    if (earlier > 0) warn('block-id/duplicate', line);
+    occurrences.set(id, earlier + 1);
+    if (earlier === 2) met('third occurrence of an ID');
+    if (outer?.namedBy?.id === id) met(`${outer.kind} repeats an inner ID`);
+  }
+  for (const id of occurrences.keys()) {
+    const variant = id.replace(/[A-Za-z]/u, (letter) =>
+      letter < 'a' ? letter : String.fromCharCode(letter.charCodeAt(0) - 32));
+    if (variant !== id && occurrences.has(variant)) met('IDs differ in the case of their first letter');
+  }
+  if (unusedBraces.some(({ block, id }) => {
+    const ownId = block.namedBy?.id === id ? 1 : 0;
+    return (occurrences.get(id) ?? 0) > ownId;
+  })) {
+    met('unused brace names another block');
+  }
+
   ids.sort((a, b) => a.line - b.line || a.kind.localeCompare(b.kind));
   return { ids, standalone, warnings: warnings.sort(warningOrder) };
 }

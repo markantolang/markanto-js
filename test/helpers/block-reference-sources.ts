@@ -110,6 +110,12 @@ export function* blockIdSources(): Iterable<string> {
       () => [`Text ${word}`, '    {#a {#b}'],
       () => ['[a]: /u', `    {#${word}}`],
       () => ['***', `    {#${word}}`],
+      () => [`Text {#${word}}`, '', `# Heading {#${word}}`, '***', `{#${word}}`],
+      () => [`> ${word} {#a}`, '{#a}'],
+      () => [`- # ${word}`, '  {#a}', '{#a}'],
+      () => [`${word} {#a}`, '', '# Title {#A}'],
+      () => [`Text ${word} {#a}`, '{#b}', '', '# Title {#a}'],
+      () => [`<!-- ${word} -->`, '{#a}', '', '# Title {#a}'],
     ])();
   });
 }
