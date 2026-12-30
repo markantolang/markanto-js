@@ -3,8 +3,8 @@
  * together, and escapes a character for the reason its row gives and for no other. The rows of a line start come
  * first, since an escape there cuts the first character from a run; the brackets come before a definition, whose label
  * may hold them, and before `^`, which is text after an open one; and the backticks before `$`, whose scan stops at
- * one. The `@` of an address comes before the `<` of an autolink, since any escape in that keeps it from one. The rows
- * of the extended autolinks stand in `bare-links.ts`, beside the links that stand bare.
+ * one. The `<` of an autolink comes last, since any escape in it keeps it from one. The rows of the extended autolinks
+ * stand in `bare-links.ts`, beside the links that stand bare.
  */
 
 import { syntax } from '../reader/extensions.ts';
@@ -27,7 +27,6 @@ import { trimmedFormula } from '../reader/own/inline-math.ts';
 import { Reading } from '../reader/reading.ts';
 import { isLetter } from '../reader/unicode.ts';
 import { limitsOf } from '../shared/resource.ts';
-import { escapeAddresses } from './bare-links.ts';
 import { addTo } from './delimiters.ts';
 import { htmlStartCondition } from './html-blocks.ts';
 import { beginsReference, INDENTATION, isSpaceOrTab, looseKey } from './strings.ts';
@@ -74,7 +73,7 @@ export const CELL: Place = {
   hasId: false,
 };
 
-/** Set the escapes of §6.3, but for the `:` and `.` of extended autolinks and those that `settleLines` sets. */
+/** Set the escapes of §6.3, but for those of extended autolinks and those that `settleLines` sets. */
 export function setEscapes(row: WrittenRow, place: Place, definitionKeys: ReadonlySet<string>): void {
   if (place.form === 'lines') {
     forEachLine(row.text, (start, end) => escapeLineStart(row, place, start, end));
@@ -91,7 +90,6 @@ export function setEscapes(row: WrittenRow, place: Place, definitionKeys: Readon
   escapeMarkers(row, '~');
   escapeDollars(row);
   if (place.mayBeMath) escapeMathBlock(row);
-  escapeAddresses(row);
   escapeEmailAutolinks(row);
   // A destination reads with the escapes in it.
   if (startsLine(place)) escapeDefinition(row, place);

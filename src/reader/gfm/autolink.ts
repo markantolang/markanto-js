@@ -4,12 +4,12 @@
 //
 // `www.` links and `http://`, `https://`, `ftp://` links start at the inline special characters `w` and `:`
 // (`autolink.c:281`). E-mail links form in postprocessing, on the joined texts outside links (`autolink.c:465`, spec
-// §1.5 step 1), from no `@` that the source escapes (spec §4.7). cmark-gfm scans bytes; this port scans UTF-16 code
-// units and decides at a character of more than one byte as cmark-gfm does at its first byte. A host character is
-// neither whitespace nor punctuation as cmark-gfm defines them, with the categories of Unicode 18.0.0 (spec §2.4). The
-// source positions of the e-mail links of a text come from one forward walk over the text's segments, as cmark-gfm goes
-// on in the rest of the text after each link it splits off, so that they cost work linear in the text. Beside a `==` or
-// `++` run, spec §4.2 says where a `www.` link may start, and where it and a `://` link end.
+// §1.5 step 1). cmark-gfm scans bytes; this port scans UTF-16 code units and decides at a character of more than one
+// byte as cmark-gfm does at its first byte. A host character is neither whitespace nor punctuation as cmark-gfm defines
+// them, with the categories of Unicode 18.0.0 (spec §2.4). The source positions of the e-mail links of a text come
+// from one forward walk over the text's segments, as cmark-gfm goes on in the rest of the text after each link it
+// splits off, so that they cost work linear in the text. Beside a `==` or `++` run, spec §4.2 says where a `www.` link
+// may start, and where it and a `://` link end. No e-mail link forms at an `@` that the source escapes (spec §4.7).
 
 import type { Document, Inline, Link, Text } from '../../ast.ts';
 import type { InlineSpecialCharacter, Postprocess } from '../extensions.ts';
@@ -253,74 +253,77 @@ interface EmailLink {
   readonly url: string;
 }
 
-/** What the search for e-mail links knows when it comes to an `@`. */
-export interface EmailSearch {
-  /** Where an address at the `@` can begin: the search has passed what stands before. */
-  readonly from: number;
-  /** The periods and the protocols of the `@` before, which count here too when its domain ends at this one. */
-  readonly periods: number;
-  readonly autoMailto: boolean;
-  readonly isXmpp: boolean;
-}
-
-/** The search that begins, or begins again, at `from`. */
-export function emailSearchFrom(from: number): EmailSearch {
-  return { from, periods: 0, autoMailto: true, isXmpp: false };
-}
-
-/**
- * One step of `postprocess_text`: the e-mail link at the `@` at `at`, or null, and the search as it goes on from there.
- * The text ends at `end` for it.
- */
-export function searchEmailLink(data: string, at: number, search: EmailSearch, end = data.length):
-  { readonly link: EmailLink | null; readonly next: EmailSearch } {
-  let { periods, autoMailto, isXmpp } = search;
-  const maxRewind = at - search.from;
-  let rewind = 0;
-  for (; rewind < maxRewind; rewind += 1) {
-    const c = data.charCodeAt(at - rewind - 1);
-    if (isAsciiAlphanumeric(c) || '.+-_'.includes(data.charAt(at - rewind - 1))) continue;
-    if (c === C_COLON) {
-      if (validateProtocol('mailto:', data, at, rewind, maxRewind)) {
-        autoMailto = false;
-        continue;
-      }
-      if (validateProtocol('xmpp:', data, at, rewind, maxRewind)) {
-        autoMailto = false;
-        isXmpp = true;
-        continue;
-      }
-    }
-    break;
-  }
-  if (rewind === 0) return { link: null, next: emailSearchFrom(at + 1) };
-  let linkEnd = at + 1;
-  for (; linkEnd < end; linkEnd += 1) {
-    const c = data.charCodeAt(linkEnd);
-    if (isAsciiAlphanumeric(c)) continue;
-    // Found another '@', so go on there.
-    if (c === C_AT) return { link: null, next: { from: at + 1, periods, autoMailto, isXmpp } };
-    if (c === C_PERIOD && linkEnd + 1 < end && isAsciiAlphanumeric(data.charCodeAt(linkEnd + 1))) periods += 1;
-    else if (!(c === C_SLASH && isXmpp) && c !== C_HYPHEN && c !== C_UNDERSCORE) break;
-  }
-  const last = data.charCodeAt(linkEnd - 1);
-  if (linkEnd < at + 2 || periods === 0 || (!isAsciiAlpha(last) && last !== C_PERIOD)) {
-    return { link: null, next: emailSearchFrom(linkEnd) };
-  }
-  linkEnd = at + autolinkDelim(data, at, linkEnd - at, '');
-  const email = data.slice(at - rewind, linkEnd);
-  const link = { start: at - rewind, end: linkEnd, url: autoMailto ? 'mailto:' + email : email };
-  return { link, next: emailSearchFrom(linkEnd) };
-}
-
 /** `postprocess_text`: the e-mail links of one text value. */
 export function findEmailLinks(data: string): EmailLink[] {
   const links: EmailLink[] = [];
-  let search = emailSearchFrom(0);
-  for (let at = data.indexOf('@'); at !== -1; at = data.indexOf('@', search.from)) {
-    const { link, next } = searchEmailLink(data, at, search);
-    if (link !== null) links.push(link);
-    search = next;
+  let start = 0;
+  let offset = 0;
+  let remaining = data.length;
+  outer: for (;;) {
+    if (offset >= remaining) break;
+    const at = data.indexOf('@', start + offset);
+    if (at === -1) break;
+    let maxRewind = at - (start + offset);
+    let autoMailto = true;
+    let isXmpp = false;
+    let np = 0;
+    let rewind = 0;
+    let linkEnd = 0;
+    foundAt: for (;;) {
+      const atPosition = start + offset + maxRewind;
+      for (rewind = 0; rewind < maxRewind; rewind += 1) {
+        const c = data.charCodeAt(atPosition - rewind - 1);
+        if (isAsciiAlphanumeric(c) || '.+-_'.includes(data.charAt(atPosition - rewind - 1))) continue;
+        if (c === C_COLON) {
+          if (validateProtocol('mailto:', data, atPosition, rewind, maxRewind)) {
+            autoMailto = false;
+            continue;
+          }
+          if (validateProtocol('xmpp:', data, atPosition, rewind, maxRewind)) {
+            autoMailto = false;
+            isXmpp = true;
+            continue;
+          }
+        }
+        break;
+      }
+      if (rewind === 0) {
+        offset += maxRewind + 1;
+        continue outer;
+      }
+      for (linkEnd = 1; linkEnd < remaining - offset - maxRewind; linkEnd += 1) {
+        const c = data.charCodeAt(atPosition + linkEnd);
+        if (isAsciiAlphanumeric(c)) continue;
+        if (c === C_AT) {
+          // Found another '@', so go back and try again with an updated offset and max_rewind.
+          offset += maxRewind + 1;
+          maxRewind = linkEnd - 1;
+          continue foundAt;
+        } else if (
+          c === C_PERIOD && linkEnd < remaining - offset - maxRewind - 1 &&
+          isAsciiAlphanumeric(data.charCodeAt(atPosition + linkEnd + 1))
+        ) {
+          np += 1;
+        } else if (c === C_SLASH && isXmpp) {
+          continue;
+        } else if (c !== C_HYPHEN && c !== C_UNDERSCORE) {
+          break;
+        }
+      }
+      break;
+    }
+    const atPosition = start + offset + maxRewind;
+    const last = data.charCodeAt(atPosition + linkEnd - 1);
+    if (linkEnd < 2 || np === 0 || (!isAsciiAlpha(last) && last !== C_PERIOD)) {
+      offset += maxRewind + linkEnd;
+      continue;
+    }
+    linkEnd = autolinkDelim(data, atPosition, linkEnd, '');
+    const email = data.slice(atPosition - rewind, atPosition + linkEnd);
+    links.push({ start: atPosition - rewind, end: atPosition + linkEnd, url: autoMailto ? 'mailto:' + email : email });
+    start += offset + maxRewind + linkEnd;
+    remaining -= offset + maxRewind + linkEnd;
+    offset = 0;
   }
   return links;
 }
@@ -385,39 +388,21 @@ function stretchWalk(segments: readonly TextSegment[], span: { readonly start: n
   };
 }
 
-/**
- * `value` as `findEmailLinks` takes it (spec §4.7): each `@` at one of the offsets `escaped`, which stand in their order,
- * is a space, which no e-mail address holds.
- */
-export function withoutEscapedAts(value: string, escaped: readonly number[]): string {
-  const parts: string[] = [];
-  let from = 0;
-  for (const at of escaped) {
-    parts.push(value.slice(from, at), ' ');
-    from = at + 1;
-  }
-  parts.push(value.slice(from));
-  return parts.join('');
-}
-
-/** The e-mail links of the text `node`: none from an `@` that the source writes as a backslash escape (spec §4.7). */
-function emailLinksOf(node: Text, reading: Reading): EmailLink[] {
-  const { value } = node;
-  if (!value.includes('@')) return [];
-  const escaped: number[] = [];
-  let offset = 0;
+/** The text `node` as the search for e-mail links takes it: a space for each `@` that the source escapes (spec §4.7). */
+function searchedText(node: Text, reading: Reading): string {
+  let searched = '';
   for (const { length, start, verbatim } of reading.textSegments.get(node)!) {
+    const part = node.value.slice(searched.length, searched.length + length);
     // Any other stretch that is not verbatim is a character reference or the text of a footnote reference.
     const isEscape = !verbatim && reading.text.charCodeAt(start) === C_BACKSLASH;
-    if (isEscape && value.charCodeAt(offset) === C_AT) escaped.push(offset);
-    offset += length;
+    searched += isEscape && part === '@' ? ' ' : part;
   }
-  return findEmailLinks(withoutEscapedAts(value, escaped));
+  return searched;
 }
 
 /** Append to `kept` the text `node` with its e-mail links split out: the node itself when it holds none. */
 function linkEmails(node: Text, reading: Reading, kept: Inline[]): void {
-  const links = emailLinksOf(node, reading);
+  const links = node.value.includes('@') ? findEmailLinks(searchedText(node, reading)) : [];
   if (links.length === 0) {
     kept.push(node);
     return;

@@ -1,24 +1,14 @@
 /**
  * The links that stand bare (spec §6.2 rule 5), and the texts that would read as one (§6.3, the rows of `@`, `:` and
- * `.`). Both ask the reader's rules for extended autolinks (GFM §6.9): for an e-mail address in the text that
- * postprocessing finds it in, and for any other at its place in the written row, once every other escape is set.
+ * `.`). Both ask the reader's rules for extended autolinks (GFM §6.9): for an e-mail address in the words that the texts
+ * read as (§4.7), and for any other at its place in the written row, once every other escape is set.
  */
 
-import {
-  autolinkEnd,
-  type EmailSearch,
-  emailSearchFrom,
-  findEmailLinks,
-  mayStartWww,
-  schemeAndDomain,
-  searchEmailLink,
-  withoutEscapedAts,
-  wwwDomain,
-} from '../reader/gfm/autolink.ts';
+import { autolinkEnd, findEmailLinks, mayStartWww, schemeAndDomain, wwwDomain } from '../reader/gfm/autolink.ts';
 import { commonMarkFlanking } from '../reader/inlines.ts';
-import type { Conflict } from './delimiters.ts';
-import { angleAutolink, type LinkToken } from './row.ts';
-import { type BareLink, Role, type SearchedText, type WrittenRow } from './written-row.ts';
+import type { Conflict, Delimiters } from './delimiters.ts';
+import { angleAutolink, type LinkToken, type Row } from './row.ts';
+import { type BareLink, Role, type WrittenRow } from './written-row.ts';
 
 /** What the end of an extended autolink leaves out, one by one: a mark, or an `&` with letters and a `;`. */
 const reTrimmed = /[?!.,:*_~'");]|&[A-Za-z]+;/y;
@@ -30,7 +20,7 @@ const reTrimmed = /[?!.,:*_~'");]|&[A-Za-z]+;/y;
  */
 export function settleAutolinks(row: WrittenRow): Conflict[] {
   const { text, bareLinks } = row;
-  const conflicts = addressConflicts(row);
+  const conflicts: Conflict[] = [];
   /** The brackets that are open at the cursor, each with the links in it: no `www.` or `://` link stands inside one. */
   const brackets: LinkToken[][] = [];
   /** The characters `=` and `+` that have an open run at the cursor (§4.2). */
@@ -168,70 +158,87 @@ export function readsBare({ text, form }: LinkToken, before: string, after: stri
     ['', openRuns].every((runs) => autolinkEnd(written, colon, found.length, runs) === end);
 }
 
-/** The row of `@`. */
-export function escapeAddresses(row: WrittenRow): void {
-  for (const searched of row.searchedTexts) {
-    const text = partAsRead(searched, 0, searched.value.length);
-    for (const [offset, index] of searched.atSigns) {
-      if (text.charAt(offset) !== '@') row.escape(index);
-    }
-  }
+/** An e-mail address that stands bare, by its place in its word. */
+interface Address {
+  readonly link: LinkToken;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** A word (§4.7): what texts and bare addresses directly beside each other read as, up to a space or a line ending. */
+interface Word {
+  value: string;
+  /** The same as the reader searches it when each `@` of its texts is escaped. */
+  escaped: string;
+  readonly addresses: Address[];
+  /** The places in the row of the `@` of its texts. */
+  readonly atSigns: number[];
 }
 
 /**
- * The part [from, to) of a searched text as the reader looks for addresses in it (§4.7) when nothing stands beside it,
- * with its escapes. An escape can uncover another address, as that of the first `@` in `a@b.mailto:@c.de` gives the
- * `mailto:` to the second: so the `@` are decided again until the reader finds no address at one of a text.
+ * Escape each `@` of the texts in a word where the reader would find other addresses than the bare ones (§4.7), and give
+ * what keeps a bare address from reading back: postprocessing does not find it in its word with those escapes.
  */
-function partAsRead({ value, atSigns }: SearchedText, from: number, to: number): string {
-  let text = value.slice(from, to);
-  for (;;) {
-    const found = addressesIn(text, (offset) => atSigns.has(from + offset));
-    if (found.length === 0) return text;
-    text = withoutEscapedAts(text, found);
-  }
-}
-
-/**
- * The `@` in `text`, of those that `isOfText`, at which the reader finds an address: decided from the last to the first,
- * each beside the ones after it that are escaped by then. The search for an address ends at an escaped one, and goes on
- * at any other.
- */
-function addressesIn(text: string, isOfText: (offset: number) => boolean): number[] {
-  /** The reader's search as it comes to each `@`: what stands after that has no part in it. */
-  const steps: { readonly at: number; readonly search: EmailSearch }[] = [];
-  let next = emailSearchFrom(0);
-  for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
-    steps.push({ at, search: next });
-    next = searchEmailLink(text, at, next).next;
-  }
-  const found: number[] = [];
-  let end = text.length;
-  for (const { at, search } of steps.reverse()) {
-    const isFound = isOfText(at) && searchEmailLink(text, at, search, end).link !== null;
-    if (isFound) found.push(at);
-    end = isFound ? at : text.length;
-  }
-  return found.reverse();
-}
-
-/** What keeps bare e-mail addresses from reading back: postprocessing does not find them in the texts around them. */
-function addressConflicts(row: WrittenRow): Conflict[] {
+export function settleAddresses(row: WrittenRow, { tokens }: Row, delimiters: Delimiters): Conflict[] {
   const conflicts: Conflict[] = [];
-  for (const searched of row.searchedTexts) {
-    const { value, addresses } = searched;
-    if (addresses.length === 0) continue;
-    const isFound = foundIn(partAsRead(searched, 0, value.length));
+  if (!row.text.includes('@')) return conflicts;
+  for (const { value, escaped, addresses, atSigns } of wordsOf(row, tokens, delimiters)) {
+    if (readsAs(value, addresses)) continue;
+    for (const at of atSigns) row.escape(at);
+    const isFound = foundIn(escaped);
     for (const [index, address] of addresses.entries()) {
-      const other = isFound(address, 0) ? undefined : rivalAddress(searched, index);
-      if (other !== undefined) conflicts.push({ link: address.link, other });
+      if (!isFound(address, 0)) conflicts.push({ link: address.link, other: rivalAddress(escaped, addresses, index) });
     }
   }
   return conflicts;
 }
 
+/** The words of the row, and an empty one wherever none stands between two tokens. */
+function wordsOf(row: WrittenRow, tokens: Row['tokens'], delimiters: Delimiters): Word[] {
+  const words: Word[] = [];
+  const begin = (): Word => {
+    const word = { value: '', escaped: '', addresses: [], atSigns: [] };
+    words.push(word);
+    return word;
+  };
+  let word = begin();
+  for (const [index, token] of tokens.entries()) {
+    if (token.kind === 'link' && token.form === 'email' && delimiters.isBare(token)) {
+      const start = word.value.length;
+      word.value += token.text;
+      word.escaped += token.text;
+      word.addresses.push({ link: token, start, end: word.value.length });
+    } else if (token.kind === 'text' && token.isSearched) {
+      let place = row.starts[index]!;
+      for (const character of token.value) {
+        const isReference = !row.isText(place);
+        if (' \t\r\n'.includes(character)) {
+          word = begin();
+        } else {
+          word.value += character;
+          word.escaped += character === '@' ? ' ' : character;
+          if (character === '@' && !isReference) word.atSigns.push(place);
+        }
+        place = isReference ? row.text.indexOf(';', place) + 1 : place + character.length;
+      }
+    } else {
+      word = begin();
+    }
+  }
+  return words;
+}
+
+/** Whether the reader finds `addresses` in `text`, and no other. */
+function readsAs(text: string, addresses: readonly Address[]): boolean {
+  const found = findEmailLinks(text);
+  return found.length === addresses.length && found.every(({ start, end, url }, index) => {
+    const address = addresses[index]!;
+    return start === address.start && end === address.end && url === address.link.node.url;
+  });
+}
+
 /** Whether the reader finds an address in `text`, which begins at `from` of the text that the address stands in. */
-function foundIn(text: string): (address: BareLink, from: number) => boolean {
+function foundIn(text: string): (address: Address, from: number) => boolean {
   const found = new Map(findEmailLinks(text).map((link) => [link.start, link]));
   return ({ link, start, end }, from) => {
     const match = found.get(start - from);
@@ -239,23 +246,13 @@ function foundIn(text: string): (address: BareLink, from: number) => boolean {
   };
 }
 
-/**
- * The address beside the one at `index` that keeps it from reading back, or null when the texts beside it do. The texts
- * have other escapes without that address, so that the reader is asked about the part without it. Undefined when an
- * address before the two does, which has a conflict of its own: the first that is not found has nothing before to blame.
- */
-function rivalAddress(searched: SearchedText, index: number): LinkToken | null | undefined {
-  const { value, addresses } = searched;
+/** The address beside the one at `index` that keeps it from reading back, or null when the texts beside it do. */
+function rivalAddress(text: string, addresses: readonly Address[], index: number): LinkToken | null {
   const address = addresses[index]!;
+  const previous = addresses[index - 1];
   const next = addresses[index + 1];
-  const isFoundBetween = (from: number, to: number): boolean => foundIn(partAsRead(searched, from, to))(address, from);
-  const end = next?.end ?? value.length;
-  // Where the part begins that holds the address before this one, and the part that does not.
-  const withPrevious = addresses[index - 2]?.end ?? 0;
-  const withoutPrevious = addresses[index - 1]?.end ?? 0;
-  if (index > 0 && isFoundBetween(withoutPrevious, end)) {
-    return isFoundBetween(withPrevious, end) ? undefined : addresses[index - 1]!.link;
-  }
-  if (next === undefined) return null;
-  return [withoutPrevious, withPrevious].some((from) => isFoundBetween(from, next.start)) ? next.link : null;
+  const from = previous?.end ?? 0;
+  const isFoundUpTo = (end: number | undefined): boolean => foundIn(text.slice(from, end))(address, from);
+  if (!isFoundUpTo(next?.start)) return null;
+  return next !== undefined && !isFoundUpTo(next.end) ? next.link : previous?.link ?? null;
 }

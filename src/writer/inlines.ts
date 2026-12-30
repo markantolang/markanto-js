@@ -4,7 +4,7 @@
  */
 
 import type { Inline } from '../ast.ts';
-import { settleAutolinks } from './bare-links.ts';
+import { settleAddresses, settleAutolinks } from './bare-links.ts';
 import { Delimiters } from './delimiters.ts';
 import { type Place, setEscapes, settleLines } from './escapes.ts';
 import { rowOf } from './row.ts';
@@ -20,9 +20,11 @@ export function writeInlines(nodes: readonly Inline[], place: Place, definitionK
   const delimiters = new Delimiters(row);
   for (;;) {
     const written = new WrittenRow(row, delimiters);
+    // The `@` come first: an escape between a `<` and a `>` keeps them from an autolink, and a destination reads with it.
+    const conflicts = settleAddresses(written, row, delimiters);
     setEscapes(written, place, definitionKeys);
     // Whether a link reads back bare shows in the text with its escapes: the choices are made again without a conflict.
-    if (delimiters.avoid(settleAutolinks(written))) continue;
+    if (delimiters.avoid([...conflicts, ...settleAutolinks(written)])) continue;
     if (place.form === 'lines') settleLines(written, place);
     const source = written.source(0, written.text.length, place.form === 'cell' || place.hasId ? ' ' : '\n');
     // §6.1 rule 9

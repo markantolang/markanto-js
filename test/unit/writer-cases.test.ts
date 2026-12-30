@@ -284,6 +284,16 @@ test('the `@` of a text is escaped where the reader would find an address in the
   );
 });
 
+test('a word has each `@` of its texts escaped, or none (§4.7)', () => {
+  assertCanonical(
+    // The reader would find one address in the first word, and none in the second.
+    'x\\@y.de/z\\@a z@a\n',
+    'x\\@y.de\nz@a\n',
+    // The reader would find the bare address, with another target.
+    'mailto:\\@b@c.de\n',
+  );
+});
+
 test('an address does not stand bare directly after a `++`, which cmark-gfm reads as a part of it (§6.2 rule 5)', () => {
   assertCanonical('++<a@b.de>++\n', '++x++<a@b.de>\n', '++<mailto:a@b.de>++\n', '++a b@c.de++\n', '++*a@b.de*++\n', '==a@b.de==\n');
 });
