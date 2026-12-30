@@ -1,7 +1,7 @@
 # Markanto for Markdown writers
 
 Markanto is CommonMark with GitHub's extensions, and a few things more. Tables, task lists, `~~strikethrough~~`,
-bare `https://` and `www.` links and footnotes work as on GitHub. A document you wrote in CommonMark or GitHub's
+footnotes and bare `https://`, `www.` and e-mail links work as on GitHub. A document you wrote in CommonMark or GitHub's
 Markdown reads the same in Markanto, except in the places below. The [specification](spec.md) names each of them
 (§1.3) and is the full reference; this page is not normative.
 
@@ -19,6 +19,7 @@ Markdown reads the same in Markanto, except in the places below. The [specificat
 - **Emphasis works in Chinese, Japanese and Korean text** without spaces: `**인덱스(Index)**입니다`.
 - **A URL in angle brackets inside a link's text stays text:** `[<https://a>](u)` links to `u`. HTML allows no link
   inside a link.
+- **A backslash keeps an e-mail address as text:** `a\@b.de`. GitHub makes a link of it all the same.
 - **A definition nothing uses is kept**, with a warning: a link reference definition or a footnote no reference
   names.
 
