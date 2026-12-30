@@ -125,12 +125,36 @@ test('block-id/unattached covers the ID brace of the block-ID line (§3.1 steps 
   assert.deepEqual(warningsOf('# A\n> {#a}\n'), ['block-id/unattached 2:3-2:7']);
 });
 
-test('block-id/duplicate covers the ID brace that gives no id (§3.1 step 11, §3.6 step 4)', () => {
+test('block-id/extra covers the ID brace that gives no id (§3.1 step 11, §3.6 step 4)', () => {
   // 11. The later brace gives the id: of two line-end IDs, and of a block-ID line after a line-end ID.
-  assert.deepEqual(warningsOf('a {#b} {#c}\n'), ['block-id/duplicate 1:3-1:7']);
-  assert.deepEqual(warningsOf('a {#b}\n{#c}\n'), ['block-id/duplicate 1:3-1:7']);
+  assert.deepEqual(warningsOf('a {#b} {#c}\n'), ['block-id/extra 1:3-1:7']);
+  assert.deepEqual(warningsOf('a {#b}\n{#c}\n'), ['block-id/extra 1:3-1:7']);
   // 4. A credit paragraph and its block quote both have an id: the credit's brace.
-  assert.deepEqual(warningsOf('> a\n>\n> -- b {#c}\n{#d}\n'), ['block-id/duplicate 3:8-3:12']);
+  assert.deepEqual(warningsOf('> a\n>\n> -- b {#c}\n{#d}\n'), ['block-id/extra 3:8-3:12']);
+});
+
+test('block-id/duplicate covers the later brace or `#` field that gives an id again (§3.1 steps 18 and 19)', () => {
+  assert.deepEqual(warningsOf('a {#x}\n\n# b {#x}\n\n***\n{#x}\n'), [
+    'block-id/duplicate 3:5-3:9', 'block-id/duplicate 6:1-6:5',
+  ]);
+  // Of a brace group, the `#` field alone.
+  assert.deepEqual(warningsOf('::: a {#x}\n:::\n\n::: b {k=1 #x l=2}\n:::\n'), ['block-id/duplicate 4:12-4:14']);
+  assert.deepEqual(warningsOf('a {#x}\n\nNote {#x}\n___\n\nb\n\n___\n'), ['block-id/duplicate 3:7-3:9']);
+  // Source order decides, not the order in which the reader finds the ids: a container's line stands before its
+  // blocks, and the line that names a block quote or a list stands after them.
+  assert.deepEqual(warningsOf('::: {#x}\na {#x}\n:::\n'), ['block-id/duplicate 2:3-2:7']);
+  assert.deepEqual(warningsOf('> a {#x}\n{#x}\n'), ['block-id/duplicate 2:1-2:5']);
+  assert.deepEqual(warningsOf('***\n{#x}\n\na {#x}\n\n- b {#x}\n{#x}\n'), [
+    'block-id/duplicate 4:3-4:7', 'block-id/duplicate 6:5-6:9', 'block-id/duplicate 7:1-7:5',
+  ]);
+  // An id that moves from a paragraph to the block made of it counts once: attribution, formula, image, term.
+  assert.deepEqual(warningsOf('> a\n>\n> -- b {#w}\n\n$$x$$ {#x}\n\n![a](b) {#y}\n\nt {#z}\n: d\n'), []);
+  assert.deepEqual(warningsOf('> a\n>\n> -- b {#x}\n\nc {#x}\n'), ['block-id/duplicate 5:3-5:7']);
+  // A brace that gives no id is none: a second one, a malformed one and one that names no block.
+  assert.deepEqual(warningsOf('a {#x} {#y}\n\nb {#x}\n'), ['block-id/extra 1:3-1:7']);
+  assert.deepEqual(warningsOf('{#x}\n\nb {#x}\n'), ['block-id/unattached 1:1-1:5']);
+  // The case of a letter counts, and an identifier may be a name that every object has.
+  assert.deepEqual(warningsOf('a {#x}\n\nb {#X}\n\nc {#constructor}\n\nd {#__proto__}\n'), []);
 });
 
 test('container/attributes covers the brace group (§3.2 header step 5)', () => {

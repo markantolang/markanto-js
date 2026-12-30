@@ -16,6 +16,7 @@ export type WarningCode =
   | 'table/extra-cells'
   | 'block-id/malformed'
   | 'block-id/unattached'
+  | 'block-id/extra'
   | 'block-id/duplicate'
   | 'container/attributes'
   | 'container/unclosed'

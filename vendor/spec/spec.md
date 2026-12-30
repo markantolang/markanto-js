@@ -307,8 +307,9 @@ written:
    2. a faulty part of one of Markanto's own constructs;
    3. a definition or a table cell that a baseline reader drops (§3.4, §3.9);
    4. a footnote reference without a definition (§3.4);
-   5. in strict mode, a source that is not canonical.
-3. A warning on an own construct comes with a fallback of one of two kinds:
+   5. an `id` that an earlier block has (§3.1);
+   6. in strict mode, a source that is not canonical.
+3. A warning on a faulty part of an own construct comes with a fallback of one of two kinds:
    1. **Fallback A:** the construct is not recognised. Its own markers read as in the baseline, and the blocks or
       inlines it holds keep their reading.
    2. **Fallback B:** the construct is recognised and one of its parts is faulty. That part stays text where it
@@ -427,6 +428,7 @@ before the next one starts.
 7. Bind block-ID lines (§3.1).
 8. Take attributions from block quotes (§3.6).
 9. Warn about definitions (§3.4).
+10. Warn about repeated ids (§3.1).
 
 ## 2. Source text
 
@@ -662,7 +664,7 @@ are removed from a paragraph:
 8. If the candidate's ID brace is malformed, warn `block-id/malformed`, and stop.
 9. Remove the candidate from the block.
 10. Set the block's `id` to the candidate's identifier.
-11. If the block's last line is now a block-ID line or ends with a line-end ID, warn `block-id/duplicate`.
+11. If the block's last line is now a block-ID line or ends with a line-end ID, warn `block-id/extra`.
 
 In postprocessing (§1.5):
 
@@ -677,6 +679,12 @@ In postprocessing (§1.5):
     as it reads any paragraph's.
 16. If step 15 replaced it and the ID brace is malformed, warn `block-id/malformed`.
 17. If step 15 replaced it and the ID brace is well-formed, warn `block-id/unattached`.
+
+An `id` should name one block of the document. After all other steps of §1.5:
+
+18. Take the ID braces, and the `#` fields of brace groups (§3.2), that gave a block its `id`, in source order.
+19. For each whose identifier equals, character for character, that of an earlier one, warn `block-id/duplicate`. The
+    block keeps its `id`.
 
 A block-ID line is a block start, so it is never a lazy continuation line. Its indentation decides its container, as
 for every line in CommonMark: at the indentation of a list item's content it belongs to that item.
@@ -1013,7 +1021,7 @@ written:
 ```
 
 ```markanto-example
-block-id.duplicate
+block-id.extra
 Text {#a}
 {#b}
 .
@@ -1021,9 +1029,55 @@ document
   paragraph id="b"
     text "Text {#a}"
 .
-warning block-id/duplicate
+warning block-id/extra
 written:
 Text \{#a} {#b}
+```
+
+```markanto-example
+block-id.duplicate
+## Prices {#a}
+
+## Contact {#a}
+.
+document
+  heading level=2 id="a"
+    text "Prices"
+  heading level=2 id="a"
+    text "Contact"
+.
+warning block-id/duplicate
+canonical
+```
+
+```markanto-example
+block-id.duplicate-container
+::: note {#a}
+Text {#a}
+:::
+.
+document
+  container form="fenced" containerType="note" id="a"
+    paragraph id="a"
+      text "Text"
+.
+warning block-id/duplicate
+canonical
+```
+
+```markanto-example
+block-id.duplicate-case
+One {#a}
+
+Two {#A}
+.
+document
+  paragraph id="a"
+    text "One"
+  paragraph id="A"
+    text "Two"
+.
+canonical
 ```
 
 **Canonical form.**
@@ -2544,7 +2598,7 @@ indentation, with `--` followed by a space or a tab.
 1. Let P be its last child.
 2. If P is not a credit paragraph, stop.
 3. If P is the first child of the block quote, stop.
-4. If P has an `id` and the block quote has an `id`, warn `block-id/duplicate`, and stop.
+4. If P has an `id` and the block quote has an `id`, warn `block-id/extra`, and stop.
 5. If P has an `id`, move it to the block quote.
 6. Let n be the number of characters of `--` and the spaces or tabs after it on the first source line of P that the
    first inline of P holds. That inline is a `text`.
@@ -2769,7 +2823,7 @@ written:
 ```
 
 ```markanto-example
-attribution.credit-id-duplicate
+attribution.credit-id-extra
 > Quote.
 >
 > -- Thomas Edison {#a}
@@ -2782,7 +2836,7 @@ document
     paragraph id="a"
       text "-- Thomas Edison"
 .
-warning block-id/duplicate
+warning block-id/extra
 canonical
 ```
 
@@ -6189,8 +6243,9 @@ A **warning** has a code and a range. The range covers the part of the source th
 | `encoding/ill-formed` | §2.1 | the run of U+FFFD |
 | `block-id/malformed` | §3.1 | the ID brace |
 | `block-id/unattached` | §3.1 | the ID brace of the block-ID line |
-| `block-id/duplicate` | §3.1 | the ID brace that does not give its block an `id` |
-| `block-id/duplicate` | §3.6 | the ID brace of the credit paragraph |
+| `block-id/extra` | §3.1 | the ID brace that does not give its block an `id` |
+| `block-id/extra` | §3.6 | the ID brace of the credit paragraph |
+| `block-id/duplicate` | §3.1 | the later ID brace; of a brace group, its `#` field |
 | `container/attributes` | §3.2 | the brace group |
 | `container/unclosed` | §3.2, §3.3 | the colon fence of the opener, from its first `:`; for a lined container, its header line from its first character other than a space or a tab, and its fence |
 | `definition/unused`, `definition/duplicate`, `footnote/unused`, `footnote/duplicate` | §3.4 | the definition's label, from `[` to `]` |

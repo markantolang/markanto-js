@@ -40,7 +40,7 @@ function takeAttribution(quote: BlockQuote, reading: Reading): void {
   // 4.
   if (credit.id !== undefined && quote.id !== undefined) {
     reading.warnings.push({
-      code: 'block-id/duplicate',
+      code: 'block-id/extra',
       message: 'The block quote has an id of its own, so its credit paragraph keeps this one and stays a paragraph.',
       span: reading.paragraphIdBraces.get(credit)!,
     });

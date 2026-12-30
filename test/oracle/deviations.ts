@@ -238,6 +238,7 @@ export const deviations: readonly Deviation[] = [
   // does a paragraph of §5.1 that is no image block, with its block ID.
   ...asTheirExamples('block-id', [
     'block-id.heading', 'block-id.block-quote', 'block-id.code-block', 'block-id.duplicate',
+    'block-id.duplicate-case', 'block-id.duplicate-container', 'block-id.extra',
     'block-id.footnote-definition', 'block-id.heading-empty', 'block-id.line-after-paragraph', 'block-id.list',
     'block-id.list-item-indented', 'block-id.list-item-paragraph', 'block-id.paragraph', 'block-id.paragraph-lines',
     'block-id.second-line', 'block-id.setext-last-line', 'block-id.table', 'block-id.thematic-break',
@@ -270,7 +271,7 @@ export const deviations: readonly Deviation[] = [
     'alert.table', 'alert.title', 'alert.title-edge-space', 'alert.title-text',
   ]),
   ...asTheirExamples('attribution', [
-    'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-duplicate', 'attribution.id',
+    'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-extra', 'attribution.id',
     'attribution.leading-space', 'attribution.lines', 'attribution.marker-break', 'attribution.nested',
     'writing.html-before-attribution',
   ]),

@@ -227,7 +227,7 @@ export const syntax: Syntax = {
   // - 3 before 4 and 6, which count the nodes of a paragraph: `![a](b)  ` before a line ending leaves an empty text.
   // - 4 before 6: a paragraph that holds a metadata span alone may become the block of the span (§5.3).
   // - 7 before 8: a credit paragraph with an id stays when its block quote has one too (§3.6 step 4), which a block-ID
-  //   line after the quote gives (`attribution.credit-id-duplicate`).
+  //   line after the quote gives (`attribution.credit-id-extra`).
   postprocessing: [
     unresolvedFootnoteReferences,
     emailAutolinks,

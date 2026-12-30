@@ -150,7 +150,7 @@ export function readAttributions(source: string, met: Witness = () => {}): Attri
       const suffix = trailingId(lastPart.text);
       const creditId = last.idLine === undefined ? suffix?.id : wholeId(last.idLine.text);
       if (creditId !== undefined && id !== undefined) {
-        warnings.push(warningLine('block-id/duplicate', last.idLine?.line.number ?? lastPart.line.number));
+        warnings.push(warningLine('block-id/extra', last.idLine?.line.number ?? lastPart.line.number));
         met('duplicate IDs keep credit');
       } else {
         const firstPart = last.lines[0]!;

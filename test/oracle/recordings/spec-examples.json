@@ -276,10 +276,28 @@
     "source": "## T {#bad id}\n"
   },
   {
-    "id": "block-id.duplicate",
+    "id": "block-id.extra",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">Text {#a}</text>\n    <softbreak />\n    <text xml:space=\"preserve\">{#b}</text>\n  </paragraph>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>Text {#a}</text>\n    <softbreak />\n    <text>{#b}</text>\n  </paragraph>\n</document>\n",
     "source": "Text {#a}\n{#b}\n"
+  },
+  {
+    "id": "block-id.duplicate",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"2\">\n    <text xml:space=\"preserve\">Prices {#a}</text>\n  </heading>\n  <heading level=\"2\">\n    <text xml:space=\"preserve\">Contact {#a}</text>\n  </heading>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"2\">\n    <text>Prices {#a}</text>\n  </heading>\n  <heading level=\"2\">\n    <text>Contact {#a}</text>\n  </heading>\n</document>\n",
+    "source": "## Prices {#a}\n\n## Contact {#a}\n"
+  },
+  {
+    "id": "block-id.duplicate-container",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">::: note {#a}</text>\n    <softbreak />\n    <text xml:space=\"preserve\">Text {#a}</text>\n    <softbreak />\n    <text xml:space=\"preserve\">:::</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>::: note {#a}</text>\n    <softbreak />\n    <text>Text {#a}</text>\n    <softbreak />\n    <text>:::</text>\n  </paragraph>\n</document>\n",
+    "source": "::: note {#a}\nText {#a}\n:::\n"
+  },
+  {
+    "id": "block-id.duplicate-case",
+    "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">One {#a}</text>\n  </paragraph>\n  <paragraph>\n    <text xml:space=\"preserve\">Two {#A}</text>\n  </paragraph>\n</document>\n",
+    "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text>One {#a}</text>\n  </paragraph>\n  <paragraph>\n    <text>Two {#A}</text>\n  </paragraph>\n</document>\n",
+    "source": "One {#a}\n\nTwo {#A}\n"
   },
   {
     "id": "fenced.typed",
@@ -762,7 +780,7 @@
     "source": "> Quote.\n>\n> --  \n> A\n"
   },
   {
-    "id": "attribution.credit-id-duplicate",
+    "id": "attribution.credit-id-extra",
     "cmarkGfm": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text xml:space=\"preserve\">Quote.</text>\n    </paragraph>\n    <paragraph>\n      <text xml:space=\"preserve\">-- Thomas Edison {#a}</text>\n      <softbreak />\n      <text xml:space=\"preserve\">{#b}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
     "commonmarkJs": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <block_quote>\n    <paragraph>\n      <text>Quote.</text>\n    </paragraph>\n    <paragraph>\n      <text>-- Thomas Edison {#a}</text>\n      <softbreak />\n      <text>{#b}</text>\n    </paragraph>\n  </block_quote>\n</document>\n",
     "source": "> Quote.\n>\n> -- Thomas Edison {#a}\n{#b}\n"

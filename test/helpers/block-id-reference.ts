@@ -127,7 +127,7 @@ export function readBlockIds(source: string, met: Witness = () => {}): BlockIdRe
     else lines[lines.length - 1] = { ...last, text: candidate.before };
     const exposed = lines.at(-1);
     if (exposed !== undefined && inlineId(exposed.text, lines.length > 1) !== undefined) {
-      warn('block-id/duplicate', exposed.line);
+      warn('block-id/extra', exposed.line);
     }
   }
 

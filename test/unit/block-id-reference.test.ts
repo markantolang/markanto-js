@@ -65,7 +65,7 @@ test('block ID reference reads its §3.1 examples', () => {
 test('block ID reference agrees on lines of text, IDs and block boundaries', () => {
   const counts = witnesses({
     'whole candidate': 100, 'line-end candidate': 100, 'block-id/unattached': 100, 'block-id/malformed': 100,
-    'block-id/duplicate': 100, 'ID-line block': 100, 'attached sibling': 100, 'setext': 100,
+    'block-id/extra': 100, 'ID-line block': 100, 'attached sibling': 100, 'setext': 100,
     'ID after blank or start': 100, 'ID after quote blank': 100, 'lazy text': 50,
     'finalise after definitions': 100, 'finalise after task marker': 100, 'overlapping candidate': 100,
     'already named sibling': 100, 'ineligible sibling': 100, 'malformed ID-line block': 100,

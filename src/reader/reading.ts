@@ -90,6 +90,8 @@ export class Reading {
   /** Whether a paragraph starts with `![` or `<m`: only then does postprocessing look for image and resource blocks. */
   resourceStart = false;
   readonly warnings: SpanWarning[] = [];
+  /** The first place in the source that gives each `id` (§3.1). */
+  private readonly idPlaces = new Map<string, Span>();
   private nodes = 0;
   private addedCells = 0;
 
@@ -113,6 +115,22 @@ export class Reading {
     if (this.addedCells > limit) {
       throw new ResourceExceeded(`the short rows of the tables lack more cells than the reading adds (${limit})`);
     }
+  }
+
+  /**
+   * Note that `place`, an ID brace or the `#` field of a brace group, gives a block the `id` `identifier`. Of two that
+   * give the same one, the later in the source warns (§3.1 steps 18 and 19), in whatever order the reader finds them.
+   */
+  noteId(identifier: string, place: Span): void {
+    const known = this.idPlaces.get(identifier);
+    const isFirst = known === undefined || place.start < known.start;
+    if (isFirst) this.idPlaces.set(identifier, place);
+    if (known === undefined) return;
+    this.warnings.push({
+      code: 'block-id/duplicate',
+      message: `An earlier block has the id \`${identifier}\` too, so a link to it reaches only one of them.`,
+      span: isFirst ? known : place,
+    });
   }
 
   setSpan(node: Node, start: number, end: number): void {

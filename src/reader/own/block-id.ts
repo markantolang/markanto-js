@@ -190,13 +190,14 @@ function readBlockId(parser: BlockParser, block: BlockNode): void {
   block.idBrace = sourceOfBrace(block, brace);
   block.content = content.slice(0, cut);
   block.id = identifier;
+  parser.reading.noteId(identifier, block.idBrace);
   // 11. A second ID brace on the block's last line gives it no id.
   const rest = lastLine(block.content, block.contentStart);
   const second = blockIdLineBrace(block.content, rest.start, rest.end) ??
     lineEndIdBrace(block.content, rest.start, rest.end);
   if (second !== null) {
     parser.reading.warnings.push({
-      code: 'block-id/duplicate',
+      code: 'block-id/extra',
       message: 'The block takes its id from the ID brace after this one, which stays text.',
       span: sourceOfBrace(block, second),
     });
@@ -278,6 +279,7 @@ function bindIdLine(paragraph: Paragraph, idLine: IdLine, sibling: Block | undef
     endsOnLineBefore(reading.text, siblingSpan!.end, idLine.brace.start)
   ) {
     sibling.id = idLine.identifier;
+    reading.noteId(idLine.identifier, idLine.brace);
     siblingSpan!.end = reading.spans.get(paragraph)!.end;
     // An identifier may hold `_`, so that the line's inlines may hold emphasis.
     reading.spans.delete(paragraph);

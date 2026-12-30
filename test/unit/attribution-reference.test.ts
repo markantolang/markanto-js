@@ -35,7 +35,7 @@ test('attribution comparison detects a lost credit, a retained paragraph and a l
     [creditSource, (reading) => { reading.quotes[0]!.attribution = undefined; }],
     ['> Quote.\n>\n> -- A', (reading) => { reading.quotes[0]!.paragraphs.push(3); }],
     ['> Quote.\n>\n> -- B {#a}\n{#b}', (reading) => { reading.warnings.pop(); }],
-    ['> -- A {#a}\n{#b}', (reading) => { reading.warnings.push({ code: 'block-id/duplicate', first: 1, last: 1 }); }],
+    ['> -- A {#a}\n{#b}', (reading) => { reading.warnings.push({ code: 'block-id/extra', first: 1, last: 1 }); }],
   ];
   for (const [source, change] of cases) {
     const reading = readerAttributions(source);
