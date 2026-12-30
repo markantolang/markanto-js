@@ -300,7 +300,7 @@ function warnOfExtraCells(parser: BlockParser, extraCells: readonly RowCell[], b
   if (extraCells.every((cell) => cell.end === cell.rawStart)) return;
   parser.reading.warnings.push({
     code: 'table/extra-cells',
-    message: 'The cells of this row beyond those of the header row are dropped. A `|` inside a cell is written `\\|`, also in code.',
+    message: 'The table has no column for this text. Write a `|` inside a cell as `\\|`.',
     span: { start: base + extraCells[0]!.start, end: base + extraCells.at(-1)!.end },
   });
 }

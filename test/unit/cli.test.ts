@@ -159,7 +159,7 @@ test('format writes nothing for a file that is not UTF-8, and says why', () => {
 
 test('format writes nothing for a file with a table row that has text beyond the header, and says why', () => {
   const extraCells = (position: string): string => `${position}: warning[table/extra-cells]`;
-  const reason = 'markanto: is not formatted, as a table row has text beyond the columns of the header, which would be lost';
+  const reason = 'markanto: is not formatted, as it has table text without a column, which would be lost';
   const table = '_a_\n\n| b |\n| --- |\n| `c|d` |\n';
   assertOutcome(['check'], table, { status: 1, found: [extraCells('5:6')] });
   assertOutcome(['format'], table, { status: 1, found: [extraCells('5:6'), reason] });

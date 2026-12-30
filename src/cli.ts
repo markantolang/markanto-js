@@ -172,7 +172,7 @@ function lossOf({ source }: SourceFile, warnings: readonly Warning[]): string | 
   if (warns('encoding/ill-formed')) return 'parts of it are not UTF-8';
   // ASCII text in UTF-16 is well-formed UTF-8 with a NUL beside each letter.
   if (source.includes(0)) return 'it holds NUL characters';
-  return warns('table/extra-cells') ? 'a table row has text beyond the columns of the header' : null;
+  return warns('table/extra-cells') ? 'it has table text without a column' : null;
 }
 
 function format(name: string, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output): number {
