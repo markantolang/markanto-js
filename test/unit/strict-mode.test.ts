@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { parse } from '../../src/index.ts';
+import { format, parse } from '../../src/index.ts';
 import { nodesOf } from '../helpers/children.ts';
 import { extractExamples } from '../helpers/spec-examples.ts';
 
@@ -28,8 +28,9 @@ function differsAt(source: Source): string {
   return warning!.replace(/^canonical\/differs /u, '');
 }
 
+const examples = extractExamples(readFileSync(join(import.meta.dirname, '../../vendor/spec/spec.md'), 'utf8'));
+
 test('a canonical example of the specification warns nothing more, any other one `canonical/differs`', () => {
-  const examples = extractExamples(readFileSync(join(import.meta.dirname, '../../vendor/spec/spec.md'), 'utf8'));
   const counts = { canonical: 0, written: 0 };
   for (const { id, source, outcome } of examples) {
     const isCanonical = outcome === 'canonical';
@@ -44,6 +45,27 @@ test('a canonical example of the specification warns nothing more, any other one
     assert.deepEqual(strict.warnings.filter((warning) => !added.includes(warning)), normal.warnings, id);
   }
   assert.ok(counts.canonical > 100 && counts.written > 100, JSON.stringify(counts));
+});
+
+test('strict mode gives the canonical text, the one that `format` gives', () => {
+  let count = 0;
+  for (const { id, source } of [...examples, { id: 'no block', source: ' \n' }]) {
+    const strict = parse(source, { strict: true });
+    assert.ok(strict.status === 'ok', id);
+    const written = format(strict.document);
+    if (written.status !== 'ok') continue;
+    assert.equal(strict.canonical, written.source, id);
+    count += 1;
+  }
+  assert.ok(count > 300, `${count} texts`);
+});
+
+test('a reading has no field `canonical` without strict mode, nor where its tree has no writing', () => {
+  const unwritten = ':::\n<!--\n';
+  assert.deepEqual(warningsOf(unwritten, true).at(-1), 'writing/differs 2:1-2:5');
+  for (const result of [parse('a\n'), parse('a\n', { strict: false }), parse(unwritten, { strict: true })]) {
+    assert.ok(result.status === 'ok' && !Object.hasOwn(result, 'canonical'));
+  }
 });
 
 test('the range is the first line that differs, up to its line ending', () => {

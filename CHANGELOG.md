@@ -28,6 +28,7 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   - `footnote/undefined`: `[^1]` without its definition.
   - `block-id/duplicate`: an id that already stands earlier in the source.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
+- **`parse(source, { strict: true })` gives `canonical`,** the canonical text of the source, as `format` gives it.
 - **The type of a metadata span's `kind` is `'download'`,** the only one in a tree. A span of another kind is a block,
   such as `videoBlock`.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
@@ -61,7 +62,7 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   types. Gone are `adoptDocument`, `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport
   helpers and the entry point `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of
   `checkCanonical`, use `parse(source, { strict: true })` and look for `canonical/differs` or `writing/differs`, or
-  compare the source with what `format` gives.
+  compare the source with `canonical`.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it
   still reads.
 - **The `offset` of a position** counts a byte order mark at the start of a source string: it is the index in the string

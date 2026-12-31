@@ -24,6 +24,11 @@ export interface ReadOk {
   readonly document: Document;
   readonly annotations: Annotations;
   readonly warnings: readonly Warning[];
+  /**
+   * The canonical text of the source, which `format` gives for the document. Only strict mode gives it, and not for a
+   * document that has no writing (`writing/differs`).
+   */
+  readonly canonical?: string;
 }
 
 /** A resource limit ran out, one of the budget or the one on added table cells: the reading gives no tree. */

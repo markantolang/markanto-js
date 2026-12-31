@@ -50,7 +50,7 @@ if (written.status === 'ok') written.source; // '# Title\n\nWater is H~2~O.\n'
 
 | Function | Gives |
 | --- | --- |
-| `parse(source, options?)` | the `document`, its `annotations` and its `warnings` |
+| `parse(source, options?)` | the `document`, its `annotations` and its `warnings`; in strict mode also the `canonical` text |
 | `format(document, budget?)` | the canonical `source` of a tree |
 | `validate(document, budget?)` | whether a tree that you built or changed is sound |
 
@@ -67,7 +67,9 @@ Every result has a `status`. Look at it first:
 warning.
 
 **Strict mode**, `parse(source, { strict: true })`, gives the same tree and one warning more when the source is not in
-its canonical form: `canonical/differs`, or `writing/differs` where `format` gives `differs`.
+its canonical form: `canonical/differs`, or `writing/differs` where `format` gives `differs`. Without `writing/differs`,
+the result has `canonical`, the text that `format` gives for its `document`. What the tree does not hold is missing in
+it: look for the warnings `table/extra-cells` and `encoding/ill-formed` before you write it over a file.
 
 **Limits.** `maxNodes`, `maxFrames` (how deep blocks nest, 1000 by default) and `maxSourceBytes` are options of `parse`.
 `format` and `validate` take them as their `budget`.

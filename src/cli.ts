@@ -15,7 +15,8 @@ import { parseArgs } from 'node:util';
 
 import type { Warning, WarningCode } from './diagnostics.ts';
 import { frontMatterOf } from './front-matter.ts';
-import { parse, readStrictly, type StrictReading } from './parse.ts';
+import { parse, readStrictly } from './parse.ts';
+import type { ReadOk } from './reader/read.ts';
 import type { Position } from './source/position.ts';
 
 const CARRIAGE_RETURN = 0x0d;
@@ -158,7 +159,7 @@ function printWarnings({ name, headerLines }: SourceFile, warnings: readonly War
 }
 
 /** The reading of `file` in strict mode. After front matter, the canonical text of blocks begins with an empty line. */
-function readFileStrictly({ name, header, source }: SourceFile): StrictReading {
+function readFileStrictly({ name, header, source }: SourceFile): ReadOk {
   const result = readStrictly(source, {}, emptyLineAfter(header));
   if (result.status !== 'ok') throw new Failure(`${name}: ${result.message}`);
   return result;
@@ -171,7 +172,7 @@ function emptyLineAfter(header: Uint8Array): string {
 }
 
 function check(file: SourceFile, { strict }: Options, stderr: Output): number {
-  const reading = strict ? readFileStrictly(file).reading : parse(file.source);
+  const reading = strict ? readFileStrictly(file) : parse(file.source);
   if (reading.status !== 'ok') throw new Failure(`${file.name}: ${reading.message}`);
   printWarnings(file, reading.warnings, stderr);
   return reading.warnings.length === 0 ? 0 : 1;
@@ -192,7 +193,7 @@ function lossOf({ source }: SourceFile, warnings: readonly Warning[]): string | 
 function format(
   file: SourceFile, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output,
 ): number {
-  const { reading: { warnings }, canonical } = readFileStrictly(file);
+  const { warnings, canonical } = readFileStrictly(file);
   // Where the file is not canonical is a finding of the check alone: otherwise the command mends it.
   printWarnings(file, isCheck ? warnings : warnings.filter(({ code }) => code !== 'canonical/differs'), stderr);
   const loss = lossOf(file, warnings);
@@ -200,7 +201,7 @@ function format(
     stderr.write(`markanto: ${file.name} is not formatted, as ${loss}, which would be lost\n`);
     return 1;
   }
-  if (canonical === null) return 1;
+  if (canonical === undefined) return 1;
   const wouldChange = warnings.some(({ code }) => code === 'canonical/differs');
   if (isCheck) return wouldChange ? 1 : 0;
   const text = Buffer.concat([file.header, Buffer.from(canonical)]);

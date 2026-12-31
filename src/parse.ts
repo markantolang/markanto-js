@@ -5,7 +5,7 @@
 
 import type { ResourceBudget } from './ast.ts';
 import type { Warning } from './diagnostics.ts';
-import { read, type ReadOk, type ReadResource, type ReadResult, readSource, type SourceReading } from './reader/read.ts';
+import { read, type ReadOk, type ReadResult, readSource, type SourceReading } from './reader/read.ts';
 import type { Range } from './source/position.ts';
 import { writeTree } from './writer/format.ts';
 
@@ -14,52 +14,41 @@ export interface ParseOptions extends ResourceBudget {
   strict?: boolean;
 }
 
-export interface StrictReading {
-  readonly status: 'ok';
-  /** The reading, with the warning that strict mode adds among the others. */
-  readonly reading: ReadOk;
-  /** The canonical text of the source, or null when its tree has no writing (§7.2). */
-  readonly canonical: string | null;
-}
-
 export function parse(source: string | Uint8Array, options: ParseOptions = {}): ReadResult {
   const strict: unknown = options.strict;
   if (strict !== undefined && typeof strict !== 'boolean') {
     throw new TypeError(`the option strict must be true or false, not ${String(strict)}`);
   }
-  if (strict !== true) return read(source, options);
-  const result = readStrictly(source, options);
-  return result.status === 'ok' ? result.reading : result;
+  return strict === true ? readStrictly(source, options) : read(source, options);
 }
 
 /**
- * The reading of `source` in strict mode, with its canonical text. The `budget` holds for the reading and for that of
- * the writing. For a source that is a part of a file, `before` is what stands before the writing of its blocks.
+ * The reading of `source` in strict mode, with the warning that it adds among the others, and with its canonical text
+ * unless its tree has no writing (§7.2). The `budget` holds for the reading and for that of the writing. For a source
+ * that is a part of a file, `before` is what stands before the writing of its blocks.
  */
-export function readStrictly(source: string | Uint8Array, budget: ResourceBudget, before = ''): StrictReading | ReadResource {
+export function readStrictly(source: string | Uint8Array, budget: ResourceBudget, before = ''): ReadResult {
   const result = readSource(source, budget);
   if (result.status !== 'ok') return result;
   const { reading } = result;
   const written = writeTree(reading.document, budget);
   if (written.status === 'resource') return written;
   if (written.status === 'differs') {
-    const warned = withWarning(reading, {
+    return withWarning(reading, {
       code: 'writing/differs',
       message: 'The canonical writing of this block reads as another tree, so the source has none.',
       range: reading.annotations.forNode(written.block)!,
     });
-    return { status: 'ok', reading: warned, canonical: null };
   }
   // Only a document without blocks is written as the empty text (§2.3 rules 3 and 4).
   const canonical = written.source === '' ? '' : before + written.source;
   const range = firstDifferentLine(result, canonical);
-  if (range === null) return { status: 'ok', reading, canonical };
-  const warned = withWarning(reading, {
+  if (range === null) return { ...reading, canonical };
+  return withWarning({ ...reading, canonical }, {
     code: 'canonical/differs',
     message: 'The source is not canonical: this line is the first that differs from its canonical writing.',
     range,
   });
-  return { status: 'ok', reading: warned, canonical };
 }
 
 /** The reading with one warning more, which comes after those that start where it does. */
