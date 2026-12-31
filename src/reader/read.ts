@@ -19,8 +19,7 @@ export interface Annotations {
   forNode(node: Node): Range | undefined;
   /**
    * The range of the destination of `node`, as the source writes it, without the `<` and `>` around it. Undefined for a
-   * node without a `url`, for one with a `reference`, whose destination stands at its definition, and for an e-mail
-   * address in a footnote reference without a definition.
+   * node without a `url`, and for one with a `reference`: its destination stands at its definition.
    */
   forUrl(node: Node): Range | undefined;
   /**

@@ -363,6 +363,7 @@ function stretchWalk(segments: readonly TextSegment[], span: { readonly start: n
     const segment = segments[i];
     // No segment holds the end of the value.
     if (segment === undefined) return segments[segments.length - 1]!.end;
+    if (segment.reference !== undefined) return asEnd ? segment.reference.end : segment.reference.start;
     if (segment.verbatim) return segment.start + at - segmentBase;
     return asEnd && at > segmentBase ? segment.end : segment.start;
   };
@@ -378,8 +379,8 @@ function stretchWalk(segments: readonly TextSegment[], span: { readonly start: n
         // A part of a stretch that is not verbatim stands for the stretch's whole source, with its own length.
         between.push(
           segment.verbatim
-            ? { length: last - first, start: segment.start + first - segmentBase, end: segment.start + last - segmentBase, verbatim: true }
-            : { length: last - first, start: segment.start, end: segment.end, verbatim: false },
+            ? { ...segment, length: last - first, start: segment.start + first - segmentBase, end: segment.start + last - segmentBase }
+            : { ...segment, length: last - first },
         );
       }
       segmentBase += segment.length;
@@ -389,13 +390,16 @@ function stretchWalk(segments: readonly TextSegment[], span: { readonly start: n
   };
 }
 
-/** The text `node` as the search for e-mail links takes it: a space for each `@` that the source escapes (spec §4.7). */
+/**
+ * The text `node` as the search for e-mail links takes it: a space for each `@` that the source escapes (spec §4.7),
+ * but in the text of a footnote reference, which holds the decoded label.
+ */
 function searchedText(node: Text, reading: Reading): string {
   let searched = '';
-  for (const { length, start, verbatim } of reading.textSegments.get(node)!) {
+  for (const { length, start, verbatim, reference } of reading.textSegments.get(node)!) {
     const part = node.value.slice(searched.length, searched.length + length);
-    // Any other stretch that is not verbatim is a character reference or the text of a footnote reference.
-    const isEscape = !verbatim && reading.text.charCodeAt(start) === C_BACKSLASH;
+    // Any other stretch that is not verbatim is a character reference.
+    const isEscape = !verbatim && reference === undefined && reading.text.charCodeAt(start) === C_BACKSLASH;
     searched += isEscape && part === '@' ? ' ' : part;
   }
   return searched;
@@ -425,13 +429,11 @@ function linkEmails(node: Text, reading: Reading, kept: Inline[]): void {
     reading.countNode();
     const text = textOf(link.start, link.end);
     const linkNode: Link = { type: 'link', url: link.url, children: [text] };
-    const { start, end } = reading.spans.get(text)!;
-    // An escape or a character reference gives no whole address, so one stretch that is not verbatim is the text of a
-    // footnote reference. It stands for all of that, and the address in it has no place of its own.
+    const linkSpan = reading.spans.get(text)!;
     const segments = reading.textSegments.get(text)!;
-    const isInReference = segments.length === 1 && !segments[0]!.verbatim;
-    reading.setSpan(linkNode, start, end);
-    if (!isInReference) reading.urlSpans.set(linkNode, { start, end });
+    reading.setSpan(linkNode, linkSpan.start, linkSpan.end);
+    // Its segments, since the text of a footnote reference without a definition spans the whole reference.
+    reading.urlSpans.set(linkNode, { start: segments[0]!.start, end: segments[segments.length - 1]!.end });
     kept.push(linkNode);
     from = link.end;
   }

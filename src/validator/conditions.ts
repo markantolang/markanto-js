@@ -173,7 +173,7 @@ function checkMetadataSpan({ kind, attrs, children }: SpanOfAnyKind, report: Rep
   if (kind === 'download') {
     if (children.length !== 1 || children[0]!.type !== 'link') report(10, ['children'], 'a download must hold one link and nothing else');
   } else if (kind !== undefined) {
-    report(10, ['kind'], `a metadata span of the kind ${kind} does not occur: it is an \`${kind}Block\``);
+    report(10, ['kind'], `a metadata span of the kind ${kind} does not occur: its block is a \`${kind}Block\``);
   }
 }
 

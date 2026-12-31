@@ -419,6 +419,9 @@ export class InlineParser {
   /** The subject offset where the last scan that found no closing marker stopped, for each marker (spec §4.3). */
   unclosedScans = { superscript: 0, subscript: 0 };
   private unclosedHtml = noUnclosedHtml();
+  /** Where the subject starts in the content of the block, and the map of that content. */
+  private base = 0;
+  private map!: ContentMap;
 
   readonly syntax: InlineSyntax;
   readonly reading: Reading;
@@ -1138,6 +1141,8 @@ export class InlineParser {
     while (start < end && isTrimmed(content.charCodeAt(start))) start += 1;
     while (end > start && isTrimmed(content.charCodeAt(end - 1))) end -= 1;
     this.subject = content.slice(start, end);
+    this.base = start;
+    this.map = map;
     this.pos = 0;
     this.delimiters = null;
     this.brackets = null;
@@ -1151,11 +1156,12 @@ export class InlineParser {
       // each call reads one inline
     }
     this.processEmphasis(null);
-    return this.finish(start, map);
+    return this.finish();
   }
 
   /** Turn the pieces into node arrays and record their source ranges, without recursion. */
-  private finish(base: number, map: ContentMap): Inline[] {
+  private finish(): Inline[] {
+    const { base, map } = this;
     const top: Inline[] = [];
     const stack: { piece: Piece | null; into: Inline[] }[] = [{ piece: this.root.first, into: top }];
     while (stack.length > 0) {
@@ -1168,14 +1174,12 @@ export class InlineParser {
       frame.piece = piece.next;
       const node = piece.node;
       frame.into.push(node);
-      const { start, end } = map.spanOf(base + piece.start, base + piece.end);
-      this.reading.setSpan(node, start, end);
+      const span = this.spanOf(piece);
+      this.reading.spans.set(node, span);
       const { destination } = piece;
-      if (destination !== null) {
-        this.reading.urlSpans.set(node, map.spanOf(base + destination.start, base + destination.end));
-      }
+      if (destination !== null) this.reading.urlSpans.set(node, this.spanOf(destination));
       if (node.type === 'text') {
-        this.reading.textSegments.set(node, this.segmentsOf(piece, base, map, start, end));
+        this.reading.textSegments.set(node, this.segmentsOf(piece, span));
       } else if (node.type === 'htmlInline' && node.value.startsWith('<m')) {
         this.reading.tagPlaces.set(node, { map, offset: base + piece.start });
       }
@@ -1187,10 +1191,15 @@ export class InlineParser {
     return top;
   }
 
-  private segmentsOf(piece: Piece, base: number, map: ContentMap, start: number, end: number): TextSegment[] {
-    const value = (piece.node as Text).value;
-    if (!piece.verbatim) return [{ length: value.length, start, end, verbatim: false }];
-    return map.chunks(base + piece.start, base + piece.end).map((chunk) => ({
+  /** The source of the subject [start, end). */
+  private spanOf({ start, end }: Span): Span {
+    return this.map.spanOf(this.base + start, this.base + end);
+  }
+
+  /** The source of the `text` of `piece`, which spans `span`. */
+  segmentsOf(piece: Piece, { start, end }: Span = this.spanOf(piece)): TextSegment[] {
+    if (!piece.verbatim) return [{ length: (piece.node as Text).value.length, start, end, verbatim: false }];
+    return this.map.chunks(this.base + piece.start, this.base + piece.end).map((chunk) => ({
       length: chunk.length,
       start: chunk.sourceStart,
       end: chunk.sourceEnd,
