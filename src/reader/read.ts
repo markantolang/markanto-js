@@ -13,10 +13,20 @@ import { BlockParser } from './blocks.ts';
 import { syntax } from './extensions.ts';
 import { Reading, type Span } from './reading.ts';
 
-/** The ranges of a reading's nodes, beside the tree (§7.3). */
+/** The ranges of a reading's nodes and of parts of them, beside the tree (§7.3); none for a node of another tree. */
 export interface Annotations {
   /** The range of a node of this reading's tree; undefined for any other node. */
   forNode(node: Node): Range | undefined;
+  /**
+   * The range of the destination of `node`, as the source writes it, without the `<` and `>` around it. Undefined for a
+   * node without a `url`, and for one with a `reference`: its destination stands at its definition.
+   */
+  forUrl(node: Node): Range | undefined;
+  /**
+   * The range of the value of the attribute `name` in the `attrs` of `node`, as the source writes it, without the quotes
+   * around it. Undefined for any other name.
+   */
+  forAttribute(node: Node, name: string): Range | undefined;
 }
 
 export interface ReadOk {
@@ -87,11 +97,11 @@ export function readSource(source: string | Uint8Array, budget: ResourceBudget):
       range: lines.rangeAt(warning.span.start, warning.span.end),
     }));
     const { spans } = reading;
+    const rangeOf = (span: Span | undefined) => span && lines.rangeAt(span.start, span.end);
     const annotations: Annotations = {
-      forNode(node) {
-        const span = spans.get(node);
-        return span === undefined ? undefined : lines.rangeAt(span.start, span.end);
-      },
+      forNode: (node) => rangeOf(spans.get(node)),
+      forUrl: (node) => rangeOf(spans.get(node)?.url),
+      forAttribute: (node, name) => rangeOf(spans.get(node)?.attrs?.get(name)),
     };
     return { status: 'ok', reading: { status: 'ok', document, annotations, warnings }, decoded, lines };
   } catch (error) {

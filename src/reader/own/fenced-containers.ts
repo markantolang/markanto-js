@@ -10,7 +10,7 @@
 import type { BlockNode, BlockParser } from '../blocks.ts';
 import { unescapeString } from '../common.ts';
 import type { BlockBehaviour, BlockStart } from '../extensions.ts';
-import type { Reading, Span } from '../reading.ts';
+import type { Attributes, Reading, Span } from '../reading.ts';
 import { isControl, isUnicodeWhitespace } from '../unicode.ts';
 import { isIdentifier } from './block-id.ts';
 
@@ -29,7 +29,7 @@ const C_CLOSE_BRACE = 125;
 export interface ContainerHeader {
   readonly containerType: string | null;
   readonly title: string | null;
-  readonly attrs: Record<string, string> | null;
+  readonly attrs: Attributes | null;
   readonly id: string | null;
 }
 
@@ -65,19 +65,19 @@ function isKey(text: string): boolean {
   return letter && isIdentifier(text) && text !== 'id';
 }
 
-/** The `#` field of a brace group: its identifier, and where the field stands in the group. */
+/** The `#` field of a brace group: its identifier, and where the field stands in the source. */
 interface IdField extends Span {
   readonly identifier: string;
 }
 
 /**
- * The fields of the brace group `{…}` whose inside is `inside`, when it is well-formed: its `#` field, and its other
- * fields in their order. Null when it is malformed.
+ * The fields of the brace group `{…}` whose inside is `inside`, which stands at `source` in the reading's text, when it
+ * is well-formed: its `#` field, and its other fields in their order. Null when it is malformed.
  */
-function braceGroupFields(inside: string): { id: IdField | null; attrs: Record<string, string> } | null {
+function braceGroupFields(inside: string, source: number): { id: IdField | null; attrs: Attributes } | null {
   let id: IdField | null = null;
-  const attrs: Record<string, string> = {};
-  const keys = new Set<string>();
+  const values: Record<string, string> = {};
+  const spans = new Map<string, Span>();
   let fields = 0;
   let i = 0;
   for (;;) {
@@ -97,20 +97,21 @@ function braceGroupFields(inside: string): { id: IdField | null; attrs: Record<s
       if (!isIdentifier(identifier) || id !== null || (end < inside.length && !isSpaceOrTab(inside.charCodeAt(end)))) {
         return null;
       }
-      id = { identifier, start: i, end };
+      id = { identifier, start: source + i, end: source + end };
       i = end;
       continue;
     }
     // 1. a key, `=` and a value; 2. the key; 5. no key twice.
     const key = inside.slice(i, end);
-    if (!isKey(key) || keys.has(key) || inside.charCodeAt(end) !== C_EQUALS) return null;
-    keys.add(key);
+    if (!isKey(key) || spans.has(key) || inside.charCodeAt(end) !== C_EQUALS) return null;
     const value = readValue(inside, end + 1);
     if (value === null) return null;
-    attrs[key] = value.value;
+    values[key] = value.value;
+    const quote = inside.charCodeAt(end + 1) === C_DOUBLE_QUOTE ? 1 : 0;
+    spans.set(key, { start: source + end + 1 + quote, end: source + value.end - quote });
     i = value.end;
   }
-  return fields === 0 ? null : { id, attrs };
+  return fields === 0 ? null : { id, attrs: { values, spans } };
 }
 
 /**
@@ -159,7 +160,7 @@ export function readHeader(reading: Reading, rest: string, source: number): Cont
   while (start < end && isSpaceOrTab(rest.charCodeAt(start))) start += 1;
   while (end > start && isSpaceOrTab(rest.charCodeAt(end - 1))) end -= 1;
   let id: string | null = null;
-  let attrs: Record<string, string> | null = null;
+  let attrs: Attributes | null = null;
   // 2. A brace group at the end whose `{` is not escaped.
   if (rest.charCodeAt(end - 1) === C_CLOSE_BRACE) {
     let open = end - 2;
@@ -167,15 +168,14 @@ export function readHeader(reading: Reading, rest: string, source: number): Cont
       open -= 1;
     }
     if (open >= start && rest.charCodeAt(open) === C_OPEN_BRACE && !isEscaped(rest, open)) {
-      const fields = braceGroupFields(rest.slice(open + 1, end - 1));
+      const fields = braceGroupFields(rest.slice(open + 1, end - 1), source + open + 1);
       if (fields !== null) {
         // 3. and 4.
         if (fields.id !== null) {
           id = fields.id.identifier;
-          const inside = source + open + 1;
-          reading.noteId(id, { start: inside + fields.id.start, end: inside + fields.id.end });
+          reading.noteId(id, fields.id);
         }
-        attrs = Object.keys(fields.attrs).length > 0 ? fields.attrs : null;
+        attrs = fields.attrs.spans.size > 0 ? fields.attrs : null;
         end = open;
         while (end > start && isSpaceOrTab(rest.charCodeAt(end - 1))) end -= 1;
       } else {

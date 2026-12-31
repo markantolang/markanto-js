@@ -3,14 +3,37 @@
  * the counts the resource limits bound. Every phase of the reader writes here; `read.ts` turns it into the result.
  */
 
-import type { Node, Paragraph, Text } from '../ast.ts';
+import type { FootnoteReference, HtmlInline, Node, Paragraph, Text } from '../ast.ts';
 import type { WarningCode } from '../diagnostics.ts';
 import { type Limits, ResourceExceeded } from '../shared/resource.ts';
+import type { ContentMap } from './content-map.ts';
 
 /** A stretch of the decoded text, as [start, end) code-unit offsets. */
 export interface Span {
   start: number;
   end: number;
+}
+
+/** Where a node stands, and those of its fields that have a range of their own. */
+export interface NodeSpan extends Span {
+  /** Its destination, without the `<` and `>` around it. A node with a `reference` has none: its definition has it. */
+  readonly url: Span | undefined;
+  readonly attrs: AttributeSpans | undefined;
+}
+
+/** The value of each attribute of a node, without the quotes around it, by the name of the attribute. */
+export type AttributeSpans = ReadonlyMap<string, Span>;
+
+/** The attributes that a tag or a brace group gives a node. */
+export interface Attributes {
+  readonly values: Record<string, string>;
+  readonly spans: AttributeSpans;
+}
+
+/** Where an inline starts in the content of its block, whose map leads to the source. */
+export interface ContentPlace {
+  readonly map: ContentMap;
+  readonly offset: number;
 }
 
 /**
@@ -23,6 +46,8 @@ export interface TextSegment {
   readonly start: number;
   readonly end: number;
   readonly verbatim: boolean;
+  /** The footnote reference without a definition that it is a part of: a node made of it spans all of that (§7.3). */
+  readonly reference?: Span;
 }
 
 /** A link reference or footnote definition, for binding (spec §3.4) and its warnings. */
@@ -67,9 +92,13 @@ export class Reading {
   /** The decoded text the reading reads. */
   readonly text: string;
   readonly limits: Limits;
-  readonly spans = new Map<Node, Span>();
+  readonly spans = new Map<Node, NodeSpan>();
   /** The source of each `text` stretch, for the postprocessing that splits a `text` (spec §1.5 step 1). */
   readonly textSegments = new Map<Text, TextSegment[]>();
+  /** The source of the text between the brackets of each footnote reference, which stays text without a definition. */
+  readonly labelSegments = new Map<FootnoteReference, TextSegment[]>();
+  /** The place of each tag that may open a metadata span, for the ranges of its attributes (§5.2). */
+  readonly tagPlaces = new Map<HtmlInline, ContentPlace>();
   readonly definitions: DefinitionRecord[] = [];
   /** The binding link reference definition of each key, with its target. */
   readonly links = new Map<string, { readonly record: DefinitionRecord; readonly target: LinkTarget }>();
@@ -133,8 +162,8 @@ export class Reading {
     });
   }
 
-  setSpan(node: Node, start: number, end: number): void {
-    this.spans.set(node, { start, end });
+  setSpan(node: Node, start: number, end: number, url?: Span, attrs?: AttributeSpans): void {
+    this.spans.set(node, { start, end, url, attrs });
   }
 
   /** Record a definition, and make it the binding one of its key if it starts before the one found so far. */

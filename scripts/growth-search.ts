@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { growthSources, judgeGrowth, shortenGrowth, sourceOf, nestedFootnotesUnderBlankLines } from
   '../test/helpers/growth-search.ts';
 import type { Measure } from '../test/helpers/growth-search.ts';
-import { nodesOf } from '../test/helpers/children.ts';
+import { askForRanges } from '../test/helpers/children.ts';
 import { startWorkCounting } from '../test/helpers/measure-work.ts';
 
 const DEFAULT_SEED = 11;
@@ -22,7 +22,7 @@ export async function startReaderMeasurement(): Promise<{ measure: Measure; stop
         const { units, sorting, result } = await counter.measure(() => {
           const reading = read(source, { maxFrames: 2 * source.length + 1 });
           // The reader finds a range on demand.
-          if (reading.status === 'ok') for (const node of nodesOf(reading.document)) reading.annotations.forNode(node);
+          if (reading.status === 'ok') askForRanges(reading);
           return reading;
         }, warningOrder);
         if (result.status !== 'ok') return 'resource';

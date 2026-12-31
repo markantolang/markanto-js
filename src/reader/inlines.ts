@@ -67,7 +67,7 @@ import { codePointCount } from '../source/position.ts';
 import type { ContentMap } from './content-map.ts';
 import { CLOSETAG, ENTITY, ESCAPABLE, OPENTAG, decodeEntity, normalizeLabel, unescapeString } from './common.ts';
 import type { FlankingRule, InlineSyntax } from './extensions.ts';
-import type { Reading, TextSegment } from './reading.ts';
+import type { Reading, Span, TextSegment } from './reading.ts';
 import { isCjkCharacter, isUnicodePunctuation, isUnicodeWhitespace } from './unicode.ts';
 
 const C_NEWLINE = 10;
@@ -137,6 +137,11 @@ export interface PieceList {
   last: Piece | null;
 }
 
+/** A link destination: its decoded text, and its stretch of the subject, without the `<` and `>` around it. */
+interface Destination extends Span {
+  readonly url: string;
+}
+
 /** An inline while the parser reads: its node, its place among its siblings and its stretch of the subject. */
 export interface Piece extends PieceList {
   readonly node: Inline;
@@ -145,10 +150,17 @@ export interface Piece extends PieceList {
   end: number;
   /** A `text` whose value is the subject between `start` and `end`. */
   verbatim: boolean;
+  /** The stretch of the subject that is the destination of a link or an image without a `reference`. */
+  destination: Span | null;
+  /** The texts between the brackets of a footnote reference, as they stood before emphasis was processed. */
+  label: readonly TextPiece[] | null;
   parent: PieceList;
   previous: Piece | null;
   next: Piece | null;
 }
+
+/** What the source of a `text` is read from. */
+type TextPiece = Pick<Piece, 'node' | 'start' | 'end' | 'verbatim'>;
 
 /** An entry of the delimiter stack (CommonMark §6.2, "process emphasis"). */
 export interface Delimiter {
@@ -204,7 +216,7 @@ export interface ReferenceMatch {
   /** The content offsets of the `[` and after the `]`. */
   readonly labelStart: number;
   readonly labelEnd: number;
-  readonly destination: string;
+  readonly destination: Destination;
   readonly title: string;
   /** The content offset after the last character before the line ending. */
   readonly lineEnd: number;
@@ -295,7 +307,8 @@ export function canPair(
 
 function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
   return {
-    node, start, end, verbatim, parent: ROOTLESS, previous: null, next: null, first: null, last: null,
+    node, start, end, verbatim, destination: null, label: null,
+    parent: ROOTLESS, previous: null, next: null, first: null, last: null,
   };
 }
 
@@ -569,6 +582,7 @@ export class InlineParser {
     if (this.brackets !== null) this.reading.autolinkInBrackets = true;
     const label = m.slice(1, m.length - 1);
     const link = this.appendNode({ type: 'link', url: destination, children: [] } satisfies Link, start, this.pos);
+    link.destination = { start: start + 1, end: this.pos - 1 };
     const text = this.createPiece({ type: 'text', value: label }, start + 1, this.pos - 1);
     text.verbatim = true;
     appendPiece(link, text);
@@ -759,8 +773,8 @@ export class InlineParser {
     return null;
   }
 
-  // Attempt to parse link destination, returning the string or null if no match.
-  parseLinkDestination(): string | null {
+  // Attempt to parse link destination, returning it with its place, or null if no match.
+  parseLinkDestination(): Destination | null {
     const subject = this.subject;
     if (this.peek() === C_LESSTHAN) {
       for (let i = this.pos + 1; i < subject.length; i += 1) {
@@ -769,9 +783,9 @@ export class InlineParser {
           i += 1;
         } else if (c === C_GREATERTHAN) {
           // chop off surrounding <..>:
-          const destination = subject.slice(this.pos + 1, i);
+          const start = this.pos + 1;
           this.pos = i + 1;
-          return unescapeString(destination);
+          return { url: unescapeString(subject.slice(start, i)), start, end: i };
         } else if (c === C_LESSTHAN || c === C_NEWLINE || c === C_BACKSLASH || c === 0) {
           return null;
         }
@@ -801,7 +815,7 @@ export class InlineParser {
     }
     if (this.pos === savepos && c !== C_CLOSE_PAREN) return null;
     if (openparens !== 0) return null;
-    return unescapeString(subject.slice(savepos, this.pos));
+    return { url: unescapeString(subject.slice(savepos, this.pos)), start: savepos, end: this.pos };
   }
 
   // Attempt to parse a link label, returning number of characters parsed.
@@ -862,7 +876,8 @@ export class InlineParser {
 
     // If we got here, open is a potential opener
     const isImage = opener.image;
-    let destination: string | null = null;
+    let destination: Destination | null = null;
+    let url = '';
     let title: string | null = null;
     let reference: Reference | undefined;
     let matched = false;
@@ -874,6 +889,7 @@ export class InlineParser {
     if (this.peek() === C_OPEN_PAREN) {
       this.pos += 1;
       if (this.spnl() && (destination = this.parseLinkDestination()) !== null && this.spnl()) {
+        url = destination.url;
         // make sure there's a space before the title:
         if (isWhitespaceChar(this.subject.charCodeAt(this.pos - 1))) title = this.parseLinkTitle();
         if (this.spnl() && this.peek() === C_CLOSE_PAREN) {
@@ -907,7 +923,7 @@ export class InlineParser {
         // lookup rawlabel in the definitions
         const link = this.reading.links.get(normalizeLabel(reflabel));
         if (link !== undefined) {
-          destination = link.target.destination;
+          url = link.target.destination;
           title = link.target.title;
           matched = true;
         }
@@ -929,9 +945,11 @@ export class InlineParser {
     const titleField = title === null || title === '' ? {} : { title };
     const referenceField = reference === undefined ? {} : { reference };
     const node: Link | Image = isImage
-      ? { type: 'image', url: destination!, ...titleField, ...referenceField, alt: [] }
-      : { type: 'link', url: destination!, ...titleField, ...referenceField, children: [] };
+      ? { type: 'image', url, ...titleField, ...referenceField, alt: [] }
+      : { type: 'link', url, ...titleField, ...referenceField, children: [] };
     const piece = this.createPiece(node, opener.piece.start, this.pos);
+    // What the parentheses after a reference hold is no destination: `[a](b c)` can be a shortcut.
+    if (reference === undefined) piece.destination = destination;
     moveSiblingsInto(opener.piece, null, piece);
     appendPiece(this.root, piece);
     this.lastOtherStart = piece.start;
@@ -1155,10 +1173,17 @@ export class InlineParser {
       frame.piece = piece.next;
       const node = piece.node;
       frame.into.push(node);
-      const start = map.sourceAt(base + piece.start);
-      const end = piece.end > piece.start ? map.sourceAfter(base + piece.end) : start;
-      this.reading.setSpan(node, start, end);
-      if (node.type === 'text') this.reading.textSegments.set(node, this.segmentsOf(piece, base, map, start, end));
+      const { start, end } = map.spanOf(base + piece.start, base + piece.end);
+      const { destination } = piece;
+      const url = destination === null ? undefined : map.spanOf(base + destination.start, base + destination.end);
+      this.reading.setSpan(node, start, end, url);
+      if (node.type === 'text') {
+        this.reading.textSegments.set(node, this.segmentsOf(piece, base, map));
+      } else if (node.type === 'footnoteReference') {
+        this.reading.labelSegments.set(node, piece.label!.flatMap((text) => this.segmentsOf(text, base, map)));
+      } else if (node.type === 'htmlInline' && node.value.startsWith('<m')) {
+        this.reading.tagPlaces.set(node, { map, offset: base + piece.start });
+      }
       if (piece.first !== null) {
         const into = node.type === 'image' ? node.alt : (node as { children: Inline[] }).children;
         stack.push({ piece: piece.first, into });
@@ -1167,9 +1192,11 @@ export class InlineParser {
     return top;
   }
 
-  private segmentsOf(piece: Piece, base: number, map: ContentMap, start: number, end: number): TextSegment[] {
-    const value = (piece.node as Text).value;
-    if (!piece.verbatim) return [{ length: value.length, start, end, verbatim: false }];
+  private segmentsOf(piece: TextPiece, base: number, map: ContentMap): TextSegment[] {
+    if (!piece.verbatim) {
+      const { length } = (piece.node as Text).value;
+      return [{ length, ...map.spanOf(base + piece.start, base + piece.end), verbatim: false }];
+    }
     return map.chunks(base + piece.start, base + piece.end).map((chunk) => ({
       length: chunk.length,
       start: chunk.sourceStart,

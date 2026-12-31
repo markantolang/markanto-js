@@ -78,6 +78,25 @@ it: look for the warnings `table/extra-cells` and `encoding/ill-formed` before y
 UTF-16 code units. `offset` is the index in the source string: `source.slice(start.offset, end.offset)` is the text of
 the range. For bytes, it is the index in what `new TextDecoder().decode(bytes)` gives.
 
+**Destinations and attributes** have ranges of their own. `annotations.forUrl(node)` gives the one of the destination of
+a link, an image, a definition or a media block, without the `<` and `>` around it. `annotations.forAttribute(node,
+name)` gives the one of an attribute's value, without its quotes. So a program can change one destination and leave the
+rest of the source as it is:
+
+```js
+const source = 'Read the [guide](old.md "Guide").\n';
+const { document, annotations } = parse(source);
+const link = document.children[0].children[1];
+const { start, end } = annotations.forUrl(link);
+source.slice(0, start.offset) + 'new.md' + source.slice(end.offset);
+// 'Read the [guide](new.md "Guide").\n'
+```
+
+- Write what you put in as its place needs it: a destination with a space needs `<` and `>` around it.
+- A link from a reference, such as `[guide][g]`, has no range. Its destination stands at its definition, which
+  `definitions(document).link('g')` finds.
+- For a bare address, the range is the address. The `url` can hold more: `http://www.example.com` for `www.example.com`.
+
 **The tree** is plain data, described in [`src/ast.ts`](https://github.com/markantolang/markanto-js/blob/main/src/ast.ts)
 and exported as TypeScript types. A link from a reference has its `url` and its `reference`: when you change the one,
 change the definition too or remove the `reference`. `definitions(document)` finds the definition that a label binds

@@ -96,10 +96,11 @@ try {
   assert.equal(installed.status, 0, explain('install', installed));
 
   // A reading and a writing through the package's one entry: the tree, a range beside it, a warning, a resource limit,
-  // the canonical text of the tree, the condition that a broken tree does not meet, the definition of a label, and the
-  // fields that hold nodes.
+  // the canonical text of the tree, the condition that a broken tree does not meet, the definition of a label, the
+  // fields that hold nodes or a destination, the ranges of a destination and an attribute, and the canonical text of a
+  // strict reading.
   writeFileSync(join(project, 'probe.mjs'), `
-    import { definitions, format, nodeFields, parse, validate } from '@markantolang/parser';
+    import { definitions, format, nodeFields, parse, urlFields, validate } from '@markantolang/parser';
     const read = parse('# Title\\n\\n| a |\\n| - |\\n| b |\\n');
     if (read.status !== 'ok') throw new Error('parse ' + read.status);
     const [heading, table] = read.document.children;
@@ -116,6 +117,14 @@ try {
     const linked = parse('[A]\\n\\n[a]: /u').document;
     if (definitions(linked).link('A') !== linked.children[1]) throw new Error('definitions');
     if (nodeFields.table.join() !== 'head,body') throw new Error('nodeFields');
+    if (urlFields.link.join() !== 'url' || urlFields.table.length !== 0) throw new Error('urlFields');
+    const source = '<m video preview=a.jpg>[a](<b c>)</m>\\n';
+    const { document, annotations, canonical } = parse(source, { strict: true });
+    const [video] = document.children;
+    const textOf = ({ start, end }) => source.slice(start.offset, end.offset);
+    if (textOf(annotations.forUrl(video)) !== 'b c') throw new Error('forUrl');
+    if (textOf(annotations.forAttribute(video, 'preview')) !== 'a.jpg') throw new Error('forAttribute');
+    if (canonical !== source) throw new Error('canonical');
     process.exit(42);
   `);
   for (const [runtime, executable] of runtimes) {

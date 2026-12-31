@@ -17,7 +17,7 @@ import test, { after } from 'node:test';
 
 import type { Block, Document, Inline, ListItem, TableRow } from '../../src/ast.ts';
 import type { ResourceBudget } from '../../src/index.ts';
-import { nodesOf } from '../helpers/children.ts';
+import { askForRanges } from '../helpers/children.ts';
 import { startWorkCounting } from '../helpers/measure-work.ts';
 
 // The reader loads after work counting starts, so that the blocks of its code are counted.
@@ -392,6 +392,19 @@ const cases: readonly Case[] = [
     input: (x) => `<m${times(x, (index) => ` data-${index}=a`).join('')}>b</m>`,
     expected: { tree: (x) => inlinesOf([{ type: 'metadataSpan', children: [text('b')],
       attrs: Object.fromEntries(times(x, (index) => [`data-${index}`, 'a'])) }]), warnings: () => [] } },
+  // Each value is found among the lines of the content, which the block quote gives a prefix.
+  { name: 'a metadata span of many attributes on lines of a block quote',
+    input: (x) => `> <m${times(x, (index) => `\n> data-${index}="a\n> b"`).join('')}>c</m>`,
+    expected: { tree: (x) => documentOf([{ type: 'blockQuote', children: [{ type: 'paragraph', children: [
+      { type: 'metadataSpan', attrs: Object.fromEntries(times(x, (index) => [`data-${index}`, 'a\nb'])),
+        children: [text('c')] }] }] }]), warnings: () => [] } },
+  { name: 'a container of many attributes', input: (x) => `::: {${times(x, (index) => `a${index}="b" `).join('')}}\n:::`,
+    expected: { tree: (x) => documentOf([{ type: 'container', form: 'fenced',
+      attrs: Object.fromEntries(times(x, (index) => [`a${index}`, 'b'])), children: [] }]), warnings: () => [] } },
+  { name: 'addresses in footnote references without a definition', input: (x) => repeat('[^a@b.cd] ', x),
+    expected: { tree: (x) => inlinesOf([text('[^'), ...times(x, (index): Inline[] =>
+      [{ type: 'link', url: 'mailto:a@b.cd', children: [text('a@b.cd')] }, text(index === x - 1 ? ']' : '] [^')]).flat()]),
+    warnings: (x) => times(x, () => 'footnote/undefined') } },
   { name: 'image blocks in a row', input: (x) => repeat('![a](b)\n\n', x),
     expected: { tree: (x) => documentOf(times(x, () => ({ type: 'imageBlock', url: 'b', alt: [text('a')] }))),
       warnings: () => [] } },
@@ -420,10 +433,10 @@ test('a measurement charges the sort of the warnings apart from the other work',
   assert.equal((await workCounter.measure(() => parse(source))).sorting, 0);
 });
 
-/** A reading that is asked for the range of every node, which it finds on demand. */
+/** A reading that is asked for every range, which it finds on demand. */
 function parseWithRanges(source: string, budget?: ResourceBudget): ReturnType<typeof parse> {
   const result = parse(source, budget);
-  if (result.status === 'ok') for (const node of nodesOf(result.document)) result.annotations.forNode(node);
+  if (result.status === 'ok') askForRanges(result);
   return result;
 }
 

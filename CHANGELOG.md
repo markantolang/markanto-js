@@ -29,6 +29,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   - `block-id/duplicate`: an id that already stands earlier in the source.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree. **`urlFields`** names
   those that hold a destination.
+- **`annotations.forUrl(node)`** gives the range of a destination in the source, and **`annotations.forAttribute(node,
+  name)`** that of an attribute's value. So a program can change one of them and leave the rest of the source as it is.
 - **`parse(source, { strict: true })` gives `canonical`,** the canonical text of the source, as `format` gives it.
 - **The type of a metadata span's `kind` is `'download'`,** the only one in a tree. A span of another kind is a block,
   such as `videoBlock`.

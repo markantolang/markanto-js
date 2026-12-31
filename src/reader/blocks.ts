@@ -196,6 +196,8 @@ export interface BlockNode {
   literal: string;
   label: string;
   url: string;
+  /** Where the destination of a link reference definition stands in the source. */
+  destination: Span | null;
   title: string;
   align: Alignment[];
   /** The identifier the block took while the parser read (§3.1), or null; of an ID-line block, null when malformed. */
@@ -299,6 +301,7 @@ export function newBlock(type: BlockType, start: number, line: number, depth: nu
     literal: '',
     label: '',
     url: '',
+    destination: null,
     title: '',
     align: [],
     id: null,
@@ -1223,8 +1226,8 @@ export class BlockParser {
     for (;;) {
       const reference = this.referenceAt(content, pos);
       if (reference === null) break;
-      const start = map.sourceAt(reference.labelStart);
-      const end = reference.lineEnd > reference.labelStart ? map.sourceAfter(reference.lineEnd) : start;
+      const { destination } = reference;
+      const { start, end } = map.spanOf(reference.labelStart, reference.lineEnd);
       line += newlinesIn(content, counted, reference.labelStart);
       const definition = newBlock('definition', start, line, paragraph.depth);
       line += newlinesIn(content, reference.labelStart, reference.lineEnd);
@@ -1233,7 +1236,8 @@ export class BlockParser {
       definition.open = false;
       definition.end = end;
       definition.label = reference.label;
-      definition.url = reference.destination;
+      definition.url = destination.url;
+      definition.destination = map.spanOf(destination.start, destination.end);
       definition.title = reference.title;
       definition.parent = paragraph.parent;
       this.reading.countNode();
@@ -1244,7 +1248,7 @@ export class BlockParser {
           start,
           label: { start, end: map.sourceAfter(reference.labelEnd) },
         },
-        { destination: reference.destination, title: reference.title },
+        { destination: destination.url, title: reference.title },
       );
       definitions.push(definition);
       pos = reference.end;
@@ -1356,7 +1360,8 @@ export class BlockParser {
   /** The node of a block, with its range; a table comes with its rows and cells. */
   private nodeOf(block: ChildBlockNode): ChildNode {
     const node = this.nodeWithoutChildBlocks(block);
-    this.reading.setSpan(node, block.start, block.end);
+    const { start, end, destination, header } = block;
+    this.reading.setSpan(node, start, end, destination ?? undefined, header?.attrs?.spans);
     return node;
   }
 
@@ -1427,7 +1432,7 @@ export class BlockParser {
           form: containerForms[block.type],
           ...(header.containerType === null ? {} : { containerType: header.containerType }),
           ...(header.title === null ? {} : { title: header.title }),
-          ...(header.attrs === null ? {} : { attrs: header.attrs }),
+          ...(header.attrs === null ? {} : { attrs: header.attrs.values }),
           ...(header.id === null ? {} : { id: header.id }),
           children: [],
         };

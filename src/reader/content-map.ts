@@ -1,3 +1,5 @@
+import type { Span } from './reading.ts';
+
 /**
  * Where the content of a block stands in the source text.
  *
@@ -90,5 +92,11 @@ export class ContentMap {
     if (this.content().charCodeAt(contentOffset - 1) !== 0x0a) return last + 1;
     // A line feed of the content stands for the line ending of the source, which may be a CR LF.
     return this.source.charCodeAt(last) === 0x0d && this.source.charCodeAt(last + 1) === 0x0a ? last + 2 : last + 1;
+  }
+
+  /** The source of content [from, to), with what the content leaves out between its lines; empty for no character. */
+  spanOf(from: number, to: number): Span {
+    const start = this.sourceAt(from);
+    return { start, end: to > from ? this.sourceAfter(to) : start };
   }
 }

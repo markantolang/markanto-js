@@ -9,7 +9,7 @@ import type { HtmlInline, Inline, MetadataSpan, ResourceKind } from '../../ast.t
 import type { WarningCode } from '../../diagnostics.ts';
 import { ATTRIBUTE_PARTS, decodeReferences } from '../common.ts';
 import type { Postprocess } from '../extensions.ts';
-import type { Reading } from '../reading.ts';
+import type { Attributes, ContentPlace, Reading, Span } from '../reading.ts';
 import { blockLists, inlineLists } from '../walk.ts';
 import { captionedNode } from './resource-blocks.ts';
 
@@ -37,48 +37,41 @@ function isKind(name: string): name is ResourceKind {
   return name === 'video' || name === 'audio' || name === 'embed' || name === 'download';
 }
 
-/** An attribute's value without its quotes, with its character references decoded. */
-function decodeValue(written: string): string {
-  const quoted = written.startsWith('"') || written.startsWith("'");
-  return decodeReferences(quoted ? written.slice(1, -1) : written);
-}
-
 /**
  * A metadata span of any kind (§5.2). One of another kind than `download` stands only until the reader makes the block
  * of its kind, and where the writer or the validator takes one.
  */
 export type SpanOfAnyKind = Omit<MetadataSpan, 'kind'> & { kind?: ResourceKind };
 
-type Attributes = Pick<SpanOfAnyKind, 'kind' | 'attrs'>;
-
-/** The kind and the other attributes of an m opener, or null when they are malformed. */
-function attributesOf(opener: string): Attributes | null {
+/** The kind and the other attributes of the m opener `tag`, which stands at `place`, or null when they are malformed. */
+function attributesOf(tag: string, { map, offset }: ContentPlace): Attributes & { kind: ResourceKind | undefined } | null {
   let kind: ResourceKind | undefined;
-  const attrs: Record<string, string> = {};
-  const names = new Set<string>();
+  const values: Record<string, string> = {};
+  const spans = new Map<string, Span>();
   reAttribute.lastIndex = '<m'.length;
-  for (let match = reAttribute.exec(opener); match !== null; match = reAttribute.exec(opener)) {
+  for (let match = reAttribute.exec(tag); match !== null; match = reAttribute.exec(tag)) {
     const name = match[1]!;
-    const value = match[2];
-    // 6.
-    if (names.has(name)) return null;
-    names.add(name);
-    if (value === undefined) {
-      // 2. and 4.
+    const written = match[2];
+    if (written === undefined) {
+      // 2., 4. and 6.
       if (!isKind(name) || kind !== undefined) return null;
       kind = name;
     } else {
-      // 3.
-      if (!isAttributeName(name)) return null;
-      attrs[name] = decodeValue(value);
+      // 3. and 6.
+      if (!isAttributeName(name) || spans.has(name)) return null;
+      // The match ends with the value. Its quotes are no part of it.
+      const quote = written.startsWith('"') || written.startsWith("'") ? 1 : 0;
+      const end = reAttribute.lastIndex - quote;
+      const start = reAttribute.lastIndex - written.length + quote;
+      values[name] = decodeReferences(tag.slice(start, end));
+      // It goes up to what follows it, over the prefix of a line that begins with its closing quote.
+      spans.set(name, { start: map.sourceAt(offset + start), end: map.sourceAt(offset + end) });
     }
   }
   // 1. and 5.
-  if (names.size === 0 || (names.has('preview') && (kind === undefined || kind === 'download'))) return null;
-  return {
-    ...(kind === undefined ? {} : { kind }),
-    ...(names.size === 1 && kind !== undefined ? {} : { attrs }),
-  };
+  if (kind === undefined && spans.size === 0) return null;
+  if (spans.has('preview') && (kind === undefined || kind === 'download')) return null;
+  return { kind, values, spans };
 }
 
 /**
@@ -116,13 +109,13 @@ function pairTags(nodes: Inline[], isParagraph: boolean, reading: Reading): void
       return false;
     }
     // 2.2. and 2.3.
-    const attributes = attributesOf(opener.node.value);
+    const attributes = attributesOf(opener.node.value, reading.tagPlaces.get(opener.node)!);
     if (attributes === null) {
       warn('metadata/attributes', 'The attributes of this `<m …>` make no metadata span, so its pair stays HTML.', opener.node);
       return false;
     }
     // 2.4.
-    const { kind } = attributes;
+    const { kind, values, spans } = attributes;
     const fillsParagraph = isParagraph && opener.index === 0 && index === nodes.length - 1;
     if (kind !== undefined && !fits(kind, kept, opener.keptIndex + 1, fillsParagraph)) {
       warn('resource/content', `This \`<m ${kind}>\` does not hold the one link of a resource, so its pair stays HTML.`,
@@ -130,10 +123,15 @@ function pairTags(nodes: Inline[], isParagraph: boolean, reading: Reading): void
       return false;
     }
     // 2.5.
-    const span: SpanOfAnyKind = { type: 'metadataSpan', ...attributes, children: kept.slice(opener.keptIndex + 1) };
+    const span: SpanOfAnyKind = {
+      type: 'metadataSpan',
+      ...(kind === undefined ? {} : { kind }),
+      ...(spans.size === 0 ? {} : { attrs: values }),
+      children: kept.slice(opener.keptIndex + 1),
+    };
     const node = span as MetadataSpan;
     reading.countNode();
-    reading.setSpan(node, reading.spans.get(opener.node)!.start, reading.spans.get(closer)!.end);
+    reading.setSpan(node, reading.spans.get(opener.node)!.start, reading.spans.get(closer)!.end, undefined, spans);
     reading.spans.delete(opener.node);
     reading.spans.delete(closer);
     kept.length = opener.keptIndex;
