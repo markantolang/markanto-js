@@ -1,0 +1,11 @@
+# The actions are pinned by full SHA with a version comment, so nobody but this bot says when one has a new version. The
+# routine actions come together; each action that carries, attests or hands on a release has a pull request of its own.
+# The development packages, TypeScript among them, move by hand: the published package has no dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      routine: { patterns: ["actions/checkout", "jdx/mise-action"] }
