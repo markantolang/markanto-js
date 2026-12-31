@@ -27,7 +27,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
     its end, such as a comment without `-->`.
   - `footnote/undefined`: `[^1]` without its definition.
   - `block-id/duplicate`: an id that already stands earlier in the source.
-- **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
+- **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree. **`urlFields`** names
+  those that hold a destination.
 - **`parse(source, { strict: true })` gives `canonical`,** the canonical text of the source, as `format` gives it.
 - **The type of a metadata span's `kind` is `'download'`,** the only one in a tree. A span of another kind is a block,
   such as `videoBlock`.
@@ -58,9 +59,9 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
 
   Footnote definitions stand in the tree at their place, not in `document.footnotes`, and so do link reference
   definitions (`definition`).
-- **The package exports** `parse`, `format`, `validate`, `definitions`, `nodeFields`, `DEFAULT_MAX_FRAMES` and the
-  types. Gone are `adoptDocument`, `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and transport
-  helpers and the entry point `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of
+- **The package exports** `parse`, `format`, `validate`, `definitions`, `nodeFields`, `urlFields`, `DEFAULT_MAX_FRAMES`
+  and the types. Gone are `adoptDocument`, `checkCanonical`, `semanticDocumentEquals`, `parseBlocks`, the scanner and
+  transport helpers and the entry point `@markantolang/parser/commonmark`: `parse` reads CommonMark itself. In place of
   `checkCanonical`, use `parse(source, { strict: true })` and look for `canonical/differs` or `writing/differs`, or
   compare the source with `canonical`.
 - **`parse` has no `errorRecovery` and no `readBack`.** In strict mode a source that is not canonical has a warning; it

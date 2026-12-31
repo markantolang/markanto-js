@@ -82,7 +82,9 @@ the range. For bytes, it is the index in what `new TextDecoder().decode(bytes)` 
 and exported as TypeScript types. A link from a reference has its `url` and its `reference`: when you change the one,
 change the definition too or remove the `reference`. `definitions(document)` finds the definition that a label binds
 to: `definitions(document).link('a')`, or `.footnote('a')` for a footnote. `nodeFields` names the fields of each node
-type that hold nodes, for a walk over the tree: `nodeFields.table` is `['head', 'body']`.
+type that hold nodes, for a walk over the tree: `nodeFields.table` is `['head', 'body']`. `urlFields` names those that
+hold a destination: `urlFields.link` is `['url']`. The attribute `preview` is no field, but it holds the URL of an image
+too.
 
 ## Links to a heading
 

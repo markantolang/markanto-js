@@ -1,11 +1,13 @@
 // `nodeFields`, the fields that hold nodes: what it lists, against the hand-written fields of test/helpers/children.ts,
-// and that its order is the one of the source, against the ranges of a reading.
+// and that its order is the one of the source, against the ranges of a reading. And `urlFields`, the fields that hold a
+// destination.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { type Link, type MetadataSpan, type Node, nodeFields, parse, validate } from '../../src/index.ts';
+import { type Link, type MetadataSpan, type Node, nodeFields, parse, urlFields, validate } from '../../src/index.ts';
+import { fieldsByType } from '../../src/validator/fields.ts';
 import { childrenOf, nodesOf } from '../helpers/children.ts';
 import { extractExamples } from '../helpers/spec-examples.ts';
 
@@ -44,6 +46,16 @@ test('a walk by nodeFields finds every node of the examples of the specification
     }
   }
   assert.deepEqual([...seen].sort(), Object.keys(nodeFields).sort());
+});
+
+test('urlFields names the fields that hold a destination, and none for a type without one', () => {
+  assert.deepEqual(Object.keys(urlFields), Object.keys(nodeFields));
+  for (const type of ['link', 'image', 'definition', 'imageBlock', 'videoBlock', 'audioBlock', 'embedBlock', 'downloadBlock'] as const) {
+    assert.deepEqual(urlFields[type], ['url'], type);
+  }
+  for (const [type, names] of Object.entries(urlFields)) {
+    assert.deepEqual(names, Object.keys(fieldsByType[type as Node['type']]).filter((name) => name === 'url'), type);
+  }
 });
 
 test('the kind of a metadata span is `download` in its type, and `validate` reports another one', () => {

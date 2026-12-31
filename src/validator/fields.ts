@@ -18,7 +18,11 @@ export type ReadValue = (value: unknown, report: Report) => unknown;
 /** The nodes that a field holds: any block, any inline, or the nodes of the one type that stands only there. */
 export type Role = 'block' | 'inline' | Exclude<Node, Block | Inline>['type'];
 
-export type Field = { readonly isOptional: boolean } & (
+export type Field = {
+  readonly isOptional: boolean;
+  /** Whether it holds a destination. */
+  readonly isUrl?: true;
+} & (
   | { readonly kind: 'value'; readonly read: ReadValue }
   | { readonly kind: 'node' | 'nodes'; readonly role: Role }
 );
@@ -106,6 +110,7 @@ const optional = (field: Field): Field => ({ ...field, isOptional: true });
 const nodes = (role: Role): Field => ({ kind: 'nodes', isOptional: false, role });
 
 const string = required(readString);
+const url: Field = { ...string, isUrl: true };
 const boolean = required(readBoolean);
 const id = optional(required(valueThat((value) => typeof value === 'string' && isIdentifier(value),
   'must be an identifier, one or more of A-Z, a-z, 0-9, `_` and `-` (§3.1)')));
@@ -113,7 +118,7 @@ const blocks = nodes('block');
 const inlines = nodes('inline');
 
 /** What a link, an image and a block made of one name of their target. */
-const target = { url: string, title: optional(string), reference: optional(required(readReference)) };
+const target = { url, title: optional(string), reference: optional(required(readReference)) };
 const attrs = optional(required(readAttrs));
 const resource = { ...target, attrs, id, label: inlines, caption: optional(inlines) };
 
@@ -139,7 +144,7 @@ const blockFields: FieldsByType<Block> = {
   },
   codeBlock: { info: optional(string), id, value: string },
   htmlBlock: { value: string },
-  definition: { label: string, url: string, title: optional(string) },
+  definition: { label: string, url, title: optional(string) },
   table: {
     align: required(readAlign),
     id,
@@ -198,6 +203,11 @@ export const fieldsByType: Readonly<Record<Node['type'], Fields>> = { ...otherFi
 
 export type NodeFields = Readonly<Record<Node['type'], readonly string[]>>;
 
+/** For each node type, the names that `namesOf` takes from its fields. */
+function namesByType(namesOf: (fields: Fields) => readonly string[]): NodeFields {
+  return Object.fromEntries(Object.entries(fieldsByType).map(([type, fields]) => [type, namesOf(fields)])) as NodeFields;
+}
+
 function nodeFieldsOf(fields: Fields): readonly string[] {
   const names = Object.keys(fields).filter((name) => fields[name]!.kind !== 'value');
   // §7.1 names an attribution before the children of its block quote, and the source has it after them (§3.6).
@@ -208,9 +218,10 @@ function nodeFieldsOf(fields: Fields): readonly string[] {
  * For each node type, the names of its fields that hold a node or a list of nodes, in the order of the source. A node
  * may lack one that is optional.
  */
-export const nodeFields = Object.fromEntries(
-  Object.entries(fieldsByType).map(([type, fields]) => [type, nodeFieldsOf(fields)]),
-) as NodeFields;
+export const nodeFields = namesByType(nodeFieldsOf);
+
+/** For each node type, the names of its fields that hold a destination. */
+export const urlFields = namesByType((fields) => Object.keys(fields).filter((name) => fields[name]!.isUrl));
 
 export function isNodeType(type: unknown): type is Node['type'] {
   return typeof type === 'string' && Object.hasOwn(fieldsByType, type);
