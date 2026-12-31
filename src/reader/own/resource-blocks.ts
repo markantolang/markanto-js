@@ -74,13 +74,14 @@ export const resourceBlocks: Postprocess = (document, reading) => {
       const nodes = onlySpanOf(paragraph)?.children ?? paragraph.children;
       const { start, end } = reading.spans.get(paragraph)!;
       // The image or link has the destination, and the span around it, if there is one, the attributes.
+      const outer = paragraph.children[0]!;
       const { url } = reading.spans.get(nodes[0]!)!;
-      const { attrs } = reading.spans.get(paragraph.children[0]!)!;
+      const { attrs } = reading.spans.get(outer)!;
       reading.setSpan(block, start, end, url, attrs);
       // The paragraph goes, and with it the span, the image or link, and the line break and emphasis of a caption.
       reading.spans.delete(paragraph);
+      reading.spans.delete(outer);
       for (const node of nodes) reading.spans.delete(node);
-      for (const node of paragraph.children) reading.spans.delete(node);
       blocks[index] = block;
     }
   }

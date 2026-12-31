@@ -45,6 +45,8 @@ test('the destination of a link or an image in parentheses, without its `<` and 
     'x [a](‹b›) ![c](‹d.png› "e")',
     '[a](<‹b c.md›>) [d](<‹e›> (f))',
     '[a](‹b\\)&amp;(c)›)',
+    // The text of a link can be its destination too.
+    '[https://a.de](‹https://a.de›)',
     '[![a](‹b›)](‹c›)',
     '# [a](‹b›) {#c}',
     // On a line of its own, after the prefixes of the containers.
@@ -170,6 +172,20 @@ test('a value over several lines holds the prefixes of its lines, up to its clos
 test('the offsets count a byte order mark at the start of the source', () => {
   check(destinations, ['\ufeff😀 [a](‹😀›)']);
   check(attributes, ['\ufeff😀 <m lang=‹😀›>a</m>']);
+});
+
+test('an attribute can have the name of a property that every object has', () => {
+  const { document: { children: [container] }, annotations } = read('::: {constructor=v}\n:::');
+  assert.equal(annotations.forAttribute(container!, 'constructor')?.start.offset, 17);
+});
+
+test('a node that is changed after the reading keeps its ranges', () => {
+  const { document: { children: [video] }, annotations } = read('<m video lang=a>[b](c)</m>');
+  assert.ok(video!.type === 'videoBlock');
+  video.url = 'other';
+  video.attrs = {};
+  assert.equal(annotations.forUrl(video)?.start.offset, 20);
+  assert.equal(annotations.forAttribute(video, 'lang')?.start.offset, 14);
 });
 
 test('no other node, no other name and no other tree has a range', () => {
