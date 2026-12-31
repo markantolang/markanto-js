@@ -28,6 +28,8 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   - `footnote/undefined`: `[^1]` without its definition.
   - `block-id/duplicate`: an id that already stands earlier in the source.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
+- **The type of a metadata span's `kind` is `'download'`,** the only one in a tree. A span of another kind is a block,
+  such as `videoBlock`.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
   `markanto format --check` says where a file would change, and `-` reads standard input.
 

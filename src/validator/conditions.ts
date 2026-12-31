@@ -1,12 +1,12 @@
 /** The conditions 2 to 11 of spec §7.2, and what condition 1 asks beyond one field, for one node of a copied tree. */
 
-import type { Container, Definition, Inline, MetadataSpan } from '../ast.ts';
+import type { Container, Definition, Inline } from '../ast.ts';
 import { Bindings } from '../definitions.ts';
 import { reHtmlBlockClose } from '../reader/blocks.ts';
 import { htmlTagEnd, noUnclosedHtml } from '../reader/inlines.ts';
 import { alertTypes } from '../reader/own/alerts.ts';
 import { isTypeCharacter } from '../reader/own/fenced-containers.ts';
-import { isAttributeName } from '../reader/own/metadata-spans.ts';
+import { isAttributeName, type SpanOfAnyKind } from '../reader/own/metadata-spans.ts';
 import { isLetter } from '../reader/unicode.ts';
 import { firstLoneSurrogate } from '../source/decode.ts';
 import { htmlStartCondition } from '../writer/html-blocks.ts';
@@ -160,7 +160,7 @@ function checkContainer({ form, containerType = '', attrs }: Container, holder: 
 }
 
 /** Condition 10, with the rules 1, 3 and 5 of a well-formed opener (§5.2). */
-function checkMetadataSpan({ kind, attrs, children }: MetadataSpan, report: ReportCondition): void {
+function checkMetadataSpan({ kind, attrs, children }: SpanOfAnyKind, report: ReportCondition): void {
   if (kind === undefined && attrs === undefined) report(10, [], 'a metadata span must have a kind or attributes');
   const names = Object.keys(attrs ?? {});
   if (kind === undefined && attrs !== undefined && names.length === 0) report(10, ['attrs'], 'must hold an attribute');

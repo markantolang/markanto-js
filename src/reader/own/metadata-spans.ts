@@ -43,7 +43,13 @@ function decodeValue(written: string): string {
   return decodeReferences(quoted ? written.slice(1, -1) : written);
 }
 
-type Attributes = Pick<MetadataSpan, 'kind' | 'attrs'>;
+/**
+ * A metadata span of any kind (§5.2). One of another kind than `download` stands only until the reader makes the block
+ * of its kind, and where the writer or the validator takes one.
+ */
+export type SpanOfAnyKind = Omit<MetadataSpan, 'kind'> & { kind?: ResourceKind };
+
+type Attributes = Pick<SpanOfAnyKind, 'kind' | 'attrs'>;
 
 /** The kind and the other attributes of an m opener, or null when they are malformed. */
 function attributesOf(opener: string): Attributes | null {
@@ -124,13 +130,14 @@ function pairTags(nodes: Inline[], isParagraph: boolean, reading: Reading): void
       return false;
     }
     // 2.5.
-    const span: MetadataSpan = { type: 'metadataSpan', ...attributes, children: kept.slice(opener.keptIndex + 1) };
+    const span: SpanOfAnyKind = { type: 'metadataSpan', ...attributes, children: kept.slice(opener.keptIndex + 1) };
+    const node = span as MetadataSpan;
     reading.countNode();
-    reading.setSpan(span, reading.spans.get(opener.node)!.start, reading.spans.get(closer)!.end);
+    reading.setSpan(node, reading.spans.get(opener.node)!.start, reading.spans.get(closer)!.end);
     reading.spans.delete(opener.node);
     reading.spans.delete(closer);
     kept.length = opener.keptIndex;
-    kept.push(span);
+    kept.push(node);
     return true;
   };
   for (const [index, node] of nodes.entries()) {

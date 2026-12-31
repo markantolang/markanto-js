@@ -314,7 +314,8 @@ export interface FootnoteReference {
 /** The inlines between `<m …>` and `</m>` (§5.2). */
 export interface MetadataSpan {
   type: 'metadataSpan';
-  kind?: ResourceKind;
+  /** A span of any other kind is a {@link ResourceBlock} (§7.2). */
+  kind?: 'download';
   /** The attributes other than the kind: names to values, in their order. */
   attrs?: Record<string, string>;
   children: Inline[];

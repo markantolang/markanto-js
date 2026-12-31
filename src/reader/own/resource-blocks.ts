@@ -7,6 +7,7 @@
 import type { ImageBlock, Inline, Paragraph, ResourceBlock } from '../../ast.ts';
 import type { ParagraphFinalisation, Postprocess } from '../extensions.ts';
 import { blockLists } from '../walk.ts';
+import type { SpanOfAnyKind } from './metadata-spans.ts';
 
 /**
  * The nodes of `nodes` from `start` on as one node and the caption of the caption tail after it, a line break and an
@@ -24,7 +25,7 @@ export function captionedNode(nodes: readonly Inline[], start: number): { node: 
 }
 
 /** The metadata span that a paragraph holds alone, or undefined. */
-function onlySpanOf({ children }: Paragraph) {
+function onlySpanOf({ children }: Paragraph): SpanOfAnyKind | undefined {
   const only = children.length === 1 ? children[0]! : undefined;
   return only?.type === 'metadataSpan' ? only : undefined;
 }

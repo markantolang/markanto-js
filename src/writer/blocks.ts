@@ -33,6 +33,7 @@ import type {
 } from '../ast.ts';
 import { scanFootnoteDefinition } from '../reader/gfm/footnotes.ts';
 import { reAlertMarker } from '../reader/own/alerts.ts';
+import type { SpanOfAnyKind } from '../reader/own/metadata-spans.ts';
 import { blocksInOrder } from '../reader/walk.ts';
 import { CELL, type Place, settleDefinition } from './escapes.ts';
 import { endOfHtmlBlock, htmlStartCondition } from './html-blocks.ts';
@@ -180,8 +181,8 @@ function inlinesOf(block: ParagraphBlock): readonly Inline[] {
   if (caption !== undefined) children.push({ type: 'hardBreak' }, { type: 'emphasis', children: caption });
   if (block.type === 'imageBlock' && attrs === undefined) return children;
   const kind = block.type === 'imageBlock' ? {} : { kind: block.type.slice(0, -'Block'.length) as ResourceKind };
-  const span: MetadataSpan = { type: 'metadataSpan', ...kind, ...(attrs !== undefined && { attrs }), children };
-  return [span];
+  const span: SpanOfAnyKind = { type: 'metadataSpan', ...kind, ...(attrs !== undefined && { attrs }), children };
+  return [span as MetadataSpan];
 }
 
 /** The keys of the link reference definitions (§3.4). */

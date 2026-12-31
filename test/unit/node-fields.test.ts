@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { type Node, nodeFields, parse } from '../../src/index.ts';
+import { type Link, type MetadataSpan, type Node, nodeFields, parse, validate } from '../../src/index.ts';
 import { childrenOf, nodesOf } from '../helpers/children.ts';
 import { extractExamples } from '../helpers/spec-examples.ts';
 
@@ -44,4 +44,17 @@ test('a walk by nodeFields finds every node of the examples of the specification
     }
   }
   assert.deepEqual([...seen].sort(), Object.keys(nodeFields).sort());
+});
+
+test('the kind of a metadata span is `download` in its type, and `validate` reports another one', () => {
+  const link: Link = { type: 'link', url: 'u', children: [] };
+  const download: MetadataSpan = { type: 'metadataSpan', kind: 'download', children: [link] };
+  // @ts-expect-error No other kind occurs in a tree (§7.2 item 10): a video is a `videoBlock`.
+  const video: MetadataSpan = { type: 'metadataSpan', kind: 'video', children: [link] };
+  const conditions = (span: MetadataSpan) => {
+    const result = validate({ type: 'document', children: [{ type: 'paragraph', children: [span] }] });
+    return result.status === 'invalid' ? result.problems.map(({ condition, path }) => [condition, path.at(-1)]) : result.status;
+  };
+  assert.equal(conditions(download), 'ok');
+  assert.deepEqual(conditions(video), [[10, 'kind']]);
 });

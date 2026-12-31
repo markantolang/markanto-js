@@ -68,7 +68,8 @@ export function* generatedTrees(seed: number): Generator<Document> {
     metadataSpan: (depth) => pick([
       () => ({ type: 'metadataSpan' as const, attrs: spanAttrs(), children: inlines(depth) }),
       () => ({ type: 'metadataSpan' as const, kind: 'download' as const, children: [inlineMakers.link(depth)] }),
-      () => ({ type: 'metadataSpan' as const, ...maybe(() => ({ kind: pick(['video', 'download'] as const) })), children: inlines(depth) }),
+      // A caller's tree can hold a kind that its type does not have.
+      () => ({ type: 'metadataSpan' as const, ...maybe(() => ({ kind: pick(['video', 'download']) as 'download' })), children: inlines(depth) }),
     ])(),
   };
   const inlineTypes = Object.keys(inlineMakers) as Inline['type'][];
