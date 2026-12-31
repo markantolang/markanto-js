@@ -201,8 +201,8 @@ function stretchLengths(source: string | Uint8Array): [string, number[]][] {
 }
 
 test('each part that an e-mail link splits from a text has stretches of its own length', () => {
-  // The text of the footnote reference has a stretch for each bracket and those of its label.
-  assert.deepEqual(stretchLengths('[^a@b.co]\n'), [['[^', [1, 1]], ['a@b.co', [6]], [']', [1]]]);
+  // The text of the footnote reference is one stretch of the whole reference; each part stands for all of it.
+  assert.deepEqual(stretchLengths('[^a@b.co]\n'), [['[^', [2]], ['a@b.co', [6]], [']', [1]]]);
   const mismatched = recordingSets.flatMap((set) => recordedInputs(set)).flatMap(({ id, bytes }) => stretchLengths(bytes)
     .filter(([value, lengths]) => lengths.reduce((sum, length) => sum + length, 0) !== value.length)
     .map(([value, lengths]) => `${id}: ${JSON.stringify(value)} ${lengths.join(' ')}`));

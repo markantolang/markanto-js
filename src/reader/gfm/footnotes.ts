@@ -17,7 +17,7 @@ import type { Document, FootnoteReference, Text } from '../../ast.ts';
 import type { BlockBehaviour, BlockStart, BracketHooks, Postprocess } from '../extensions.ts';
 import { normalizeLabel } from '../common.ts';
 import { type Bracket, type InlineParser, type Piece, unlinkPiece } from '../inlines.ts';
-import type { Reading, TextSegment } from '../reading.ts';
+import type { Reading } from '../reading.ts';
 import { inlineLists } from '../walk.ts';
 
 const C_CARET = 94;
@@ -89,19 +89,13 @@ function readFootnoteReference(parser: InlineParser, opener: Bracket, close: num
   parser.pos = close + 1;
   // The label is the rest of the text, as it stands before emphasis is processed.
   let label = '';
-  const texts: Piece[] = [];
-  for (let piece: Piece | null = first; piece !== null; piece = piece.next) {
-    label += (piece.node as Text).value;
-    texts.push({ ...piece });
-  }
+  for (let piece: Piece | null = first; piece !== null; piece = piece.next) label += (piece.node as Text).value;
   label = label.slice(1);
   parser.processEmphasis(opener.previousDelimiter);
   const start = opener.piece.start;
   while (opener.piece.next !== null) unlinkPiece(opener.piece.next);
   unlinkPiece(opener.piece);
-  const node: FootnoteReference = { type: 'footnoteReference', label };
-  const reference = parser.appendNode(node, start, close + 1);
-  reference.label = texts;
+  parser.appendNode({ type: 'footnoteReference', label } satisfies FootnoteReference, start, close + 1);
   return true;
 }
 
@@ -109,7 +103,7 @@ function readFootnoteReference(parser: InlineParser, opener: Bracket, close: num
  * cmark-gfm's footnote pass, which ends the reading of inlines (`blocks.c:465`): a footnote reference whose label
  * matches the key of no footnote definition becomes a `text` of `[^`, its label and `]` (`blocks.c:512`), without the
  * `!` of a `![` it may start with. The text spans the whole reference (spec §7.3), and so do its warning and each node
- * that postprocessing makes of it; the segments of its label keep their own places for the address of a link among them.
+ * that postprocessing makes of it.
  */
 export const unresolvedFootnoteReferences: Postprocess = (document: Document, reading: Reading) => {
   for (const nodes of inlineLists(document)) {
@@ -119,12 +113,9 @@ export const unresolvedFootnoteReferences: Postprocess = (document: Document, re
       const text: Text = { type: 'text', value: '[^' + node.label + ']' };
       reading.countNode();
       const { start, end } = reading.spans.get(node)!;
-      const reference = { start, end };
       reading.spans.delete(node);
       reading.setSpan(text, start, end);
-      const bracket: TextSegment = { length: 1, start, end, verbatim: false, reference };
-      const label = reading.labelSegments.get(node)!.map((segment) => ({ ...segment, reference }));
-      reading.textSegments.set(text, [bracket, ...label, bracket]);
+      reading.textSegments.set(text, [{ length: text.value.length, start, end, verbatim: false }]);
       reading.warnings.push({
         code: 'footnote/undefined',
         message: 'No footnote definition has the label of this reference, so it reads as text.',

@@ -98,12 +98,16 @@ test('an autolink has the range of the address in the source', () => {
   ]);
 });
 
-test('an address in a footnote reference without a definition has a range of its own, unlike its nodes', () => {
-  check(destinations, ['[^‹a@b.de›]', 'x ![^c\\] ‹a\\@b.de› d] ‹e@f.de›', '| a |\n| - |\n| [^\\|‹a@b.de›] |']);
-  const source = '[^a@b.de]';
-  const { document, annotations } = read(source);
-  const link = nodesOf(document).find(({ type }) => type === 'link')!;
-  assert.equal(annotations.forNode(link)!.end.offset, source.length);
+test('an e-mail address in a footnote reference without a definition has no range, and one beside it has', () => {
+  check(destinations, [
+    '‹a@b.de›[^c@d.de]‹e@f.de›',
+    '[^a@b.de] ‹&#97;\\_b@c.de› ![^c\\] a\\@b.de d]',
+    '| a |\n| - |\n| [^\\|a@b.de] ‹c@d.de› |',
+  ]);
+  const { document, annotations } = read('[^a@b.de] c@d.de');
+  const links = nodesOf(document).filter((node) => node.type === 'link');
+  assert.deepEqual(links.map((link) => [link.url, annotations.forUrl(link)?.start.offset]),
+    [['mailto:a@b.de', undefined], ['mailto:c@d.de', 10]]);
 });
 
 test('the value of an attribute of a tag, without its quotes', () => {

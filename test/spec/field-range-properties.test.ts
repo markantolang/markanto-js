@@ -1,7 +1,8 @@
 // The ranges of destinations and attribute values (`annotations.forUrl` and `annotations.forAttribute`) over every
 // example of the specification, the realistic corpus and the recorded suites, with LF and with CR LF:
 //
-// 1. A node with a `url` has a range by `forUrl` exactly when it has no `reference`, and no other node has one.
+// 1. A node with a `url` has a range by `forUrl` exactly when it has no `reference`, and no other node has one. The
+//    exception is an e-mail address in the text of a footnote reference without a definition, which has none.
 // 2. Every attribute of a node has a range by `forAttribute`.
 // 3. The text of the range in the source, decoded as its construct decodes it, is the value in the tree.
 //
@@ -20,8 +21,11 @@ import { recordedInputs, type RecordingSet, recordingSets } from '../helpers/rec
 
 type Construct = 'parentheses' | 'definition' | 'autolink' | 'tag' | 'brace group';
 
-/** What a check compared: the ranges of each construct, and the nodes that have a `reference` in the place of one. */
-type Counts = Map<Construct | 'reference', number>;
+/** A node with a `url` and no range: one with a `reference`, or an address in the text of a footnote reference. */
+type WithoutRange = 'reference' | 'footnote reference';
+
+/** What a check compared: the ranges of each construct, and the nodes without one. */
+type Counts = Map<Construct | WithoutRange, number>;
 
 /** Whether `inner` lies in `outer`. */
 const isInside = (inner: Range, outer: Range | undefined): boolean => outer !== undefined &&
@@ -41,10 +45,11 @@ function checkSource(source: string, id: string, counts: Counts): void {
   const result = parse(source);
   assert.ok(result.status === 'ok', id);
   const { document, annotations } = result;
-  const count = (what: Construct | 'reference') => counts.set(what, (counts.get(what) ?? 0) + 1);
+  const count = (what: Construct | WithoutRange) => counts.set(what, (counts.get(what) ?? 0) + 1);
+  const textOf = ({ start, end }: Range) => source.slice(start.offset, end.offset);
   const compare = (construct: Construct, range: Range | undefined, inCell: boolean, decode: (text: string) => string, value: string) => {
     assert.ok(range !== undefined, `${id}: no range for ${JSON.stringify(value)}`);
-    const text = source.slice(range.start.offset, range.end.offset);
+    const text = textOf(range);
     assert.ok(!/[\r\n]/.test(text), `${id}: a value over several lines`);
     assert.equal(decode(inCell ? text.replaceAll('\\|', '|') : text), value, `${id}: ${construct}`);
     count(construct);
@@ -59,6 +64,10 @@ function checkSource(source: string, id: string, counts: Counts): void {
     } else if ('reference' in node && node.reference !== undefined) {
       assert.equal(range, undefined, `${id}: a reference`);
       count('reference');
+    } else if (/^!?\[\^.*\]$/.test(textOf(annotations.forNode(node)!))) {
+      // The nodes made of the text of a footnote reference span the whole reference (§7.3).
+      assert.equal(range, undefined, `${id}: an address in a footnote reference`);
+      count('footnote reference');
     } else if (range !== undefined && childrenOf(node).some((child) => isInside(range, annotations.forNode(child)))) {
       // The text of an autolink is its address.
       compare('autolink', range, inCell, autolinkUrl, node.url);
@@ -78,8 +87,9 @@ function checkSource(source: string, id: string, counts: Counts): void {
 }
 
 /** The least that a set compares, with LF and CR LF together. */
-const least: Readonly<Record<RecordingSet, readonly (readonly [Construct | 'reference', number])[]>> = {
-  'spec-examples': [['parentheses', 50], ['definition', 40], ['autolink', 30], ['tag', 20], ['brace group', 4], ['reference', 10]],
+const least: Readonly<Record<RecordingSet, readonly (readonly [Construct | WithoutRange, number])[]>> = {
+  'spec-examples': [['parentheses', 50], ['definition', 40], ['autolink', 30], ['tag', 20], ['brace group', 4], ['reference', 10],
+    ['footnote reference', 2]],
   'corpus-realistic': [['parentheses', 100], ['tag', 20]],
   'commonmark-0.31.2': [['parentheses', 100], ['definition', 100], ['autolink', 40], ['reference', 100]],
   'gfm-spec': [['parentheses', 100], ['definition', 100], ['autolink', 80], ['reference', 100]],

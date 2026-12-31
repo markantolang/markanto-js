@@ -401,10 +401,6 @@ const cases: readonly Case[] = [
   { name: 'a container of many attributes', input: (x) => `::: {${times(x, (index) => `a${index}="b" `).join('')}}\n:::`,
     expected: { tree: (x) => documentOf([{ type: 'container', form: 'fenced',
       attrs: Object.fromEntries(times(x, (index) => [`a${index}`, 'b'])), children: [] }]), warnings: () => [] } },
-  { name: 'addresses in footnote references without a definition', input: (x) => repeat('[^a@b.cd] ', x),
-    expected: { tree: (x) => inlinesOf([text('[^'), ...times(x, (index): Inline[] =>
-      [{ type: 'link', url: 'mailto:a@b.cd', children: [text('a@b.cd')] }, text(index === x - 1 ? ']' : '] [^')]).flat()]),
-    warnings: (x) => times(x, () => 'footnote/undefined') } },
   { name: 'image blocks in a row', input: (x) => repeat('![a](b)\n\n', x),
     expected: { tree: (x) => documentOf(times(x, () => ({ type: 'imageBlock', url: 'b', alt: [text('a')] }))),
       warnings: () => [] } },

@@ -152,15 +152,10 @@ export interface Piece extends PieceList {
   verbatim: boolean;
   /** The stretch of the subject that is the destination of a link or an image without a `reference`. */
   destination: Span | null;
-  /** The texts between the brackets of a footnote reference, as they stood before emphasis was processed. */
-  label: readonly TextPiece[] | null;
   parent: PieceList;
   previous: Piece | null;
   next: Piece | null;
 }
-
-/** What the source of a `text` is read from. */
-type TextPiece = Pick<Piece, 'node' | 'start' | 'end' | 'verbatim'>;
 
 /** An entry of the delimiter stack (CommonMark §6.2, "process emphasis"). */
 export interface Delimiter {
@@ -307,7 +302,7 @@ export function canPair(
 
 function newPiece(node: Inline, start: number, end: number, verbatim: boolean): Piece {
   return {
-    node, start, end, verbatim, destination: null, label: null,
+    node, start, end, verbatim, destination: null,
     parent: ROOTLESS, previous: null, next: null, first: null, last: null,
   };
 }
@@ -1178,9 +1173,7 @@ export class InlineParser {
       const url = destination === null ? undefined : map.spanOf(base + destination.start, base + destination.end);
       this.reading.setSpan(node, start, end, url);
       if (node.type === 'text') {
-        this.reading.textSegments.set(node, this.segmentsOf(piece, base, map));
-      } else if (node.type === 'footnoteReference') {
-        this.reading.labelSegments.set(node, piece.label!.flatMap((text) => this.segmentsOf(text, base, map)));
+        this.reading.textSegments.set(node, this.segmentsOf(piece, base, map, start, end));
       } else if (node.type === 'htmlInline' && node.value.startsWith('<m')) {
         this.reading.tagPlaces.set(node, { map, offset: base + piece.start });
       }
@@ -1192,11 +1185,9 @@ export class InlineParser {
     return top;
   }
 
-  private segmentsOf(piece: TextPiece, base: number, map: ContentMap): TextSegment[] {
-    if (!piece.verbatim) {
-      const { length } = (piece.node as Text).value;
-      return [{ length, ...map.spanOf(base + piece.start, base + piece.end), verbatim: false }];
-    }
+  private segmentsOf(piece: Piece, base: number, map: ContentMap, start: number, end: number): TextSegment[] {
+    const value = (piece.node as Text).value;
+    if (!piece.verbatim) return [{ length: value.length, start, end, verbatim: false }];
     return map.chunks(base + piece.start, base + piece.end).map((chunk) => ({
       length: chunk.length,
       start: chunk.sourceStart,

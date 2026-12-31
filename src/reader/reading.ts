@@ -3,7 +3,7 @@
  * the counts the resource limits bound. Every phase of the reader writes here; `read.ts` turns it into the result.
  */
 
-import type { FootnoteReference, HtmlInline, Node, Paragraph, Text } from '../ast.ts';
+import type { HtmlInline, Node, Paragraph, Text } from '../ast.ts';
 import type { WarningCode } from '../diagnostics.ts';
 import { type Limits, ResourceExceeded } from '../shared/resource.ts';
 import type { ContentMap } from './content-map.ts';
@@ -46,8 +46,6 @@ export interface TextSegment {
   readonly start: number;
   readonly end: number;
   readonly verbatim: boolean;
-  /** The footnote reference without a definition that it is a part of: a node made of it spans all of that (§7.3). */
-  readonly reference?: Span;
 }
 
 /** A link reference or footnote definition, for binding (spec §3.4) and its warnings. */
@@ -95,8 +93,6 @@ export class Reading {
   readonly spans = new Map<Node, NodeSpan>();
   /** The source of each `text` stretch, for the postprocessing that splits a `text` (spec §1.5 step 1). */
   readonly textSegments = new Map<Text, TextSegment[]>();
-  /** The source of the text between the brackets of each footnote reference, which stays text without a definition. */
-  readonly labelSegments = new Map<FootnoteReference, TextSegment[]>();
   /** The place of each tag that may open a metadata span, for the ranges of its attributes (§5.2). */
   readonly tagPlaces = new Map<HtmlInline, ContentPlace>();
   readonly definitions: DefinitionRecord[] = [];
