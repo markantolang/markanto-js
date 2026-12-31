@@ -19,6 +19,7 @@ export const linksInLinks: Postprocess = (document, reading) => {
       if (inLink && node.type === 'link') {
         // An autolink, whose one child is a text.
         reading.spans.delete(node);
+        reading.urlSpans.delete(node);
         for (const child of node.children) kept.push(child);
         continue;
       }

@@ -121,14 +121,13 @@ export const unresolvedFootnoteReferences: Postprocess = (document: Document, re
       const text: Text = { type: 'text', value: '[^' + node.label + ']' };
       reading.countNode();
       const { start, end } = reading.spans.get(node)!;
-      const reference = { start, end };
       reading.spans.delete(node);
       reading.setSpan(text, start, end);
-      const bracket: TextSegment = { length: 1, start, end, verbatim: false, reference };
+      const bracket: TextSegment = { length: 1, start, end, verbatim: false };
       const label = reading.labelSegments.get(node);
       reading.textSegments.set(text, label === undefined
         ? [{ ...bracket, length: text.value.length }]
-        : [bracket, ...label.map((segment) => ({ ...segment, reference })), bracket]);
+        : [bracket, ...label.map((segment) => ({ ...segment, reference: { start, end } })), bracket]);
       reading.warnings.push({
         code: 'footnote/undefined',
         message: 'No footnote definition has the label of this reference, so it reads as text.',

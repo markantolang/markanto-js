@@ -104,6 +104,7 @@ test('an address in a footnote reference without a definition has a range of its
   check(destinations, [
     '[^‹a@b.de›]', 'x ![^c\\] ‹a\\@b.de› d] ‹e@f.de›', '| a |\n| - |\n| [^\\|‹a@b.de›] |',
     '‹a@b.de›[^‹c@d.de› ‹&#101;&commat;f.de›][^g]‹h@i.de›',
+    '- [x] [^*‹a@b.de›*]\n- [^‹a&commat;b.de›]',
   ]);
   const source = '[^a@b.de]';
   const { document, annotations } = read(source);
@@ -183,6 +184,7 @@ test('a node that is changed after the reading keeps its ranges', () => {
   assert.ok(video!.type === 'videoBlock');
   video.url = 'other';
   video.attrs = {};
+  video.reference = { kind: 'full', label: 'r' };
   assert.equal(annotations.forUrl(video)?.start.offset, 20);
   assert.equal(annotations.forAttribute(video, 'lang')?.start.offset, 14);
 });

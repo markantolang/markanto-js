@@ -39,7 +39,7 @@ export interface TextSegment {
   readonly start: number;
   readonly end: number;
   readonly verbatim: boolean;
-  /** The footnote reference without a definition that it is a part of: a node made of it spans all of that (§7.3). */
+  /** The footnote reference without a definition whose label holds it: a node made of it spans all of that (§7.3). */
   readonly reference?: Span;
 }
 

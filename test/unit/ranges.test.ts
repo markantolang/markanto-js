@@ -708,7 +708,8 @@ test('a reading keeps ranges and stretches only for the nodes of its tree', () =
         pending.push(...Object.values(value));
       }
     }
-    for (const node of [...reading.spans.keys(), ...reading.textSegments.keys()]) {
+    for (const node of [...reading.spans.keys(), ...reading.textSegments.keys(), ...reading.urlSpans.keys(),
+      ...reading.attributeSpans.keys()]) {
       if (!nodes.has(node)) strays.push(`${JSON.stringify(new TextDecoder().decode(source))}: ${JSON.stringify(node)}`);
     }
   }

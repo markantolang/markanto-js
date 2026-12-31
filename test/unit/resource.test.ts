@@ -108,6 +108,8 @@ test('long lists of nodes, text segments and warnings take no call of unbounded 
   // Node takes about 120,000 arguments in one call; each source makes a list longer than that.
   // a text of 140,000 segments, the `x` and escaped `|` stretches, joined to the `&` before it
   assert.equal(statusOf('|a|\n|-|\n|&amp;' + 'x\\|'.repeat(70_000) + '|\n', {}), 'ok');
+  // 140,000 segments of the label of a footnote reference with an address
+  assert.equal(statusOf('|[^' + '\\|'.repeat(140_000) + 'a@b.co]|\n|-|\n', {}), 'ok');
   // 140,000 nodes of the e-mail links of one text
   assert.equal(statusOf('a@b.co '.repeat(70_000), {}), 'ok');
   // 150,000 definitions taken from one paragraph, and the warnings of the duplicates

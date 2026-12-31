@@ -1196,9 +1196,12 @@ export class InlineParser {
     return this.map.spanOf(this.base + start, this.base + end);
   }
 
-  /** The source of the `text` of `piece`, which spans `span`. */
-  segmentsOf(piece: Piece, { start, end }: Span = this.spanOf(piece)): TextSegment[] {
-    if (!piece.verbatim) return [{ length: (piece.node as Text).value.length, start, end, verbatim: false }];
+  /** The source of the `text` of `piece`. A caller that has its `span` already saves the search for it. */
+  segmentsOf(piece: Piece, span?: Span): TextSegment[] {
+    if (!piece.verbatim) {
+      const { start, end } = span ?? this.spanOf(piece);
+      return [{ length: (piece.node as Text).value.length, start, end, verbatim: false }];
+    }
     return this.map.chunks(this.base + piece.start, this.base + piece.end).map((chunk) => ({
       length: chunk.length,
       start: chunk.sourceStart,

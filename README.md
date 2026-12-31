@@ -70,7 +70,7 @@ warning.
 its canonical form: `canonical/differs`, or `writing/differs` where `format` gives `differs`. Without `writing/differs`,
 the result has `canonical`, the text that `format` gives for its `document`. What the tree does not hold is missing in
 it: before you write it over a file, look for the warnings `table/extra-cells` and `encoding/ill-formed`, and for NUL
-characters in the source, which read as U+FFFD without a warning.
+characters in the source, which read as U+FFFD without a warning of their own.
 
 **Limits.** `maxNodes`, `maxFrames` (how deep blocks nest, 1000 by default) and `maxSourceBytes` are options of `parse`.
 `format` and `validate` take them as their `budget`.

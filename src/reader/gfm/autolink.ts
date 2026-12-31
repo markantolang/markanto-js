@@ -398,7 +398,7 @@ function searchedText(node: Text, reading: Reading): string {
   let searched = '';
   for (const { length, start, verbatim, reference } of reading.textSegments.get(node)!) {
     const part = node.value.slice(searched.length, searched.length + length);
-    // Any other stretch that is not verbatim is a character reference.
+    // Any other stretch that is not verbatim is a character reference or stands for a whole footnote reference.
     const isEscape = !verbatim && reference === undefined && reading.text.charCodeAt(start) === C_BACKSLASH;
     searched += isEscape && part === '@' ? ' ' : part;
   }
