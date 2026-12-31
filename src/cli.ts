@@ -57,8 +57,11 @@ export interface Output {
 /** What keeps a command from doing its work. */
 class Failure extends Error {}
 
-/** Run the command that `args` name, with what standard input holds, and give its exit status. */
-export function main(args: readonly string[], stdin: Uint8Array, stdout: Output, stderr: Output): number {
+/** What standard input holds, or why it cannot be read. */
+type Input = Uint8Array | Error;
+
+/** Run the command that `args` name, and give its exit status. */
+export function main(args: readonly string[], stdin: Input, stdout: Output, stderr: Output): number {
   return statusOf(() => run(args, stdin, stdout, stderr), stderr);
 }
 
@@ -73,7 +76,7 @@ function statusOf(work: () => number, stderr: Output): number {
   }
 }
 
-function run(args: readonly string[], stdin: Uint8Array, stdout: Output, stderr: Output): number {
+function run(args: readonly string[], stdin: Input, stdout: Output, stderr: Output): number {
   const { values, positionals: [command, ...files] } = readArguments(args);
   if (values.help) {
     stdout.write(USAGE);
@@ -89,7 +92,7 @@ function run(args: readonly string[], stdin: Uint8Array, stdout: Output, stderr:
   if (files.length === 0) throw wrongUsage('expected a file');
   if (values.stdout && files.length > 1) throw wrongUsage(`--stdout takes one file, not ${files.length}`);
   const runOn = (name: string): number => {
-    const file = sourceFileOf(name, name === STDIN ? stdin : readFile(name), stderr);
+    const file = sourceFileOf(name, contentOf(name, stdin), stderr);
     if (file === null) return 1;
     return command === 'check' ? check(file, values, stderr) : format(file, values, stdout, stderr);
   };
@@ -120,9 +123,11 @@ interface SourceFile {
   readonly source: Uint8Array;
 }
 
-function readFile(name: string): Uint8Array {
+function contentOf(name: string, stdin: Input): Uint8Array {
   try {
-    return readFileSync(name);
+    if (name !== STDIN) return readFileSync(name);
+    if (stdin instanceof Error) throw stdin;
+    return stdin;
   } catch (error) {
     throw new Failure(`cannot read ${name}: ${(error as Error).message}`);
   }
@@ -226,17 +231,8 @@ export async function start(
     program.exitCode = 2;
   });
   const args = program.argv.slice(2);
-  let stdin = new Uint8Array();
-  if (args.includes(STDIN)) {
-    try {
-      // As a stream, as in ESLint: `readFileSync(0)` can miss a part of a pipe on Windows.
-      stdin = await buffer(program.stdin);
-    } catch (error) {
-      program.stderr.write(`markanto: cannot read standard input: ${(error as Error).message}\n`);
-      program.exitCode = 2;
-      return;
-    }
-  }
+  // As a stream, as in ESLint: `readFileSync(0)` can miss a part of a pipe on Windows.
+  const stdin = args.includes(STDIN) ? await buffer(program.stdin).catch((error: Error) => error) : Buffer.of();
   program.exitCode = main(args, stdin, program.stdout, program.stderr);
 }
 

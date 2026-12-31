@@ -393,13 +393,29 @@ test('the program reads standard input to its end when `-` is among the files, a
   // The two bytes of `é` come in two parts.
   const parts = (): Readable =>
     Readable.from(['_a', '_\n\n_\xc3', '\xa9_'].map((part) => Buffer.from(part, 'latin1')));
-  assert.deepEqual(await runProgram(['format', '-'], {}, parts()), { status: 0, stdout: '*a*\n\n*é*\n', stderr: '' });
+  for (const args of [['format', '-'], ['format', '--stdout', '-'], ['format', '--', '-']]) {
+    assert.deepEqual(await runProgram(args, {}, parts()), { status: 0, stdout: '*a*\n\n*é*\n', stderr: '' });
+  }
+  const illFormed = await runProgram(['format', '-'], {}, Readable.from([Buffer.of(0x61, 0xff)]));
+  assert.deepEqual([illFormed.status, illFormed.stdout], [1, '']);
+  assert.ok(illFormed.stderr.startsWith('-:1:2: warning[encoding/ill-formed]: '), illFormed.stderr);
   const unread = parts();
   assert.equal((await runProgram(['--help'], {}, unread)).status, 0);
   assert.equal(unread.readableDidRead, false);
-  const broken = new Readable({ read() { this.destroy(new Error('no input')); } });
-  assert.deepEqual(await runProgram(['check', '-'], {}, broken),
-    { status: 2, stdout: '', stderr: 'markanto: cannot read standard input: no input\n' });
+});
+
+test('standard input that cannot be read keeps the command from none of the files', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'markanto cli-'));
+  try {
+    const file = join(directory, 'a.md');
+    writeFileSync(file, '_b_\n');
+    const broken = new Readable({ read() { this.destroy(new Error('no input')); } });
+    assert.deepEqual(await runProgram(['format', '-', file], {}, broken),
+      { status: 2, stdout: '', stderr: 'markanto: cannot read -: no input\n' });
+    assert.equal(readFileSync(file, 'utf8'), '*b*\n');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('the program exits with the status of its command, and with 2 when a standard stream breaks', async () => {
