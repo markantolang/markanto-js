@@ -1169,9 +1169,11 @@ export class InlineParser {
       const node = piece.node;
       frame.into.push(node);
       const { start, end } = map.spanOf(base + piece.start, base + piece.end);
+      this.reading.setSpan(node, start, end);
       const { destination } = piece;
-      const url = destination === null ? undefined : map.spanOf(base + destination.start, base + destination.end);
-      this.reading.setSpan(node, start, end, url);
+      if (destination !== null) {
+        this.reading.urlSpans.set(node, map.spanOf(base + destination.start, base + destination.end));
+      }
       if (node.type === 'text') {
         this.reading.textSegments.set(node, this.segmentsOf(piece, base, map, start, end));
       } else if (node.type === 'htmlInline' && node.value.startsWith('<m')) {

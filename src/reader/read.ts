@@ -97,12 +97,12 @@ export function readSource(source: string | Uint8Array, budget: ResourceBudget):
       message: warning.message,
       range: lines.rangeAt(warning.span.start, warning.span.end),
     }));
-    const { spans } = reading;
+    const { spans, urlSpans, attributeSpans } = reading;
     const rangeOf = (span: Span | undefined) => span && lines.rangeAt(span.start, span.end);
     const annotations: Annotations = {
       forNode: (node) => rangeOf(spans.get(node)),
-      forUrl: (node) => rangeOf(spans.get(node)?.url),
-      forAttribute: (node, name) => rangeOf(spans.get(node)?.attrs?.get(name)),
+      forUrl: (node) => rangeOf(urlSpans.get(node)),
+      forAttribute: (node, name) => rangeOf(attributeSpans.get(node)?.get(name)),
     };
     return { status: 'ok', reading: { status: 'ok', document, annotations, warnings }, decoded, lines };
   } catch (error) {

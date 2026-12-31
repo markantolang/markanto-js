@@ -430,7 +430,8 @@ function linkEmails(node: Text, reading: Reading, kept: Inline[]): void {
     // footnote reference. It stands for all of that, and the address in it has no place of its own.
     const segments = reading.textSegments.get(text)!;
     const isInReference = segments.length === 1 && !segments[0]!.verbatim;
-    reading.setSpan(linkNode, start, end, isInReference ? undefined : { start, end });
+    reading.setSpan(linkNode, start, end);
+    if (!isInReference) reading.urlSpans.set(linkNode, { start, end });
     kept.push(linkNode);
     from = link.end;
   }

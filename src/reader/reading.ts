@@ -14,13 +14,6 @@ export interface Span {
   end: number;
 }
 
-/** Where a node stands, and those of its fields that have a range of their own. */
-export interface NodeSpan extends Span {
-  /** Its destination, without the `<` and `>` around it. A node with a `reference` has none: its definition has it. */
-  readonly url: Span | undefined;
-  readonly attrs: AttributeSpans | undefined;
-}
-
 /** The value of each attribute of a node, without the quotes around it, by the name of the attribute. */
 export type AttributeSpans = ReadonlyMap<string, Span>;
 
@@ -90,7 +83,10 @@ export class Reading {
   /** The decoded text the reading reads. */
   readonly text: string;
   readonly limits: Limits;
-  readonly spans = new Map<Node, NodeSpan>();
+  readonly spans = new Map<Node, Span>();
+  /** Each destination, without the `<` and `>` around it. A node with a `reference` has none: its definition has it. */
+  readonly urlSpans = new Map<Node, Span>();
+  readonly attributeSpans = new Map<Node, AttributeSpans>();
   /** The source of each `text` stretch, for the postprocessing that splits a `text` (spec §1.5 step 1). */
   readonly textSegments = new Map<Text, TextSegment[]>();
   /** The place of each tag that may open a metadata span, for the ranges of its attributes (§5.2). */
@@ -158,8 +154,8 @@ export class Reading {
     });
   }
 
-  setSpan(node: Node, start: number, end: number, url?: Span, attrs?: AttributeSpans): void {
-    this.spans.set(node, { start, end, url, attrs });
+  setSpan(node: Node, start: number, end: number): void {
+    this.spans.set(node, { start, end });
   }
 
   /** Record a definition, and make it the binding one of its key if it starts before the one found so far. */

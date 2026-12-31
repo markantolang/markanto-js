@@ -131,7 +131,8 @@ function pairTags(nodes: Inline[], isParagraph: boolean, reading: Reading): void
     };
     const node = span as MetadataSpan;
     reading.countNode();
-    reading.setSpan(node, reading.spans.get(opener.node)!.start, reading.spans.get(closer)!.end, undefined, spans);
+    reading.setSpan(node, reading.spans.get(opener.node)!.start, reading.spans.get(closer)!.end);
+    reading.attributeSpans.set(node, spans);
     reading.spans.delete(opener.node);
     reading.spans.delete(closer);
     kept.length = opener.keptIndex;

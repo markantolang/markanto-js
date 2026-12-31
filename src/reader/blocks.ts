@@ -1361,7 +1361,9 @@ export class BlockParser {
   private nodeOf(block: ChildBlockNode): ChildNode {
     const node = this.nodeWithoutChildBlocks(block);
     const { start, end, destination, header } = block;
-    this.reading.setSpan(node, start, end, destination ?? undefined, header?.attrs?.spans);
+    this.reading.setSpan(node, start, end);
+    if (destination !== null) this.reading.urlSpans.set(node, destination);
+    if (header !== null && header.attrs !== null) this.reading.attributeSpans.set(node, header.attrs.spans);
     return node;
   }
 
