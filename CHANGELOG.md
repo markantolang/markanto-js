@@ -29,7 +29,7 @@ port of commonmark.js, and so are the canonical writer, the validator and the co
   - `block-id/duplicate`: an id that already stands earlier in the source.
 - **`nodeFields`** names the fields of each node type that hold nodes, for a walk over the tree.
 - **`markanto check` and `markanto format` take several files,** and leave their front matter as it is.
-  `markanto format --check` says where a file would change.
+  `markanto format --check` says where a file would change, and `-` reads standard input.
 
 ### Breaking
 

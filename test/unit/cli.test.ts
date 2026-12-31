@@ -7,7 +7,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Writable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import test from 'node:test';
 
@@ -37,9 +37,11 @@ function recorder(onWrite = (): void => {}): Output & { text(): string } {
   };
 }
 
-function run(args: readonly string[], stderr = recorder()): { status: number; stdout: string; stderr: string } {
+function run(
+  args: readonly string[], stderr = recorder(), stdin: string | Uint8Array = '',
+): { status: number; stdout: string; stderr: string } {
   const stdout = recorder();
-  const status = main(args, stdout, stderr);
+  const status = main(args, Buffer.from(stdin as string), stdout, stderr);
   return { status, stdout: stdout.text(), stderr: stderr.text() };
 }
 
@@ -337,6 +339,29 @@ test('--help prints the usage', () => {
   assert.ok(stderr.startsWith('markanto: cannot read --help: ENOENT'), stderr);
 });
 
+test('the file `-` is standard input, whose canonical text goes to standard output', () => {
+  const runOn = (stdin: string | Uint8Array, ...args: readonly string[]): readonly [number, string, string] => {
+    const { status, stdout, stderr } = run(args, recorder(), stdin);
+    return [status, stdout, stderr.replace(/\]: .*$/gmu, ']')];
+  };
+  assert.deepEqual(runOn('# a\n', 'check', '-'), [0, '', '']);
+  assert.deepEqual(runOn('---\nt: a\n---\n\n[^b]: c\n', 'check', '-'), [1, '', '-:5:1: warning[footnote/unused]\n']);
+  for (const options of [[], ['--stdout']]) {
+    assert.deepEqual(runOn('---\nt: a\n---\n\n_a_\n', 'format', ...options, '-'), [0, '---\nt: a\n---\n\n*a*\n', '']);
+    // A text that is canonical is written too, as it takes the place of what a caller gave.
+    assert.deepEqual(runOn('*a*\n', 'format', ...options, '-'), [0, '*a*\n', '']);
+  }
+  assert.deepEqual(runOn('_a_\n', 'format', '--check', '-'), [1, '', '-:1:1: warning[canonical/differs]\n']);
+  assert.deepEqual(runOn('a\0', 'format', '-'),
+    [1, '', 'markanto: - is not formatted, as it holds NUL characters, which would be lost\n']);
+  assert.deepEqual(runOn('---\nt: a\n', 'format', '-'), [1, '', '-:1:1: error[frontmatter/unclosed]\n']);
+  // Beside it, a file is written as ever.
+  withFile('_b_\n', (file) => {
+    assert.deepEqual(runOn('_a_\n', 'format', '-', file), [0, '*a*\n', '']);
+    assert.equal(readFileSync(file, 'utf8'), '*b*\n');
+  });
+});
+
 /** A standard stream that fails with `fault` at each writing, or keeps the text. */
 function standardStream(fault: Error | null): { readonly stream: Writable; text(): string } {
   const chunks: Buffer[] = [];
@@ -347,29 +372,50 @@ function standardStream(fault: Error | null): { readonly stream: Writable; text(
   return { stream: new Writable({ write }), text: () => Buffer.concat(chunks).toString() };
 }
 
-test('the program exits with the status of its command, and with 2 when a standard stream breaks', async () => {
-  const runProgram = async (args: readonly string[], faults: { stdout?: Error; stderr?: Error }): Promise<[unknown, string]> => {
-    const [stdout, stderr] = [standardStream(faults.stdout ?? null), standardStream(faults.stderr ?? null)];
-    const program = { argv: ['node', 'cli.js', ...args], stdout: stdout.stream, stderr: stderr.stream, exitCode: undefined };
-    start(program as unknown as NodeJS.Process);
-    // Standard error stays open until the message about standard output is written.
-    for (const { stream } of [stdout, stderr]) {
-      stream.end();
-      await finished(stream).catch(() => {});
-    }
-    return [program.exitCode, stderr.text()];
+/** Run the program with these standard streams, and give its exit status and what it writes. */
+async function runProgram(
+  args: readonly string[], faults: { stdout?: Error; stderr?: Error } = {}, stdin = Readable.from([]),
+): Promise<{ status: unknown; stdout: string; stderr: string }> {
+  const [stdout, stderr] = [standardStream(faults.stdout ?? null), standardStream(faults.stderr ?? null)];
+  const program = {
+    argv: ['node', 'cli.js', ...args], stdin, stdout: stdout.stream, stderr: stderr.stream, exitCode: undefined,
   };
+  await start(program as unknown as NodeJS.Process);
+  // Standard error stays open until the message about standard output is written.
+  for (const { stream } of [stdout, stderr]) {
+    stream.end();
+    await finished(stream).catch(() => {});
+  }
+  return { status: program.exitCode, stdout: stdout.text(), stderr: stderr.text() };
+}
+
+test('the program reads standard input to its end when `-` is among the files, and only then', async () => {
+  // The two bytes of `é` come in two parts.
+  const parts = (): Readable =>
+    Readable.from(['_a', '_\n\n_\xc3', '\xa9_'].map((part) => Buffer.from(part, 'latin1')));
+  assert.deepEqual(await runProgram(['format', '-'], {}, parts()), { status: 0, stdout: '*a*\n\n*é*\n', stderr: '' });
+  const unread = parts();
+  assert.equal((await runProgram(['--help'], {}, unread)).status, 0);
+  assert.equal(unread.readableDidRead, false);
+  const broken = new Readable({ read() { this.destroy(new Error('no input')); } });
+  assert.deepEqual(await runProgram(['check', '-'], {}, broken),
+    { status: 2, stdout: '', stderr: 'markanto: cannot read standard input: no input\n' });
+});
+
+test('the program exits with the status of its command, and with 2 when a standard stream breaks', async () => {
   const fault = new Error('no space');
-  assert.deepEqual(await runProgram(['--help'], {}), [0, '']);
-  assert.equal((await runProgram(['check'], {}))[0], 2);
-  assert.deepEqual(await runProgram(['--help'], { stdout: fault }), [2, 'markanto: cannot write to standard output: no space\n']);
-  assert.deepEqual(await runProgram(['--help'], { stdout: fault, stderr: fault }), [2, '']);
+  assert.equal((await runProgram(['--help'])).status, 0);
+  assert.equal((await runProgram(['check'])).status, 2);
+  assert.deepEqual(await runProgram(['--help'], { stdout: fault }),
+    { status: 2, stdout: '', stderr: 'markanto: cannot write to standard output: no space\n' });
+  assert.deepEqual(await runProgram(['--help'], { stdout: fault, stderr: fault }),
+    { status: 2, stdout: '', stderr: '' });
   // A warning that nobody could read is no finding.
   let status: unknown;
   const file = join(mkdtempSync(join(tmpdir(), 'markanto cli-')), 'a.md');
   try {
     writeFileSync(file, '[^b]: c\n');
-    [status] = await runProgram(['check', file], { stderr: fault });
+    ({ status } = await runProgram(['check', file], { stderr: fault }));
   } finally {
     rmSync(join(file, '..'), { recursive: true, force: true });
   }
@@ -379,6 +425,6 @@ test('the program exits with the status of its command, and with 2 when a standa
 test('a fault of the program exits 2 with its stack', () => {
   const stderr = recorder();
   const broken: Output = { write() { throw new TypeError('broken'); } };
-  assert.equal(main(['--help'], broken, stderr), 2);
+  assert.equal(main(['--help'], Buffer.of(), broken, stderr), 2);
   assert.match(stderr.text(), /^markanto: TypeError: broken\n +at /u);
 });

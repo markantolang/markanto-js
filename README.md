@@ -101,11 +101,12 @@ npx markanto check --strict <file>...   # also say where a file is not canonical
 npx markanto format <file>...           # write the canonical form into each file
 npx markanto format --check <file>...   # write nothing, and say where a file would change
 npx markanto format --stdout <file>     # print the canonical form instead
+npx markanto format -                   # read standard input, and print its canonical form
 ```
 
 The exit status is 0 for files in order, 1 for a finding and 2 when the command could not do its work. A finding is a
 warning of `check`, a place that `format --check` would change, or a file that `format` cannot write. Front matter
-between two lines `---` at the start of a file stays as it is.
+between two lines `---` at the start of a file stays as it is. `check` reads standard input for `-` too.
 
 `format` changes a file in place and keeps no copy of it. A file stays unchanged when something in it would
 be lost: Markdown that is not UTF-8 or holds a NUL character, or text in a table row beyond the columns of the header.

@@ -6,10 +6,11 @@
  *
  * The exit status is 0 for files in order, 1 for a finding and 2 for a run that could not do its work. Of several
  * files, the highest counts. Each message is one line on standard error, with the position in the file. The front
- * matter of a file stays as it is.
+ * matter of a file stays as it is. The file `-` is standard input.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { buffer } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 
 import type { Warning, WarningCode } from './diagnostics.ts';
@@ -18,6 +19,9 @@ import { parse, readStrictly, type StrictReading } from './parse.ts';
 import type { Position } from './source/position.ts';
 
 const CARRIAGE_RETURN = 0x0d;
+
+/** The name of standard input among the files. A file of this name is given as `./-`. */
+const STDIN = '-';
 
 const USAGE = `usage: markanto check [--strict] <file>...
        markanto format [--check] <file>...
@@ -28,6 +32,8 @@ check       print each warning of the files
 format      write the canonical text back to each file, and print each warning
   --check   write nothing, and say where a file would change
   --stdout  write the canonical text to standard output instead
+
+The file - is standard input: format writes its canonical text to standard output.
 
 exit status: 0 in order, 1 a finding, 2 the command could not do its work
 `;
@@ -51,9 +57,9 @@ export interface Output {
 /** What keeps a command from doing its work. */
 class Failure extends Error {}
 
-/** Run the command that `args` name, and give its exit status. */
-export function main(args: readonly string[], stdout: Output, stderr: Output): number {
-  return statusOf(() => run(args, stdout, stderr), stderr);
+/** Run the command that `args` name, with what standard input holds, and give its exit status. */
+export function main(args: readonly string[], stdin: Uint8Array, stdout: Output, stderr: Output): number {
+  return statusOf(() => run(args, stdin, stdout, stderr), stderr);
 }
 
 /** The exit status that `work` gives, or 2 when it ends with an error, which is reported. */
@@ -67,7 +73,7 @@ function statusOf(work: () => number, stderr: Output): number {
   }
 }
 
-function run(args: readonly string[], stdout: Output, stderr: Output): number {
+function run(args: readonly string[], stdin: Uint8Array, stdout: Output, stderr: Output): number {
   const { values, positionals: [command, ...files] } = readArguments(args);
   if (values.help) {
     stdout.write(USAGE);
@@ -82,8 +88,11 @@ function run(args: readonly string[], stdout: Output, stderr: Output): number {
   if (values.check && values.stdout) throw wrongUsage('--check and --stdout exclude each other');
   if (files.length === 0) throw wrongUsage('expected a file');
   if (values.stdout && files.length > 1) throw wrongUsage(`--stdout takes one file, not ${files.length}`);
-  const runOn = (file: string): number =>
-    command === 'check' ? check(file, values, stderr) : format(file, values, stdout, stderr);
+  const runOn = (name: string): number => {
+    const file = sourceFileOf(name, name === STDIN ? stdin : readFile(name), stderr);
+    if (file === null) return 1;
+    return command === 'check' ? check(file, values, stderr) : format(file, values, stdout, stderr);
+  };
   // A file that the command cannot read or write keeps it from none of the others.
   let status = 0;
   for (const file of files) status = Math.max(status, statusOf(() => runOn(file), stderr));
@@ -111,14 +120,16 @@ interface SourceFile {
   readonly source: Uint8Array;
 }
 
-/** The file, or null when its front matter is not closed, which is reported. */
-function readSourceFile(name: string, stderr: Output): SourceFile | null {
-  let bytes: Uint8Array;
+function readFile(name: string): Uint8Array {
   try {
-    bytes = readFileSync(name);
+    return readFileSync(name);
   } catch (error) {
     throw new Failure(`cannot read ${name}: ${(error as Error).message}`);
   }
+}
+
+/** The file that holds `bytes`, or null when its front matter is not closed, which is reported. */
+function sourceFileOf(name: string, bytes: Uint8Array, stderr: Output): SourceFile | null {
   const frontMatter = frontMatterOf(bytes);
   if (frontMatter.kind === 'unclosed') {
     const message = 'No line `---` closes this front matter. A thematic break at the start of a file is written `***`.';
@@ -154,11 +165,9 @@ function emptyLineAfter(header: Uint8Array): string {
   return header.at(-1) === CARRIAGE_RETURN ? '\r' : '\n';
 }
 
-function check(name: string, { strict }: Options, stderr: Output): number {
-  const file = readSourceFile(name, stderr);
-  if (file === null) return 1;
+function check(file: SourceFile, { strict }: Options, stderr: Output): number {
   const reading = strict ? readFileStrictly(file).reading : parse(file.source);
-  if (reading.status !== 'ok') throw new Failure(`${name}: ${reading.message}`);
+  if (reading.status !== 'ok') throw new Failure(`${file.name}: ${reading.message}`);
   printWarnings(file, reading.warnings, stderr);
   return reading.warnings.length === 0 ? 0 : 1;
 }
@@ -175,23 +184,23 @@ function lossOf({ source }: SourceFile, warnings: readonly Warning[]): string | 
   return warns('table/extra-cells') ? 'it has table text without a column' : null;
 }
 
-function format(name: string, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output): number {
-  const file = readSourceFile(name, stderr);
-  if (file === null) return 1;
+function format(
+  file: SourceFile, { check: isCheck, stdout: toStdout }: Options, stdout: Output, stderr: Output,
+): number {
   const { reading: { warnings }, canonical } = readFileStrictly(file);
   // Where the file is not canonical is a finding of the check alone: otherwise the command mends it.
   printWarnings(file, isCheck ? warnings : warnings.filter(({ code }) => code !== 'canonical/differs'), stderr);
   const loss = lossOf(file, warnings);
   if (loss !== null) {
-    stderr.write(`markanto: ${name} is not formatted, as ${loss}, which would be lost\n`);
+    stderr.write(`markanto: ${file.name} is not formatted, as ${loss}, which would be lost\n`);
     return 1;
   }
   if (canonical === null) return 1;
   const wouldChange = warnings.some(({ code }) => code === 'canonical/differs');
   if (isCheck) return wouldChange ? 1 : 0;
   const text = Buffer.concat([file.header, Buffer.from(canonical)]);
-  if (toStdout) stdout.write(text);
-  else if (wouldChange) writeFile(name, text);
+  if (toStdout || file.name === STDIN) stdout.write(text);
+  else if (wouldChange) writeFile(file.name, text);
   return 0;
 }
 
@@ -205,7 +214,9 @@ function writeFile(name: string, text: Uint8Array): void {
 }
 
 /** Run as a program. A standard stream that breaks, as on a full disk, says so after the command has returned. */
-export function start(program: Pick<NodeJS.Process, 'argv' | 'stdout' | 'stderr' | 'exitCode'>): void {
+export async function start(
+  program: Pick<NodeJS.Process, 'argv' | 'stdin' | 'stdout' | 'stderr' | 'exitCode'>,
+): Promise<void> {
   program.stdout.on('error', ({ message }) => {
     program.stderr.write(`markanto: cannot write to standard output: ${message}\n`);
     program.exitCode = 2;
@@ -214,7 +225,19 @@ export function start(program: Pick<NodeJS.Process, 'argv' | 'stdout' | 'stderr'
   program.stderr.on('error', () => {
     program.exitCode = 2;
   });
-  program.exitCode = main(program.argv.slice(2), program.stdout, program.stderr);
+  const args = program.argv.slice(2);
+  let stdin = new Uint8Array();
+  if (args.includes(STDIN)) {
+    try {
+      // As a stream, as in ESLint: `readFileSync(0)` can miss a part of a pipe on Windows.
+      stdin = await buffer(program.stdin);
+    } catch (error) {
+      program.stderr.write(`markanto: cannot read standard input: ${(error as Error).message}\n`);
+      program.exitCode = 2;
+      return;
+    }
+  }
+  program.exitCode = main(args, stdin, program.stdout, program.stderr);
 }
 
-if (import.meta.main) start(process);
+if (import.meta.main) await start(process);

@@ -35,15 +35,17 @@ const hermeticEnv: NodeJS.ProcessEnv = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !/^npm_(config|lifecycle|package)_/iu.test(key)),
 );
 
-function run(command: string, args: readonly string[], cwd: string): CommandOutput {
-  const result = spawnSync(command, args, { cwd, env: hermeticEnv, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
+function run(command: string, args: readonly string[], cwd: string, input = ''): CommandOutput {
+  const result = spawnSync(command, args,
+    { cwd, input, env: hermeticEnv, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
   return { status: result.status, error: result.error, stdout: result.stdout, stderr: result.stderr };
 }
 
 // Node requires cmd.exe to run a Windows .cmd shim. Keep the launcher and its arguments fixed,
 // with relative paths, so cmd.exe never interprets text derived from a filesystem path.
-function runLauncher(launcher: string, args: readonly string[], cwd: string): CommandOutput {
-  return windows ? run('cmd.exe', ['/d', '/c', `${launcher}.cmd`, ...args], cwd) : run(launcher, args, cwd);
+function runLauncher(launcher: string, args: readonly string[], cwd: string, input = ''): CommandOutput {
+  return windows
+    ? run('cmd.exe', ['/d', '/c', `${launcher}.cmd`, ...args], cwd, input) : run(launcher, args, cwd, input);
 }
 
 function explain(label: string, result: CommandOutput): string {
@@ -127,9 +129,11 @@ try {
   mkdirSync(join(project, 'some notes'));
   const program = join('node_modules', '@markantolang', 'parser', 'dist', 'cli.js');
   const markanto = [
-    ['launcher', (args: readonly string[]) => runLauncher(join('node_modules', '.bin', 'markanto'), args, project)],
+    ['launcher', (args: readonly string[], input?: string) =>
+      runLauncher(join('node_modules', '.bin', 'markanto'), args, project, input)],
     ...runtimes.map(([runtime, executable]) =>
-      [runtime, (args: readonly string[]) => run(executable, [program, ...args], project)] as const),
+      [runtime, (args: readonly string[], input?: string) =>
+        run(executable, [program, ...args], project, input)] as const),
   ] as const;
   for (const [name, command] of markanto) {
     writeFileSync(join(project, file), '---\ntitle: a\n---\n\n_a_\n');
@@ -147,6 +151,10 @@ try {
     assert.equal(readFileSync(join(project, file), 'utf8'), written);
     expectRun(['check', '--strict'], 0, '', '');
     expectRun(['check', '--stdout'], 2, '', 'markanto: ');
+    // More than a pipe holds at once.
+    const fromInput = command(['format', '-'], '_a_\n\n'.repeat(40_000));
+    assert.deepEqual([fromInput.status, fromInput.stderr], [0, ''], `${name} format -`);
+    assert.equal(fromInput.stdout, '*a*\n\n'.repeat(40_000).slice(0, -1), `${name} format -`);
   }
 
   console.log(`package-smoke: the packed package works under ${runtimes.map(([name]) => name).join(' and ')}`);
