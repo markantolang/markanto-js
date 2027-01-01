@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2027-01-01
 
 Markanto is now CommonMark 0.31.2 with GitHub's extensions, and its own constructs beside them. The reader is new, a
 port of commonmark.js, and so are the canonical writer, the validator and the commands. The language is Markanto 0.6.0
