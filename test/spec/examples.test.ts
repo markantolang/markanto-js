@@ -21,6 +21,12 @@ test('every example reads and is written as it states', () => {
   assert.equal(failures.length, 0, failures.join('\n'));
 });
 
+test('the specification reads without a warning', () => {
+  const result = parse(specification);
+  assert.ok(result.status === 'ok');
+  assert.deepEqual(result.warnings, []);
+});
+
 test('the guide and each of its examples are canonical and read without a warning', () => {
   const guide = parse(readFileSync(join(import.meta.dirname, '../../vendor/spec/guide.md')), { strict: true });
   assert.ok(guide.status === 'ok');

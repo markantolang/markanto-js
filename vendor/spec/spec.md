@@ -5781,7 +5781,7 @@ the run is no partner of another.
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
 | `@` | each one in a word where §4.7 says so | `writing.addresses`, `writing.address-uncovered`, `writing.address-in-link` |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
-| `|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `|`, or its first character when it holds no `|`; in a table cell, §6.1 protects every `|` | `writing.delimiter-row` |
+| `\|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `\|`, or its first character when it holds no `\|`; in a table cell, §6.1 protects every `\|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |
 | `>` | at a line start | — |
 | `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | — |
