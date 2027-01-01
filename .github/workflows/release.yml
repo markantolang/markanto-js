@@ -23,6 +23,7 @@
 # only job that may ask for one inside that environment; attest runs outside it, before the approval, and the trusted
 # publisher refuses its token.
 # A version with a <prerelease> is a prerelease on GitHub and goes to npm under the dist-tag next, which staging fixes.
+# The jobs build and npm install their tools anew: the cache of mise-action holds what a run of check.yml on main wrote.
 # Every action is pinned to a commit.
 name: release
 
@@ -94,6 +95,7 @@ jobs:
         timeout-minutes: 10
         with:
           version: 2026.8.5
+          cache: false
       - run: bun install --frozen-lockfile
         timeout-minutes: 5
       # The package is dist/ as tsc writes it; npm pack runs no package script.
@@ -204,6 +206,7 @@ jobs:
         timeout-minutes: 10
         with:
           version: 2026.8.5
+          cache: false
       - run: |
           if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
             printf 'expected one decimal ID of the artifact package from the job build, found %q\n' "$ARTIFACT_ID" >&2
