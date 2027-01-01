@@ -685,7 +685,7 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | heading with text, paragraph | line-end ID on its last line | block-ID line directly after it | `block-id.heading` |
 | heading without text | block-ID line directly after it | — | `block-id.heading-empty` |
 | image block, resource block | line-end ID (§5) | block-ID line directly after it | `image-block.id` |
-| fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | `fenced.id-line-after` |
+| fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | `fenced.id-line-after`, `lined.id-line-after` |
 | thematic break, table, list, definition list, code block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
 | math block | block-ID line directly after it | line-end ID on the last line of its `$$` form (§3.7) | `math.double-dollar-id` |
 | alert | block-ID line directly after it | — | `alert.id` |
@@ -812,6 +812,22 @@ document
     text "{#a} two"
 .
 canonical
+```
+
+```markanto-example
+block-id.text-after-brace-first
+***
+{#a} two
+.
+document
+  thematicBreak
+  paragraph
+    text "{#a} two"
+.
+written:
+***
+
+{#a} two
 ```
 
 ```markanto-example
@@ -2018,6 +2034,14 @@ Note
 Body.
 ```
 
+**Canonical form.**
+
+1. The header line is the `containerType`, then the `title`, `id` and `attrs` as in a fenced opener (§3.2).
+2. `___` follows on the next line.
+3. A blank line and the children follow, if there are any.
+4. The closer `___` follows directly after the last child, or after a blank line where §3.2 rule 6 puts one.
+5. The `containerType` of a lined container starts with a letter.
+
 ```markanto-example
 lined.html-last
 Note
@@ -2033,14 +2057,6 @@ document
 .
 canonical
 ```
-
-**Canonical form.**
-
-1. The header line is the `containerType`, then the `title`, `id` and `attrs` as in a fenced opener (§3.2).
-2. `___` follows on the next line.
-3. A blank line and the children follow, if there are any.
-4. The closer `___` follows directly after the last child, or after a blank line where §3.2 rule 6 puts one.
-5. The `containerType` of a lined container starts with a letter.
 
 ### 3.4 Definitions
 
@@ -3637,19 +3653,6 @@ canonical
 ```
 
 ```markanto-example
-alert.definition-first
-> [!NOTE]
->     [^a]: /u
-.
-document
-  container form="alert" containerType="note"
-    definition label="^a" url="/u"
-.
-warning definition/unused
-canonical
-```
-
-```markanto-example
 alert.other-word
 > [!INFO]
 > a
@@ -3687,6 +3690,19 @@ canonical
    rule 10 indents. Every other first child follows after a line `>`.
 3. When a block quote begins with a paragraph whose first line would start with an alert marker, the `[` writes as `\[`
    when it is text. When it is the `[` of a shortcut reference, the paragraph follows after a line `>`.
+
+```markanto-example
+alert.definition-first
+> [!NOTE]
+>     [^a]: /u
+.
+document
+  container form="alert" containerType="note"
+    definition label="^a" url="/u"
+.
+warning definition/unused
+canonical
+```
 
 ### 3.9 Extra table cells
 
@@ -5157,18 +5173,6 @@ canonical
 ```
 
 ```markanto-example
-metadata.both-quotes
-<m data-x="&quot;'">x</m>
-.
-document
-  paragraph
-    metadataSpan attrs={"data-x":"\"'"}
-      text "x"
-.
-canonical
-```
-
-```markanto-example
 metadata.reference
 <m data-label="Tom &amp; Jerry">cartoon</m>
 .
@@ -5179,18 +5183,6 @@ document
 .
 written:
 <m data-label="Tom & Jerry">cartoon</m>
-```
-
-```markanto-example
-metadata.ampersand
-<m data-x=&amp;amp;>x</m>
-.
-document
-  paragraph
-    metadataSpan attrs={"data-x":"&amp;"}
-      text "x"
-.
-canonical
 ```
 
 ```markanto-example
@@ -5366,6 +5358,30 @@ canonical
 `>`, its children and `</m>`. An attribute is its name, `=` and its value. The value is bare when it can be (CommonMark §6.6). Otherwise it
 stands in `"`, or in `'` when it holds a `"` and no `'`, and with a `"` and a `'` it stands in `"` with each `"`
 written `&quot;`. An `&` that would begin a character reference is written `&amp;`.
+
+```markanto-example
+metadata.both-quotes
+<m data-x="&quot;'">x</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"data-x":"\"'"}
+      text "x"
+.
+canonical
+```
+
+```markanto-example
+metadata.ampersand
+<m data-x=&amp;amp;>x</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"data-x":"&amp;"}
+      text "x"
+.
+canonical
+```
 
 ### 5.3 Resource blocks
 
@@ -6457,6 +6473,21 @@ written:
 ```
 
 ```markanto-example
+writing.empty-destination-definition
+[a]: <>
+
+[a]
+.
+document
+  definition label="a" url=""
+  paragraph
+    link url="" reference={"kind":"shortcut","label":"a"}
+      text "a"
+.
+canonical
+```
+
+```markanto-example
 writing.destination-escapes
 [x](a&amp;amp;b) [y](<\<a\>>) [aa](aa)
 .
@@ -6524,20 +6555,20 @@ the run is no partner of another.
 
 | Character | Escaped where | Example |
 | --- | --- | --- |
-| `\` | it is followed by an ASCII punctuation character or a line ending | `writing.escapes`, `writing.backslash` |
+| `\` | it is followed by an ASCII punctuation character or a line ending | `writing.backslash`, `writing.backslash-line-end` |
 | `*`, `_` | each character of a delimiter run that has a partner (CommonMark §6.2, with §4.5) | `writing.escapes` |
 | `~` | each character of a run of 2 that has a partner; a single `~` that §4.3 would read as a marker, or that stands between two characters each of which is a letter or an ASCII digit | `strikethrough.text-tildes` |
 | `*`, `_`, `~`, `=`, `+`, `^`, `` ` `` | each character of a run directly beside a construct that begins or ends with the same character, as above | `writing.beside-delimiter` |
-| `^` | a single `^` that §4.3 would read as a marker; first in an image's `alt` | `superscript.literal`, `writing.caret-in-alt` |
+| `^` | a single `^` that §4.3 would read as a marker; first in an image's `alt` | `writing.caret`, `writing.caret-in-alt` |
 | `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking`, `writing.equals-and-plus` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
 | `[` | where a `]` that balances it is followed by `(` or `[`, escaped or not; where its bracket text begins with `^`, or holds no other pair of brackets and matches a definition's label once both are without their backslash escapes; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes`, `writing.label-escapes` |
-| `]` | in a link's children or an image's `alt` | `writing.bracket-in-link` |
+| `]` | in a link's children or an image's `alt` | `writing.bracket-in-link`, `writing.bracket-in-alt` |
 | `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference of a link that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
 | `!` | before a `[` that begins a link | `writing.before-link` |
-| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) in the text with its other escapes | `metadata.malformed`, `writing.no-autolink`, `writing.tag` |
+| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) in the text with its other escapes | `writing.tag`, `writing.other-tags`, `writing.no-autolink` |
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
 | `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes`, `writing.colon-fence` |
 | `.` | the first `.` after `www`, where the text would read as an extended autolink | `writing.www` |
@@ -6546,11 +6577,11 @@ the run is no partner of another.
 | `\|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `\|`, or its first character when it holds no `\|`; in a table cell, §6.1 protects every `\|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |
 | `>` | at a line start | `writing.quote-marker` |
-| `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | `writing.bullets` |
+| `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | `writing.bullets`, `writing.break-dashes`, `writing.underline-dashes` |
 | `-` | the first of `-- ` that §3.6 would read as a credit | `attribution.not-last` |
 | `=`, `_` | the first of a line that could be a setext underline, a thematic break or a lined fence | `writing.underline`, `writing.underscores` |
 | `.`, `)` | after 1 to 9 digits at a line start, before a space, a tab or the end of the line | `writing.escapes` |
-| `` ` ``, `~` | the first of a run of 3 or more at a line start | `writing.code-fence` |
+| `` ` ``, `~` | the first of a run of 3 or more at a line start | `writing.code-fence`, `writing.code-fence-backticks` |
 
 ```markanto-example
 writing.delimiter-row
@@ -6584,6 +6615,31 @@ a\\.
 document
   paragraph
     text "a\\."
+.
+canonical
+```
+
+```markanto-example
+writing.backslash-line-end
+a\\
+b
+.
+document
+  paragraph
+    text "a\\"
+    softBreak
+    text "b"
+.
+canonical
+```
+
+```markanto-example
+writing.caret
+a \^b^
+.
+document
+  paragraph
+    text "a ^b^"
 .
 canonical
 ```
@@ -6633,6 +6689,18 @@ writing.bracket-in-link
 document
   paragraph
     link url="u"
+      text "]"
+.
+canonical
+```
+
+```markanto-example
+writing.bracket-in-alt
+![\]](u)
+.
+document
+  imageBlock url="u"
+    alt:
       text "]"
 .
 canonical
@@ -6796,6 +6864,31 @@ canonical
 ```
 
 ```markanto-example
+writing.break-dashes
+\---
+.
+document
+  paragraph
+    text "---"
+.
+canonical
+```
+
+```markanto-example
+writing.underline-dashes
+a | b
+\--
+.
+document
+  paragraph
+    text "a | b"
+    softBreak
+    text "--"
+.
+canonical
+```
+
+```markanto-example
 writing.underline
 a
 \=
@@ -6827,6 +6920,17 @@ writing.code-fence
 document
   paragraph
     text "~~~"
+.
+canonical
+```
+
+```markanto-example
+writing.code-fence-backticks
+\```
+.
+document
+  paragraph
+    text "```"
 .
 canonical
 ```
@@ -6873,6 +6977,17 @@ x \<a>
 document
   paragraph
     text "x <a>"
+.
+canonical
+```
+
+```markanto-example
+writing.other-tags
+a \</b> \<!-- c --> \<?d?>
+.
+document
+  paragraph
+    text "a </b> <!-- c --> <?d?>"
 .
 canonical
 ```

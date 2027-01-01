@@ -49,7 +49,7 @@ test('a field line alone holds no nodes (§1.4, tree rule 4)', () => {
 
 test('the fields of a node line stand once each, in the order of §7.1 (§1.4, tree rule 2)', () => {
   assert.doesNotThrow(() => readTree(['document', '  list ordered=false tight=true']));
-  for (const line of ['list tight=true ordered=false', 'list tight=true tight=true', 'list loose=true']) {
+  for (const line of ['list tight=true ordered=false', 'list tight=true tight=true', 'list loose=true', 'embedBlock label=[]']) {
     assert.throws(() => readTree(['document', `  ${line}`]), /unknown, repeated or misplaced field/u, line);
   }
 });

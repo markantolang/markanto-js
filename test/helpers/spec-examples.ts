@@ -49,6 +49,8 @@ const singleNodeFields = new Set(['head']);
 // The fields a node line holds, in one order that holds the order of every node of §7.1.
 const lineFields = ['label', 'ordered', 'start', 'tight', 'level', 'checked', 'info', 'align', 'form', 'containerType',
   'url', 'title', 'reference', 'kind', 'attrs', 'id'];
+// The nodes whose `label` is a string; on a resource block it holds nodes and has a line of its own.
+const withTextLabel = new Set(['definition', 'footnoteDefinition', 'footnoteReference']);
 
 /** The end of the JSON value that starts at `start`: a string, an array, an object, or a literal up to a space. */
 function jsonEnd(text: string, start: number): number {
@@ -93,7 +95,7 @@ function readNodeLine(text: string): Record<string, unknown> {
     const field = /^([A-Za-z]+)=/u.exec(text.slice(position));
     if (field === null) throw new Error(`unreadable field at ${position} of ${JSON.stringify(text)}`);
     const place = lineFields.indexOf(field[1]!);
-    if (place <= lastField) throw new Error(`unknown, repeated or misplaced field ${field[1]} in ${JSON.stringify(text)}`);
+    if (place <= lastField || (field[1] === 'label' && !withTextLabel.has(name))) throw new Error(`unknown, repeated or misplaced field ${field[1]} in ${JSON.stringify(text)}`);
     lastField = place;
     position += field[0].length;
     const end = jsonEnd(text, position);

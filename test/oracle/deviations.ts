@@ -307,7 +307,8 @@ export const deviations: readonly Deviation[] = [
   ]),
   ...asTheirExamples('autolink-in-link', ['link.autolink-inside', 'link.autolink-between-texts']),
   ...asTheirExamples('email-text', ['email.escaped', 'writing.addresses', 'writing.address-uncovered']),
-  ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id', 'image-block.reference', 'writing.caret-in-alt']),
+  ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id', 'image-block.reference', 'writing.caret-in-alt',
+    'writing.bracket-in-alt']),
   ...asTheirExamples('caption', ['image-block.caption', 'image-block.caption-id', 'image-block.caption-soft-break']),
   ...asTheirExamples('metadata-span', [
     'metadata.as-written', 'metadata.lines', 'metadata.nested', 'metadata.reference', 'metadata.single-quotes',
