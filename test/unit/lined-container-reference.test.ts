@@ -86,7 +86,7 @@ test('lined reference reads its §3.3 examples', () => {
     assert.deepEqual(reading.warnings.map(({ code }) => code).sort(), [...warnings].sort(), id);
     compare(source, reading, readerLined(source));
   });
-  assert.equal(covered.length, 10, covered.join(', '));
+  assert.equal(covered.length, 11, covered.join(', '));
 });
 
 test('lined reference agrees on headers, fences and body lines', () => {

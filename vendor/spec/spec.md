@@ -167,6 +167,20 @@ canonical
 ```
 
 ```markanto-example
+baseline.task-uppercase
+- [X] Done
+.
+document
+  list ordered=false tight=true
+    listItem checked=true
+      paragraph
+        text "Done"
+.
+written:
+- [x] Done
+```
+
+```markanto-example
 baseline.task-definition
 - [x] [a]: /u
 .
@@ -298,6 +312,18 @@ document
 .
 written:
 \[a](b((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))
+```
+
+```markanto-example
+baseline.destination-parentheses-most
+[a](b(((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))
+.
+document
+  paragraph
+    link url="b(((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))"
+      text "a"
+.
+canonical
 ```
 
 ### 1.2 Reading, writing and warnings
@@ -501,6 +527,19 @@ written:
 ⟨61 EF BF BD EF BF BD EF BF BD 62 0A⟩
 ```
 
+```markanto-example
+source-text.ill-formed-at-end
+⟨61 E2 82⟩
+.
+document
+  paragraph
+    text "a�"
+.
+warning encoding/ill-formed
+written:
+a�
+```
+
 ### 2.2 Positions
 
 A **position** in the text is a line and a column. Its line is 1 plus the number of line endings before it. Its
@@ -591,6 +630,18 @@ document
 written:
 ```
 
+```markanto-example
+source-text.blank-line-in-html
+<!--
+
+.
+document
+  htmlBlock "<!--\n\n"
+.
+warning html/unclosed
+canonical
+```
+
 ### 2.4 Character data
 
 Every character property this specification uses comes from Unicode 18.0.0: the general categories behind
@@ -634,7 +685,7 @@ An **ID-line block** is a block that holds one block-ID line. It never stays in 
 | heading with text, paragraph | line-end ID on its last line | block-ID line directly after it | `block-id.heading` |
 | heading without text | block-ID line directly after it | — | `block-id.heading-empty` |
 | image block, resource block | line-end ID (§5) | block-ID line directly after it | `image-block.id` |
-| fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | — |
+| fenced and lined container | `{#id}` in the opener's braces (§3.2) | block-ID line directly after its closer | `fenced.id-line-after` |
 | thematic break, table, list, definition list, code block, footnote definition | block-ID line directly after it | — | `block-id.thematic-break` |
 | math block | block-ID line directly after it | line-end ID on the last line of its `$$` form (§3.7) | `math.double-dollar-id` |
 | alert | block-ID line directly after it | — | `alert.id` |
@@ -726,6 +777,17 @@ canonical
 ```
 
 ```markanto-example
+block-id.later-brace
+Text {#b {#c}
+.
+document
+  paragraph id="c"
+    text "Text {#b"
+.
+canonical
+```
+
+```markanto-example
 block-id.line-after-paragraph
 Text
 {#a}
@@ -736,6 +798,31 @@ document
 .
 written:
 Text {#a}
+```
+
+```markanto-example
+block-id.text-after-brace
+One
+{#a} two
+.
+document
+  paragraph
+    text "One"
+    softBreak
+    text "{#a} two"
+.
+canonical
+```
+
+```markanto-example
+block-id.other-braces
+The set {a, b}
+.
+document
+  paragraph
+    text "The set {a, b}"
+.
+canonical
 ```
 
 ```markanto-example
@@ -1021,6 +1108,23 @@ written:
 ```
 
 ```markanto-example
+block-id.malformed-line
+***
+{#bad id}
+.
+document
+  thematicBreak
+  paragraph
+    text "{#bad id}"
+.
+warning block-id/malformed
+written:
+***
+
+\{#bad id}
+```
+
+```markanto-example
 block-id.extra
 Text {#a}
 {#b}
@@ -1195,6 +1299,19 @@ canonical
 ```
 
 ```markanto-example
+fenced.title-trailing-tab
+::: note Title→
+:::
+.
+document
+  container form="fenced" containerType="note" title="Title"
+.
+written:
+::: note Title
+:::
+```
+
+```markanto-example
 fenced.bracket-title
 :::tip[My title]
 x
@@ -1313,6 +1430,23 @@ document
         text "x"
 .
 canonical
+```
+
+```markanto-example
+fenced.longer-closer
+::: note
+Text
+::::
+.
+document
+  container form="fenced" containerType="note"
+    paragraph
+      text "Text"
+.
+written:
+::: note
+Text
+:::
 ```
 
 ```markanto-example
@@ -1449,6 +1583,90 @@ warning container/attributes
 written:
 ::: note \{.wide}
 x
+:::
+```
+
+```markanto-example
+fenced.key-digit
+::: note {1=x}
+:::
+.
+document
+  container form="fenced" containerType="note" title="{1=x}"
+.
+warning container/attributes
+written:
+::: note \{1=x}
+:::
+```
+
+```markanto-example
+fenced.key-id
+::: note {id=x}
+:::
+.
+document
+  container form="fenced" containerType="note" title="{id=x}"
+.
+warning container/attributes
+written:
+::: note \{id=x}
+:::
+```
+
+```markanto-example
+fenced.value-equals-sign
+::: note {a=x=y}
+:::
+.
+document
+  container form="fenced" containerType="note" title="{a=x=y}"
+.
+warning container/attributes
+written:
+::: note \{a=x=y}
+:::
+```
+
+```markanto-example
+fenced.value-backslash
+::: note {a="\x"}
+:::
+.
+document
+  container form="fenced" containerType="note" title="{a=\"\\x\"}"
+.
+warning container/attributes
+written:
+::: note \{a="\x"}
+:::
+```
+
+```markanto-example
+fenced.two-ids
+::: note {#a #b}
+:::
+.
+document
+  container form="fenced" containerType="note" title="{#a #b}"
+.
+warning container/attributes
+written:
+::: note \{#a #b}
+:::
+```
+
+```markanto-example
+fenced.repeated-key
+::: note {a=x a=y}
+:::
+.
+document
+  container form="fenced" containerType="note" title="{a=x a=y}"
+.
+warning container/attributes
+written:
+::: note \{a=x a=y}
 :::
 ```
 
@@ -1724,6 +1942,28 @@ Two
 ```
 
 ```markanto-example
+lined.blank-line-above
+Note
+
+___
+
+___
+.
+document
+  paragraph
+    text "Note"
+  thematicBreak
+  thematicBreak
+.
+written:
+Note
+
+---
+
+---
+```
+
+```markanto-example
 lined.not-a-letter
 "Note"
 ___
@@ -1776,6 +2016,22 @@ Note
 ---
 
 Body.
+```
+
+```markanto-example
+lined.html-last
+Note
+___
+
+<div>
+
+___
+.
+document
+  container form="lined" containerType="Note"
+    htmlBlock "<div>\n"
+.
+canonical
 ```
 
 **Canonical form.**
@@ -2441,6 +2697,26 @@ canonical
 ```
 
 ```markanto-example
+definition-list.item-id-line
+Apple
+{#apple}
+: A fruit.
+.
+document
+  definitionList
+    definitionItem tight=true id="apple"
+      term:
+        text "Apple"
+      definitionDetails
+        paragraph
+          text "A fruit."
+.
+written:
+Apple {#apple}
+: A fruit.
+```
+
+```markanto-example
 definition-list.list-id
 Apple
 : A fruit.
@@ -2748,6 +3024,22 @@ canonical
 ```
 
 ```markanto-example
+attribution.no-space
+> Text.
+>
+> --Name
+.
+document
+  blockQuote
+    paragraph
+      text "Text."
+    paragraph
+      text "--Name"
+.
+canonical
+```
+
+```markanto-example
 attribution.escaped
 > Quote.
 >
@@ -2955,6 +3247,18 @@ canonical
 ````
 
 ````markanto-example
+math.longer-word
+```mathx
+x^2
+```
+.
+document
+  codeBlock info="mathx" "x^2\n"
+.
+canonical
+````
+
+````markanto-example
 math.double-dollar
 $$
 x^2
@@ -3017,6 +3321,52 @@ document
 .
 canonical
 ````
+
+```markanto-example
+math.double-dollar-long-opener
+$$$x$$
+.
+document
+  paragraph
+    text "$$$x$$"
+.
+canonical
+```
+
+```markanto-example
+math.double-dollar-long-closer
+$$x$$$
+.
+document
+  paragraph
+    text "$$x$$$"
+.
+canonical
+```
+
+```markanto-example
+math.double-dollar-blank
+$$ $$
+.
+document
+  paragraph
+    text "$$ $$"
+.
+canonical
+```
+
+```markanto-example
+math.double-dollar-text-after
+$$x$$ is one
+.
+document
+  paragraph
+    inlineMath "x"
+    text " is one"
+.
+written:
+$x$ is one
+```
 
 ````markanto-example
 math.double-dollar-task
@@ -3287,6 +3637,19 @@ canonical
 ```
 
 ```markanto-example
+alert.definition-first
+> [!NOTE]
+>     [^a]: /u
+.
+document
+  container form="alert" containerType="note"
+    definition label="^a" url="/u"
+.
+warning definition/unused
+canonical
+```
+
+```markanto-example
 alert.other-word
 > [!INFO]
 > a
@@ -3509,6 +3872,17 @@ canonical
 ```
 
 ```markanto-example
+strikethrough.run-three
+a ~~~b~~~
+.
+document
+  paragraph
+    text "a ~~~b~~~"
+.
+canonical
+```
+
+```markanto-example
 strikethrough.subscript-inside
 ~~a ~b~ c~~
 .
@@ -3680,6 +4054,21 @@ written:
 ```
 
 ```markanto-example
+highlight.autolink-trimmed-again
+==https://a.example.==
+.
+document
+  paragraph
+    mark
+      link url="https://a.example"
+        text "https://a.example"
+      text "."
+.
+written:
+==<https://a.example>.==
+```
+
+```markanto-example
 highlight.autolink-not-open
 ==a== https://a.de/?q=YWJj==
 .
@@ -3843,6 +4232,31 @@ canonical
 ```
 
 ```markanto-example
+superscript.tab
+^a→b^
+.
+document
+  paragraph
+    text "^a\tb^"
+.
+canonical
+```
+
+```markanto-example
+superscript.line-ending
+^a
+b^
+.
+document
+  paragraph
+    text "^a"
+    softBreak
+    text "b^"
+.
+canonical
+```
+
+```markanto-example
 superscript.escaped-space
 ^a\ b^
 .
@@ -3871,6 +4285,17 @@ superscript.double-caret
 document
   paragraph
     text "^^a^^"
+.
+canonical
+```
+
+```markanto-example
+superscript.longer-closer
+^a^^
+.
+document
+  paragraph
+    text "^a^^"
 .
 canonical
 ```
@@ -3989,12 +4414,58 @@ $x^2$
 ```
 
 ```markanto-example
+inline-math.code-spaces
+$` x `$
+.
+document
+  paragraph
+    inlineMath "x"
+.
+written:
+$x$
+```
+
+```markanto-example
+inline-math.code-without-dollar
+$`x`
+.
+document
+  paragraph
+    text "$"
+    codeSpan "x"
+.
+canonical
+```
+
+```markanto-example
 inline-math.prices
 It costs $5 or $10.
 .
 document
   paragraph
     text "It costs $5 or $10."
+.
+canonical
+```
+
+```markanto-example
+inline-math.space-after-opener
+$ a$
+.
+document
+  paragraph
+    text "$ a$"
+.
+canonical
+```
+
+```markanto-example
+inline-math.long-opener
+a $$$x$
+.
+document
+  paragraph
+    text "a $$$x$"
 .
 canonical
 ```
@@ -4048,6 +4519,52 @@ document
 .
 written:
 The set $\{a, b\}$ has two elements.
+```
+
+```markanto-example
+inline-math.double-dollar-spaces
+a $$ x$$
+.
+document
+  paragraph
+    text "a "
+    inlineMath "x"
+.
+written:
+a $x$
+```
+
+```markanto-example
+inline-math.double-dollar-blank
+a $$ $$
+.
+document
+  paragraph
+    text "a $$ $$"
+.
+canonical
+```
+
+```markanto-example
+inline-math.double-dollar-long-closer
+a $$x$$$
+.
+document
+  paragraph
+    text "a $$x$$$"
+.
+canonical
+```
+
+```markanto-example
+inline-math.double-dollar-backtick
+a $$x`y$$
+.
+document
+  paragraph
+    text "a $$x`y$$"
+.
+canonical
 ```
 
 ```markanto-example
@@ -4178,6 +4695,19 @@ canonical
 ```
 
 ```markanto-example
+cjk.before-punctuation
+字*!a*
+.
+document
+  paragraph
+    text "字"
+    emphasis
+      text "!a"
+.
+canonical
+```
+
+```markanto-example
 cjk.strikethrough
 ~~「旧」~~です
 .
@@ -4205,6 +4735,19 @@ written:
 ```
 
 ```markanto-example
+cjk.ideographic-selector
+⟨61 F3 A0 84 80 2A 21 62 2A 0A⟩
+.
+document
+  paragraph
+    text "a󠄀"
+    emphasis
+      text "!b"
+.
+canonical
+```
+
+```markanto-example
 cjk.ambiguous-punctuation
 ⟨61 E2 80 98 EF B8 81 2A 21 62 2A 0A⟩
 .
@@ -4213,6 +4756,19 @@ document
     text "a‘︁"
     emphasis
       text "!b"
+.
+canonical
+```
+
+```markanto-example
+cjk.ambiguous-closer
+⟨2A 61 E2 80 98 EF B8 81 2A 62 0A⟩
+.
+document
+  paragraph
+    emphasis
+      text "a‘︁"
+    text "b"
 .
 canonical
 ```
@@ -4268,6 +4824,19 @@ document
 .
 written:
 [https://a](u)
+```
+
+```markanto-example
+link.autolink-between-texts
+[a <https://b> c](u)
+.
+document
+  paragraph
+    link url="u"
+      text "a https://b c"
+.
+written:
+[a https://b c](u)
 ```
 
 ### 4.7 E-mail addresses as text
@@ -4370,6 +4939,21 @@ document
   imageBlock url="cat.jpg"
     alt:
       text "Cat"
+.
+canonical
+```
+
+```markanto-example
+image-block.reference
+![Cat]
+
+[Cat]: cat.jpg
+.
+document
+  imageBlock url="cat.jpg" reference={"kind":"shortcut","label":"Cat"}
+    alt:
+      text "Cat"
+  definition label="Cat" url="cat.jpg"
 .
 canonical
 ```
@@ -4573,6 +5157,18 @@ canonical
 ```
 
 ```markanto-example
+metadata.both-quotes
+<m data-x="&quot;'">x</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"data-x":"\"'"}
+      text "x"
+.
+canonical
+```
+
+```markanto-example
 metadata.reference
 <m data-label="Tom &amp; Jerry">cartoon</m>
 .
@@ -4583,6 +5179,18 @@ document
 .
 written:
 <m data-label="Tom & Jerry">cartoon</m>
+```
+
+```markanto-example
+metadata.ampersand
+<m data-x=&amp;amp;>x</m>
+.
+document
+  paragraph
+    metadataSpan attrs={"data-x":"&amp;"}
+      text "x"
+.
+canonical
 ```
 
 ```markanto-example
@@ -4634,6 +5242,19 @@ canonical
 ```
 
 ```markanto-example
+metadata.self-closing
+x <m/>
+.
+document
+  paragraph
+    text "x "
+    htmlInline "<m/>"
+.
+warning metadata/unpaired
+canonical
+```
+
+```markanto-example
 metadata.crossing
 *<m lang=fr>Bonjour*</m>
 .
@@ -4664,6 +5285,49 @@ document
     htmlInline "</m>"
 .
 warning metadata/attributes
+warning metadata/attributes
+canonical
+```
+
+```markanto-example
+metadata.two-kinds
+<m audio video>[A](a.mp3)</m>
+.
+document
+  paragraph
+    htmlInline "<m audio video>"
+    link url="a.mp3"
+      text "A"
+    htmlInline "</m>"
+.
+warning metadata/attributes
+canonical
+```
+
+```markanto-example
+metadata.no-value
+<m lang>x</m>
+.
+document
+  paragraph
+    htmlInline "<m lang>"
+    text "x"
+    htmlInline "</m>"
+.
+warning metadata/attributes
+canonical
+```
+
+```markanto-example
+metadata.repeated-name
+<m lang=fr lang=de>x</m>
+.
+document
+  paragraph
+    htmlInline "<m lang=fr lang=de>"
+    text "x"
+    htmlInline "</m>"
+.
 warning metadata/attributes
 canonical
 ```
@@ -4741,6 +5405,18 @@ canonical
 ```
 
 ```markanto-example
+resource.embed
+<m embed>[Map](https://maps.example)</m>
+.
+document
+  embedBlock url="https://maps.example"
+    label:
+      text "Map"
+.
+canonical
+```
+
+```markanto-example
 resource.caption
 <m audio>[Song](song.mp3)\
 *Recorded in **2026***</m> {#song}
@@ -4786,6 +5462,26 @@ document
         text "the report"
     text " here."
 .
+canonical
+```
+
+```markanto-example
+resource.caption-in-sentence
+See <m download>[Text](t.pdf)
+*All*</m>
+.
+document
+  paragraph
+    text "See "
+    htmlInline "<m download>"
+    link url="t.pdf"
+      text "Text"
+    softBreak
+    emphasis
+      text "All"
+    htmlInline "</m>"
+.
+warning resource/content
 canonical
 ```
 
@@ -5213,6 +5909,25 @@ canonical
 ```
 
 ```markanto-example
+writing.adjacent-ordered
+1. one
+
+1) two
+.
+document
+  list ordered=true start=1 tight=true
+    listItem
+      paragraph
+        text "one"
+  list ordered=true start=1 tight=true
+    listItem
+      paragraph
+        text "two"
+.
+canonical
+```
+
+```markanto-example
 writing.content-column
 1. one
 
@@ -5319,6 +6034,24 @@ written:
 ```
 
 ```markanto-example
+writing.table-centre
+a
+:-:
+.
+document
+  table align=["center"]
+    head:
+      tableRow
+        tableCell
+          text "a"
+    body:
+.
+written:
+| a |
+| :-: |
+```
+
+```markanto-example
 writing.table-code-pipe
 | h |
 | --- |
@@ -5376,6 +6109,22 @@ written:
 Anna [12:30]: x
 
 ---
+```
+
+```markanto-example
+writing.break-in-details
+Term
+: ***
+.
+document
+  definitionList
+    definitionItem tight=true
+      term:
+        text "Term"
+      definitionDetails
+        thematicBreak
+.
+canonical
 ```
 
 ```markanto-example
@@ -5695,6 +6444,19 @@ written:
 ```
 
 ```markanto-example
+writing.empty-destination
+[a]()
+.
+document
+  paragraph
+    link url=""
+      text "a"
+.
+written:
+[a](<>)
+```
+
+```markanto-example
 writing.destination-escapes
 [x](a&amp;amp;b) [y](<\<a\>>) [aa](aa)
 .
@@ -5762,33 +6524,33 @@ the run is no partner of another.
 
 | Character | Escaped where | Example |
 | --- | --- | --- |
-| `\` | it is followed by an ASCII punctuation character or a line ending | `writing.escapes` |
+| `\` | it is followed by an ASCII punctuation character or a line ending | `writing.escapes`, `writing.backslash` |
 | `*`, `_` | each character of a delimiter run that has a partner (CommonMark §6.2, with §4.5) | `writing.escapes` |
 | `~` | each character of a run of 2 that has a partner; a single `~` that §4.3 would read as a marker, or that stands between two characters each of which is a letter or an ASCII digit | `strikethrough.text-tildes` |
 | `*`, `_`, `~`, `=`, `+`, `^`, `` ` `` | each character of a run directly beside a construct that begins or ends with the same character, as above | `writing.beside-delimiter` |
-| `^` | a single `^` that §4.3 would read as a marker; first in an image's `alt` | `superscript.literal` |
-| `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking` |
+| `^` | a single `^` that §4.3 would read as a marker; first in an image's `alt` | `superscript.literal`, `writing.caret-in-alt` |
+| `=`, `+` | each character of a run of 2 that has a partner (§4.2) | `insertion.not-flanking`, `writing.equals-and-plus` |
 | `$` | where §4.4 says | `inline-math.prices` |
 | `` ` `` | each backtick of a run when a run of the same length follows in the same inline content | `writing.escapes` |
 | `[` | where a `]` that balances it is followed by `(` or `[`, escaped or not; where its bracket text begins with `^`, or holds no other pair of brackets and matches a definition's label once both are without their backslash escapes; where it begins a task-list marker or an alert marker (§3.8); at a line start, where it would begin a definition (§3.4); directly before a superscript; in a link's children, an image's `alt` or a footnote reference's label, always | `writing.no-escapes`, `writing.label-escapes` |
-| `]` | in a link's children or an image's `alt` | — |
+| `]` | in a link's children or an image's `alt` | `writing.bracket-in-link` |
 | `(`, `[` | directly after a shortcut reference, of a link or of an image, or a footnote reference | `writing.after-reference` |
 | `:` | directly after a shortcut reference of a link that begins a paragraph or a heading written in setext; directly after a footnote reference at a line start | `writing.after-reference` |
-| `!` | before a `[` that begins a link | — |
-| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) in the text with its other escapes | `metadata.malformed`, `writing.no-autolink` |
+| `!` | before a `[` that begins a link | `writing.before-link` |
+| `<` | before an ASCII letter, `/`, `!` or `?`; where it begins an autolink (CommonMark §6.5) in the text with its other escapes | `metadata.malformed`, `writing.no-autolink`, `writing.tag` |
 | `&` | where it begins a character reference (CommonMark §2.5) | `writing.escapes` |
-| `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes` |
-| `.` | the first `.` after `www`, where the text would read as an extended autolink | — |
+| `:` | after `http`, `https` or `ftp` in any mix of upper and lower case, where the text would read as an extended autolink (GFM §6.9); at a line start before `::`; at a line start before a space, a tab or the end of the line, where §3.5 would read a definition marker | `writing.escapes`, `writing.colon-fence` |
+| `.` | the first `.` after `www`, where the text would read as an extended autolink | `writing.www` |
 | `@` | each one in a word where §4.7 says so | `writing.addresses`, `writing.address-uncovered`, `writing.address-in-link` |
 | `{` | where it begins an ID brace that §3.1 would read or warn about | `block-id.malformed` |
 | `\|`, `:`, `-` | in a line that could be the delimiter row of a table whose header is the line before, its first `\|`, or its first character when it holds no `\|`; in a table cell, §6.1 protects every `\|` | `writing.delimiter-row` |
 | `#` | at a line start, in a run of 1 to 6 followed by a space, a tab or the end of the line; in a heading written with `#`, the first of a run at the end after a space | `writing.escapes` |
-| `>` | at a line start | — |
-| `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | — |
+| `>` | at a line start | `writing.quote-marker` |
+| `-`, `+`, `*` | at a line start, before a space, a tab or the end of the line; the first of a line that could be a thematic break or a setext underline | `writing.bullets` |
 | `-` | the first of `-- ` that §3.6 would read as a credit | `attribution.not-last` |
-| `=`, `_` | the first of a line that could be a setext underline, a thematic break or a lined fence | — |
+| `=`, `_` | the first of a line that could be a setext underline, a thematic break or a lined fence | `writing.underline`, `writing.underscores` |
 | `.`, `)` | after 1 to 9 digits at a line start, before a space, a tab or the end of the line | `writing.escapes` |
-| `` ` ``, `~` | the first of a run of 3 or more at a line start | — |
+| `` ` ``, `~` | the first of a run of 3 or more at a line start | `writing.code-fence` |
 
 ```markanto-example
 writing.delimiter-row
@@ -5816,6 +6578,40 @@ canonical
 ```
 
 ```markanto-example
+writing.backslash
+a\\.
+.
+document
+  paragraph
+    text "a\\."
+.
+canonical
+```
+
+```markanto-example
+writing.caret-in-alt
+![\^a](u)
+.
+document
+  imageBlock url="u"
+    alt:
+      text "^a"
+.
+canonical
+```
+
+```markanto-example
+writing.equals-and-plus
+\=\=a\=\= \+\+b\+\+
+.
+document
+  paragraph
+    text "==a== ++b++"
+.
+canonical
+```
+
+```markanto-example
 writing.label-escapes
 x \[a\~b]
 
@@ -5827,6 +6623,31 @@ document
   definition label="a~b" url="/u"
 .
 warning definition/unused
+canonical
+```
+
+```markanto-example
+writing.bracket-in-link
+[\]](u)
+.
+document
+  paragraph
+    link url="u"
+      text "]"
+.
+canonical
+```
+
+```markanto-example
+writing.before-link
+\![a](u)
+.
+document
+  paragraph
+    text "!"
+    link url="u"
+      text "a"
+.
 canonical
 ```
 
@@ -5936,6 +6757,81 @@ canonical
 ```
 
 ```markanto-example
+writing.colon-fence
+\:::
+.
+document
+  paragraph
+    text ":::"
+.
+canonical
+```
+
+```markanto-example
+writing.quote-marker
+\> a
+.
+document
+  paragraph
+    text "> a"
+.
+canonical
+```
+
+```markanto-example
+writing.bullets
+\- a
+\+ b
+\* c
+.
+document
+  paragraph
+    text "- a"
+    softBreak
+    text "+ b"
+    softBreak
+    text "* c"
+.
+canonical
+```
+
+```markanto-example
+writing.underline
+a
+\=
+.
+document
+  paragraph
+    text "a"
+    softBreak
+    text "="
+.
+canonical
+```
+
+```markanto-example
+writing.underscores
+\___
+.
+document
+  paragraph
+    text "___"
+.
+canonical
+```
+
+```markanto-example
+writing.code-fence
+\~~~
+.
+document
+  paragraph
+    text "~~~"
+.
+canonical
+```
+
+```markanto-example
 writing.bracket-superscript
 \[^b^
 .
@@ -5966,6 +6862,28 @@ writing.no-autolink
 document
   paragraph
     text "<1@localhost>"
+.
+canonical
+```
+
+```markanto-example
+writing.tag
+x \<a>
+.
+document
+  paragraph
+    text "x <a>"
+.
+canonical
+```
+
+```markanto-example
+writing.www
+www\.a.example
+.
+document
+  paragraph
+    text "www.a.example"
 .
 canonical
 ```

@@ -153,12 +153,13 @@ test('the delimiter reference reads the Markanto examples in its alphabet', () =
     assert.deepEqual(example.warnings, [], example.id);
   }
   assert.deepEqual(covered, [
-    'strikethrough.double',
+    'strikethrough.double', 'strikethrough.run-three',
     'highlight.basic', 'highlight.soft-break', 'highlight.run-three', 'highlight.inside-word',
     'highlight.inside-word-cjk', 'highlight.beside-cjk',
     'insertion.basic', 'insertion.not-flanking', 'insertion.inside-word', 'insertion.across-words',
-    'cjk.korean-strong', 'cjk.chinese-strong', 'cjk.strikethrough', 'cjk.variation-selector',
-    'cjk.ambiguous-punctuation', 'cjk.not-cjk', 'cjk.insertion-unchanged',
+    'cjk.korean-strong', 'cjk.chinese-strong', 'cjk.before-punctuation', 'cjk.strikethrough',
+    'cjk.variation-selector', 'cjk.ideographic-selector', 'cjk.ambiguous-punctuation', 'cjk.ambiguous-closer',
+    'cjk.not-cjk', 'cjk.insertion-unchanged',
   ]);
 });
 
@@ -226,7 +227,7 @@ function listedDifferences(): Map<string, string> {
 test('the delimiter reference agrees with the comrak recordings apart from the listed differences', () => {
   const comrakDifferences = listedDifferences();
   const recordings = readComrakRecordings();
-  assert.equal(recordings.length, 2_024);
+  assert.equal(recordings.length, 2_030);
   const differences = new Map<string, string>();
   let outside = 0;
   for (const { id, source, comrak } of recordings) {
@@ -243,7 +244,7 @@ test('the delimiter reference agrees with the comrak recordings apart from the l
   assert.deepEqual([...differences.keys()].filter((id) => !comrakDifferences.has(id))
     .map((id) => [id, differences.get(id)]), []);
   assert.deepEqual([...comrakDifferences].filter(([id]) => !differences.has(id)), []);
-  assert.equal(outside, 7);
+  assert.equal(outside, 8);
 });
 
 const floors: Record<string, number> = {
@@ -310,7 +311,7 @@ test('the reader agrees with the delimiter reference on every source', (context)
   context.diagnostic(`${handRead} hand-read, ${recorded} recorded, ${enumeration} enumerated, ${random} seeded`);
   context.diagnostic(`reader agrees on ${total - mismatches} of ${total} readings`);
   context.diagnostic(JSON.stringify(Object.fromEntries(counts)));
-  assert.equal(recorded, 2_017);
+  assert.equal(recorded, 2_022);
   assert.equal(enumeration, 11_111);
   assert.equal(random, 10_000);
   for (const [rule, floor] of Object.entries(floors)) assert.ok((counts.get(rule) ?? 0) >= floor, rule);

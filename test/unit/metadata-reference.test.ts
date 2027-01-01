@@ -34,11 +34,12 @@ test('the metadata reference reads the Markanto resource examples in its domain'
   assert.deepEqual(covered, [
     'image-block.alone', 'image-block.caption', 'image-block.caption-soft-break', 'image-block.id',
     'image-block.linked', 'image-block.in-sentence',
-    'metadata.span', 'metadata.as-written', 'metadata.single-quotes', 'metadata.reference', 'metadata.nested',
-    'metadata.lines', 'metadata.unpaired', 'metadata.crossing', 'metadata.malformed', 'metadata.warns-once',
-    'metadata.other-tags',
-    'resource.video', 'resource.image', 'resource.download-inline', 'resource.download-block',
-    'resource.inline-video', 'resource.no-link', 'resource.preview-on-image',
+    'metadata.span', 'metadata.as-written', 'metadata.single-quotes', 'metadata.both-quotes', 'metadata.reference',
+    'metadata.ampersand', 'metadata.nested', 'metadata.lines', 'metadata.unpaired', 'metadata.self-closing',
+    'metadata.crossing', 'metadata.malformed', 'metadata.two-kinds', 'metadata.no-value', 'metadata.repeated-name',
+    'metadata.warns-once', 'metadata.other-tags',
+    'resource.video', 'resource.image', 'resource.download-inline', 'resource.caption-in-sentence',
+    'resource.download-block', 'resource.inline-video', 'resource.no-link', 'resource.preview-on-image',
   ]);
 });
 

@@ -46,6 +46,9 @@ const withChildren = new Set(['document', 'paragraph', 'heading', 'blockQuote', 
 // Fields that hold nodes and are not `children` (§7.1). `head` holds one node, the others a list.
 const nodeFields = new Set(['head', 'body', 'alt', 'attribution', 'term', 'caption', 'label']);
 const singleNodeFields = new Set(['head']);
+// The fields a node line holds, in one order that holds the order of every node of §7.1.
+const lineFields = ['label', 'ordered', 'start', 'tight', 'level', 'checked', 'info', 'align', 'form', 'containerType',
+  'url', 'title', 'reference', 'kind', 'attrs', 'id'];
 
 /** The end of the JSON value that starts at `start`: a string, an array, an object, or a literal up to a space. */
 function jsonEnd(text: string, start: number): number {
@@ -76,6 +79,7 @@ function readNodeLine(text: string): Record<string, unknown> {
   if (name === undefined) throw new Error(`a tree line without a node name: ${JSON.stringify(text)}`);
   const node: Record<string, unknown> = { type: name };
   let position = name.length;
+  let lastField = -1;
   while (position < text.length) {
     if (text[position] !== ' ') throw new Error(`expected a space at ${position} of ${JSON.stringify(text)}`);
     position += 1;
@@ -88,6 +92,9 @@ function readNodeLine(text: string): Record<string, unknown> {
     }
     const field = /^([A-Za-z]+)=/u.exec(text.slice(position));
     if (field === null) throw new Error(`unreadable field at ${position} of ${JSON.stringify(text)}`);
+    const place = lineFields.indexOf(field[1]!);
+    if (place <= lastField) throw new Error(`unknown, repeated or misplaced field ${field[1]} in ${JSON.stringify(text)}`);
+    lastField = place;
     position += field[0].length;
     const end = jsonEnd(text, position);
     node[field[1]!] = JSON.parse(text.slice(position, end));

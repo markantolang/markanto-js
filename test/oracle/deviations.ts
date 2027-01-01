@@ -237,7 +237,7 @@ export const deviations: readonly Deviation[] = [
   // Markanto's own blocks of spec chapter 3: each recorded example that differs reads as the example states, and so
   // does a paragraph of §5.1 that is no image block, with its block ID.
   ...asTheirExamples('block-id', [
-    'block-id.heading', 'block-id.block-quote', 'block-id.code-block', 'block-id.duplicate',
+    'block-id.heading', 'block-id.block-quote', 'block-id.later-brace', 'block-id.code-block', 'block-id.duplicate',
     'block-id.duplicate-case', 'block-id.duplicate-container', 'block-id.extra',
     'block-id.footnote-definition', 'block-id.heading-empty', 'block-id.line-after-paragraph', 'block-id.list',
     'block-id.list-item-indented', 'block-id.list-item-paragraph', 'block-id.paragraph', 'block-id.paragraph-lines',
@@ -248,15 +248,16 @@ export const deviations: readonly Deviation[] = [
     'fenced.anonymous', 'fenced.bracket-title', 'fenced.closer-outside-item', 'fenced.empty', 'fenced.html-last',
     'fenced.id-line-after', 'fenced.in-list-item', 'fenced.interrupts-paragraph', 'fenced.nested',
     'fenced.nested-longer', 'fenced.no-space', 'fenced.opener-in-new-quote', 'fenced.title', 'fenced.title-escaped',
-    'fenced.typed', 'fenced.unclosed',
+    'fenced.typed', 'fenced.unclosed', 'fenced.longer-closer', 'fenced.title-trailing-tab',
   ]),
   ...asTheirExamples('container-attributes', [
     'fenced.attributes', 'fenced.attributes-malformed', 'fenced.attributes-no-space', 'fenced.braces-first',
-    'fenced.escaped-title',
+    'fenced.escaped-title', 'fenced.key-digit', 'fenced.key-id', 'fenced.repeated-key', 'fenced.two-ids',
+    'fenced.value-backslash', 'fenced.value-equals-sign',
   ]),
   ...asTheirExamples('lined-container', [
     'lined.after-heading', 'lined.empty', 'lined.fenced-inside', 'lined.id-line-after', 'lined.inside-fenced',
-    'lined.no-blank-line', 'lined.title-and-id', 'lined.typed',
+    'lined.html-last', 'lined.no-blank-line', 'lined.title-and-id', 'lined.typed',
   ]),
   ...asTheirExamples('definition-list', [
     'definition-list.blocks', 'definition-list.empty-details', 'definition-list.item-id', 'definition-list.lazy',
@@ -264,11 +265,11 @@ export const deviations: readonly Deviation[] = [
     'definition-list.several-details', 'definition-list.several-details-loose', 'definition-list.several-items',
     'definition-list.task-marker-loose-term', 'definition-list.task-marker-term',
     'definition-list.term-lines', 'definition-list.term-reference-later', 'definition-list.tight',
-    'writing.html-after-details',
+    'definition-list.item-id-line', 'writing.break-in-details', 'writing.html-after-details',
   ]),
   ...asTheirExamples('alert', [
     'alert.note', 'alert.case', 'alert.lazy', 'alert.blocks', 'alert.empty', 'alert.id', 'alert.in-list', 'alert.credit',
-    'alert.table', 'alert.title', 'alert.title-edge-space', 'alert.title-text',
+    'alert.definition-first', 'alert.table', 'alert.title', 'alert.title-edge-space', 'alert.title-text',
   ]),
   ...asTheirExamples('attribution', [
     'attribution.credit', 'attribution.credit-id', 'attribution.credit-id-extra', 'attribution.id',
@@ -284,7 +285,7 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('highlight', [
     'highlight.autolink', 'highlight.autolink-not-open', 'highlight.autolink-punctuation', 'highlight.autolink-www',
     'highlight.basic', 'highlight.beside-cjk', 'highlight.inside-word', 'highlight.inside-word-cjk',
-    'highlight.soft-break',
+    'highlight.autolink-trimmed-again', 'highlight.soft-break',
   ]),
   ...asTheirExamples('insertion', ['writing.delimiter-both-sides']),
   ...asTheirExamples('insertion', ['insertion.basic', 'insertion.inside-word', 'writing.autolink-insertion']),
@@ -298,21 +299,22 @@ export const deviations: readonly Deviation[] = [
   ...asTheirExamples('inline-math', [
     'inline-math.code', 'inline-math.digit-after', 'inline-math.dollar-before', 'inline-math.dollars',
     'inline-math.double-dollar', 'inline-math.double-dollar-nested', 'inline-math.escaped-dollar', 'math.double-dollar-task',
+    'inline-math.code-spaces', 'inline-math.double-dollar-spaces', 'math.double-dollar-text-after',
   ]),
   ...asTheirExamples('cjk-flanking', [
     'cjk.ambiguous-punctuation', 'cjk.chinese-strong', 'cjk.korean-strong', 'cjk.strikethrough',
-    'cjk.variation-selector',
+    'cjk.before-punctuation', 'cjk.ideographic-selector', 'cjk.variation-selector',
   ]),
-  ...asTheirExamples('autolink-in-link', ['link.autolink-inside']),
+  ...asTheirExamples('autolink-in-link', ['link.autolink-inside', 'link.autolink-between-texts']),
   ...asTheirExamples('email-text', ['email.escaped', 'writing.addresses', 'writing.address-uncovered']),
-  ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id']),
+  ...asTheirExamples('image-block', ['image-block.alone', 'image-block.id', 'image-block.reference', 'writing.caret-in-alt']),
   ...asTheirExamples('caption', ['image-block.caption', 'image-block.caption-id', 'image-block.caption-soft-break']),
   ...asTheirExamples('metadata-span', [
     'metadata.as-written', 'metadata.lines', 'metadata.nested', 'metadata.reference', 'metadata.single-quotes',
-    'metadata.span', 'metadata.warns-once', 'resource.download-inline',
+    'metadata.ampersand', 'metadata.both-quotes', 'metadata.span', 'metadata.warns-once', 'resource.download-inline',
   ]),
   ...asTheirExamples('resource-block', [
-    'resource.caption', 'resource.download-block', 'resource.image', 'resource.video',
+    'resource.caption', 'resource.download-block', 'resource.embed', 'resource.image', 'resource.video',
   ]),
   // The images of the suites, and the image between the extended autolinks of `gfm-extensions-19`.
   ...withImageAlone('cm', [520, 572, 573, 574, 575, 576, 577, 578, 580, 581, 582, 583, 584, 585, 586, 588, 589, 591]),

@@ -6,6 +6,12 @@
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strikethrough>\n      <text xml:space=\"preserve\">a</text>\n    </strikethrough>\n  </paragraph>\n</document>\n"
   },
   {
+    "id": "cjk/strikethrough.run-three",
+    "profile": "cjk",
+    "source": "a ~~~b~~~\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a ~~~b~~~</text>\n  </paragraph>\n</document>\n"
+  },
+  {
     "id": "cjk/cjk.korean-strong",
     "profile": "cjk",
     "source": "**인덱스(Index)**입니다\n",
@@ -16,6 +22,12 @@
     "profile": "cjk",
     "source": "**左右的右，应该怎么定义？**大家\n",
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strong>\n      <text xml:space=\"preserve\">左右的右，应该怎么定义？</text>\n    </strong>\n    <text xml:space=\"preserve\">大家</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "cjk/cjk.before-punctuation",
+    "profile": "cjk",
+    "source": "字*!a*\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">字</text>\n    <emph>\n      <text xml:space=\"preserve\">!a</text>\n    </emph>\n  </paragraph>\n</document>\n"
   },
   {
     "id": "cjk/cjk.strikethrough",
@@ -30,10 +42,22 @@
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">正體字。︁</text>\n    <emph>\n      <text xml:space=\"preserve\">T.</text>\n    </emph>\n  </paragraph>\n</document>\n"
   },
   {
+    "id": "cjk/cjk.ideographic-selector",
+    "profile": "cjk",
+    "source": "a󠄀*!b*\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a󠄀</text>\n    <emph>\n      <text xml:space=\"preserve\">!b</text>\n    </emph>\n  </paragraph>\n</document>\n"
+  },
+  {
     "id": "cjk/cjk.ambiguous-punctuation",
     "profile": "cjk",
     "source": "a‘︁*!b*\n",
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a‘︁</text>\n    <emph>\n      <text xml:space=\"preserve\">!b</text>\n    </emph>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "cjk/cjk.ambiguous-closer",
+    "profile": "cjk",
+    "source": "*a‘︁*b\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <emph>\n      <text xml:space=\"preserve\">a‘︁</text>\n    </emph>\n    <text xml:space=\"preserve\">b</text>\n  </paragraph>\n</document>\n"
   },
   {
     "id": "cjk/cjk.not-cjk",
@@ -6048,6 +6072,12 @@
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <strikethrough>\n      <text xml:space=\"preserve\">a</text>\n    </strikethrough>\n  </paragraph>\n</document>\n"
   },
   {
+    "id": "highlight/strikethrough.run-three",
+    "profile": "highlight",
+    "source": "a ~~~b~~~\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <text xml:space=\"preserve\">a ~~~b~~~</text>\n  </paragraph>\n</document>\n"
+  },
+  {
     "id": "highlight/highlight.basic",
     "profile": "highlight",
     "source": "==a==\n",
@@ -6082,6 +6112,12 @@
     "profile": "highlight",
     "source": "==Siehe https://a.de/x==.\n",
     "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">Siehe https://a.de/x</text>\n    </highlight>\n    <text xml:space=\"preserve\">.</text>\n  </paragraph>\n</document>\n"
+  },
+  {
+    "id": "highlight/highlight.autolink-trimmed-again",
+    "profile": "highlight",
+    "source": "==https://a.example.==\n",
+    "comrak": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <paragraph>\n    <highlight>\n      <text xml:space=\"preserve\">https://a.example.</text>\n    </highlight>\n  </paragraph>\n</document>\n"
   },
   {
     "id": "highlight/highlight.autolink-not-open",

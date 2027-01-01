@@ -62,7 +62,7 @@ test('block ID reference reads its §3.1 examples', () => {
     compare(source, reading, readerIds(source));
   });
   // The footnote definition and fenced container examples are outside this reference's domain.
-  assert.equal(covered.length, 24, covered.join(', '));
+  assert.equal(covered.length, 26, covered.join(', '));
 });
 
 test('block ID reference agrees on lines of text, IDs and block boundaries', () => {
