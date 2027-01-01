@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 — 2027-01-02
+
+The package reads, writes and validates as 0.6.0 does; no code of it has changed. It follows Markanto 0.6.1, which is
+the same language with 78 more examples
+([changes from 0.6.0](https://github.com/markantolang/spec/blob/v0.6.1/spec.md#changes-from-060)).
+
+- The tests run all 393 examples of the specification, and check that the specification itself reads without a warning.
+
 ## 0.6.0 — 2027-01-01
 
 Markanto is now CommonMark 0.31.2 with GitHub's extensions, and its own constructs beside them. The reader is new, a

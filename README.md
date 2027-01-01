@@ -2,7 +2,7 @@
 
 *Markdown stays nice, and becomes reliable.*
 
-The reference implementation of **Markanto 0.6.0**, Markdown for documents that people, apps and AI read and write: a
+The reference implementation of **Markanto 0.6.1**, Markdown for documents that people, apps and AI read and write: a
 reader, a canonical writer and a validator, without a runtime dependency.
 
 Markanto is [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) with GitHub's extensions, and a few things more:
@@ -11,12 +11,12 @@ ids, containers, definition lists, attributions, maths, sub- and superscript, hi
 - **Every text reads.** There are no syntax errors. A part that is likely a mistake gives a warning with its place.
 - **It reads your Markdown as you know it.** It reads all 652 examples of CommonMark as they read with GitHub's
   extensions. 18 of them hold an image alone in a paragraph, which Markanto gives as a block of its own. The
-  specification names [every exception](https://github.com/markantolang/spec/blob/v0.6.0/spec.md#13-exceptions).
+  specification names [every exception](https://github.com/markantolang/spec/blob/v0.6.1/spec.md#13-exceptions).
 - **It gives a typed tree, not HTML.** What becomes of the tree is up to your program.
 - **It writes one canonical form.** The same tree gives the same text, and what is written reads back as the same tree.
 
 Specification: <https://markanto.org/spec/> · Guide:
-[Markanto for Markdown writers](https://github.com/markantolang/spec/blob/v0.6.0/guide.md) · Homepage:
+[Markanto for Markdown writers](https://github.com/markantolang/spec/blob/v0.6.1/guide.md) · Homepage:
 <https://markanto.org>
 
 ## Install

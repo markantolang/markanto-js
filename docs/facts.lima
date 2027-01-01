@@ -2,10 +2,10 @@
 # Regenerate with: bun scripts/facts.ts
 
 package:
-  version: "0.6.0"
+  version: "0.6.1"
   runtime_dependencies: 0
 language:
-  version: "0.6.0"
+  version: "0.6.1"
   examples: 393
 commonmark:
   version: "0.31.2"
