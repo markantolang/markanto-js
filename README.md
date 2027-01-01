@@ -63,6 +63,9 @@ Every result has a `status`. Look at it first:
 | `invalid` | `format`, `validate` | the tree breaks the conditions of the specification's §7.2; `problems` lists each with its `path` |
 | `differs` | `format` | the canonical text of the tree would not read back as it; `block` and `path` name the place |
 
+`format` never gives `ok` for a tree with a NUL character or a lone surrogate in a string, since both would read back as
+U+FFFD. It gives `differs`, or `invalid` where the conditions rule the character out, as in an `id` or in raw HTML.
+
 **The source** is a string or the bytes of a file (`Uint8Array`). Bytes that are not UTF-8 read as U+FFFD, with a
 warning.
 

@@ -427,6 +427,25 @@ test('the block that differs is the node of the caller\'s tree', () => {
   assert.equal(result.block, touching);
 });
 
+test('a tree with a NUL or a lone surrogate in a string has no writing', () => {
+  for (const character of ['\0', '\ud800', '\udc00']) {
+    const value = `a${character}b`;
+    const link = (fields: object) => doc([paragraph([{ type: 'link', url: 'u', children: [text('l')], ...fields }])]);
+    const trees: Record<string, Document> = {
+      text: doc([paragraph([text(value)])]),
+      code: doc([{ type: 'codeBlock', value: value + '\n' }]),
+      destination: link({ url: value }),
+      title: link({ title: value }),
+      attribute: doc([paragraph([{ type: 'metadataSpan', attrs: { 'data-a': value }, children: [text('m')] }])]),
+      label: doc([paragraph([{ type: 'footnoteReference', label: value }]),
+        { type: 'footnoteDefinition', label: value, children: [paragraph([text('n')])] }]),
+    };
+    for (const [name, tree] of Object.entries(trees)) assert.equal(format(tree).status, 'differs', name);
+    assert.equal(format(doc([{ ...paragraph([text('a')]), id: value }])).status, 'invalid');
+    assert.equal(format(doc([paragraph([{ type: 'htmlInline', value: `<?${character}?>` }])])).status, 'invalid');
+  }
+});
+
 test('maxNodes bounds the nodes of a tree and maxFrames the nesting of its blocks, as in a reading', () => {
   const table = '> | a |\n> | - |\n> | b |';
   const reading = parse(table);
