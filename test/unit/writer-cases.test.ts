@@ -678,3 +678,109 @@ test('a scan for the end of a superscript or a formula skips what a backslash in
   );
   assertWritten({ '^http://a\\\t^': '^http://a\\\t^\n' });
 });
+
+test('a backslash is doubled before a punctuation character and a line ending, and nowhere else (§6.3)', () => {
+  assertCanonical(
+    // The first and the last character of each range of ASCII punctuation.
+    ...Array.from('!/:@[`{~', (character) => `a\\\\${character}b\n`),
+    'a\\b\n',
+    // In the strings of a node: an info string and a destination, where the character after its last is a `)`.
+    '```a\\\\<b\n```\n',
+    '[a](/u\\\\)\n',
+    // Before the space that a cell and a block ID put after the text.
+    '| \\ |\n| --- |\n',
+    '\\ {#a}\n',
+    // After the escape of another character.
+    '\\*^\\*\\x\n',
+  );
+  assertWritten({
+    '\\  \nb': '\\\\\\\nb\n',
+    // A link that ends with a backslash stands in brackets before an escaped `*`.
+    'www.\\*! g\\*': '[www.\\\\](http://www.\\\\)\\*! g\\*\n',
+  });
+});
+
+test('a tab at the end of a line is a character reference, and a title may begin with a bracket', () => {
+  assertWritten({ 'a\t\nb': 'a&#x9;\nb\n', ':::][\n:::': '::: ][\n:::\n' });
+});
+
+test('a `www.` where the reader finds no link is not escaped (§6.3)', () => {
+  // After a run of 3, which is no run of 2 (§4.2), and after a character that no autolink follows.
+  assertCanonical('===www.a.b\n', '+++www.a.b\n', '``www.a.b\n', 'x``www.a.b\n');
+});
+
+test('an address that begins with `www.` stands bare (§6.2 rule 5)', () => {
+  assertCanonical(']www.@.o\n');
+});
+
+test('a `^` after a `[` begins no superscript and is not escaped (§4.3 step 2)', () => {
+  assertCanonical('[^2^\n');
+});
+
+test('a `$$` is escaped where the paragraph would read as a math block, and not where no formula would form (§3.7, §4.4)', () => {
+  assertCanonical('--a$$\n', '$$a\n', '$$\\ ~~\n', '$$a\n$$b\n', '$\\\n$\n');
+  // Over several lines only the math block reads it, and no inline formula.
+  assertCanonical('\\$\\$\na\n$$\n', '\\$\\$a\nb\n$$\n');
+});
+
+test('a line ending in a destination is a character reference (§6.4 rule 3)', () => {
+  assertCanonical('[l](<a&#xA;b>)\n', '[l](<a&#xD;b>)\n', '[l](<&#xD;>)\n');
+});
+
+test('an address stands bare in the alt of an image (§6.2 rule 5)', () => {
+  assertCanonical('x![a@b.de](u)\n');
+});
+
+test('a letter between two delimiters is a reference only where the run beside it would not read back (§6.2, §6.4)', () => {
+  assertCanonical(
+    '@d.de******w****c**\n',
+    '[&#x61;**__w__&#x61;**&#x77;ord](u)\n',
+    '==c\\@d.de==&#x63;\n',
+    '==a@b.de==&#x63;\n',
+    '***a@*&#x63;@*d***\n',
+  );
+});
+
+test('a paragraph that would begin an HTML block after a heading differs, and format does not throw', () => {
+  const document: Document = { type: 'document', children: [
+    { type: 'heading', level: 1, children: [{ type: 'text', value: 'a' }] },
+    { type: 'paragraph', children: [{ type: 'htmlInline', value: '<!-- b -->' }, { type: 'text', value: 'c' }] },
+  ] };
+  const result = format(document);
+  assert.ok(result.status === 'differs');
+  assert.equal(result.block, document.children[1]);
+  assert.deepEqual(result.path, [1]);
+});
+
+test('a `~` is escaped between a letter and a digit, and not before punctuation (§6.3)', () => {
+  assertCanonical('a\\~0\n', 'a\\~9\n', '0\\~z\n', 'a~/\n', 'a~:\n');
+});
+
+test('a code span is padded and a superscript escaped where the reader would take a part of them (§4.3, §6.2 rule 4)', () => {
+  assertCanonical('`` a` ``\n', '`` `a ``\n', '`  a  `\n', 'a^b\\\\c^\n', 'a^b\\^c^\n', 'a^b\\ c^\n');
+});
+
+test('a formula keeps the form that reads back before a digit, with a space at its end and after a `$` (§4.4)', () => {
+  assertCanonical('$`x`$0\n', '$`x`$9\n', '$`a `$\n', '$t $\\}$\n');
+});
+
+test('the first paragraph after a definition in an item is escaped where a box would begin it (§1.1 item 3)', () => {
+  // After a blank line it is a block of its own behind the definition's, which begins no task item.
+  assertCanonical('- [a]: u\n  \\[x] b\n', '- [b]: v\n\n  [x]\n');
+});
+
+test('the bullets of a line count from the item that begins it (§6.1)', () => {
+  assertCanonical('- a\n  - -\n', '- # a\n  - -\n', '- [ ] a\n  - -\n');
+});
+
+test('a strong emphasis in an emphasis stands beside a letter without a reference (§6.2 rule 3)', () => {
+  assertCanonical('***a***b\n', 'b***a***\n');
+});
+
+test('a run of 2 inside a word is the partner of one before it across word characters alone (§4.2)', () => {
+  assertWritten({ '==a\\=\\=b': '\\=\\=a\\=\\=b\n' });
+});
+
+test('a line feed in a text is a reference, also after the last character of one code unit', () => {
+  assertCanonical('\uffff&#xA;b\n', '\u{1F600}&#xA;b\n');
+});

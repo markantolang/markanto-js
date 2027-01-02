@@ -66,10 +66,128 @@ test('a task item is decided on its first paragraph, once the definitions are ta
   assert.deepEqual(items('- \\[x] a'), [item(undefined, paragraph(text('[x] a')))]);
 });
 
+test('a tab ends a task marker as a space does (spec §1.1, item 3)', () => {
+  const items = (blocksOf('- [x]\ta\n- [x]\t\n- [ ]\tb\n')[0] as { children: object[] }).children;
+  assert.deepEqual(items, [
+    { type: 'listItem', checked: true, children: [paragraph(text('a'))] },
+    { type: 'listItem', checked: true, children: [] },
+    { type: 'listItem', checked: false, children: [paragraph(text('b'))] },
+  ]);
+});
+
+test('a list marker with only spaces or tabs after it interrupts no paragraph (CommonMark §5.2)', () => {
+  const softBreak = { type: 'softBreak' };
+  assert.deepEqual(blocksOf('a\n+ '), [paragraph(text('a'), softBreak, text('+'))]);
+  assert.deepEqual(blocksOf('a\n*\t\nb\n'), [paragraph(text('a'), softBreak, text('*\t'), softBreak, text('b'))]);
+});
+
+test('a tag alone on its line begins an HTML block where no paragraph is open, also after an empty container', () => {
+  const htmlBlock = { type: 'htmlBlock', value: '<b>\n' };
+  assert.deepEqual(blocksOf('-\n<b>\n'),
+    [{ type: 'list', ordered: false, tight: true, children: [{ type: 'listItem', children: [] }] }, htmlBlock]);
+  assert.deepEqual(blocksOf('>\n<b>\n'), [{ type: 'blockQuote', children: [] }, htmlBlock]);
+  // The line goes on with the paragraph of the quote, as CommonMark 0.31.2 reads it; cmark-gfm begins an HTML block.
+  assert.deepEqual(blocksOf('> a\n<b>\n'), [{ type: 'blockQuote', children: [
+    paragraph(text('a'), { type: 'softBreak' }, { type: 'htmlInline', value: '<b>' }),
+  ] }]);
+});
+
+test('a declaration starts with any ASCII letter, and a second one, comment, instruction or CDATA section may follow (CommonMark §6.6)', () => {
+  const html = (value: string) => ({ type: 'htmlInline', value });
+  assert.deepEqual(blocksOf('a <!A> <!Z> <!a> <!z>'), [paragraph(text('a '), html('<!A>'), text(' '), html('<!Z>'),
+    text(' '), html('<!a>'), text(' '), html('<!z>'))]);
+  for (const [first, second] of [['<?b?>', '<?c?>'], ['<!-- b -->', '<!-- c -->'], ['<![CDATA[b]]>', '<![CDATA[c]]>']] as const) {
+    assert.deepEqual(blocksOf(`a ${first}d${second}`), [paragraph(text('a '), html(first), text('d'), html(second))]);
+  }
+});
+
+test('an indented definition marker alone on its line begins an empty details (spec §3.5)', () => {
+  assert.deepEqual(blocksOf('a\n :\n'), [{ type: 'definitionList', children: [{ type: 'definitionItem', tight: true,
+    term: [text('a')], children: [{ type: 'definitionDetails', children: [] }] }] }]);
+});
+
+test('a last paragraph that does not begin with two hyphens is no attribution, where another paragraph does (spec §3.6)', () => {
+  for (const line of ['x- b', '-x b']) {
+    assert.deepEqual(blocksOf(`> -- a\n>\n> ${line}\n`),
+      [{ type: 'blockQuote', children: [paragraph(text('-- a')), paragraph(text(line))] }]);
+  }
+});
+
+test('a definition list in a list item takes a second term, and another list follows it (spec §3.5)', () => {
+  const item = (...children: object[]) => ({ type: 'listItem', children });
+  const list = (...children: object[]) => ({ type: 'list', ordered: false, tight: true, children });
+  const term = (name: string) => ({ type: 'definitionItem', tight: true, term: [text(name)],
+    children: [{ type: 'definitionDetails', children: [] }] });
+  assert.deepEqual(blocksOf('- a\n  :\n  b\n  :\n*\n*\n'),
+    [list(item({ type: 'definitionList', children: [term('a'), term('b')] })), list(item(), item())]);
+});
+
+test('a numeric character reference gives a Unicode scalar, but U+FFFD for 0 and any other number (CommonMark §2.5)', () => {
+  assert.deepEqual(blocksOf('&#xD7FF;&#xE000;&#x10FFFF;'), [paragraph(text('\ud7ff\ue000\u{10ffff}'))]);
+  assert.deepEqual(blocksOf('&#0;&#xD800;&#xDFFF;&#x110000;'), [paragraph(text('\ufffd'.repeat(4)))]);
+});
+
+test('a tab may follow a column of a delimiter row, and a `|` alone is no body row, as cmark-gfm reads it (spec §1.1)', () => {
+  const table = (align: string) => ({ type: 'table', align: [align], body: [],
+    head: { type: 'tableRow', children: [{ type: 'tableCell', children: [text('a')] }] } });
+  assert.deepEqual(blocksOf('a\n-:\t\n'), [table('right')]);
+  assert.deepEqual(blocksOf('a\n|-\n|\n'), [table('none'), paragraph(text('|'))]);
+});
+
+test('a footnote definition may be empty, and its label holds no space or tab (spec §3.4)', () => {
+  assert.deepEqual(blocksOf(' [^n]:\n'), [{ type: 'footnoteDefinition', label: 'n', children: [] }]);
+  // cmark-gfm reads a link reference definition here, too.
+  assert.deepEqual(blocksOf('[^a b]: /u\n'), [{ type: 'definition', label: '^a b', url: '/u' }]);
+  assert.deepEqual(blocksOf('[^a\tb]: /u\n'), [{ type: 'definition', label: '^a\tb', url: '/u' }]);
+});
+
+test('a tab may separate `math` from the rest of an info string (spec §3.7)', () => {
+  assert.deepEqual(blocksOf('```math\ttex\nx\n```\n'), [{ type: 'mathBlock', info: 'tex', value: 'x\n' }]);
+});
+
 test('an extended autolink needs the scheme http, https or ftp', () => {
   assert.deepEqual(blocksOf('foo://bar.com HTTPS://c.d ftp://a.b'), [
     paragraph(text('foo://bar.com '), link('HTTPS://c.d', 'HTTPS://c.d'), text(' '), link('ftp://a.b', 'ftp://a.b')),
   ]);
+});
+
+test('the domain of a `www.` autolink ends at the end of its line', () => {
+  // That `www` alone is a link, and an address whose domain begins with a `.`, is cmark-gfm's reading (spec §1.1).
+  assert.deepEqual(blocksOf('www.\n\\'),
+    [paragraph(link('http://www', 'www'), text('.'), { type: 'softBreak' }, text('\\'))]);
+});
+
+test('an e-mail autolink takes each ASCII letter, the first and the last of the alphabet too', () => {
+  for (const address of ['A@.o', 'x@.Z', 'a@.z', 'Z@.A']) {
+    assert.deepEqual(blocksOf(address), [paragraph(link(`mailto:${address}`, address))]);
+  }
+});
+
+test('a domain of up to ten dots has no `_` in its last two parts, as cmark-gfm reads it (spec §1.1)', () => {
+  const ten = `http://${'a.'.repeat(9)}a_a.b`;
+  assert.deepEqual(blocksOf(ten), [paragraph(text(ten))]);
+  // GFM §6.9 names no such limit; cmark-gfm checks no longer domain (`autolink.c`).
+  const eleven = `http://${'a.'.repeat(10)}a_a.b`;
+  assert.deepEqual(blocksOf(eleven), [paragraph(link(eleven, eleven))]);
+});
+
+test('an e-mail autolink takes each ASCII digit, and ends with a letter', () => {
+  for (const address of ['0@.o', '9@.o', 'a@0.b', 'a@9.b']) {
+    assert.deepEqual(blocksOf(address), [paragraph(link(`mailto:${address}`, address))]);
+  }
+  assert.deepEqual(blocksOf('a@.9e'), [paragraph(link('mailto:a@.9e', 'a@.9e'))]);
+});
+
+test('the type of a container ends at its first character that no type holds (spec §3.2)', () => {
+  for (const last of ['a', '\uffff', '\u{1F600}']) {
+    assert.deepEqual(blocksOf(`::: a${last}]b\n:::\n`),
+      [{ type: 'container', form: 'fenced', containerType: `a${last}`, title: ']b', children: [] }]);
+  }
+});
+
+test('a run sees the whole character before it, also a surrogate pair (spec §4.5)', () => {
+  // U+10100 is punctuation, so the run after it, before a letter, cannot close.
+  assert.deepEqual(blocksOf('a*b\u{10100}*c'), [paragraph(text('a*b\u{10100}*c'))]);
 });
 
 test('an e-mail autolink starts again after a second `@`', () => {
@@ -168,6 +286,17 @@ test('a link label holds at most 999 characters, counted as code points (CommonM
     { type: 'definition', label: smiles, url: '/u' },
     paragraph({ type: 'link', url: '/u', reference: { kind: 'shortcut', label: smiles }, children: [text(smiles)] }),
   ]);
+  for (const character of ['a', '\u{1F600}']) {
+    const longest = character.repeat(999);
+    const reference = (kind: string) => ({ kind, label: longest });
+    assert.deepEqual(blocksOf(`[${longest}]: /u\n\n[${longest}] [b][${longest}]`), [
+      { type: 'definition', label: longest, url: '/u' },
+      paragraph({ type: 'link', url: '/u', reference: reference('shortcut'), children: [text(longest)] }, text(' '),
+        { type: 'link', url: '/u', reference: reference('full'), children: [text('b')] }),
+    ]);
+    const tooLong = `[${longest}${character}]: /u`;
+    assert.deepEqual(blocksOf(tooLong), [paragraph(text(tooLong))]);
+  }
   // The text of a shortcut or collapsed reference is a link label too: 999 spaces and `a` name no definition.
   const long = ' '.repeat(999) + 'a';
   assert.deepEqual(blocksOf(`[a]: /u\n\n[${long}] [${long}][]`).slice(1), [paragraph(text(`[${long}] [${long}][]`))]);
@@ -188,8 +317,9 @@ test('a link destination nests at most 32 parentheses, in an inline link and in 
   ]);
 });
 
-test('an ASCII control character, U+007F among them, stands in no link destination or autolink (CommonMark §2.1)', () => {
+test('an ASCII control character, U+007F among them, stands in no bare link destination or URI autolink (CommonMark §6.3, §6.5)', () => {
   assert.deepEqual(blocksOf('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'), [paragraph(text('[a](u\x7fv) [a](u\x01v) <xx:u\x7fv>'))]);
+  assert.deepEqual(blocksOf('[a](u\x1fv)'), [paragraph(text('[a](u\x1fv)'))]);
 });
 
 test('a footnote reference without a definition is the text `[^`, label, `]`, without the `!` of an image opener', () => {

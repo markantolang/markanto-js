@@ -320,6 +320,14 @@ test('every condition is named at each place, the faults of the fields first', (
   assert.deepEqual(brokenBy(doc([text('') as unknown as Document['children'][0]])), [[1, child(0)], [2, child(0, 'value')]]);
 });
 
+test('a type that no node has is one fault, and so is the type that no alert has', () => {
+  assert.deepEqual(brokenBy({ type: 'unknown', children: [] }), [[1, []]]);
+  assert.deepEqual(brokenBy(doc([{ type: 'unknown' } as unknown as Document['children'][0]])), [[1, child(0)]]);
+  // The rule on the characters of a type holds for a container that is no alert.
+  const alert = { type: 'container', form: 'alert', containerType: 'a]', children: [] };
+  assert.deepEqual(brokenBy({ type: 'document', children: [alert] }), [[9, child(0, 'containerType')]]);
+});
+
 test('an HTML block may begin with each indentation that the reader gives one, and with no other', () => {
   let indentations = [''];
   for (let length = 1; length <= 4; length += 1) indentations = indentations.flatMap((each) => ['', ' ', '\t'].map((next) => each + next));
@@ -443,6 +451,19 @@ test('a tree with a NUL or a lone surrogate in a string has no writing', () => {
     for (const [name, tree] of Object.entries(trees)) assert.equal(format(tree).status, 'differs', name);
     assert.equal(format(doc([{ ...paragraph([text('a')]), id: value }])).status, 'invalid');
     assert.equal(format(doc([paragraph([{ type: 'htmlInline', value: `<?${character}?>` }])])).status, 'invalid');
+  }
+});
+
+test('an ordered list may start at 0 and at 999,999,999 (condition 6)', () => {
+  const list = (start: number) => doc([{ type: 'list', ordered: true, start, tight: true,
+    children: [{ type: 'listItem', children: [paragraph([text('a')])] }] }]);
+  for (const start of [0, 999_999_999]) assert.deepEqual(format(list(start)), { status: 'ok', source: `${start}. a\n` });
+});
+
+test('an HTML block holds a surrogate pair of each corner of the range', () => {
+  for (const character of ['\u{10000}', '\u{103ff}', '\u{10fc00}', '\u{10ffff}']) {
+    const value = `<div>${character}\n`;
+    assert.deepEqual(format(doc([{ type: 'htmlBlock', value }])), { status: 'ok', source: value });
   }
 });
 

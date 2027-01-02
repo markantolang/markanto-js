@@ -98,3 +98,31 @@ test('codePointCount handles surrogate pairs and lone surrogates', () => {
   // lone high surrogate counts as one scalar position
   assert.equal(codePointCount('\uD800x', 0, 2), 2);
 });
+
+test('a surrogate pair of each corner of the range is one column, also across a checkpoint of the index', () => {
+  for (const character of ['\u{10000}', '\u{103ff}', '\u{10fc00}', '\u{10ffff}']) {
+    assert.equal(codePointCount(character, 0, 2), 1);
+    // The index holds a position for each 64 code units: here it falls between the two halves of the pair.
+    const map = new LineMap(`${'a'.repeat(63)}${character}b\n`, 0);
+    assert.equal(map.positionAt(63).column, 64);
+    assert.equal(map.positionAt(65).column, 65);
+    assert.equal(map.positionAt(66).column, 66);
+  }
+});
+
+test('a character of one code unit at a checkpoint of the index is one column', () => {
+  for (const character of ['b', '\udc00', '\ue000', '\uffff']) {
+    const map = new LineMap(`${'a'.repeat(63)}${character}b\n`, 0);
+    assert.deepEqual([63, 64, 65].map((offset) => map.positionAt(offset).column), [64, 65, 66], JSON.stringify(character));
+    const after = new LineMap(`${'a'.repeat(64)}${character}b\n`, 0);
+    assert.deepEqual([64, 65, 66].map((offset) => after.positionAt(offset).column), [65, 66, 67], JSON.stringify(character));
+  }
+});
+
+test('an unpaired surrogate is one column, whatever stands beside it', () => {
+  for (const pair of ['\ud800\ud800', '\udc00\udc00', '\ud800\ue000', '\udbffa', 'a\udc00', 'a\udfff', '\udfff\ud800']) {
+    assert.equal(codePointCount(pair, 0, 2), 2, JSON.stringify(pair));
+  }
+  // The range ends between the halves of a pair.
+  assert.equal(codePointCount('\u{1f600}', 0, 1), 1);
+});

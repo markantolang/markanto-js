@@ -266,6 +266,18 @@ test('columns count Unicode scalars, not code units', () => {
   `);
 });
 
+test('a surrogate pair of each corner of the range is one column', () => {
+  for (const character of ['\u{10000}', '\u{103ff}', '\u{10fc00}', '\u{10ffff}']) {
+    assertOutline(`${character}*a*\n`, `
+    document 1:1-1:5
+      paragraph 1:1-1:5
+        text ${JSON.stringify(character)} 1:1-1:2
+        emphasis 1:2-1:5
+          text "a" 1:3-1:4
+    `);
+  }
+});
+
 test('a line break spans the line ending, and the spaces of a hard break', () => {
   assertOutline('x  \ny\n', `
     document 1:1-2:2
@@ -405,6 +417,13 @@ test('a block ends at the end of the last line it holds, and the document where 
     document 1:1-2:6
       heading 1:1-2:6
         text "a" 1:1-1:2
+  `);
+});
+
+test('a fenced code block holds its blank lines at the end (§7.3)', () => {
+  assertOutline('```\n\n', `
+    document 1:1-2:1
+      codeBlock "\\n" 1:1-2:1
   `);
 });
 

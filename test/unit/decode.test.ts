@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { decodeSource } from '../../src/source/decode.ts';
+import { decodeSource, firstLoneSurrogate } from '../../src/source/decode.ts';
 import { utf8ByteLength } from '../../src/source/utf8.ts';
 import { generator } from '../helpers/generator.ts';
 
@@ -54,8 +54,22 @@ test('UTF-16 code units lose a leading U+FEFF and replace each unpaired surrogat
   assert.equal(decodeSource('﻿\uD800').hasByteOrderMark, true);
 });
 
+test('a surrogate pair of each corner of the range is well formed, and each half alone is not', () => {
+  for (const character of ['\u{10000}', '\u{103ff}', '\u{10fc00}', '\u{10ffff}']) {
+    assert.deepEqual(decodeSource(character), { text: character, hasByteOrderMark: false, insertedRuns: [] });
+    assert.equal(firstLoneSurrogate(character), -1);
+    assert.equal(utf8ByteLength(character), 4);
+  }
+  for (const half of ['\ud800', '\udbff', '\udc00', '\udfff']) {
+    assert.deepEqual(decodeSource(half), { text: '\ufffd', hasByteOrderMark: false, insertedRuns: [{ start: 0, end: 1 }] });
+    assert.equal(firstLoneSurrogate(`a${half}`), 1);
+    assert.equal(firstLoneSurrogate(`${half}\ue000`), 0);
+    assert.equal(utf8ByteLength(`${half}\ue000`), 6);
+  }
+});
+
 test('utf8ByteLength counts the bytes of the UTF-8 encoding', () => {
-  for (const text of ['', 'a', 'é', '€', '😀', 'a😀é€\u0000߿ࠀ￿']) {
+  for (const text of ['', 'a', '\u007f', '\u0080', 'é', '€', '😀', 'a😀é€\u0000߿ࠀ￿']) {
     assert.equal(utf8ByteLength(text), new TextEncoder().encode(text).length, JSON.stringify(text));
   }
   // An unpaired surrogate counts as the U+FFFD that replaces it, which TextEncoder writes too.

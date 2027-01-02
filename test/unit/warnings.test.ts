@@ -52,6 +52,16 @@ test('footnote/duplicate and footnote/unused cover the label from `[` to `]`', (
   assert.deepEqual(warningsOf('[^😀é]: x\n'), ['footnote/unused 1:1-1:6']);
 });
 
+test('a warning about a definition says which kind it is', () => {
+  const messagesOf = (source: string): string[] => {
+    const result = parse(source);
+    assert.ok(result.status === 'ok');
+    return result.warnings.map(({ message }) => message);
+  };
+  assert.match(messagesOf('[^a]: x\n').join(), /footnote/);
+  assert.match(messagesOf('[a]: /u\n').join(), /link reference/);
+});
+
 test('footnote/undefined covers the reference from `[` or `![` to `]` (§3.4)', () => {
   assert.deepEqual(warningsOf('a[^1] *b[^1]*\n'), ['footnote/undefined 1:2-1:6', 'footnote/undefined 1:9-1:13']);
   // `![^` opens no image, so that the `!` before the reference is text; before an escaped `^` it belongs to it.
@@ -102,6 +112,15 @@ test('the warnings are in source order', () => {
   ]);
 });
 
+test('an identifier takes each ASCII letter and digit, `_` and `-` (§3.1)', () => {
+  for (const identifier of ['a', 'z', 'A', 'Z', '0', '9', '_', '-']) {
+    assert.deepEqual(warningsOf(`x {#${identifier}}\n`), [], identifier);
+  }
+  for (const other of ['`', '{', '@', '[', '/', ':', '.']) {
+    assert.deepEqual(warningsOf(`x {#${other}}\n`), ['block-id/malformed 1:3-1:7'], other);
+  }
+});
+
 test('block-id/malformed covers the ID brace (§3.1 steps 8 and 16)', () => {
   // 8. A line-end ID of a paragraph and of a heading.
   assert.deepEqual(warningsOf('a {#b c}\n'), ['block-id/malformed 1:3-1:9']);
@@ -123,6 +142,11 @@ test('block-id/unattached covers the ID brace of the block-ID line (§3.1 steps 
   // 17. After a block that has an id, and as the first block of its container.
   assert.deepEqual(warningsOf('# A {#a}\n{#b}\n'), ['block-id/unattached 2:1-2:5']);
   assert.deepEqual(warningsOf('# A\n> {#a}\n'), ['block-id/unattached 2:3-2:7']);
+});
+
+test('a `}` at the end of a line that holds no `{#` is no ID brace (§3.1)', () => {
+  assert.deepEqual(warningsOf('##}\n'), []);
+  assert.deepEqual(warningsOf('{a}\n'), []);
 });
 
 test('block-id/extra covers the ID brace that gives no id (§3.1 step 11, §3.6 step 4)', () => {
@@ -204,6 +228,11 @@ test('container/attributes covers the brace group (§3.2 header step 5)', () => 
   assert.deepEqual(warningsOf('::: note {k="a}\n:::\n'), ['container/attributes 1:10-1:16']);
   // In a lined container's header, when the container closes (§3.3 step 5).
   assert.deepEqual(warningsOf('Note {.a}\n___\n___\n'), ['container/attributes 1:6-1:10']);
+});
+
+test('a field without quotes holds no quote, but any other punctuation than `=` and a brace (§3.2)', () => {
+  assert.deepEqual(warningsOf('::: a {k=b(c&*}\n:::\n'), []);
+  for (const value of ["b'c", 'b"c']) assert.deepEqual(warningsOf(`::: a {k=${value}}\n:::\n`), ['container/attributes 1:7-1:14']);
 });
 
 test('container/unclosed covers the colon fence, or the header line and fence (§3.2 step 5, §3.3 step 9)', () => {
