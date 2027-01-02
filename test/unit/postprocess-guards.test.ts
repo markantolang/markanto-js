@@ -3,12 +3,14 @@
 // that starts with `--` (attributions, §3.6) and a paragraph that starts with `![` or `<m` (image and resource blocks,
 // §5.1, §5.3); the inline phase notes an angle autolink read while a `[` waits for its `]` (links in links, §4.6) and a
 // tag that starts with `<m` or `</m` (metadata spans, §5.2). Without its cue a step returns at once, which only the work
-// shows, so these tests read each cue and drive its step with the cue cleared.
+// shows, so these tests read each cue and drive its step with the cue cleared. The step for e-mail links (§1.5 step 1)
+// asks the source itself; that it ran shows in the texts that it joins.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { BlockParser } from '../../src/reader/blocks.ts';
 import { type Postprocess, syntax } from '../../src/reader/extensions.ts';
+import { emailAutolinks } from '../../src/reader/gfm/autolink.ts';
 import { attributions } from '../../src/reader/own/attribution.ts';
 import { linksInLinks } from '../../src/reader/own/links-in-links.ts';
 import { mathBlocks } from '../../src/reader/own/math-blocks.ts';
@@ -101,4 +103,15 @@ test('resource blocks: the step changes the tree only when the block phase noted
   assert.deepEqual(readings('<m video>[a](b)</m>', resourceBlocks, 'resourceStart'), {
     noted: 'videoBlock text', cleared: 'paragraph metadataSpan link text',
   });
+});
+
+test('e-mail links: the step runs only for a source with an `@` or an `&`', () => {
+  const textsAfterStep = (source: string) => {
+    const { reading, document } = blocksOf(source);
+    emailAutolinks(document, reading);
+    return nodesOf(document).flatMap((node) => (node.type === 'text' ? [node.value] : []));
+  };
+  assert.deepEqual(textsAfterStep('[a]'), ['[', 'a', ']']);
+  assert.deepEqual(textsAfterStep('[a] @'), ['[a] @']);
+  assert.deepEqual(textsAfterStep('[a] &amp;'), ['[a] &']);
 });

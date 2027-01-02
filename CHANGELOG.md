@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `parse` no longer walks the tree in search of e-mail addresses when the source has neither an `@` nor an `&`.
+
 ## 0.6.1 — 2027-01-02
 
 The package reads, writes and validates as 0.6.0 does; no code of it has changed. It follows Markanto 0.6.1, which is

@@ -445,8 +445,12 @@ function linkEmails(node: Text, reading: Reading, kept: Inline[]): void {
  * cmark-gfm's walk leaves a link at the first link end it meets, so that in a link inside a link, the texts after the
  * inner link count as outside; this walk does the same. Each list of inlines is built anew once, when the walk leaves
  * it, so that the links of many texts cost work linear in the list.
+ *
+ * A text holds an `@` only where the source has one or a character reference, which starts with `&`. In a source without
+ * `@` and `&` the step returns at once, and step 3 joins the texts.
  */
 export const emailAutolinks: Postprocess = (document: Document, reading: Reading) => {
+  if (!reading.text.includes('@') && !reading.text.includes('&')) return;
   let inLink = false;
   for (const inlines of inlineContents(document)) {
     const stack: { nodes: Inline[]; index: number; link: boolean; kept: Inline[] }[] = [];
